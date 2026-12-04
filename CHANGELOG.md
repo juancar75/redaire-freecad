@@ -1,5 +1,10 @@
 # Cambios de RedAire
 
+## 0.90.2 — 2026-12-04
+
+- Garaje: **sin difusores ni flexibles** en las barras. Pasan a la barra «Climatización» (con fancoil y
+  recuperador), que se oculta en el ambiente garaje; en Trazado quedan conducto, ventilador y rejillas.
+
 ## 0.90.1 — 2026-12-04
 
 - **Colocar ventilador (R, Q) en un proyecto en blanco**: sin nada seleccionado, clic en la planta y el
