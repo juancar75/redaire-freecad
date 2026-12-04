@@ -119,8 +119,10 @@ EI t (i↔o) en cada cruce (CTE DB-SI, SI 1-3). Pon la ΔP de su ficha: sin ella
 
 ## Ambiente garaje (barra Edificio → Ambiente del proyecto)
 
-Aplica *Ventilación de garajes*, pon en cada planta plazas, superficie útil y altura libre (grupo «Garaje»),
-dibuja las redes de extracción con sus rejillas, *Repartir caudal* y *Comprobar CTE* (HS 3 3.1.4.2 y SI 3-8).
+Aplica *Ventilación de garajes*: aparece la barra **«RedAire · Garaje»** y se oculta «Climatización» (fancoil,
+recuperador). Pon en cada planta plazas, superficie útil y altura libre (grupo «Garaje» en Propiedades; las plantas
+nuevas ya lo traen), dibuja las redes de extracción con sus rejillas y usa los botones de la barra Garaje:
+*Repartir caudal* y *Comprobar CTE* (HS 3 3.1.4.2 y SI 3-8).
 *CriterioCaudal* de la planta: auto (SI con control de humo), máximo, CTE DB-HS, CTE DB-SI, OCAS (7 ren/h) o REBT
 (15 m³/h·m²). Con admisión natural, pon *HuecosAdmisionM2*: se compara con Qadm / 2,5 m/s.
 

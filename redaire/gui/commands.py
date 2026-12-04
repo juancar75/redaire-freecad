@@ -526,6 +526,33 @@ def install_labels_observer():
     return _OBSERVER
 
 
+class AmbienteObserver:
+    """Al activar o abrir un documento, enseña las barras de su ambiente (garaje: barra Garaje, sin
+    Climatización)."""
+
+    def slotActivateDocument(self, doc):
+        try:
+            from . import profiles
+            profiles.apply()
+        except Exception:
+            pass
+
+
+_AMB_OBSERVER = None
+
+
+def install_ambiente_observer():
+    """Registra (una sola vez) el observador de documentos de la interfaz para las barras del ambiente."""
+    global _AMB_OBSERVER
+    if _AMB_OBSERVER is None:
+        _AMB_OBSERVER = AmbienteObserver()
+        try:
+            Gui.addDocumentObserver(_AMB_OBSERVER)
+        except Exception:
+            pass
+    return _AMB_OBSERVER
+
+
 def _label_items(doc, nets, cfg):
     """Etiquetas de todas las redes con lo que solo sabe el documento: con varios circuitos, marcas con
     prefijo («I-T2», «R-T2»); el equipo de cada red que sale de un recuperador toma su nombre y no se
@@ -1142,6 +1169,40 @@ class CmdAmbiente(_Cmd):
         ambientes.dialog(App.ActiveDocument)
 
 
+class _CmdGarage(_Cmd):
+    """Base de los botones de la barra Garaje: activos solo en un proyecto con ambiente garaje."""
+
+    def IsActive(self):
+        from . import ambientes
+        doc = App.ActiveDocument
+        return doc is not None and ambientes.current(doc) == "garaje"
+
+
+class CmdGarageDistribute(_CmdGarage):
+    """Garaje: pone en cada abertura de extracción de cada planta el caudal exigido / n.º de aberturas."""
+    ICON = "RedAire_GarageDistribute.svg"
+    MENU = "Repartir caudal del garaje"
+    TIP = ("Reparte en las rejillas de extracción de cada planta el caudal exigido (criterio de la planta: "
+           "CTE DB-HS, DB-SI, OCAS o REBT). Antes, pon plazas, superficie útil y altura libre en cada planta.")
+
+    def Activated(self):
+        from . import ambientes
+        ambientes.run_distribute(App.ActiveDocument)
+        auto_calculate(App.ActiveDocument)
+
+
+class CmdGarageCheck(_CmdGarage):
+    """Garaje: comprobación CTE DB-HS HS 3 3.1.4.2 y DB-SI SI 3-8 por planta, en HTML."""
+    ICON = "RedAire_GarageCheck.svg"
+    MENU = "Comprobar CTE del garaje"
+    TIP = ("Comprueba cada planta (HS 3 3.1.4.2 y SI 3-8): caudal, aberturas cada 100 m², separación < 10 m, "
+           "2/3 cerca del techo, dos redes, F300 60, detección de CO. Informe CUMPLE / NO CUMPLE / PENDIENTE.")
+
+    def Activated(self):
+        from . import ambientes
+        ambientes.run_check(App.ActiveDocument)
+
+
 class CmdConnect(_Cmd):
     """Conectar al conducto los terminales seleccionados que estén fuera de la ruta."""
     ICON = "RedAire_Connect.svg"
@@ -1674,6 +1735,8 @@ COMMANDS = {
     "RedAire_Clash": CmdClash(),
     "RedAire_FireDampers": CmdFireDampers(),
     "RedAire_Ambiente": CmdAmbiente(),
+    "RedAire_GarageDistribute": CmdGarageDistribute(),
+    "RedAire_GarageCheck": CmdGarageCheck(),
     "RedAire_Update": CmdUpdate(),
     "RedAire_Profile": CmdProfile(),
     "RedAire_Profile_aire": CmdProfileKey("aire"),
@@ -1687,3 +1750,4 @@ def register():
     for name, cmd in COMMANDS.items():
         Gui.addCommand(name, cmd)
     install_labels_observer()                         # etiquetas al día tras cada recálculo
+    install_ambiente_observer()                       # barras del ambiente al cambiar de documento

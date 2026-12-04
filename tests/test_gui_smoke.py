@@ -1098,3 +1098,30 @@ def test_plantas_desde_ifc_de_arquitectura(tmp_path):
     ctx = openbim.export_context(doc)
     assert ctx["edificio"] == {"nombre": "Bloque A", "guid": bld.GlobalId} and ctx["proyecto"]["nombre"] == "Obra 24 vv"
     assert ctx["plantas"]["Planta 1"] == {"cota": 3500.0, "guid": sts[2].GlobalId}
+
+
+def test_ambiente_garaje_barras_y_plantas(monkeypatch):
+    """Garaje: barra «Garaje» visible y «Climatización» (fancoil, recuperador) oculta; las plantas creadas
+    después de aplicar el ambiente traen su grupo «Garaje»."""
+    import FreeCAD as App
+    from redaire.gui import ambientes, commands, floors, toolbars
+    assert "RedAire · Climatización" in toolbars.visible("aire")
+    assert "RedAire · Garaje" in toolbars.hidden("aire")
+    v = toolbars.visible("aire", "garaje")
+    assert "RedAire · Garaje" in v and "RedAire · Climatización" not in v and "RedAire · Trazado" in v
+    assert "RedAire · Climatización" in toolbars.hidden("aire", "garaje")
+    class _P:                                   # preferencias simuladas (el FreeCAD falso no tiene ParamGet)
+        def SetString(self, *a):
+            pass
+
+        def GetString(self, k, d=""):
+            return d
+    monkeypatch.setattr(App, "ParamGet", lambda path: _P(), raising=False)
+    doc = App.newDocument("garaje_nuevo")
+    assert not commands.COMMANDS["RedAire_GarageCheck"].IsActive()
+    assert ambientes.apply(doc, "garaje") == "Ventilación de garajes"
+    assert "Siguiente: crea las plantas" in ambientes.applied_message(doc, "garaje")
+    f = floors.make_floor(doc, "Sótano 1", -3000.0)
+    assert hasattr(f, "Plazas") and hasattr(f, "SuperficieUtil") and f.ControlHumo
+    assert commands.COMMANDS["RedAire_GarageCheck"].IsActive()
+    assert "grupo «Garaje»" in ambientes.applied_message(doc, "garaje")

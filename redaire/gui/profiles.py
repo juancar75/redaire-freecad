@@ -34,10 +34,22 @@ def set_profile(key: str, apply_now: bool = True) -> str:
     return key
 
 
-def apply(key: str = None):
-    """Enseña las barras del perfil y oculta las de los otros. Devuelve cuántas cambió."""
+def current_ambiente() -> str:
+    """Ambiente del documento activo ("" si no hay documento o no tiene ambiente)."""
+    try:
+        from . import ambientes
+        doc = App.ActiveDocument
+        return ambientes.current(doc) if doc is not None else ""
+    except Exception:
+        return ""
+
+
+def apply(key: str = None, ambiente: str = None):
+    """Enseña las barras del perfil (y del ambiente del documento activo) y oculta las demás.
+    Devuelve cuántas cambió."""
     key = key or current()
-    show, hide = set(toolbars.visible(key)), set(toolbars.hidden(key))
+    amb = current_ambiente() if ambiente is None else ambiente
+    show, hide = set(toolbars.visible(key, amb)), set(toolbars.hidden(key, amb))
     n = 0
     try:
         mw = Gui.getMainWindow()
@@ -51,6 +63,9 @@ def apply(key: str = None):
                 n += 1
         name, desc = toolbars.PROFILES[key]
         msg = f"RedAire: perfil «{name}»"
+        if amb:
+            from . import ambientes
+            msg += f" · ambiente «{ambientes.AMBIENTES.get(amb, (amb,))[0]}»"
         if not toolbars.BY_PROFILE.get(key):
             msg += " — sus herramientas están en preparación"
         mw.statusBar().showMessage(msg, 6000)

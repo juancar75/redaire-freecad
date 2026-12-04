@@ -1,5 +1,16 @@
 # Cambios de RedAire
 
+## 0.89.3 — 2026-12-04
+
+- **Ambiente garaje más claro**: barra nueva **«RedAire · Garaje»** con *Repartir caudal del garaje* y
+  *Comprobar CTE del garaje* (antes escondidos en el diálogo de Ambiente). Solo se ve en proyectos de garaje.
+- Fancoil y recuperador pasan a su barra **«RedAire · Climatización»**, que se oculta en un garaje.
+- **Corregido**: las plantas creadas después de aplicar el ambiente garaje no traían el grupo «Garaje»
+  (plazas, superficie útil, altura libre…); ahora cada planta nueva lo trae.
+- El aviso al aplicar el ambiente dice qué ha cambiado y el siguiente paso; la barra de estado indica el ambiente.
+  Al cambiar de documento, las barras se ajustan a su ambiente.
+- Falta probarlo en FreeCAD real (probado con el FreeCAD simulado).
+
 ## 0.89.2 — 2026-12-04
 
 - **Buscar actualizaciones sin token**: consulta y descarga primero sin token; con el repositorio público

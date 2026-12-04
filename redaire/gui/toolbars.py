@@ -21,10 +21,10 @@ COMMON_BOTTOM = [
 #: barras propias de cada perfil (agua y gas: en preparación)
 BY_PROFILE = {
     "aire": [
-        ("RedAire · Trazado", ["RedAire_Network", "RedAire_Route", "RedAire_Source", "RedAire_Fancoil",
-                               "RedAire_Recovery", "RedAire_Diffuser", "RedAire_Flex", "RedAire_Terminal",
+        ("RedAire · Trazado", ["RedAire_Network", "RedAire_Route", "RedAire_Source", "RedAire_Diffuser", "RedAire_Flex", "RedAire_Terminal",
                                "RedAire_Series",
                                "RedAire_Place", "RedAire_Connect", "RedAire_ExtraLoss", "RedAire_CopyArea"]),
+        ("RedAire · Climatización", ["RedAire_Fancoil", "RedAire_Recovery"]),
         ("RedAire · Cálculo", ["RedAire_Calculate", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Results",
                                "RedAire_Query", "RedAire_Warnings", "RedAire_Balance", "RedAire_Clash", "RedAire_FireDampers"]),
     ],
@@ -32,8 +32,18 @@ BY_PROFILE = {
     "gas": [],
 }
 
+#: barras propias de un ambiente del proyecto (solo se ven con ese ambiente)
+BY_AMBIENTE = {
+    "garaje": [("RedAire · Garaje", ["RedAire_GarageDistribute", "RedAire_GarageCheck"])],
+}
+#: barras que sobran en un ambiente (garaje: sin fancoils ni recuperadores)
+HIDE_IN_AMBIENTE = {
+    "garaje": ["RedAire · Climatización"],
+}
+
 #: todas las barras en orden (para registrar); compatibilidad: GROUPS
-GROUPS = COMMON_TOP + [g for p in PROFILES for g in BY_PROFILE[p]] + COMMON_BOTTOM
+GROUPS = (COMMON_TOP + [g for p in PROFILES for g in BY_PROFILE[p]] + [g for a in BY_AMBIENTE for g in BY_AMBIENTE[a]]
+          + COMMON_BOTTOM)
 EXTRA_MENU = ["RedAire_Demo", "Separator", "RedAire_Help", "RedAire_Update"]
 
 
@@ -41,13 +51,14 @@ def all_commands():
     return [c for _, cs in GROUPS for c in cs] + [c for c in EXTRA_MENU if c != "Separator"]
 
 
-def visible(profile: str):
-    """Nombres de las barras que se ven con ese perfil."""
-    own = BY_PROFILE.get(profile, BY_PROFILE["aire"])
-    return [n for n, _ in COMMON_TOP + own + COMMON_BOTTOM]
+def visible(profile: str, ambiente: str = ""):
+    """Nombres de las barras que se ven con ese perfil y ese ambiente del proyecto ("" = ninguno)."""
+    own = BY_PROFILE.get(profile, BY_PROFILE["aire"]) + BY_AMBIENTE.get(ambiente, [])
+    drop = set(HIDE_IN_AMBIENTE.get(ambiente, []))
+    return [n for n, _ in COMMON_TOP + own + COMMON_BOTTOM if n not in drop]
 
 
-def hidden(profile: str):
-    """Barras de los otros perfiles (se ocultan)."""
-    keep = set(visible(profile))
+def hidden(profile: str, ambiente: str = ""):
+    """Barras de los otros perfiles y ambientes, y las que sobran en el ambiente (se ocultan)."""
+    keep = set(visible(profile, ambiente))
     return [n for n, _ in GROUPS if n not in keep]

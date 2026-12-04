@@ -79,6 +79,11 @@ def apply(doc, key: str) -> str:
         p = App.ParamGet(PARAMS)
         p.SetString("Circuito", "extraccion")
         p.SetString("Seccion", "rectangular")
+    try:                                           # barras del ambiente (Garaje sí, Climatización no)
+        from . import profiles
+        profiles.apply(ambiente=key)
+    except Exception:
+        pass
     return AMBIENTES[key][0]
 
 
@@ -256,7 +261,7 @@ def sheet_table(doc, floor_name: str):
 def dialog(doc):
     """Elegir ambiente; con garaje: repartir caudal y comprobar."""
     import FreeCADGui as Gui
-    from .qt import QtCore, QtGui, QtWidgets
+    from .qt import QtWidgets
     mw = Gui.getMainWindow()
     cur = current(doc)
     opts = [f"{v[0]}" + ("" if v[2] else " (próximamente)") for v in AMBIENTES.values()]
@@ -270,21 +275,50 @@ def dialog(doc):
         return None
     k = keys[opts.index(item)]
     if k == "_repartir":
-        out = distribute_garage(doc)
-        msg = "\n".join(f"{p}: {n} aberturas × {q:.0f} m³/h (exigido {t:.0f} l/s)" for p, (n, q, t) in out.items())
-        QtWidgets.QMessageBox.information(mw, "RedAire · Garaje", msg or "Pon plazas en las plantas y dibuja las "
-                                          "rejillas de extracción.")
-        return out
+        return run_distribute(doc)
     if k == "_comprobar":
-        reps = check_garage(doc)
-        path = report_html(doc, reps)
-        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path))
-        return reps
+        return run_check(doc)
     if not AMBIENTES[k][2]:
         QtWidgets.QMessageBox.information(mw, "RedAire", f"«{AMBIENTES[k][0]}» está en preparación.")
         return None
     name = apply(doc, k)
-    QtWidgets.QMessageBox.information(mw, "RedAire · Ambiente", f"Ambiente: {name} ({AMBIENTES[k][1]}).\n"
-                                      "Pon en cada planta los datos del grupo «Garaje» (plazas, superficie útil, "
-                                      "altura libre…) y usa «Repartir caudal» y «Comprobar».")
+    QtWidgets.QMessageBox.information(mw, "RedAire · Ambiente", applied_message(doc, k))
     return name
+
+
+def applied_message(doc, key: str) -> str:
+    """Aviso al aplicar el ambiente: qué ha cambiado y el siguiente paso."""
+    from . import floors as fl
+    name, norma, _ = AMBIENTES[key]
+    msg = f"Proyecto de {name.lower()} ({norma})."
+    if key == "garaje":
+        msg += ("\n\n· Circuito de trazado: extracción, sección rectangular."
+                "\n· Barra «RedAire · Garaje»: Repartir caudal y Comprobar CTE."
+                "\n· Se oculta la barra «Climatización» (fancoil y recuperador).")
+        if fl.floors(doc):
+            msg += ("\n\nSiguiente: selecciona cada planta y rellena en Propiedades el grupo «Garaje» "
+                    "(plazas, superficie útil, altura libre…).")
+        else:
+            msg += ("\n\nSiguiente: crea las plantas (R, P); cada una trae el grupo «Garaje» "
+                    "(plazas, superficie útil, altura libre…) para rellenar en Propiedades.")
+    return msg
+
+
+def run_distribute(doc):
+    """Botón Repartir caudal: reparte y enseña el resumen por planta."""
+    import FreeCADGui as Gui
+    from .qt import QtWidgets
+    out = distribute_garage(doc)
+    msg = "\n".join(f"{p}: {n} aberturas × {q:.0f} m³/h (exigido {t:.0f} l/s)" for p, (n, q, t) in out.items())
+    QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Garaje", msg or "Pon plazas en las plantas y "
+                                      "dibuja las rejillas de extracción.")
+    return out
+
+
+def run_check(doc):
+    """Botón Comprobar CTE: informe HTML por planta (CUMPLE / NO CUMPLE / PENDIENTE) y lo abre."""
+    from .qt import QtCore, QtGui
+    reps = check_garage(doc)
+    path = report_html(doc, reps)
+    QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path))
+    return reps

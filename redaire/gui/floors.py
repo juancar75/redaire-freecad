@@ -63,6 +63,12 @@ def make_floor(doc, name: str, cota: float = 0.0, instalacion: float = 2800.0, t
     g.Cota, g.AlturaInstalacion, g.AlturaTerminal = float(cota), float(instalacion), float(terminal)
     g.Unidades = "auto"
     ensure_props(g)
+    try:                                           # proyecto de garaje: la planta nace con su grupo «Garaje»
+        from . import ambientes
+        if ambientes.current(doc) == "garaje":
+            ambientes.ensure_garage_props(g)
+    except Exception:
+        pass
     return g
 
 
