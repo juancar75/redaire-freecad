@@ -1,0 +1,276 @@
+{
+ "model": "KOOLAIR DF-RA",
+ "type": "difusor rotacional",
+ "system": "impulsion",
+ "source": "KOOLAIR, catálogo Serie 40.2, tabla de preselección DF-RA (caudal - potencia sonora - ΔPt)",
+ "notes": "Medida = nº de ranuras (tamaño básico); 'plate' = dimensión mínima de placa (mm). Sin alcance: la Serie 40.2 da Vz en zona ocupada según separación B y altura H (tablas aparte, no cargadas).",
+ "groups": [
+  {
+   "sizes": [
+    "12"
+   ],
+   "plate": "294x294",
+   "q": [
+    175.0,
+    210.0,
+    250.0,
+    300.0
+   ],
+   "lwa": [
+    30,
+    35,
+    40,
+    45
+   ],
+   "dp": [
+    23.0,
+    32.0,
+    46.0,
+    66.0
+   ],
+   "plenum": {
+    "A": 288,
+    "B": 270,
+    "C": 159,
+    "D": 250,
+    "E": 294,
+    "F": 290
+   },
+   "neck": "159"
+  },
+  {
+   "sizes": [
+    "16"
+   ],
+   "plate": "394x394",
+   "q": [
+    265.0,
+    315.0,
+    375.0,
+    450.0
+   ],
+   "lwa": [
+    30,
+    35,
+    40,
+    45
+   ],
+   "dp": [
+    13.0,
+    19.0,
+    26.0,
+    38.0
+   ],
+   "plenum": {
+    "A": 388,
+    "B": 370,
+    "C": 199,
+    "D": 300,
+    "E": 394,
+    "F": 390
+   },
+   "neck": "199"
+  },
+  {
+   "sizes": [
+    "20"
+   ],
+   "plate": "494x494",
+   "q": [
+    370.0,
+    445.0,
+    530.0,
+    635.0
+   ],
+   "lwa": [
+    30,
+    35,
+    40,
+    45
+   ],
+   "dp": [
+    15.0,
+    22.0,
+    30.0,
+    41.0
+   ],
+   "plenum": {
+    "A": 488,
+    "B": 470,
+    "C": 199,
+    "D": 300,
+    "E": 494,
+    "F": 490
+   },
+   "neck": "199"
+  },
+  {
+   "sizes": [
+    "24"
+   ],
+   "plate": "594x594",
+   "q": [
+    510.0,
+    610.0,
+    730.0,
+    870.0
+   ],
+   "lwa": [
+    30,
+    35,
+    40,
+    45
+   ],
+   "dp": [
+    14.0,
+    20.0,
+    27.0,
+    40.0
+   ],
+   "plenum": {
+    "A": 588,
+    "B": 570,
+    "C": 249,
+    "D": 350,
+    "E": 594,
+    "F": 590
+   },
+   "neck": "249"
+  },
+  {
+   "sizes": [
+    "32"
+   ],
+   "plate": "594x594",
+   "q": [
+    570.0,
+    685.0,
+    815.0,
+    975.0
+   ],
+   "lwa": [
+    30,
+    35,
+    40,
+    45
+   ],
+   "dp": [
+    15.0,
+    21.0,
+    30.0,
+    43.0
+   ],
+   "plenum": {
+    "A": 588,
+    "B": 570,
+    "C": 249,
+    "D": 350,
+    "E": 594,
+    "F": 590
+   },
+   "neck": "249"
+  },
+  {
+   "sizes": [
+    "36"
+   ],
+   "plate": "623x623",
+   "q": [
+    615.0,
+    735.0,
+    880.0,
+    1050.0
+   ],
+   "lwa": [
+    30,
+    35,
+    40,
+    45
+   ],
+   "dp": [
+    16.0,
+    22.0,
+    32.0,
+    46.0
+   ],
+   "plenum": {
+    "A": 616,
+    "B": 598,
+    "C": 249,
+    "D": 350,
+    "E": 623,
+    "F": 618
+   },
+   "neck": "249"
+  },
+  {
+   "sizes": [
+    "40"
+   ],
+   "plate": "670x670",
+   "q": [
+    755.0,
+    905.0,
+    1080.0,
+    1290.0
+   ],
+   "lwa": [
+    30,
+    35,
+    40,
+    45
+   ],
+   "dp": [
+    15.0,
+    22.0,
+    30.0,
+    42.0
+   ],
+   "plenum": {
+    "A": 663,
+    "B": 645,
+    "C": 314,
+    "D": 350,
+    "E": 670,
+    "F": 665,
+    "boca_oval": true
+   },
+   "neck": "314 oval"
+  },
+  {
+   "sizes": [
+    "48"
+   ],
+   "plate": "794x794",
+   "q": [
+    905.0,
+    1080.0,
+    1290.0,
+    1540.0
+   ],
+   "lwa": [
+    30,
+    35,
+    40,
+    45
+   ],
+   "dp": [
+    15.0,
+    21.0,
+    30.0,
+    42.0
+   ],
+   "plenum": {
+    "A": 788,
+    "B": 770,
+    "C": 314,
+    "D": 410,
+    "E": 794,
+    "F": 790
+   },
+   "neck": "314"
+  }
+ ],
+ "plenum_source": "Guía de selección técnica KOOLAIR, DFRA (pp. 88-89): plenum PDL-RE de conexión lateral",
+ "plenum_notes": "A = ancho del plenum (cara de la boca), B = largo (eje de la boca), C = Ø boca, D = alto total, E = placa, F = marco; hueco sin plenum = E-25. La boca se dibuja centrada en D (el plano no la acota): VERIFICAR."
+}

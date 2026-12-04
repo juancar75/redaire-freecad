@@ -1,0 +1,297 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Herramienta *Colocar y conectar terminales* (difusores y rejillas en el techo), como Revit.
+
+Cada clic en la vista pone un terminal en el plano del falso techo (*Altura del terminal*, la
+cara del difusor o de la rejilla) y lo conecta al conducto más cercano: te, ramal y bajada
+(``core/connect.py``). Los difusores de catálogo (DF-RO/RA/RQ) se conectan a la **boca lateral
+de su plenum** (medidas de la guía KOOLAIR, con la medida fija o la que elegirá el cálculo), así
+la placa queda donde se pinchó. Retroceso deshace el último; Esc o Aceptar terminan y
+calculan.
+
+También: :func:`connect_selected` conecta terminales ya colocados (comando *Conectar terminales*).
+"""
+from __future__ import annotations
+
+import FreeCAD as App
+import FreeCADGui as Gui
+import Part
+
+from ..core.connect import connect
+from ..core.termgeo import REPR_PLACA, REPR_PLENUM
+from . import objects
+from .qt import QtWidgets
+from .route_tool import (PARAMS, adopt_lines, circuit_combo, existing_lines, last_circuit, plane_point,
+                         save_circuit)
+
+KINDS = ("difusor", "rejilla", "boca")
+
+
+def drop_for(kind: str, model: str) -> float:
+    """mm entre la cara del terminal y el final de la bajada.
+
+    Difusores de catálogo: cuello + placa, que es lo que dibuja ``termgeo`` debajo del final del
+    conducto (la cara queda en el punto pinchado). Resto: 0 (la cara está en el final).
+    """
+    from ..core.terminals import catalogs
+    ctype = catalogs().get(model, {}).get("type", "") if model and model != "manual" else ""
+    return REPR_PLENUM + REPR_PLACA if ctype == "difusor rotacional" else 0.0
+
+
+def lateral_for(model: str, q: float, size: str = "", lwa_max: float = 35.0):
+    """Boca lateral del plenum de catálogo del difusor (medida fija o la que elegirá el cálculo)."""
+    from ..core import terminals as tcat
+    from ..core.termgeo import plenum_lateral
+    cat = tcat.catalogs().get(model) if model and model != "manual" else None
+    if not cat or cat.get("type") != "difusor rotacional":
+        return None
+    try:
+        sel = tcat.select(model, q, size or None, lwa_max)
+    except ValueError:
+        sel = None
+    if sel is None:
+        return None
+    for g in cat.get("groups", []):
+        if sel.size.lower() in [x.lower() for x in g["sizes"]] and g.get("plenum"):
+            return plenum_lateral(g["plenum"])
+    return None
+
+
+def _param(name, default):
+    try:
+        return App.ParamGet(PARAMS).GetFloat(name, default)
+    except Exception:
+        return default
+
+
+def _set_param(name, v):
+    try:
+        App.ParamGet(PARAMS).SetFloat(name, float(v))
+    except Exception:
+        pass
+
+
+def _make_lines(doc, lines, label="Ramal"):
+    out = []
+    for a, b in lines:
+        o = doc.addObject("Part::Feature", label)
+        o.Shape = Part.LineSegment(App.Vector(*a), App.Vector(*b)).toShape()
+        out.append(o)
+    return out
+
+
+def connect_terminal_obj(doc, term, lines_objs, drop: float = None):
+    """Conecta un objeto Terminal ya colocado: crea el ramal y lo lleva al final. Devuelve (líneas, avisos)."""
+    p = term.Placement.Base
+    t = (p.x, p.y, p.z)
+    lines = [ln for ln, _ in lines_objs]
+    model = getattr(term, "Modelo", "manual")
+    lateral = lateral_for(model, term.Caudal, (getattr(term, "Medida", "") or "").strip(),
+                          getattr(term, "LwAMax", 35.0) or 35.0)
+    if drop is None:
+        drop = drop_for(term.Tipo, model)
+    br = connect(t, lines, drop_above=drop, lateral=lateral)
+    if not br.lines:
+        return [], br.notes
+    made = _make_lines(doc, br.lines)
+    target = lines_objs[br.target][1]
+    for o in made:                                   # el ramal es del circuito del conducto
+        objects.tag_line(o, objects.system_of_line(doc, target))
+    adopt_lines(doc, made, target)
+    term.Placement = App.Placement(App.Vector(*br.end), App.Rotation())
+    return made, br.notes
+
+
+def connect_selected(doc=None):
+    """Conecta los terminales seleccionados que no estén ya sobre la ruta. Devuelve nº conectados."""
+    doc = doc or App.ActiveDocument
+    terms = [s.Object for s in Gui.Selection.getSelectionEx() if objects.proxy_type(s.Object) == "RedAire_Terminal"]
+    lines_objs = existing_lines(doc)
+    n = 0
+    doc.openTransaction("Conectar terminales")
+    for t in terms:
+        p = t.Placement.Base
+        on_route = any(min((p - App.Vector(*e)).Length for e in ln) < 1.0 for ln, _ in lines_objs)
+        if on_route:
+            continue
+        made, notes = connect_terminal_obj(doc, t, lines_objs)
+        for msg in notes:
+            App.Console.PrintMessage(f"RedAire {t.Label}: {msg}\n")
+        n += 1 if made else 0
+    doc.commitTransaction()
+    return n
+
+
+class PlacePanel:
+    """Panel: tipo, modelo, caudal, altura de la cara y conexión automática."""
+
+    def __init__(self, tool):
+        self.tool = tool
+        self.form = w = QtWidgets.QWidget()
+        w.setWindowTitle("RedAire · colocar y conectar terminales")
+        lay = QtWidgets.QFormLayout(w)
+        self.circuit = circuit_combo(last_circuit())
+        self.circuit.currentIndexChanged.connect(self._circuit)
+        lay.addRow("Circuito", self.circuit)
+        self.kind = QtWidgets.QComboBox()
+        self.kind.addItems(list(KINDS))
+        lay.addRow("Tipo", self.kind)
+        self.model = QtWidgets.QComboBox()
+        self.model.addItems(objects.models_for_system(self.circuit.currentData()))
+        lay.addRow("Modelo", self.model)
+        self.flow = QtWidgets.QDoubleSpinBox()
+        self.flow.setRange(1, 100000)
+        self.flow.setDecimals(0)
+        self.flow.setSuffix(" m³/h")
+        self.flow.setValue(_param("CaudalTerminal", 300.0))
+        lay.addRow("Caudal", self.flow)
+        self.height = QtWidgets.QDoubleSpinBox()
+        self.height.setRange(-100000, 100000)
+        self.height.setDecimals(0)
+        self.height.setSuffix(" mm")
+        self.height.setValue(_param("AlturaTerminal", 2600.0))
+        lay.addRow("Altura de la cara", self.height)
+        self.auto = QtWidgets.QCheckBox("Conectar al conducto más cercano")
+        self.auto.setChecked(True)
+        lay.addRow(self.auto)
+        undo = QtWidgets.QPushButton("Deshacer el último (Retroceso)")
+        undo.clicked.connect(tool.undo)
+        lay.addRow(undo)
+        self.status = QtWidgets.QLabel("Pincha donde va cada difusor o rejilla.")
+        self.status.setWordWrap(True)
+        lay.addRow(self.status)
+
+    def _circuit(self, *_):
+        """Cambia el circuito: solo modelos de ese tipo y solo se conecta a sus conductos."""
+        system = self.circuit.currentData()
+        save_circuit(system)
+        cur = self.model.currentText()
+        self.model.clear()
+        self.model.addItems(objects.models_for_system(system))
+        i = self.model.findText(cur)
+        if i >= 0:
+            self.model.setCurrentIndex(i)
+        self.tool.lines_objs = objects.lines_for_system(self.tool.all_lines, system)
+
+    def accept(self):
+        self.tool.finish(close=False)
+        return True
+
+    def reject(self):
+        self.tool.finish(close=False)
+        return True
+
+    def getStandardButtons(self):
+        return QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
+
+
+class PlaceTool:
+    """Clic = terminal + ramal. Guarda lo creado para poder deshacer."""
+
+    def __init__(self, doc, view=None):
+        self.doc = doc
+        self.view = view or Gui.ActiveDocument.ActiveView
+        self.all_lines = existing_lines(doc)       # solo los conductos de antes: no se encadenan ramales
+        self.lines_objs = objects.lines_for_system(self.all_lines, last_circuit())
+        self.placed = []                           # [(terminal, [líneas])]
+        self.active = True
+        self.panel = PlacePanel(self)
+        self.cb = self.view.addEventCallback("SoEvent", self.on_event)
+        try:
+            Gui.Control.showDialog(self.panel)
+        except Exception:
+            pass
+
+    def on_event(self, info):
+        if not self.active:
+            return
+        t = info.get("Type")
+        if t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "DOWN":
+            self.place(self._point(info["Position"]))
+        elif t == "SoKeyboardEvent" and info.get("State") == "DOWN":
+            key = str(info.get("Key", "")).upper()
+            if key in ("BACKSPACE", "DELETE"):
+                self.undo()
+            elif key in ("ESCAPE", "RETURN", "ENTER"):
+                self.finish()
+
+    def _point(self, pos):
+        z = self.panel.height.value()
+        x, y, _ = plane_point(self.view, pos, z)
+        try:                                       # enganches de Draft (rejilla del techo, muros...)
+            sp = Gui.Snapper.snap(pos, active=True)
+            info = getattr(Gui.Snapper, "snapInfo", None)
+            if sp is not None and info:
+                x, y = sp.x, sp.y
+        except Exception:
+            pass
+        return (x, y, z)
+
+    def place(self, pt):
+        """Pone un terminal en pt (cara) y, si toca, lo conecta."""
+        p = self.panel
+        kind, model = p.kind.currentText(), p.model.currentText()
+        from ..core.terminals import catalogs
+        if catalogs().get(model, {}).get("type") == "rejilla para conducto circular":
+            p.status.setText(f"{model} va sobre el propio conducto: usa *Colocar rejillas* en la ruta.")
+            return None
+        _set_param("CaudalTerminal", p.flow.value())
+        _set_param("AlturaTerminal", p.height.value())
+        self.doc.openTransaction("Colocar terminal")
+        term = objects.make_terminal(App.Vector(*pt), p.flow.value(), self.doc)
+        term.Tipo = kind
+        term.Modelo = model
+        made, notes = [], []
+        if p.auto.isChecked():
+            made, notes = connect_terminal_obj(self.doc, term, self.lines_objs)
+        self.doc.commitTransaction()
+        self.placed.append((term, made))
+        p.status.setText(f"{len(self.placed)} terminal(es) colocados" + ("\n" + "\n".join(notes) if notes else ""))
+        return term
+
+    def undo(self):
+        if not self.placed:
+            return
+        term, made = self.placed.pop()
+        for o in made + [term]:
+            try:
+                self.doc.removeObject(o.Name)
+            except Exception:
+                pass
+        self.panel.status.setText(f"Deshecho. {len(self.placed)} terminal(es) colocados")
+
+    def finish(self, close: bool = True):
+        if not self.active:
+            return
+        self.active = False
+        try:
+            self.view.removeEventCallback("SoEvent", self.cb)
+        except Exception:
+            pass
+        try:
+            Gui.Snapper.off()
+        except Exception:
+            pass
+        if close:
+            try:
+                Gui.Control.closeDialog()
+            except Exception:
+                pass
+        try:
+            self.panel.form.deleteLater()
+        except Exception:
+            pass
+        if self.placed:
+            from .commands import auto_calculate
+            auto_calculate(self.doc)
+
+
+ACTIVE = []
+
+
+def start(doc=None, view=None) -> PlaceTool:
+    for t in ACTIVE:
+        t.finish()
+    ACTIVE.clear()
+    tool = PlaceTool(doc or App.ActiveDocument, view)
+    ACTIVE.append(tool)
+    return tool

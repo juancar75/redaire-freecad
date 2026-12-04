@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  pruebas:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Librerías gráficas (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0
+      - name: Dependencias
+        run: pip install pytest pyflakes PySide6 ifcopenshell ifctester
+      - name: Errores de código
+        run: python -m pyflakes redaire installer
+      - name: Pruebas
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q
+
+  freecad-real:
+    # Geometría 3D con FreeCAD y OpenCascade de verdad (los tests normales usan un FreeCAD simulado)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          activate-environment: fc
+          python-version: "3.11"
+      - name: Instalar FreeCAD (conda-forge)
+        run: |
+          conda install -y -c conda-forge freecad matplotlib ifcopenshell xmlschema elementpath
+          # ifctester (IDS) sin arrastrar otro ifcopenshell de pip encima del de conda
+          pip install --no-deps ifctester
+      - name: Versión
+        run: freecadcmd --version || FreeCADCmd --version || true
+      - name: Geometría 3D de las piezas
+        run: |
+          freecadcmd tests/freecad_real/check_geometry.py
+          cat freecad_real_result.txt        # si el script no llegó a ejecutarse, este paso falla
+          grep -q "TODO OK" freecad_real_result.txt
+      - name: Modelo BIM y exportación IFC
+        run: |
+          REDAIRE_DEBUG_IFC=1 freecadcmd tests/freecad_real/check_bim.py || true
+          cat freecad_bim_result.txt
+          grep -q "RESULTADO: TODO OK" freecad_bim_result.txt
+      - name: Ejemplo de muestra (IFC e imagen)
+        run: |
+          freecadcmd tests/freecad_real/build_example.py || true
+          cat ejemplo_result.txt
+          grep -q "RESULTADO: TODO OK" ejemplo_result.txt
+      - name: Guardar STEP e imagen de comprobación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: geometria-3d
+          path: artefactos/
+      - name: Publicar imagen y STEP en la pre-release "geometria-ci"
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view geometria-ci >/dev/null 2>&1 || gh release create geometria-ci --prerelease --title "Geometría 3D (CI)" --notes "Imagen y STEP generados por la CI con FreeCAD real. No es una versión."
+          gh release upload geometria-ci artefactos/* --clobber

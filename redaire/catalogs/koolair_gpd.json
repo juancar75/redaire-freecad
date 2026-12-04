@@ -1,0 +1,147 @@
+{
+ "model": "KOOLAIR GPD",
+ "type": "boca",
+ "system": "retorno",
+ "source": "KOOLAIR, catálogo de bocas GPD, tabla de selección y dimensiones GPD (p. 57)",
+ "notes": "Datos para 5 mm de ajuste de núcleo (tabla del catálogo). Placa ØA, cuello ØB, hueco en techo Ø hueco. Medida = Ø de conducto.",
+ "groups": [
+  {
+   "sizes": [
+    "GPD-80"
+   ],
+   "plate": "115x115",
+   "neck": "62",
+   "duct": 80,
+   "q": [
+    45,
+    60,
+    70
+   ],
+   "lwa": [
+    20,
+    25,
+    30
+   ],
+   "dp": [
+    18,
+    28,
+    43
+   ]
+  },
+  {
+   "sizes": [
+    "GPD-100"
+   ],
+   "plate": "138x138",
+   "neck": "75",
+   "duct": 100,
+   "q": [
+    65,
+    75,
+    90
+   ],
+   "lwa": [
+    20,
+    25,
+    30
+   ],
+   "dp": [
+    36,
+    49,
+    68
+   ]
+  },
+  {
+   "sizes": [
+    "GPD-125"
+   ],
+   "plate": "164x164",
+   "neck": "100",
+   "duct": 125,
+   "q": [
+    110,
+    135,
+    160
+   ],
+   "lwa": [
+    20,
+    25,
+    30
+   ],
+   "dp": [
+    27,
+    38,
+    55
+   ]
+  },
+  {
+   "sizes": [
+    "GPD-150"
+   ],
+   "plate": "202x202",
+   "neck": "120",
+   "duct": 150,
+   "q": [
+    120,
+    145,
+    160
+   ],
+   "lwa": [
+    20,
+    25,
+    30
+   ],
+   "dp": [
+    25,
+    37,
+    50
+   ]
+  },
+  {
+   "sizes": [
+    "GPD-160"
+   ],
+   "plate": "211x211",
+   "neck": "130",
+   "duct": 160,
+   "q": [
+    125,
+    150,
+    170
+   ],
+   "lwa": [
+    20,
+    25,
+    30
+   ],
+   "dp": [
+    26,
+    37,
+    52
+   ]
+  },
+  {
+   "sizes": [
+    "GPD-200"
+   ],
+   "plate": "248x248",
+   "neck": "158",
+   "duct": 200,
+   "q": [
+    215,
+    250,
+    290
+   ],
+   "lwa": [
+    20,
+    25,
+    30
+   ],
+   "dp": [
+    31,
+    45,
+    58
+   ]
+  }
+ ]
+}

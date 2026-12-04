@@ -1,0 +1,704 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Plantas y plantillas DXF (como el panel «Edificio» de EasyDuct).
+
+Cada **planta** es un grupo del documento con:
+  * ``Cota``: cota absoluta del suelo (mm);
+  * ``AlturaInstalacion``: altura del eje de los conductos sobre el suelo (mm);
+  * ``AlturaTerminal``: altura de la cara de difusores y rejillas de techo sobre el suelo (mm);
+  * su **plantilla**: el DXF de arquitectura (``core/dxf.py``) como líneas grises a la cota de la
+    planta, con las capas elegidas y un origen común (para que las plantas cuadren entre sí).
+
+*Activar* una planta fija la altura de trabajo de *Trazar conducto* (cota + instalación) y la de
+la cara de los terminales (cota + terminal), y deja visible solo su plantilla. Las líneas de la
+plantilla nunca se toman como eje de conducto (propiedad ``RedAirePlantilla``). Las redes
+automáticas cuyas líneas están todas en una planta toman su nombre en ``Planta`` (desglose del
+BC3 por planta).
+"""
+from __future__ import annotations
+
+import os
+
+import FreeCAD as App
+import Part
+
+from ..core import dxf
+from . import objects
+
+GROUP = "RedAire"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/RedAire"
+TEMPLATE_COLOR = (0.62, 0.62, 0.62)
+
+
+def is_floor(o) -> bool:
+    return bool(getattr(o, "RedAirePlanta", False))
+
+
+def is_template(o) -> bool:
+    return bool(getattr(o, "RedAirePlantilla", False))
+
+
+def floors(doc):
+    """Plantas del documento, de abajo arriba (ninguna si no hay documento)."""
+    if doc is None:
+        return []
+    return sorted([o for o in doc.Objects if is_floor(o)], key=lambda o: o.Cota)
+
+
+def make_floor(doc, name: str, cota: float = 0.0, instalacion: float = 2800.0, terminal: float = 2600.0):
+    """Crea una planta (grupo con sus alturas)."""
+    g = doc.addObject("App::DocumentObjectGroup", "Planta")
+    g.Label = name
+    g.addProperty("App::PropertyBool", "RedAirePlanta", GROUP, "Planta de RedAire")
+    g.RedAirePlanta = True
+    g.addProperty("App::PropertyFloat", "Cota", GROUP, "Cota absoluta del suelo (mm)")
+    g.addProperty("App::PropertyFloat", "AlturaInstalacion", GROUP,
+                  "Altura del eje de los conductos sobre el suelo (mm)")
+    g.addProperty("App::PropertyFloat", "AlturaTerminal", GROUP,
+                  "Altura de la cara de difusores y rejillas de techo sobre el suelo (mm)")
+    g.addProperty("App::PropertyString", "ArchivoDXF", GROUP, "Plantilla DXF de arquitectura")
+    g.addProperty("App::PropertyString", "Unidades", GROUP, "Unidades del DXF (auto, mm, cm, m)")
+    g.addProperty("App::PropertyStringList", "Capas", GROUP, "Capas del DXF que se ven (vacío = todas)")
+    g.addProperty("App::PropertyFloat", "OrigenX", GROUP, "Punto del DXF que va al origen (mm)")
+    g.addProperty("App::PropertyFloat", "OrigenY", GROUP, "Punto del DXF que va al origen (mm)")
+    g.Cota, g.AlturaInstalacion, g.AlturaTerminal = float(cota), float(instalacion), float(terminal)
+    g.Unidades = "auto"
+    ensure_props(g)
+    return g
+
+
+def ensure_props(g) -> None:
+    """Propiedades de colocación de la plantilla (también en plantas de versiones anteriores)."""
+    if not hasattr(g, "Escala"):
+        g.addProperty("App::PropertyFloat", "Escala", GROUP, "Escala extra de la plantilla (1 = la de sus unidades)")
+        g.Escala = 1.0
+        g.addProperty("App::PropertyFloat", "Giro", GROUP, "Giro de la plantilla alrededor del origen (grados)")
+        g.addProperty("App::PropertyFloat", "DesplazamientoX", GROUP, "Dónde queda el origen del DXF en el modelo (mm)")
+        g.addProperty("App::PropertyFloat", "DesplazamientoY", GROUP, "Dónde queda el origen del DXF en el modelo (mm)")
+
+
+def placement_args(floor) -> dict:
+    """Parámetros de dxf.place_point de la planta."""
+    ensure_props(floor)
+    return dict(origin=(floor.OrigenX, floor.OrigenY), scale=floor.Escala or 1.0, angle_deg=floor.Giro,
+                offset=(floor.DesplazamientoX, floor.DesplazamientoY))
+
+
+def template_of(floor):
+    return next((o for o in getattr(floor, "Group", []) or [] if is_template(o)), None)
+
+
+def build_template(floor, drawing, layers=None):
+    """Crea (o rehace) la plantilla de la planta con las capas pedidas. Devuelve el objeto."""
+    doc = floor.Document
+    old = template_of(floor)
+    if old is not None:
+        try:
+            floor.Group = [o for o in floor.Group if o is not old]
+        except Exception:
+            pass
+        doc.removeObject(old.Name)
+    z = float(floor.Cota)
+    kw = placement_args(floor)
+    data = {n: [[dxf.place_point(p, **kw) for p in pl] for pl in pls]
+            for n, pls in drawing.layers.items() if layers is None or n in layers}
+    wires = []
+    for pls in data.values():
+        for pl in pls:
+            pts = [pl[0]] + [q for p, q in zip(pl, pl[1:]) if abs(q[0] - p[0]) + abs(q[1] - p[1]) > 1e-6]
+            if len(pts) < 2:
+                continue
+            try:
+                wires.append(Part.makePolygon([App.Vector(x, y, z) for x, y in pts]))
+            except Exception:
+                continue                       # polilínea degenerada
+    o = doc.addObject("Part::Feature", "Plantilla")
+    o.Label = f"Plantilla {floor.Label}"
+    o.addProperty("App::PropertyBool", "RedAirePlantilla", GROUP, "Plantilla de arquitectura (no es eje)")
+    o.RedAirePlantilla = True
+    o.Shape = Part.makeCompound(wires)
+    vo = getattr(o, "ViewObject", None)
+    if vo is not None:
+        try:
+            vo.LineColor = TEMPLATE_COLOR
+            vo.PointSize = 1
+            vo.LineWidth = 1.0
+        except Exception:
+            pass
+    floor.addObject(o)
+    return o
+
+
+def import_dxf(floor, path: str, units: str = "auto", layers=None):
+    """Lee el DXF y pone la plantilla en la planta. Devuelve (Drawing, objeto plantilla)."""
+    d = dxf.read(path, None if units in ("", "auto") else units)
+    floor.ArchivoDXF = path
+    floor.Unidades = units or "auto"
+    floor.Capas = sorted(layers) if layers else []
+    o = build_template(floor, d, layers)
+    return d, o
+
+
+def reload(floor):
+    """Vuelve a leer el DXF de la planta (tras cambiar capas, unidades u origen)."""
+    if not floor.ArchivoDXF or not os.path.exists(floor.ArchivoDXF):
+        raise ValueError(f"{floor.Label}: no encuentro el DXF «{floor.ArchivoDXF}»")
+    return import_dxf(floor, floor.ArchivoDXF, floor.Unidades, list(floor.Capas) or None)
+
+
+# ---------------------------------------------------------------- alinear, escalar, girar, mover
+def model_to_dxf(floor, q):
+    """Punto del modelo (x, y) → punto del DXF (mm), con la colocación actual de la planta."""
+    return dxf.unplace_point((q[0], q[1]), **placement_args(floor))
+
+
+def set_origin(floor, picked, target=(0.0, 0.0)):
+    """El punto pinchado de la plantilla pasa a estar en ``target`` (por defecto 0,0).
+
+    Pinchando el mismo punto (un pilar, una esquina del núcleo) en cada planta, todas cuadran.
+    """
+    floor.OrigenX, floor.OrigenY = model_to_dxf(floor, picked)
+    floor.DesplazamientoX, floor.DesplazamientoY = float(target[0]), float(target[1])
+    return reload(floor)
+
+
+def scale_by_points(floor, p1, p2, real_mm: float):
+    """Escala la plantilla para que la distancia p1–p2 (pinchada) mida ``real_mm``."""
+    import math
+    d = math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+    if d < 1e-6 or real_mm <= 0:
+        raise ValueError("hacen falta dos puntos distintos y una medida mayor que 0")
+    anchor = model_to_dxf(floor, p1)              # p1 se queda donde está
+    k = real_mm / d
+    floor.Escala = (floor.Escala or 1.0) * k
+    floor.OrigenX, floor.OrigenY = anchor
+    floor.DesplazamientoX, floor.DesplazamientoY = float(p1[0]), float(p1[1])
+    return reload(floor)
+
+
+def align_by_points(floor, p1, p2, target_deg: float = 0.0):
+    """Gira la plantilla alrededor de p1 para que la línea p1→p2 quede a ``target_deg`` (0 = eje X)."""
+    import math
+    a = math.degrees(math.atan2(p2[1] - p1[1], p2[0] - p1[0]))
+    anchor = model_to_dxf(floor, p1)
+    floor.Giro = (floor.Giro + target_deg - a) % 360.0
+    floor.OrigenX, floor.OrigenY = anchor
+    floor.DesplazamientoX, floor.DesplazamientoY = float(p1[0]), float(p1[1])
+    return reload(floor)
+
+
+def move_by_points(floor, p_from, p_to):
+    """Desplaza la plantilla (offset) de p_from a p_to."""
+    ensure_props(floor)
+    floor.DesplazamientoX += p_to[0] - p_from[0]
+    floor.DesplazamientoY += p_to[1] - p_from[1]
+    return reload(floor)
+
+
+def activate(floor):
+    """Planta de trabajo: alturas de trazado y de terminales, y solo su plantilla visible."""
+    work = floor.Cota + floor.AlturaInstalacion
+    face = floor.Cota + floor.AlturaTerminal
+    try:
+        p = App.ParamGet(PARAMS)
+        p.SetFloat("AlturaTrabajo", float(work))
+        p.SetFloat("AlturaTerminal", float(face))
+        p.SetString("PlantaActiva", floor.Label)
+    except Exception:
+        pass
+    for f in floors(floor.Document):
+        t = template_of(f)
+        if t is not None:
+            try:
+                t.Visibility = f is floor
+            except Exception:
+                pass
+    return work, face
+
+
+def floor_for_z(doc, z: float, tol: float = 1.0):
+    """Planta a la que pertenece la cota z (la más alta con Cota ≤ z), o None."""
+    best = None
+    for f in floors(doc):
+        if f.Cota <= z + tol:
+            best = f
+    return best
+
+
+def name_networks_by_floor(doc) -> None:
+    """Planta de cada red desde las plantas del documento.
+
+    Si todas sus líneas están en una planta, la red toma su nombre; si ocupa varias (montantes),
+    queda vacía. Solo se toca la Planta puesta por RedAire (``PlantaAuto``): si la has escrito tú,
+    se respeta.
+    """
+    if not floors(doc):
+        return
+    for n in doc.Objects:
+        if objects.proxy_type(n) != "RedAire_Network":
+            continue
+        if not hasattr(n, "PlantaAuto"):
+            n.addProperty("App::PropertyString", "PlantaAuto", GROUP, "Planta asignada por RedAire")
+            n.setEditorMode("PlantaAuto", 2)
+        cur = (getattr(n, "Planta", "") or "").strip()
+        if cur and cur != n.PlantaAuto:
+            continue                                   # escrita por el usuario
+        lines = objects.auto_lines(doc, n) if getattr(n, "LineasAuto", False) else list(n.Lineas)
+        names = set()
+        for o in lines:
+            for v in getattr(getattr(o, "Shape", None), "Vertexes", []) or []:
+                f = floor_for_z(doc, v.Point.z)
+                names.add(f.Label if f is not None else None)
+        new = names.pop() if len(names) == 1 and None not in names else ""
+        n.Planta = new
+        n.PlantaAuto = new
+
+
+# ---------------------------------------------------------------- pinchar puntos en la vista
+class PickPoints:
+    """Recoge n clics en la vista (con los enganches de Draft a la plantilla) a la cota z."""
+
+    def __init__(self, view, n, z, done, status=None):
+        self.view, self.n, self.z, self.done, self.status = view, n, z, done, status
+        self.pts = []
+        self.cb = view.addEventCallback("SoEvent", self.on_event)
+
+    def on_event(self, info):
+        t = info.get("Type")
+        if t == "SoKeyboardEvent" and info.get("State") == "DOWN" and str(info.get("Key", "")).upper() == "ESCAPE":
+            self.stop()
+            if self.status:
+                self.status("Cancelado.")
+            return
+        if not (t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "DOWN"):
+            return
+        from .route_tool import plane_point
+        pos = info["Position"]
+        x, y, _ = plane_point(self.view, pos, self.z)
+        try:
+            import FreeCADGui as Gui
+            sp = Gui.Snapper.snap(pos, active=True)
+            if sp is not None and getattr(Gui.Snapper, "snapInfo", None):
+                x, y = sp.x, sp.y
+        except Exception:
+            pass
+        self.pts.append((x, y))
+        if self.status:
+            self.status(f"Punto {len(self.pts)} de {self.n}: ({x:.0f}, {y:.0f})")
+        if len(self.pts) >= self.n:
+            self.stop()
+            self.done(self.pts)
+
+    def stop(self):
+        try:
+            self.view.removeEventCallback("SoEvent", self.cb)
+        except Exception:
+            pass
+        try:
+            import FreeCADGui as Gui
+            Gui.Snapper.off()
+        except Exception:
+            pass
+
+
+# ---------------------------------------------------------------- panel
+class FloorsPanel:
+    """Panel de tarea: tabla de plantas (nombre, cotas) y botones de plantilla DXF."""
+
+    COLS = ("Planta", "Cota suelo (mm)", "Eje conductos (mm)", "Cara terminales (mm)", "Plantilla")
+
+    def __init__(self, doc, view=None):
+        from .qt import QtWidgets
+        self.doc = doc
+        self.view = view
+        self.pick = None
+        self.form = w = QtWidgets.QWidget()
+        w.setWindowTitle("RedAire · plantas y plantillas")
+        lay = QtWidgets.QVBoxLayout(w)
+        self.table = QtWidgets.QTableWidget(0, len(self.COLS))
+        self.table.setHorizontalHeaderLabels(list(self.COLS))
+        lay.addWidget(self.table)
+        row = QtWidgets.QHBoxLayout()
+        for text, fn in (("Añadir planta", self.add), ("Quitar", self.remove),
+                         ("Importar DXF…", self.import_dialog), ("Capas…", self.layers_dialog),
+                         ("Activar", self.activate_selected)):
+            b = QtWidgets.QPushButton(text)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        lay.addLayout(row)
+        ifc = QtWidgets.QPushButton("Plantas del IFC de arquitectura… (openBIM)")
+        ifc.setToolTip("Crea o actualiza las plantas con los nombres, cotas y GlobalId del IFC del arquitecto; "
+                       "el IFC de RedAire usará los mismos para federarse con él.")
+        ifc.clicked.connect(self.ifc_dialog)
+        lay.addWidget(ifc)
+        form = QtWidgets.QFormLayout()
+        self.units = QtWidgets.QComboBox()
+        self.units.addItems(["auto"] + list(dxf.UNIT_NAMES))
+        form.addRow("Unidades del DXF", self.units)
+        self.ox = QtWidgets.QDoubleSpinBox()
+        self.oy = QtWidgets.QDoubleSpinBox()
+        for sp in (self.ox, self.oy):
+            sp.setRange(-1e9, 1e9)
+            sp.setDecimals(0)
+            sp.setSuffix(" mm")
+        form.addRow("Origen X (punto del DXF que va a 0)", self.ox)
+        form.addRow("Origen Y", self.oy)
+        lay.addLayout(form)
+        # alinear, escalar, girar y mover la plantilla de la planta seleccionada
+        box = QtWidgets.QGroupBox("Colocar la plantilla (planta seleccionada)")
+        bl = QtWidgets.QVBoxLayout(box)
+        r1 = QtWidgets.QHBoxLayout()
+        for text, fn in (("Origen: 1 clic", self.pick_origin), ("Mover: 2 clics", self.pick_move),
+                         ("Alinear con X: 2 clics", self.pick_align)):
+            b = QtWidgets.QPushButton(text)
+            b.clicked.connect(fn)
+            r1.addWidget(b)
+        bl.addLayout(r1)
+        r2 = QtWidgets.QHBoxLayout()
+        self.real = QtWidgets.QDoubleSpinBox()
+        self.real.setRange(1, 1e7)
+        self.real.setDecimals(0)
+        self.real.setSuffix(" mm")
+        self.real.setValue(5000)
+        b = QtWidgets.QPushButton("Escala: 2 clics con esta medida real")
+        b.clicked.connect(self.pick_scale)
+        r2.addWidget(self.real)
+        r2.addWidget(b)
+        bl.addLayout(r2)
+        vf = QtWidgets.QFormLayout()
+        self.k = QtWidgets.QDoubleSpinBox()
+        self.k.setRange(1e-6, 1e6)
+        self.k.setDecimals(6)
+        self.rot = QtWidgets.QDoubleSpinBox()
+        self.rot.setRange(-360, 360)
+        self.rot.setDecimals(3)
+        self.rot.setSuffix(" °")
+        self.dx = QtWidgets.QDoubleSpinBox()
+        self.dy = QtWidgets.QDoubleSpinBox()
+        for sp in (self.dx, self.dy):
+            sp.setRange(-1e9, 1e9)
+            sp.setDecimals(0)
+            sp.setSuffix(" mm")
+        vf.addRow("Escala", self.k)
+        vf.addRow("Giro", self.rot)
+        vf.addRow("Desplazamiento X", self.dx)
+        vf.addRow("Desplazamiento Y", self.dy)
+        ap = QtWidgets.QPushButton("Aplicar valores")
+        ap.clicked.connect(self.apply_values)
+        vf.addRow(ap)
+        bl.addLayout(vf)
+        lay.addWidget(box)
+        self.table.currentCellChanged.connect(lambda *a: self.show_values())
+        self.status = QtWidgets.QLabel("Crea las plantas, importa el DXF de cada una y activa la de trabajo.")
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
+        self.refresh()
+
+    def refresh(self):
+        from .qt import QtWidgets
+        fl = floors(self.doc)
+        self.table.setRowCount(len(fl))
+        for r, f in enumerate(fl):
+            t = template_of(f)
+            vals = (f.Label, f"{f.Cota:.0f}", f"{f.AlturaInstalacion:.0f}", f"{f.AlturaTerminal:.0f}",
+                    os.path.basename(f.ArchivoDXF) if t is not None else "—")
+            active = f.Label == _active_label()
+            for c, v in enumerate(vals):
+                it = QtWidgets.QTableWidgetItem(("▶ " if active and c == 0 else "") + v if c == 0 else v)
+                if active:
+                    fnt = it.font()
+                    fnt.setBold(True)
+                    it.setFont(fnt)
+                self.table.setItem(r, c, it)
+
+    def show_values(self):
+        f = self._selected()
+        if f is None:
+            return
+        ensure_props(f)
+        self.k.setValue(f.Escala or 1.0)
+        self.rot.setValue(f.Giro)
+        self.dx.setValue(f.DesplazamientoX)
+        self.dy.setValue(f.DesplazamientoY)
+        self.ox.setValue(f.OrigenX)
+        self.oy.setValue(f.OrigenY)
+
+    def _redo(self, f, fn, *args):
+        try:
+            d, _ = fn(f, *args)
+        except (OSError, ValueError) as e:
+            self.status.setText(f"No se pudo: {e}")
+            return
+        self.show_values()
+        self.doc.recompute()
+        self.status.setText(f"{f.Label}: escala {f.Escala:.6g}, giro {f.Giro:.2f}°, origen DXF "
+                            f"({f.OrigenX:.0f}, {f.OrigenY:.0f}) en ({f.DesplazamientoX:.0f}, {f.DesplazamientoY:.0f}).")
+
+    def apply_values(self):
+        f = self._selected()
+        if f is None or not f.ArchivoDXF:
+            self.status.setText("Selecciona una planta con plantilla.")
+            return
+        ensure_props(f)
+        f.Escala, f.Giro = self.k.value(), self.rot.value()
+        f.DesplazamientoX, f.DesplazamientoY = self.dx.value(), self.dy.value()
+        f.OrigenX, f.OrigenY = self.ox.value(), self.oy.value()
+        self._redo(f, lambda fl: reload(fl))
+
+    def _start_pick(self, n, what, done):
+        f = self._selected()
+        if f is None or template_of(f) is None:
+            self.status.setText("Selecciona una planta con plantilla.")
+            return None
+        view = self.view
+        if view is None:
+            import FreeCADGui as Gui
+            view = Gui.ActiveDocument.ActiveView
+        if self.pick is not None:
+            self.pick.stop()
+        self.status.setText(what + " (Esc cancela)")
+        self.pick = PickPoints(view, n, f.Cota, lambda pts: done(f, pts), self.status.setText)
+        return self.pick
+
+    def pick_origin(self):
+        return self._start_pick(1, "Pincha el punto de referencia (el mismo en todas las plantas): irá a 0,0",
+                                lambda f, p: self._redo(f, set_origin, p[0]))
+
+    def pick_move(self):
+        return self._start_pick(2, "Pincha el punto de la plantilla y luego dónde tiene que ir",
+                                lambda f, p: self._redo(f, move_by_points, p[0], p[1]))
+
+    def pick_align(self):
+        return self._start_pick(2, "Pincha dos puntos de una línea que tenga que quedar en el eje X",
+                                lambda f, p: self._redo(f, align_by_points, p[0], p[1]))
+
+    def pick_scale(self):
+        real = self.real.value()
+        return self._start_pick(2, f"Pincha dos puntos que en realidad están a {real:.0f} mm",
+                                lambda f, p: self._redo(f, scale_by_points, p[0], p[1], real))
+
+    def _selected(self):
+        fl = floors(self.doc)
+        r = self.table.currentRow()
+        return fl[r] if 0 <= r < len(fl) else (fl[0] if len(fl) == 1 else None)
+
+    def _apply_table(self):
+        """Pasa a las plantas lo editado en la tabla (nombre y alturas)."""
+        for r, f in enumerate(floors(self.doc)):
+            def num(c, cur):
+                it = self.table.item(r, c)
+                try:
+                    return float((it.text() if it else "").replace(",", "."))
+                except ValueError:
+                    return cur
+            it = self.table.item(r, 0)
+            name = (it.text() if it else "").replace("▶", "").strip()
+            if name and name != f.Label:
+                if f.Label == _active_label():
+                    _set_active_label(name)
+                f.Label = name
+            f.Cota = num(1, f.Cota)
+            f.AlturaInstalacion = num(2, f.AlturaInstalacion)
+            f.AlturaTerminal = num(3, f.AlturaTerminal)
+
+    def add(self):
+        if self.doc is None:
+            self.doc = App.newDocument()
+        self._apply_table()
+        fl = floors(self.doc)
+        cota = (fl[-1].Cota + 3000.0) if fl else 0.0      # 3 m por planta: se cambia en la tabla
+        make_floor(self.doc, f"Planta {len(fl) + 1}", cota)
+        self.refresh()
+
+    def remove(self):
+        f = self._selected()
+        if f is None:
+            return
+        t = template_of(f)
+        if t is not None:
+            self.doc.removeObject(t.Name)
+        self.doc.removeObject(f.Name)
+        self.refresh()
+
+    def import_dialog(self):
+        from .qt import QtWidgets
+        self._apply_table()
+        f = self._selected()
+        if f is None:
+            self.status.setText("Selecciona una planta (o crea una) antes de importar.")
+            return
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(self.form, "Plantilla DXF", "", "DXF (*.dxf)")
+        if not path:
+            return
+        self.do_import(f, path)
+
+    def do_import(self, f, path, layers=None):
+        f.OrigenX, f.OrigenY = self.ox.value(), self.oy.value()
+        try:
+            d, _ = import_dxf(f, path, self.units.currentText(), layers)
+        except (OSError, ValueError) as e:
+            self.status.setText(f"No se pudo leer: {e}")
+            return None
+        self.last = d
+        msg = (f"{f.Label}: {d.count} líneas en {len(d.layers)} capas, unidades {d.units_src}.")
+        if d.warnings:
+            msg += " " + " ".join(d.warnings)
+        self.status.setText(msg)
+        for w in d.warnings:
+            App.Console.PrintWarning(f"RedAire DXF: {w}\n")
+        self.refresh()
+        self.doc.recompute()
+        return d
+
+    def layers_dialog(self):
+        from .qt import QtCore, QtWidgets
+        f = self._selected()
+        if f is None or not f.ArchivoDXF:
+            self.status.setText("Importa antes el DXF de la planta.")
+            return
+        d = dxf.read(f.ArchivoDXF, None if f.Unidades in ("", "auto") else f.Unidades)
+        dlg = QtWidgets.QDialog(self.form)
+        dlg.setWindowTitle(f"Capas de {os.path.basename(f.ArchivoDXF)}")
+        v = QtWidgets.QVBoxLayout(dlg)
+        lst = QtWidgets.QListWidget()
+        shown = set(f.Capas) or set(d.layers)
+        for name in sorted(d.layers):
+            it = QtWidgets.QListWidgetItem(f"{name}  ({len(d.layers[name])})")
+            it.setData(QtCore.Qt.UserRole, name)
+            it.setFlags(it.flags() | QtCore.Qt.ItemIsUserCheckable)
+            it.setCheckState(QtCore.Qt.Checked if name in shown else QtCore.Qt.Unchecked)
+            lst.addItem(it)
+        v.addWidget(lst)
+        bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        v.addWidget(bb)
+        if dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec():
+            keep = [lst.item(i).data(QtCore.Qt.UserRole) for i in range(lst.count())
+                    if lst.item(i).checkState() == QtCore.Qt.Checked]
+            self.do_import(f, f.ArchivoDXF, keep if len(keep) < len(d.layers) else None)
+
+    def activate_selected(self):
+        self._apply_table()
+        f = self._selected()
+        if f is None:
+            return
+        work, face = activate(f)
+        self.status.setText(f"Planta activa: {f.Label}. Trazar a {work:.0f} mm; cara de terminales a {face:.0f} mm.")
+
+    def accept(self):
+        """Aplica lo editado en la tabla (el panel sigue abierto, como en EasyDuct)."""
+        self._apply_table()
+        self.doc.recompute()
+        self.refresh()
+        return True
+
+    def reject(self):
+        return True
+
+    def ifc_dialog(self):
+        if self.doc is None:
+            self.doc = App.newDocument()
+        from . import openbim
+        if openbim.dialog(self.doc):
+            self.refresh()
+            self.show_values()
+
+    def set_doc(self, doc):
+        """Cambio de documento activo: la tabla pasa a sus plantas."""
+        if doc is self.doc:
+            return
+        self.doc = doc
+        if doc is not None:
+            self.refresh()
+            self.show_values()
+        else:
+            self.table.setRowCount(0)
+
+
+def _active_label() -> str:
+    try:
+        return App.ParamGet(PARAMS).GetString("PlantaActiva", "")
+    except Exception:
+        return ""
+
+
+def _set_active_label(name: str) -> None:
+    try:
+        App.ParamGet(PARAMS).SetString("PlantaActiva", name)
+    except Exception:
+        pass
+
+
+_DOCK = None          # (QDockWidget, FloorsPanel, QTimer)
+DOCK_PARAM = "PanelPlantas"
+
+
+def _build_dock(doc):
+    """Panel de plantas fijo (QDockWidget), como en EasyDuct: no desaparece al trabajar."""
+    global _DOCK
+    import FreeCADGui as Gui
+    from .qt import QtCore, QtWidgets
+    mw = Gui.getMainWindow()
+    panel = FloorsPanel(doc)
+    panel.show_values()
+    # botón para aplicar lo escrito en la tabla y doble clic para activar la planta
+    ap = QtWidgets.QPushButton("Aplicar cambios de la tabla")
+    ap.clicked.connect(panel.accept)
+    panel.form.layout().insertWidget(1, ap)
+    panel.table.cellDoubleClicked.connect(lambda r, c: (panel.activate_selected(), panel.refresh()))
+    dock = QtWidgets.QDockWidget("RedAire · Plantas", mw)
+    dock.setObjectName("RedAirePlantas")
+    scroll = QtWidgets.QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setWidget(panel.form)
+    dock.setWidget(scroll)
+    mw.addDockWidget(QtCore.Qt.LeftDockWidgetArea, dock)
+    combo = mw.findChild(QtWidgets.QDockWidget, "Combo View") or mw.findChild(QtWidgets.QDockWidget, "Model")
+    if combo is not None:
+        try:
+            mw.tabifyDockWidget(combo, dock)
+        except Exception:
+            pass
+
+    def follow():                                     # documento activo y plantas nuevas o borradas
+        try:
+            d = App.ActiveDocument
+            if d is not panel.doc:
+                panel.set_doc(d)
+            elif d is not None and panel.table.rowCount() != len(floors(d)) and panel.table.state() == QtWidgets.QAbstractItemView.NoState:
+                panel.refresh()
+        except Exception:
+            pass
+    timer = QtCore.QTimer(dock)
+    timer.timeout.connect(follow)
+    timer.start(1000)
+
+    def visible(v):
+        try:
+            App.ParamGet(PARAMS).SetBool(DOCK_PARAM, bool(v))
+        except Exception:
+            pass
+    dock.visibilityChanged.connect(visible)
+    _DOCK = (dock, panel, timer)
+    return _DOCK
+
+
+def start(doc=None):
+    """Abre (o trae delante) el panel fijo de plantas."""
+    doc = doc or App.ActiveDocument
+    if _DOCK is None:
+        _build_dock(doc)
+    dock, panel, _ = _DOCK
+    panel.set_doc(doc)
+    dock.show()
+    dock.raise_()
+    return panel
+
+
+def show_if_wanted():
+    """Al activar RedAire: el panel de plantas vuelve si estaba abierto (por defecto, sí)."""
+    try:
+        if App.ParamGet(PARAMS).GetBool(DOCK_PARAM, True):
+            start()
+    except Exception:
+        pass

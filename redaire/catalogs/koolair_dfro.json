@@ -1,0 +1,327 @@
+{
+ "model": "KOOLAIR DF-RO",
+ "type": "difusor rotacional",
+ "system": "impulsion",
+ "source": "KOOLAIR, ficha DFRO (difusor rotacional de lama móvil con plénum PDL-RE y compuerta), tabla de selección",
+ "notes": "Medida = tamaño (nº de ranuras); plate = placa E (mm); neck = Ø C de conexión del plénum. B = distancia entre ejes de difusores para 0,15 m/s en zona ocupada, h 2,7 m, ΔT 0 °C.",
+ "groups": [
+  {
+   "sizes": [
+    "12"
+   ],
+   "plate": "294x294",
+   "neck": "159",
+   "q": [
+    140.0,
+    190.0,
+    240.0
+   ],
+   "lwa": [
+    24,
+    32,
+    40
+   ],
+   "dp": [
+    15.0,
+    26.0,
+    43.0
+   ],
+   "spacing": [
+    1.2,
+    1.7,
+    3.0
+   ],
+   "plenum": {
+    "A": 288,
+    "B": 270,
+    "C": 159,
+    "D": 250,
+    "E": 294,
+    "F": 290
+   }
+  },
+  {
+   "sizes": [
+    "16"
+   ],
+   "plate": "394x394",
+   "neck": "199",
+   "q": [
+    210.0,
+    270.0,
+    360.0
+   ],
+   "lwa": [
+    24,
+    32,
+    40
+   ],
+   "dp": [
+    9.0,
+    15.0,
+    26.0
+   ],
+   "spacing": [
+    1.5,
+    2.7,
+    3.6
+   ],
+   "plenum": {
+    "A": 388,
+    "B": 370,
+    "C": 199,
+    "D": 300,
+    "E": 394,
+    "F": 390
+   }
+  },
+  {
+   "sizes": [
+    "20"
+   ],
+   "plate": "494x494",
+   "neck": "199",
+   "q": [
+    300.0,
+    390.0,
+    510.0
+   ],
+   "lwa": [
+    24,
+    32,
+    40
+   ],
+   "dp": [
+    10.0,
+    18.0,
+    30.0
+   ],
+   "spacing": [
+    2.5,
+    3.5,
+    4.3
+   ],
+   "plenum": {
+    "A": 488,
+    "B": 470,
+    "C": 199,
+    "D": 300,
+    "E": 494,
+    "F": 490
+   }
+  },
+  {
+   "sizes": [
+    "24"
+   ],
+   "plate": "594x594",
+   "neck": "249",
+   "q": [
+    400.0,
+    530.0,
+    690.0
+   ],
+   "lwa": [
+    24,
+    32,
+    40
+   ],
+   "dp": [
+    9.0,
+    16.0,
+    27.0
+   ],
+   "spacing": [
+    3.2,
+    4.2,
+    5.5
+   ],
+   "plenum": {
+    "A": 588,
+    "B": 570,
+    "C": 249,
+    "D": 350,
+    "E": 594,
+    "F": 590
+   }
+  },
+  {
+   "sizes": [
+    "32"
+   ],
+   "plate": "594x594",
+   "neck": "249",
+   "q": [
+    470.0,
+    610.0,
+    790.0
+   ],
+   "lwa": [
+    24,
+    32,
+    40
+   ],
+   "dp": [
+    10.0,
+    17.0,
+    29.0
+   ],
+   "spacing": [
+    3.0,
+    4.1,
+    4.8
+   ],
+   "plenum": {
+    "A": 588,
+    "B": 570,
+    "C": 249,
+    "D": 350,
+    "E": 594,
+    "F": 590
+   }
+  },
+  {
+   "sizes": [
+    "4860"
+   ],
+   "plate": "594x594",
+   "neck": "249",
+   "q": [
+    480.0,
+    620.0,
+    810.0
+   ],
+   "lwa": [
+    24,
+    32,
+    40
+   ],
+   "dp": [
+    10.0,
+    17.0,
+    31.0
+   ],
+   "spacing": [
+    3.1,
+    4.2,
+    4.9
+   ],
+   "plenum": {
+    "A": 588,
+    "B": 570,
+    "C": 249,
+    "D": 350,
+    "E": 594,
+    "F": 590
+   }
+  },
+  {
+   "sizes": [
+    "36"
+   ],
+   "plate": "623x623",
+   "neck": "249",
+   "q": [
+    490.0,
+    640.0,
+    830.0
+   ],
+   "lwa": [
+    24,
+    32,
+    40
+   ],
+   "dp": [
+    11.0,
+    18.0,
+    31.0
+   ],
+   "spacing": [
+    3.0,
+    4.0,
+    5.0
+   ],
+   "plenum": {
+    "A": 616,
+    "B": 598,
+    "C": 249,
+    "D": 350,
+    "E": 623,
+    "F": 618
+   }
+  },
+  {
+   "sizes": [
+    "40"
+   ],
+   "plate": "670x670",
+   "neck": "314 oval",
+   "q": [
+    600.0,
+    790.0,
+    1030.0
+   ],
+   "lwa": [
+    24,
+    32,
+    40
+   ],
+   "dp": [
+    10.0,
+    18.0,
+    30.0
+   ],
+   "spacing": [
+    3.2,
+    4.3,
+    5.0
+   ],
+   "plenum": {
+    "A": 663,
+    "B": 645,
+    "C": 314,
+    "D": 350,
+    "E": 670,
+    "F": 665,
+    "boca_oval": true
+   }
+  },
+  {
+   "sizes": [
+    "48"
+   ],
+   "plate": "794x794",
+   "neck": "314",
+   "q": [
+    730.0,
+    950.0,
+    1240.0
+   ],
+   "lwa": [
+    24,
+    32,
+    40
+   ],
+   "dp": [
+    10.0,
+    17.0,
+    29.0
+   ],
+   "spacing": [
+    3.7,
+    4.5,
+    5.4
+   ],
+   "plenum": {
+    "A": 788,
+    "B": 770,
+    "C": 314,
+    "D": 410,
+    "E": 794,
+    "F": 790
+   }
+  }
+ ],
+ "plenum_source": "Guía de selección técnica KOOLAIR, DFRO (pp. 86-87) y ficha DFRO (pp. 62-63): plenum PDL-RE de conexión lateral",
+ "plenum_notes": "A = ancho del plenum (cara de la boca), B = largo (eje de la boca), C = Ø boca, D = alto total, E = placa, F = marco; hueco sin plenum = E-25. La boca se dibuja centrada en D (el plano no la acota): VERIFICAR."
+}

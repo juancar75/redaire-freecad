@@ -1,0 +1,33 @@
+name: Error
+description: Algo calcula, dibuja o muestra mal
+labels: []
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué ocurre
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Qué debería ocurrir
+      description: Si es un cálculo, indica el correcto paso a paso y su fuente (tabla, norma, catálogo).
+    validations:
+      required: true
+  - type: textarea
+    id: reproducir
+    attributes:
+      label: Cómo reproducirlo
+      description: Pasos y fichero .FCStd o red .json con DATOS SINTÉTICOS (nunca proyectos de clientes). Copia el texto de la Vista de informe de FreeCAD.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de RedAire (Ayuda y versión) y de FreeCAD
+  - type: dropdown
+    id: so
+    attributes:
+      label: Sistema operativo
+      options: [Windows, Linux, macOS]

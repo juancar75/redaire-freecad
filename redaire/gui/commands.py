@@ -1,0 +1,1689 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Comandos del banco de trabajo (barra de herramientas y menú)."""
+from __future__ import annotations
+
+import math
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+from ..core.geom import nearest_endpoint, snap_on_segment
+from . import objects
+from .qt import QtWidgets
+
+
+def _picked_endpoints():
+    """Extremos de arista más cercanos a cada punto pinchado (Ctrl+clic para varios)."""
+    pts = []
+    for sel in Gui.Selection.getSelectionEx():
+        for sub, picked in zip(sel.SubObjects, sel.PickedPoints):
+            if sub.ShapeType == "Vertex":
+                pts.append(sub.Point)
+            elif sub.ShapeType == "Edge":
+                ends = [v.Point for v in sub.Vertexes]
+                p = nearest_endpoint(picked, ends)
+                pts.append(App.Vector(p))
+    return pts
+
+
+def _picked_on_route(end_tol=300.0):
+    """Puntos para terminales: extremo cercano o proyección sobre el tramo pinchado."""
+    pts = []
+    for sel in Gui.Selection.getSelectionEx():
+        for sub, picked in zip(sel.SubObjects, sel.PickedPoints):
+            if sub.ShapeType == "Vertex":
+                pts.append(sub.Point)
+            elif sub.ShapeType == "Edge":
+                a, b = sub.Vertexes[0].Point, sub.Vertexes[-1].Point
+                pts.append(App.Vector(*snap_on_segment(tuple(picked), tuple(a), tuple(b), end_tol)))
+    return pts
+
+
+def auto_calculate(doc, show=True):
+    """Crea la red si hace falta, enlaza elementos, recalcula y muestra resultados.
+
+    Si hay líneas que no son de ninguna red (y no hay red automática que las recoja), crea una
+    red automática para ellas, **una por circuito** (impulsión, retorno...: propiedad
+    RedAireCircuito de cada línea): así se pueden dibujar varios circuitos en el mismo documento.
+    Devuelve la primera red (o None si no hay ruta dibujada).
+    """
+    nets = _networks(doc)
+    # una red automática por circuito de las líneas libres (las sin circuito, a la de siempre)
+    have = set()
+    for n in nets:
+        if getattr(n, "LineasAuto", False):
+            own = getattr(n, "SistemaLineas", "") or ""
+            have |= {own} if own else {"", getattr(n, "TipoRed", "") or ""}
+    for tag in sorted({objects.line_system(o) for o in objects.auto_lines(doc)} - have):
+        nets.append(objects.make_auto_network(doc, tag))
+    if not nets:
+        return None
+    from .floors import name_networks_by_floor
+    name_networks_by_floor(doc)                      # Planta de cada red desde las plantas del documento
+    for n in nets:
+        objects.sync_network(n)
+        n.touch()
+    for r in doc.Objects:
+        if objects.proxy_type(r) == "RedAire_Recovery":
+            objects.link_recovery(r)
+            r.touch()
+    doc.recompute()
+    from . import inspect_tool                       # si las marcas de avisos están puestas, se rehacen
+    if doc.getObject(inspect_tool.MARKS) is not None:
+        inspect_tool.show_marks(doc, True)
+    if show and App.GuiUp:
+        from .panels import show_results
+        show_results(nets[0])
+    for n in nets:
+        App.Console.PrintMessage(f"RedAire {n.Label}: {n.Estado}\n")
+    return nets[0]
+
+
+def _networks(doc):
+    """Objetos RedConductos del documento."""
+    return [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Network"]
+
+
+def _warn(msg):
+    """Aviso modal al usuario."""
+    QtWidgets.QMessageBox.warning(Gui.getMainWindow(), "RedAire", msg)
+
+
+class _Cmd:
+    """Base de los comandos: icono, texto de menú y tooltip; activo si hay documento abierto."""
+    ICON = ""
+    MENU = ""
+    TIP = ""
+
+    ACCEL = ""     # atajo de teclado (secuencias de dos teclas, como en FreeCAD: "R, T")
+
+    def GetResources(self):
+        """Recursos del comando para FreeCAD (icono, menú, tooltip y atajo)."""
+        res = {"Pixmap": objects.icon(self.ICON), "MenuText": self.MENU, "ToolTip": self.TIP}
+        if self.ACCEL:
+            res["Accel"] = self.ACCEL
+        return res
+
+    def IsActive(self):
+        """Activo solo con un documento abierto."""
+        return App.ActiveDocument is not None
+
+
+class CmdRoute(_Cmd):
+    """Trazar conducto con el ratón (estilo 3skeng): altura de trabajo, ejes, montantes y tes."""
+    ICON = "RedAire_Route.svg"
+    MENU = "Trazar conducto"
+    ACCEL = "R, T"
+    TIP = ("Dibuja la red con el ratón a la altura de trabajo: se alinea con X/Y, U/D para montantes, "
+           "pinchar en un conducto crea una te, Esc o Aceptar termina y calcula.")
+
+    def Activated(self):
+        """Arranca la herramienta de trazado."""
+        from . import route_tool
+        route_tool.start()
+
+
+class CmdPlace(_Cmd):
+    """Colocar difusores/rejillas en el techo y conectarlos al conducto más cercano (como Revit)."""
+    ICON = "RedAire_Place.svg"
+    MENU = "Colocar y conectar terminales"
+    TIP = ("Pincha donde va cada difusor o rejilla (a la altura del falso techo): se conecta solo al "
+           "conducto más cercano con su te, ramal y bajada. Retroceso deshace, Esc termina y calcula.")
+
+    def Activated(self):
+        """Arranca la herramienta de colocación."""
+        from . import place_tool
+        place_tool.start()
+
+
+class CmdSeries(_Cmd):
+    """Terminales en conducto: N rejillas o difusores repartidos en el conducto seleccionado."""
+    ICON = "RedAire_Series.svg"
+    MENU = "Terminales en conducto"
+    ACCEL = "R, R"
+    TIP = ("Selecciona el conducto y pon de golpe N rejillas en su lateral o N difusores en el falso "
+           "techo, repartidos y ya conectados (como en EasyDuct).")
+
+    def Activated(self):
+        """Abre el panel con los conductos seleccionados."""
+        from . import series_tool
+        series_tool.start()
+
+
+class CmdReport(_Cmd):
+    """Calcular e informe: calcula todas las redes y abre el informe HTML (listado y mediciones)."""
+    ICON = "RedAire_Report.svg"
+    MENU = "Calcular e informe"
+    ACCEL = "R, C"
+    TIP = ("Calcula todas las redes del documento y abre un informe (resumen, avisos, tramos con el camino "
+           "crítico primero, piezas, terminales y mediciones UNE). Se imprime a PDF desde el navegador.")
+
+    def Activated(self):
+        """Calcula, escribe <documento>_informe.html junto al archivo y lo abre."""
+        path = calculate_and_report(App.ActiveDocument)
+        if path is None:
+            _warn("No hay ninguna red calculada: dibuja la ruta y coloca los terminales.")
+
+
+class CmdWorkshop(_Cmd):
+    """Despiece de taller y lista de materiales (HTML para imprimir y CSV para Excel)."""
+    ICON = "RedAire_Workshop.svg"
+    MENU = "Despiece de taller y materiales"
+    ACCEL = "R, F"
+    TIP = ("Calcula todas las redes y saca la lista de materiales (chapa por espesor, tubo por Ø, piezas, "
+           "manguitos, cuelgues, rejillas) y el despiece de piezas con marca, medidas, espesor y peso.")
+
+    def Activated(self):
+        if workshop_files(App.ActiveDocument) is None:
+            _warn("No hay ninguna red calculada: dibuja la ruta y coloca los terminales.")
+
+
+class CmdLabels(_Cmd):
+    """Etiquetas de planta (textos en el modelo) y DXF de la red por planta para GstarCAD/AutoCAD."""
+    ICON = "RedAire_Labels.svg"
+    MENU = "Etiquetas y plano DXF"
+    ACCEL = "R, E"
+    TIP = ("Calcula todas las redes, pone en el modelo la medida, caudal y velocidad de cada tramo y el "
+           "modelo y caudal de cada terminal, y escribe un DXF por planta (ejes, contorno, símbolos y "
+           "textos) en las coordenadas del plano de arquitectura, para insertarlo como referencia.")
+
+    def Activated(self):
+        if plan_labels(App.ActiveDocument) is None:
+            _warn("No hay ninguna red calculada: dibuja la ruta y coloca los terminales.")
+
+
+class CmdSheet(_Cmd):
+    """Láminas con cajetín en PDF y DXF, una por planta."""
+    ICON = "RedAire_Sheet.svg"
+    MENU = "Planos con cajetín (PDF)"
+    ACCEL = "R, M"
+    TIP = ("Calcula las redes y saca una lámina por planta (A3 a A0, escala normalizada elegida sola) con la "
+           "arquitectura, los conductos con sus flechas de sentido del aire, las marcas, la leyenda y el "
+           "cajetín (obra, plano, escala, fecha, empresa y firma a la derecha), en PDF y en DXF a escala de "
+           "papel. Empresa y autor salen de las propiedades del documento (Empresa, Creado por).")
+
+    def Activated(self):
+        doc = App.ActiveDocument
+        from .organizer import scenes as _scenes
+        scs = _scenes(doc)
+        chosen = None
+        if scs:                                           # con escenas guardadas: láminas por planta o por escena
+            from .qt import QtWidgets
+            opts = ["Una por planta", "Una por escena (todas)"] + [f"Escena: {s.get('nombre', '')}" for s in scs]
+            item, ok = QtWidgets.QInputDialog.getItem(Gui.getMainWindow(), "RedAire · Láminas",
+                                                      "¿Qué láminas saco?", opts, 0, False)
+            if not ok:
+                return
+            if item == opts[1]:
+                chosen = scs
+            elif item.startswith("Escena: "):
+                chosen = [s for s in scs if s.get("nombre") == item[len("Escena: "):]]
+        if plan_sheets(doc, scenes=chosen) is None:
+            _warn("No hay ninguna red calculada: dibuja la ruta y coloca los terminales.")
+
+
+class CmdCopyArea(_Cmd):
+    """Copiar o mover una zona seleccionada, en la misma planta o a otra (como EasyDuct)."""
+    ICON = "RedAire_CopyArea.svg"
+    MENU = "Copiar o mover zona"
+    ACCEL = "R, O"
+    TIP = ("Copia o mueve lo seleccionado (líneas de conducto, terminales, compuertas, ventiladores y "
+           "recuperadores; selecciona con Ctrl+clic o con recuadro, Mayús+B) un desplazamiento en planta y, si "
+           "quieres, a otra planta: conserva la altura sobre el suelo. Las copias guardan circuito, modelo y "
+           "caudal; las redes se rehacen al calcular.")
+
+    def Activated(self):
+        from .copy_area import dialog
+        dialog(App.ActiveDocument, Gui.Selection.getSelection())
+
+
+class CmdFlex(_Cmd):
+    """Conexión flexible a difusores: activa o quita en las redes seleccionadas (o en todas)."""
+    ICON = "RedAire_Flex.svg"
+    MENU = "Flexible a difusores"
+    ACCEL = "R, J"
+    TIP = ("Conecta cada difusor con flexible (tipo Biflex): desde el difusor hasta 1,5 m por su ramal "
+           "(RITE IT 1.3.4.2.10.3), pérdidas ASHRAE con la compresión de la red (4 %). Con redes "
+           "seleccionadas actúa en ellas; sin selección, en todas. Si ya lo tienen, lo quita.")
+
+    def Activated(self):
+        doc = App.ActiveDocument
+        sel = [o for o in Gui.Selection.getSelection() if objects.proxy_type(o) == "RedAire_Network"]
+        nets = sel or _networks(doc)
+        if not nets:
+            _warn("No hay redes: traza una red con difusores primero.")
+            return
+        on = not all(getattr(n, "FlexibleDifusores", False) for n in nets)
+        doc.openTransaction("Flexible a difusores")
+        for n in nets:
+            objects.add_flex_props(n)
+            n.FlexibleDifusores = on
+        doc.commitTransaction()
+        auto_calculate(doc, show=False)
+        nconn = sum(len(objects.RESULTS[n.Name][1].flex) for n in nets if n.Name in objects.RESULTS)
+        msg = (f"Flexible a difusores {'activado' if on else 'quitado'} en {len(nets)} red(es)"
+               + (f": {nconn} conexiones flexibles." if on else "."))
+        long_ = [w for n in nets if n.Name in objects.RESULTS
+                 for w in objects.RESULTS[n.Name][1].warnings if "IT 1.3.4.2.10.3" in w]
+        if long_:                                    # sin ventana: van a la vista de informe y a «Avisos» (R, W)
+            msg += f" {len(long_)} pasan de 1,5 m: míralos con Avisos (R, W)."
+            for w in long_:
+                App.Console.PrintWarning(f"RedAire: {w}\n")
+        App.Console.PrintMessage(f"RedAire: {msg}\n")
+        Gui.getMainWindow().statusBar().showMessage("RedAire: " + msg, 10000)
+
+
+class CmdCutLine(_Cmd):
+    """Eje de corte: dos clics en la vista (mejor en planta); la letra va sola (A, B…)."""
+    ICON = "RedAire_CutLine.svg"
+    MENU = "Eje de corte"
+    ACCEL = "R, L"
+    TIP = ("Marca un eje de corte con dos clics (en planta). Al exportar la vista a DXF, cada eje saca su "
+           "sección con los conductos cortados y el aislamiento rayado. Se mira a la izquierda del primer "
+           "punto al segundo; «InvertirVista» lo da la vuelta.")
+
+    def Activated(self):
+        from . import detail
+        from .floors import PickPoints
+        doc = App.ActiveDocument
+        view = Gui.ActiveDocument.ActiveView
+        bar = Gui.getMainWindow().statusBar()
+
+        def done(pts):
+            doc.openTransaction("Eje de corte")
+            c = detail.make_cut((*pts[0], 0.0), (*pts[1], 0.0), doc)
+            doc.commitTransaction()
+            doc.recompute()
+            bar.showMessage(f"RedAire: {c.Label} creado. Exporta la vista para sacar la sección.", 8000)
+
+        bar.showMessage("RedAire: pincha el primer punto del eje de corte (Esc cancela)")
+        self._pick = PickPoints(view, 2, 0.0, done, lambda t: bar.showMessage("RedAire: " + t))
+
+
+class CmdExportView(_Cmd):
+    """La vista actual (orientación y encuadre) a DXF, con marcas, leyenda y los cortes marcados."""
+    ICON = "RedAire_ExportView.svg"
+    MENU = "Exportar vista (DXF)"
+    ACCEL = "R, Z"
+    TIP = ("Exporta a DXF lo que ves en la vista activa: contornos reales sin aristas ocultas, aislamiento "
+           "discontinuo, marcas numeradas con su leyenda (datos del cálculo) y la sección de cada eje de "
+           "corte. Escala del detalle 1:20 (textos y marcas). Para GstarCAD/AutoCAD.")
+
+    def Activated(self):
+        from . import detail
+        doc = App.ActiveDocument
+        auto_calculate(doc, show=False)
+        out = detail.export_view(doc, Gui.ActiveDocument.ActiveView)
+        if out is None:
+            _warn("No hay nada calculado que exportar: dibuja y calcula alguna red.")
+            return
+        path, det = out
+        QtWidgets.QMessageBox.information(
+            Gui.getMainWindow(), "RedAire",
+            f"Vista exportada:\n{path}\n\n{len(det.marks)} marcas en la leyenda y {len(det.cuts)} cortes.")
+
+
+LABELS_GROUP = "RedAireEtiquetas"
+
+
+def _pos_of(t):
+    """Posición de un texto (Draft o anotación)."""
+    if hasattr(t, "LabelText") and hasattr(t, "Position"):      # App::Annotation
+        return t.Position
+    try:
+        return t.Placement.Base
+    except Exception:
+        return getattr(t, "Position", App.Vector())
+
+
+def label_adjustments(doc):
+    """{clave: (desplazamiento, oculta)} de las etiquetas que se movieron u ocultaron a mano."""
+    g = doc.getObject(LABELS_GROUP)
+    out = {}
+    for t in list(getattr(g, "Group", []) or []) if g is not None else []:
+        key = getattr(t, "RedAireClave", "")
+        auto = getattr(t, "RedAireAuto", None)
+        if not key or auto is None:
+            continue
+        d = _pos_of(t) - auto
+        vo = getattr(t, "ViewObject", None)
+        hidden = vo is not None and getattr(vo, "Visibility", True) is False
+        if d.Length > 1.0 or hidden:
+            out[key] = ((d.x, d.y, d.z), hidden)
+    return out
+
+
+def apply_adjustments(items, adj):
+    """Aplica a las etiquetas nuevas lo que se movió u ocultó a mano en las anteriores."""
+    for it in items:
+        if it.key in adj:
+            (dx, dy, dz), hidden = adj[it.key]
+            it.auto = (it.x, it.y, it.z)
+            it.x, it.y, it.z = it.x + dx, it.y + dy, it.z + dz
+            it.hidden = hidden
+    return items
+
+
+def _put_texts(doc, items, legend_at=None, legend=""):
+    """Textos en el modelo (Draft; sin Draft, anotaciones), en el grupo «Etiquetas RedAire».
+
+    Cada texto guarda su clave y su posición automática: lo que se mueva u oculte a mano se
+    conserva al rehacerlas (``label_adjustments``)."""
+    g = doc.getObject(LABELS_GROUP) if hasattr(doc, "getObject") else None
+    if g is None:
+        g = doc.addObject("App::DocumentObjectGroup", LABELS_GROUP)
+        g.Label = "Etiquetas RedAire"
+    for o in list(getattr(g, "Group", []) or []):
+        doc.removeObject(o.Name)
+    g.Group = []
+    try:
+        import Draft
+    except Exception:
+        Draft = None
+    for it in items:
+        if it.kind == "tramo_corto":                  # solo dibujo de plano: nada en el modelo
+            continue
+        pos = App.Vector(it.x, it.y, it.z)
+        if it.kind == "flecha":                       # sentido del aire: asta y punta (sin texto)
+            from ..core.labels import arrow_shape
+            import Part
+            (p0, p1), tri = arrow_shape(it)
+            V = lambda q: App.Vector(q[0], q[1], it.z)
+            t = doc.addObject("Part::Feature", "Flecha")
+            # la punta es una cara: así nunca se toma como eje de conducto (auto_lines quita lo que tiene caras)
+            t.Shape = Part.makeCompound([Part.makePolygon([V(p0), V(p1)]),
+                                         Part.Face(Part.makePolygon([V(q) for q in tri] + [V(tri[0])]))])
+            try:
+                t.ViewObject.LineColor = (0.05, 0.25, 0.65)
+                t.ViewObject.LineWidth = 2.0
+            except Exception:
+                pass
+        elif Draft is not None:
+            pl = App.Placement(pos, App.Rotation(App.Vector(0, 0, 1), it.angle))
+            t = Draft.make_text(it.text.split("\n"), placement=pl)
+            try:
+                t.ViewObject.FontSize = it.height
+                t.ViewObject.Justification = "Center"
+            except Exception:
+                pass
+        else:
+            t = doc.addObject("App::Annotation", "Etiqueta")
+            t.LabelText = it.text.split("\n")
+            t.Position = pos
+        t.Label = f"Flecha {it.ref}" if it.kind == "flecha" else f"Etiqueta {it.ref}"
+        try:
+            t.addProperty("App::PropertyString", "RedAireClave", "RedAire", "Clave de la etiqueta")
+            t.addProperty("App::PropertyVector", "RedAireAuto", "RedAire", "Posición que le dio RedAire")
+            t.RedAireClave = it.key
+            t.RedAireAuto = App.Vector(*getattr(it, "auto", (it.x, it.y, it.z)))
+        except Exception:
+            pass
+        if it.hidden:
+            try:
+                t.ViewObject.Visibility = False
+            except Exception:
+                pass
+        g.addObject(t)
+    if legend and legend_at is not None:
+        lines = legend.split("\n")
+        pos = App.Vector(*legend_at)
+        if Draft is not None:
+            t = Draft.make_text(lines, placement=App.Placement(pos, App.Rotation()))
+            try:
+                t.ViewObject.FontSize = items[0].height if items else 150.0
+            except Exception:
+                pass
+        else:
+            t = doc.addObject("App::Annotation", "Leyenda")
+            t.LabelText = lines
+            t.Position = pos
+        t.Label = "Leyenda RedAire"
+        g.addObject(t)
+    return g
+
+
+def plan_labels(doc, folder=None, open_it=True, texts=True, files=True, recalc=True):
+    """Etiquetas en el modelo y un DXF por planta. Devuelve la lista de DXF (o None sin redes).
+    ``files=False``: solo los textos del modelo (la puesta al día automática); ``recalc=False``: con los
+    resultados que ya hay (sin recalcular)."""
+    import os
+    import re
+    import tempfile
+    from ..core import dxf, dxf_out, labels, load_config
+    from . import floors as fl
+    from .objects import CONFIG_PATH, RESULTS
+    if recalc:
+        auto_calculate(doc, show=False)
+    nets = [n for n in _networks(doc) if n.Name in RESULTS]
+    if not nets:
+        return None
+    cfg = load_config(CONFIG_PATH)
+    items, _ = _label_items(doc, nets, cfg)
+    items = apply_adjustments(items, label_adjustments(doc))
+    legend = labels.legend(items) if labels._cfg(cfg).get("modo", "leyenda") == "leyenda" else None
+    if texts:
+        x0, y0, x1, y1 = labels.bbox(items)
+        z = min((i.z for i in items), default=0.0)
+        _put_texts(doc, items, (x1 + 2000.0, y1, z), labels.legend_text(legend) if legend else "")
+    if not files:
+        return []
+    if folder is None:
+        folder = os.path.dirname(doc.FileName) if getattr(doc, "FileName", "") else tempfile.gettempdir()
+    fls = fl.floors(doc)
+    groups = labels.by_floor(items, [(f.Label, f.Cota) for f in fls])
+    out = []
+    for name, its in groups.items():
+        if not its:
+            continue
+        f = next((x for x in fls if x.Label == name), None)
+        slug = re.sub(r"[^\w-]+", "_", name).strip("_") or "red"
+        path = os.path.join(folder, f"{doc.Label}_plano_{slug}.dxf")
+        if f is not None:
+            args = fl.placement_args(f)
+            dxf_out.write(path, its, lambda q, a=args: dxf.unplace_point(q, **a), args["scale"],
+                          args["angle_deg"], legend=labels.legend(its) if legend else None)
+        else:
+            dxf_out.write(path, its, legend=labels.legend(its) if legend else None)
+        out.append(path)
+    App.Console.PrintMessage(f"RedAire: {len(items)} etiquetas; DXF: {', '.join(out)}\n")
+    if open_it and App.GuiUp and out:
+        from .qt import QtCore, QtGui
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder))
+    return out
+
+
+class LabelsObserver:
+    """Pone al día las etiquetas del modelo después de cada recálculo, si el documento ya las tiene
+    (se pidieron una vez con «Etiquetas y plano DXF»). Sin DXF ni recalcular: solo los textos."""
+
+    def __init__(self):
+        self.busy = False
+
+    def slotRecomputedDocument(self, doc):
+        if self.busy or doc is None or doc.getObject(LABELS_GROUP) is None:
+            return
+        self.busy = True
+        try:
+            plan_labels(doc, open_it=False, files=False, recalc=False)
+        except Exception as e:                       # nunca romper el recálculo
+            App.Console.PrintWarning(f"RedAire: no se pudieron poner al día las etiquetas: {e}\n")
+        finally:
+            self.busy = False
+
+
+_OBSERVER = None
+
+
+def install_labels_observer():
+    """Registra (una sola vez) el observador que pone al día las etiquetas."""
+    global _OBSERVER
+    if _OBSERVER is None:
+        _OBSERVER = LabelsObserver()
+        try:
+            App.addDocumentObserver(_OBSERVER)
+        except Exception:
+            pass
+    return _OBSERVER
+
+
+def _label_items(doc, nets, cfg):
+    """Etiquetas de todas las redes con lo que solo sabe el documento: con varios circuitos, marcas con
+    prefijo («I-T2», «R-T2»); el equipo de cada red que sale de un recuperador toma su nombre y no se
+    rotula aparte (se rotula el recuperador una vez). Devuelve (etiquetas, contornos de equipos)."""
+    from ..core import labels
+    from ..core.model import SYSTEM_LABELS
+    from .objects import RESULTS, proxy_type
+    count: dict = {}
+    for n in nets:
+        count[getattr(n, "TipoRed", "")] = count.get(getattr(n, "TipoRed", ""), 0) + 1
+    seen: dict = {}
+    recs = []
+    for o in doc.Objects:
+        if proxy_type(o) == "RedAire_Recovery":
+            try:
+                bb = o.Shape.BoundBox
+                recs.append((o.Label, (bb.XMin, bb.YMin, bb.XMax, bb.YMax), bb.ZMin))
+            except Exception:
+                pass
+    items, used = [], set()
+    for n in nets:
+        net, res = RESULTS[n.Name]
+        sysk = getattr(n, "TipoRed", "")
+        pre = ""
+        if len(nets) > 1:
+            seen[sysk] = seen.get(sysk, 0) + 1
+            pre = labels.SYSTEM_PREFIX.get(sysk, "?") + (str(seen[sysk]) if count[sysk] > 1 else "") + "-"
+        its = labels.labels(net, res, cfg, prefix=pre)
+        for it in its:
+            it.key = f"{n.Name}:{it.kind}:{it.ref}"
+            if it.kind == "equipo" and net.source is not None:
+                p = net.nodes[net.source.node].xyz
+                for name, (x0, y0, x1, y1), _ in recs:
+                    if x0 - 500 <= p[0] <= x1 + 500 and y0 - 500 <= p[1] <= y1 + 500:
+                        it.data = dict(it.data or {}, nombre=f"{name} · {SYSTEM_LABELS.get(sysk, sysk)}")
+                        it.hidden = True                  # en la leyenda sí; en planta, el recuperador
+                        used.add(name)
+        items += its
+    boxes = []
+    for name, (x0, y0, x1, y1), z in recs:
+        boxes.append([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+        if name in used or not nets:
+            h = float(labels._cfg(cfg)["altura_texto"]) * 1.2
+            items.append(labels.Label("equipo_caja", name, name, (x0 + x1) / 2, (y0 + y1) / 2, z, 0.0, h,
+                                      key=f"rec:{name}"))
+    return items, boxes
+
+
+#: categoría del sólido (gui/detail._elements) → capa de la lámina
+CAD_LAYER = {"seg": "RA_CONDUCTOS", "fit": "RA_CONDUCTOS", "ins": "RA_AISLAMIENTO", "term": "RA_TERMINALES",
+             "rec": "RA_EQUIPOS", "fan": "RA_EQUIPOS", "reg": "RA_REGISTROS"}
+
+
+def _cad_plan(doc, z0=None, z1=None, hidden=()):
+    """Planta «como en CAD»: aristas vistas desde arriba de los sólidos 3D de las redes calculadas y de
+    los recuperadores cuyo centro cae entre las cotas z0 y z1. [(capa, polilínea XY en mm)]."""
+    from . import detail
+    out = []
+    for cat, sh, _ in detail._elements(doc, hidden):
+        try:
+            zc = sh.BoundBox.Center.z
+        except Exception:
+            continue
+        if (z0 is not None and zc < z0 - 1.0) or (z1 is not None and zc >= z1 - 1.0):
+            continue
+        for pts in detail._project(sh, App.Rotation()):
+            if len(pts) >= 2:
+                out.append((CAD_LAYER.get(cat, "RA_CONDUCTOS"), pts))
+    return out
+
+
+SERVICE_SIDES = {"lado del cuadro eléctrico": None, "lado admisión-impulsión": ["+Y"],
+                 "lado expulsión-retorno": ["-Y"], "ambos": ["+Y", "-Y"], "ninguno": []}
+ELECTRIC_SIDES = {"lado expulsión-retorno": "-Y", "lado admisión-impulsión": "+Y"}
+
+
+def add_service_props(o, kind: str):
+    """Propiedades de la zona de mantenimiento: lado de servicio del recuperador, lado de agua y
+    válvulas del fancoil, lado del mecanismo de la compuerta cortafuegos."""
+    G = "Mantenimiento"
+    try:
+        if kind == "rec" and not hasattr(o, "LadoCuadroElectrico"):
+            o.addProperty("App::PropertyEnumeration", "LadoCuadroElectrico", G,
+                          "Lateral largo donde va el cuadro eléctrico (conexiones eléctricas) del recuperador")
+            o.LadoCuadroElectrico = list(ELECTRIC_SIDES)
+        if kind == "rec" and not hasattr(o, "LadoMantenimiento"):
+            o.addProperty("App::PropertyEnumeration", "LadoMantenimiento", G,
+                          "Lado de las puertas de registro (filtros, ventiladores): por defecto el del cuadro "
+                          "eléctrico; o el de las bocas de admisión e impulsión, el de expulsión y retorno, ambos")
+            o.LadoMantenimiento = list(SERVICE_SIDES)
+            o.LadoMantenimiento = "lado del cuadro eléctrico"
+        if kind == "fc" and not hasattr(o, "LadoAgua"):
+            o.addProperty("App::PropertyEnumeration", "LadoAgua", G,
+                          "Conexiones de agua a la izquierda o a la derecha mirando en el sentido del aire")
+            o.LadoAgua = ["izquierda", "derecha"]
+            o.addProperty("App::PropertyBool", "ValvulasFancoil", G,
+                          "Con kit de válvulas: 720 mm libres del lado del agua en vez de 500 (Daikin 4TW60229-3)")
+            o.ValvulasFancoil = True
+        if kind == "cf" and not hasattr(o, "LadoMecanismo"):
+            o.addProperty("App::PropertyEnumeration", "LadoMecanismo", G,
+                          "Lado del mecanismo de la compuerta cortafuegos mirando en el sentido del aire")
+            o.LadoMecanismo = ["derecha", "izquierda"]
+    except Exception:
+        pass
+
+
+def _first_segment(p, end=False):
+    """(net, tramo) de los resultados que empieza (o acaba, end) en el punto p."""
+    from .objects import RESULTS
+    for net, res in RESULTS.values():
+        for sg in res.segments.values():
+            q = net.nodes[sg.n_to if end else sg.n_from].xyz
+            if math.dist(q, p) < 5.0:
+                return net, sg
+    return None, None
+
+
+def fancoil_frame(o):
+    """Fancoil de catálogo con red calculada: (datos del modelo, centro del cuerpo, sentido del aire,
+    lado del agua «+Y»/«-Y»). El objeto está en la boca de impulsión y el cuerpo detrás. None si no hay
+    medidas o el fancoil no arranca ningún tramo calculado."""
+    from ..core import equipment as eq
+    cat = eq.fancoil_catalogs().get(getattr(o, "CatalogoFancoil", "manual"), {})
+    dims = cat.get("medidas_mm")
+    b = o.Placement.Base
+    net, sg = _first_segment((b.x, b.y, b.z))
+    if not dims or sg is None:
+        return None
+    a_, b_ = net.nodes[sg.n_from].xyz, net.nodes[sg.n_to].xyz
+    n = math.hypot(b_[0] - a_[0], b_[1] - a_[1]) or 1.0
+    ux = ((b_[0] - a_[0]) / n, (b_[1] - a_[1]) / n)
+    Lf = float(dims["fondo"])
+    side = "+Y" if getattr(o, "LadoAgua", "izquierda") == "izquierda" else "-Y"
+    return cat, (b.x - ux[0] * Lf / 2, b.y - ux[1] * Lf / 2, b.z), ux, side
+
+
+def fan_accessory_state(o, box, positive, model=None):
+    """(todos, marcados) de los accesorios del ventilador ``o`` (core/fan_accessories.py): los de su catálogo
+    y la transición de la boca al primer tramo calculado. Casilla que aún no existe: valor de partida."""
+    from ..core import equipment as eq
+    from ..core import fan_accessories as fa
+    model = model or (box.model if box is not None else "")
+    data = ((eq.families().get(o.Catalogo) or {}).get("models") or {}).get(model)
+    b = o.Placement.Base
+    _, sg = _first_segment((b.x, b.y, b.z))
+    duct = sg.section if sg is not None else None
+    accs0 = fa.accessories(o.Catalogo, model, data)
+    init = fa.initial_flags(accs0, positive)
+    init["AccTransicion"] = False
+    flags = {k: bool(getattr(o, k, v)) for k, v in init.items()}
+    return fa.fan_set(o.Catalogo, model, data, positive, flags, box, duct, getattr(o, "BocaLibre", "libre"))
+
+
+def _inline_accessories(o, box, positive) -> float:
+    """Largo (mm) de los accesorios en línea marcados en la boca con conducto."""
+    from ..core import fan_accessories as fa
+    return fa.inline_length(fan_accessory_state(o, box, positive)[1], positive)
+
+
+def fan_frame(o):
+    """Ventilador de catálogo con caja (core/fan_geom.py) y red calculada: (FanBox, centro, sentido del
+    aire en planta, red positiva). None si no hay caja o no arranca ningún tramo calculado."""
+    from ..core import equipment as eq
+    from ..core import fan_geom as fg
+    from ..core.model import POSITIVE_SYSTEMS
+    from .objects import RESULTS
+    if getattr(o, "Catalogo", "ninguno") == "ninguno" or getattr(o, "TipoEquipo", "") == "fancoil":
+        return None
+    b = o.Placement.Base
+    for net, res in RESULTS.values():
+        if net.source is None or math.dist(net.nodes[net.source.node].xyz, (b.x, b.y, b.z)) > 5.0:
+            continue
+        fs = getattr(res, "fan_selection", None)
+        model = o.ModeloVentilador if getattr(o, "ModeloVentilador", "auto") != "auto" else (fs.model if fs else None)
+        cat = eq.families().get(o.Catalogo) or {}
+        box = fg.fan_box(o.Catalogo, model or "", (cat.get("models") or {}).get(model))
+        _, sg = _first_segment((b.x, b.y, b.z))
+        if box is None or sg is None:
+            return None
+        a_, b_ = net.nodes[sg.n_from].xyz, net.nodes[sg.n_to].xyz
+        n = math.hypot(b_[0] - a_[0], b_[1] - a_[1]) or 1.0
+        ux = ((b_[0] - a_[0]) / n, (b_[1] - a_[1]) / n)
+        positive = net.settings.system in POSITIVE_SYSTEMS
+        c = box.center_from_connection((b.x, b.y, b.z), ux, positive)
+        ext = _inline_accessories(o, box, positive)           # acoplamiento, antirretorno…: la caja se retira
+        c = (c[0] - ux[0] * ext, c[1] - ux[1] * ext, c[2])
+        air = ux if positive else (-ux[0], -ux[1])            # sentido del aire dentro del ventilador
+        return box, c, air, positive
+    return None
+
+
+def _recovery_frame(o):
+    """Recuperador: (familia, modelo, centro, ux, L, W, H)."""
+    from ..core import service as sv
+    from .objects import recovery_model_data
+    md = recovery_model_data(o)
+    L, W, H = (float(v) for v in (md.get("size_mm") or [1200, 800, 400])[:3])
+    rot = o.Placement.Rotation
+    ang = math.degrees(rot.Angle) * (1 if rot.Axis.z >= 0 else -1) if hasattr(rot, "Angle") else 0.0
+    ux = (math.cos(math.radians(ang)), math.sin(math.radians(ang)))
+    b = o.Placement.Base
+    mname = getattr(o, "ModeloElegido", "") or (o.Modelo if getattr(o, "Modelo", "auto") != "auto" else "")
+    return sv.family_of(getattr(o, "Familia", "")), mname, (b.x, b.y, b.z), ux, L, W, H
+
+
+def equipment_ports(doc, store=True):
+    """Conexiones de agua, condensados, refrigerante y eléctrica de fancoils y recuperadores
+    (core/equip_ports.py). Con ``store`` las escribe en la propiedad PuertosEquipo de cada equipo.
+    Devuelve [(objeto, [EqPort])]."""
+    from ..core import equip_ports as ep
+    from .objects import proxy_type
+    out = []
+    for o in doc.Objects:
+        ports = None
+        if proxy_type(o) == "RedAire_Recovery":
+            add_service_props(o, "rec")
+            fam, mname, c, ux, L, W, H = _recovery_frame(o)
+            side = ELECTRIC_SIDES.get(getattr(o, "LadoCuadroElectrico", ""), "-Y")
+            ports = ep.recovery(o.Label, fam, c, ux, L, W, H, side, mname)
+        elif getattr(o, "TipoEquipo", "") == "fancoil":
+            add_service_props(o, "fc")
+            fr = fancoil_frame(o)
+            if fr is not None and "FWD" in str(fr[0].get("codigo", "")):
+                cat, c, ux, side = fr
+                ports = ep.daikin_fwd(getattr(o, "Nombre", "") or o.Label, cat, c, ux, side)
+        elif proxy_type(o) == "RedAire_Source":
+            fr = fan_frame(o)
+            if fr is not None:
+                box, c, air, _ = fr
+                ports = ep.fan(getattr(o, "Nombre", "") or o.Label, box, c, air)
+        if ports is None:
+            continue
+        if store:
+            if not hasattr(o, "PuertosEquipo"):
+                o.addProperty("App::PropertyString", "PuertosEquipo", "Mantenimiento",
+                              "Conexiones de agua, condensados y eléctrica (mm); VERIFICAR = cara conocida, "
+                              "cota sobre la cara a comprobar en el plano del fabricante")
+            o.PuertosEquipo = ep.text(ports)
+        out.append((o, ports))
+    return out
+
+
+def service_zones(doc):
+    """Zonas de mantenimiento de recuperadores, fancoils y compuertas cortafuegos (core/service.py) y
+    sus interferencias con los tramos. Devuelve [service.Zone] numeradas."""
+    from ..core import load_config, service as sv
+    from .objects import CONFIG_PATH, RESULTS, proxy_type
+    zones = []
+    segs = []                                       # (ref, a, b) en planta de todos los tramos
+    for name, (net, res) in RESULTS.items():
+        for sid, sg in res.segments.items():
+            a, b = net.nodes[sg.n_from].xyz, net.nodes[sg.n_to].xyz
+            segs.append((f"{name}:{sid}", (a[0], a[1]), (b[0], b[1])))
+
+    seg_at = _first_segment
+
+    for o in doc.Objects:
+        pt = proxy_type(o)
+        try:
+            b = o.Placement.Base
+        except Exception:
+            continue
+        if pt == "RedAire_Recovery":
+            add_service_props(o, "rec")
+            fam, mname, _, ux, L, W, _ = _recovery_frame(o)
+            sides = SERVICE_SIDES.get(getattr(o, "LadoMantenimiento", "lado del cuadro eléctrico"), [])
+            if sides is None:                       # puertas del lado de las conexiones eléctricas
+                sides = [ELECTRIC_SIDES.get(getattr(o, "LadoCuadroElectrico", ""), "-Y")]
+            new = sv.equipment_zones(o.Label, fam, (b.x, b.y), ux, L, W, sides, model=mname)
+        elif getattr(o, "TipoEquipo", "") == "fancoil":
+            add_service_props(o, "fc")
+            fr = fancoil_frame(o)
+            if fr is None:
+                continue
+            cat, (cx_, cy_, _), ux, side = fr
+            dims = cat["medidas_mm"]
+            Lf, Wf = float(dims["fondo"]), float(dims["ancho"])
+            c = (cx_, cy_)
+            new = sv.equipment_zones(getattr(o, "Nombre", o.Label), "daikin_fwd" if "FWD" in str(cat.get("codigo", ""))
+                                     else sv.family_of(cat.get("serie", "")), c, ux, Lf, Wf, [], side,
+                                     bool(getattr(o, "ValvulasFancoil", True)))
+        elif pt == "RedAire_Source" and fan_frame(o) is not None:
+            box, c, air, _ = fan_frame(o)
+            new = sv.fan_zones(getattr(o, "Nombre", "") or o.Label, box, (c[0], c[1]), air)
+        elif pt == "RedAire_ExtraLoss" and "cortafuegos" in (getattr(o, "Tipo", "") or ""):
+            add_service_props(o, "cf")
+            net, sg = seg_at((b.x, b.y, b.z), end=True)
+            if sg is None:
+                continue
+            a_, b_ = net.nodes[sg.n_from].xyz, net.nodes[sg.n_to].xyz
+            n = math.hypot(b_[0] - a_[0], b_[1] - a_[1]) or 1.0
+            ux = ((b_[0] - a_[0]) / n, (b_[1] - a_[1]) / n)
+            Lc = float(getattr(o, "Longitud", 0) or 0) * 1000.0 or \
+                load_config(CONFIG_PATH)["dibujo"]["compuerta_largo"] * 1000.0
+            from ..core import registros as rgs
+            a_reg = rgs.size_for(sg.section)[0] or 0.0            # registro de 4.3 a cada lado (UNE-EN 12097)
+            reach = rgs.OFFSET_M * 1000.0 + a_reg / 2
+            new = [sv.damper_zone(o.Label, (b.x, b.y), ux, Lc, sg.section.a if sg.section else 300.0, reach)]
+        else:
+            continue
+        for z in new:
+            z.z = b.z
+        zones += new
+    sv.number(zones)
+    for z in zones:
+        z.clashes = sv.clashes(z, segs)
+    return zones
+
+
+def _arch_polys(floor):
+    """Polilíneas de la plantilla de arquitectura de la planta, en mm de modelo (planta XY)."""
+    from . import floors as fl
+    t = fl.template_of(floor) if floor is not None else None
+    sh = getattr(t, "Shape", None)
+    out = []
+    for e in (getattr(sh, "Edges", None) or []):
+        try:
+            v = e.Vertexes
+            out.append([(v[0].Point.x, v[0].Point.y), (v[-1].Point.x, v[-1].Point.y)])
+        except Exception:
+            continue
+    return out
+
+
+def sheet_discipline(doc) -> str:
+    """Disciplina del título de la lámina: la del ambiente del proyecto (garaje → ventilación)."""
+    try:
+        from . import ambientes
+        if ambientes.current(doc) == "garaje":
+            return "Ventilación de garaje"
+    except Exception:
+        pass
+    return "Climatización"
+
+
+def sheet_info(doc, cfg, floor_name: str, number: int) -> dict:
+    """Campos del cajetín: obra = etiqueta del documento; empresa y autor, de las propiedades del
+    documento (Empresa, Creado por) o, si están vacías, de ``lamina`` en la configuración."""
+    lam = (cfg or {}).get("lamina", {})
+    return {"obra": getattr(doc, "Label", "") or lam.get("obra", ""),
+            "plano": f"{sheet_discipline(doc)} · red de conductos" + (f" · {floor_name}" if floor_name else ""),
+            "numero": f"{lam.get('prefijo', 'C')}-{number:02d}",
+            "empresa": (getattr(doc, "Company", "") or lam.get("empresa", "")),
+            "autor": (getattr(doc, "CreatedBy", "") or lam.get("autor", "")),
+            "titulacion": lam.get("titulacion", ""),
+            "programa": f"RedAire {getattr(__import__('redaire'), '__version__', '')}".strip()}
+
+
+def plan_sheets(doc, folder=None, open_it=True, scenes=None):
+    """Láminas con cajetín (PDF y DXF en mm de papel), una por planta; con ``scenes`` (escenas del organizador),
+    una por escena: su planta, solo sus redes visibles y su nombre en el título. Devuelve la lista de PDF."""
+    import os
+    import re
+    import tempfile
+    from ..core import labels, load_config, pdf_out, sheet
+    from . import floors as fl
+    from .objects import CONFIG_PATH, RESULTS
+    auto_calculate(doc, show=False)
+    nets = [n for n in _networks(doc) if n.Name in RESULTS]
+    if not nets:
+        return None
+    cfg = load_config(CONFIG_PATH)
+    adj = label_adjustments(doc)
+    fls = fl.floors(doc)
+    cotas = [(f.Label, f.Cota) for f in fls]
+
+    def all_items(hm, nets_=None):
+        c = dict(cfg)
+        if hm:
+            base = labels._cfg(cfg)
+            k = hm / float(base["altura_texto"])
+            c["etiquetas"] = dict(base, altura_texto=hm, separacion=float(base["separacion"]) * k)
+        out, _ = _label_items(doc, nets_ if nets_ is not None else nets, c)
+        return apply_adjustments(out, adj)                  # lo movido u ocultado a mano
+    groups = labels.by_floor(all_items(None), cotas)
+    # trabajos: (planta, redes, título, nombre de fichero, ocultos)
+    if scenes:
+        jobs = []
+        for sc in scenes:
+            hid = set(sc.get("ocultos", []))
+            sub = [n for n in nets if n.Name not in hid]
+            floor = sc.get("planta", "")
+            if not floor and fls:                          # sin planta en la escena: la de su primera red
+                floor = next((getattr(n, "Planta", "") for n in sub if getattr(n, "Planta", "")), "")
+            if sub:
+                jobs.append((floor, sub, sc.get("nombre", ""), "escena_" + sc.get("nombre", ""), hid))
+    else:
+        jobs = [(g, nets, "", g, set()) for g, its in groups.items() if its]
+    try:
+        zones = service_zones(doc)
+    except Exception as e:
+        App.Console.PrintWarning(f"RedAire: zonas de mantenimiento no disponibles: {e}\n")
+        zones = []
+    for z in zones:
+        if z.clashes:
+            App.Console.PrintWarning(f"RedAire: AVISO {z.ref} ({z.owner}, {z.purpose}): pasa por dentro "
+                                     f"{', '.join(z.clashes)}\n")
+    try:
+        eports = [p for _, ps in equipment_ports(doc) for p in ps]
+    except Exception as e:
+        App.Console.PrintWarning(f"RedAire: conexiones de equipos no disponibles: {e}\n")
+        eports = []
+    floor_of = {}                                   # planta de cada zona: la más alta con cota ≤ z del equipo
+    cs_sorted = sorted(cotas, key=lambda kv: kv[1])
+
+    def floor_at(z):
+        nm = cs_sorted[0][0] if cs_sorted else ""
+        for n_, c_ in cs_sorted:
+            if c_ <= z + 1.0:
+                nm = n_
+        return nm
+    for z in zones:
+        nm = cs_sorted[0][0] if cs_sorted else ""
+        for n_, c_ in cs_sorted:
+            if c_ <= getattr(z, "z", 0.0) + 1.0:
+                nm = n_
+        floor_of.setdefault(nm, set()).add(z.ref)
+    if folder is None:
+        folder = os.path.dirname(doc.FileName) if getattr(doc, "FileName", "") else tempfile.gettempdir()
+    out = []
+    for k, (name, jnets, title, slug_src, hid) in enumerate(jobs, 1):
+        f = next((x for x in fls if x.Label == name), None)
+        make = (lambda hm, name=name, jn=jnets: labels.by_floor(all_items(hm, jn), cotas).get(name, []))
+        boxes = _label_items(doc, jnets, cfg)[1]
+        cs = sorted(c for _, c in cotas)
+        z0 = f.Cota if f is not None else None
+        z1 = next((c for c in cs if z0 is not None and c > z0 + 1.0), None)
+        try:
+            cad = _cad_plan(doc, z0, z1, hid)
+        except Exception as e:                               # sin sólidos: el dibujo simplificado
+            App.Console.PrintWarning(f"RedAire: planta de sólidos no disponible ({e}); dibujo simplificado\n")
+            cad = []
+        zs = [z for z in zones if z.ref in floor_of.get(name, set())] if fls else zones
+        ps = [p for p in eports if floor_at(p.point[2]) == name] if fls else eports
+        info = sheet_info(doc, cfg, name, k)
+        if title:                                            # lámina de una escena: su nombre en el título
+            info["plano"] = f"{sheet_discipline(doc)} · {title}" + (f" · {name}" if name and name not in title else "")
+        extra = []
+        try:
+            from . import ambientes
+            t = ambientes.sheet_table(doc, name)
+            if t:
+                extra.append(t)
+        except Exception as e:
+            App.Console.PrintWarning(f"RedAire: cuadro del ambiente no disponible ({e})\n")
+        sh = sheet.build(make, info, _arch_polys(f), cfg, equip=boxes, cad=cad, zones=zs, ports=ps,
+                         extra_tables=extra)
+        slug = re.sub(r"[^\w-]+", "_", slug_src).strip("_") or "red"
+        base = os.path.join(folder, f"{doc.Label}_lamina_{slug}")
+        out.append(pdf_out.write(sh, base + ".pdf", sh.info["plano"]))
+        sheet.write_dxf(sh, base + ".dxf")
+        for note in sh.notes:
+            App.Console.PrintWarning(f"RedAire: {name or 'red'}: {note}\n")
+        App.Console.PrintMessage(f"RedAire: lámina {sh.paper} a 1:{sh.scale}: {base}.pdf y .dxf\n")
+    if open_it and App.GuiUp and out:
+        from .qt import QtCore, QtGui
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(out[0]))
+    return out
+
+
+def workshop_files(doc, folder=None, open_it=True):
+    """Calcula y escribe <obra>_despiece.html y .csv. Devuelve (html, csv) o None si no hay redes."""
+    import os
+    import tempfile
+    from ..core import load_config, workshop
+    from .objects import CONFIG_PATH, RESULTS
+    auto_calculate(doc, show=False)
+    nets = [n for n in _networks(doc) if n.Name in RESULTS]
+    if not nets:
+        return None
+    items = [(RESULTS[n.Name][1], RESULTS[n.Name][0].settings.circuit_label or n.Label) for n in nets]
+    ws = workshop.build(items, load_config(CONFIG_PATH))
+    if folder is None:
+        folder = os.path.dirname(doc.FileName) if getattr(doc, "FileName", "") else tempfile.gettempdir()
+    base = os.path.join(folder, f"{doc.Label}_despiece")
+    h = workshop.write_html(ws, base + ".html", doc.Label)
+    c = workshop.write_csv(ws, base + ".csv")
+    App.Console.PrintMessage(f"RedAire: despiece de {len(ws.pieces)} piezas en {h} y {c}\n")
+    if open_it and App.GuiUp:
+        from .qt import QtCore, QtGui
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(h))
+    return h, c
+
+
+def calculate_and_report(doc, path=None, open_it=True):
+    """Calcula todas las redes y escribe el informe HTML. Devuelve la ruta (o None si no hay redes)."""
+    import os
+    import tempfile
+    from ..core.report_html import write_html
+    from .objects import RESULTS
+    auto_calculate(doc, show=False)
+    nets = [n for n in _networks(doc) if n.Name in RESULTS]
+    if not nets:
+        return None
+    items = [(RESULTS[n.Name][1], RESULTS[n.Name][0].settings.circuit_label or n.Label) for n in nets]
+    if path is None:
+        folder = os.path.dirname(doc.FileName) if getattr(doc, "FileName", "") else tempfile.gettempdir()
+        path = os.path.join(folder, f"{doc.Label}_informe.html")
+    write_html(items, path, doc.Label)
+    App.Console.PrintMessage(f"RedAire: informe de {len(items)} red(es) en {path}\n")
+    if open_it and App.GuiUp:
+        from .qt import QtCore, QtGui
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path))
+    return path
+
+
+class CmdFloors(_Cmd):
+    """Plantas y plantillas DXF de arquitectura (cota, altura de instalación, capas)."""
+    ICON = "RedAire_Floors.svg"
+    MENU = "Plantas y plantillas DXF"
+    ACCEL = "R, P"
+    TIP = ("Crea las plantas con su cota y altura de instalación, importa el DXF de arquitectura de cada "
+           "una (capas y origen común) y activa la planta de trabajo para trazar a su altura.")
+
+    def Activated(self):
+        from . import floors
+        floors.start()
+
+
+class CmdOrganizer(_Cmd):
+    """Organizador del proyecto (como el Esquema de SketchUp), ordenado como el IFC."""
+    ICON = "RedAire_Organizer.svg"
+    MENU = "Organizador (plantas, sistemas, etiquetas, escenas)"
+    ACCEL = "R, Y"
+    TIP = ("Árbol por plantas (IfcBuildingStorey) y por sistemas (IfcDistributionSystem): ojo para mostrar u "
+           "ocultar, clic para seleccionar un tramo o una pieza, buscador, estilos de color, rayos X, etiquetas "
+           "libres y escenas (vistas guardadas).")
+
+    def IsActive(self):
+        return True
+
+    def Activated(self):
+        from . import organizer
+        organizer.start()
+
+
+class CmdComponents(_Cmd):
+    """Biblioteca de componentes (como SketchUp): guardar un conjunto y repetirlo en cualquier proyecto."""
+    ICON = "RedAire_Components.svg"
+    MENU = "Componentes (guardar e insertar)"
+    TIP = ("Guarda lo seleccionado (conductos con sus medidas fijadas, terminales, compuertas, equipos) como "
+           "componente con nombre, p. ej. «baño tipo con su extracción», y lo inserta en este proyecto o en otro, "
+           "en la planta que elijas, con un clic para su punto base.")
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        from . import components
+        components.dialog(App.ActiveDocument, Gui.Selection.getSelection())
+
+
+class CmdBalance(_Cmd):
+    """Equilibrado automático: aperturas de catálogo y compuertas de regulación por ramal."""
+    ICON = "RedAire_Balance.svg"
+    MENU = "Equilibrar redes"
+    TIP = ("Calcula cuánto sobra en cada ramal que no es el crítico y lo quita con la apertura del terminal "
+           "(curvas de su catálogo) y una compuerta de mariposa en su tramo (SMACNA 1990, tabla 14-18). Al "
+           "aplicar, pone las aperturas y dibuja las compuertas CR-… y recalcula.")
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        from . import balance_tool
+        balance_tool.dialog(App.ActiveDocument)
+
+
+class CmdClash(_Cmd):
+    """Interferencias con estructura, arquitectura, equipos y otras redes; pasos de muro."""
+    ICON = "RedAire_Clash.svg"
+    MENU = "Interferencias y pasos de muro"
+    TIP = ("Cruza los conductos calculados con los de otras redes, los pilares y vigas de la plantilla DXF (capas "
+           "PILAR, VIGA…; canto de vigas en la planta), los equipos y los sólidos de otros oficios. Marca cada "
+           "choque en rojo y lista los pasos de muro con el hueco necesario; CSV para Excel.")
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        from . import clash_tool
+        clash_tool.dialog(App.ActiveDocument)
+
+
+class CmdFireDampers(_Cmd):
+    """Compuertas cortafuegos en los pasos por muros de sector y forjados sectorizadores (CTE DB-SI SI 1-3)."""
+    ICON = "RedAire_FireDampers.svg"
+    MENU = "Sectorización: compuertas cortafuegos"
+    TIP = ("Busca los cruces de los conductos con los muros de sector (capas SECTOR, EI 90… de la plantilla) y los "
+           "forjados marcados (ForjadoSectoriza) y dibuja la compuerta cortafuegos EI t (i↔o) que falte "
+           "(CTE DB-SI, SI 1, apartado 3). Su ΔP queda PENDIENTE hasta que pongas la de la ficha.")
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        from . import fire_tool
+        fire_tool.dialog(App.ActiveDocument)
+
+
+class CmdAmbiente(_Cmd):
+    """Ambiente del proyecto (garaje, viviendas, oficinas…): prepara el proyecto y añade sus comprobaciones."""
+    ICON = "RedAire_Ambiente.svg"
+    MENU = "Ambiente del proyecto"
+    TIP = ("Elige el tipo de proyecto. Garaje (CTE DB-HS HS 3 y DB-SI SI 3): circuito de extracción, datos de cada "
+           "planta (plazas, superficie, altura libre), reparto del caudal exigido y comprobación con CUMPLE / NO "
+           "CUMPLE / PENDIENTE y su fuente.")
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        from . import ambientes
+        ambientes.dialog(App.ActiveDocument)
+
+
+class CmdConnect(_Cmd):
+    """Conectar al conducto los terminales seleccionados que estén fuera de la ruta."""
+    ICON = "RedAire_Connect.svg"
+    MENU = "Conectar terminales seleccionados"
+    TIP = "Selecciona rejillas o difusores colocados fuera de la ruta: se conectan al conducto más cercano."
+
+    def Activated(self):
+        """Conecta y recalcula."""
+        from . import place_tool
+        n = place_tool.connect_selected()
+        if n:
+            auto_calculate(App.ActiveDocument)
+        else:
+            _warn("Selecciona rejillas o difusores que estén fuera de la ruta.")
+
+
+class CmdNetwork(_Cmd):
+    """Crear red: con líneas seleccionadas (red separada) o, sin selección, con todas las del documento."""
+    ICON = "RedAire_Network.svg"
+    ACCEL = "R, N"
+    MENU = "Crear red de conductos"
+    TIP = ("Crea una red con las líneas seleccionadas. Sin selección usa todas las líneas del "
+           "documento. Opcional: 'Calcular' ya la crea sola.")
+
+    def Activated(self):
+        """Crea la red y abre su panel de criterios."""
+        lines = [s.Object for s in Gui.Selection.getSelectionEx() if hasattr(s.Object, "Shape")]
+        App.ActiveDocument.openTransaction("Crear red")
+        if lines:
+            net = objects.make_network(lines)
+            objects.sync_network(net)
+        else:
+            net = objects.make_auto_network()
+        App.ActiveDocument.commitTransaction()
+        App.ActiveDocument.recompute()
+        Gui.ActiveDocument.setEdit(net.Name, 0)
+
+
+class CmdSource(_Cmd):
+    """Colocar ventilador/UTA en un extremo pinchado (opcional: si no, va al extremo libre)."""
+    ICON = "RedAire_Source.svg"
+    ACCEL = "R, Q"
+    MENU = "Colocar ventilador / UTA"
+    TIP = "Pincha cerca del extremo de una línea: ahí se coloca el ventilador (origen de la red)."
+
+    def Activated(self):
+        """Coloca el ventilador en el extremo pinchado y recalcula."""
+        pts = _picked_endpoints()
+        if len(pts) != 1:
+            _warn("Pincha UNA línea cerca de su extremo (o un vértice) para colocar el ventilador.")
+            return
+        App.ActiveDocument.openTransaction("Ventilador")
+        objects.make_source(pts[0])
+        App.ActiveDocument.commitTransaction()
+        auto_calculate(App.ActiveDocument)
+
+
+class CmdFancoil(_Cmd):
+    """Colocar un fancoil en el extremo pinchado: origen de su red, con su presión disponible."""
+    ICON = "RedAire_Fancoil.svg"
+    ACCEL = "R, K"
+    MENU = "Colocar fancoil"
+    TIP = ("Pincha cerca del extremo de la línea donde va el fancoil. En sus propiedades pon el caudal "
+           "nominal y la presión estática disponible del fabricante por velocidad (V1, V2, V3): "
+           "RedAire elige la velocidad más baja que cumple o avisa si no llega.")
+
+    def Activated(self):
+        pts = _picked_endpoints()
+        if len(pts) != 1:
+            _warn("Pincha UNA línea cerca de su extremo (o un vértice) para colocar el fancoil.")
+            return
+        App.ActiveDocument.openTransaction("Fancoil")
+        fc = objects.make_fancoil(pts[0])
+        App.ActiveDocument.commitTransaction()
+        auto_calculate(App.ActiveDocument)
+        try:
+            Gui.Selection.clearSelection()
+            Gui.Selection.addSelection(fc)
+        except Exception:
+            pass
+
+
+class CmdTerminal(_Cmd):
+    """Colocar rejillas pinchando en la ruta (extremo o mitad de tramo); pide caudal y calcula."""
+    ICON = "RedAire_Terminal.svg"
+    ACCEL = "R, G"
+    MENU = "Colocar rejillas (imán)"
+    KIND = "rejilla"
+    TIP = ("Rejillas con imán: acerca la rejilla a un conducto y se pega a la cara lateral, de arriba, "
+           "de abajo o al final libre; verde = bien, ámbar = aviso, rojo = no cabe. Clic para ponerla; "
+           "R gira, T arriba/abajo, Esc termina y calcula. (Con puntos ya pinchados en la ruta, pone "
+           "una en cada uno, como antes.)")
+
+    def Activated(self):
+        """Rejillas: imán (sin puntos preseleccionados). Con puntos pinchados en la ruta: uno en cada."""
+        pts = _picked_on_route()
+        if not pts and self.KIND == "rejilla":
+            from . import magnet_tool
+            magnet_tool.start()
+            return
+        if not pts:
+            _warn(f"Pincha en la ruta (Ctrl+clic para varios) donde van los terminales ({self.KIND}).")
+            return
+        q, ok = QtWidgets.QInputDialog.getDouble(Gui.getMainWindow(), "RedAire",
+                                                 f"Caudal por terminal (m3/h) — {len(pts)} terminal(es):",
+                                                 300.0, 1.0, 100000.0, 0)
+        if not ok:
+            return
+        App.ActiveDocument.openTransaction("Terminales")
+        for p in pts:
+            objects.make_terminal(p, q, kind=self.KIND)
+        App.ActiveDocument.commitTransaction()
+        auto_calculate(App.ActiveDocument)
+
+
+class CmdDiffuser(CmdTerminal):
+    """Colocar difusores de techo pinchando en la ruta; pide caudal y calcula."""
+    ICON = "RedAire_Diffuser.svg"
+    ACCEL = "R, H"
+    MENU = "Colocar difusores"
+    KIND = "difusor"
+    TIP = ("Pincha en la ruta donde va cada difusor de techo (Ctrl+clic para varios): en un extremo o "
+           "a mitad de tramo. Pide el caudal y calcula. Para elegir modelo de catálogo y conectarlo "
+           "con su plenum, usa «Colocar y conectar».")
+
+
+class CmdCalculate(_Cmd):
+    """Calcular: crea la red si falta, enlaza elementos nuevos, recalcula y muestra resultados."""
+    ICON = "RedAire_Calculate.svg"
+    MENU = "Calcular red"
+    ACCEL = "R, D"
+    TIP = "Calcula la ruta dibujada con sus rejillas (crea la red si no existe) y muestra los resultados."
+
+    def Activated(self):
+        """Lanza auto_calculate; avisa si no hay ruta dibujada."""
+        if auto_calculate(App.ActiveDocument) is None:
+            _warn("Dibuja primero la ruta con Línea o Polilínea y coloca las rejillas.")
+
+
+class CmdResults(_Cmd):
+    """Abre el panel de resultados de la red seleccionada (o la primera)."""
+    ICON = "RedAire_Results.svg"
+    ACCEL = "R, V"
+    MENU = "Ver resultados"
+    TIP = "Abre el panel de resultados de la red seleccionada."
+
+    def Activated(self):
+        """Muestra el panel de resultados."""
+        sel = [s.Object for s in Gui.Selection.getSelectionEx()
+               if objects.proxy_type(s.Object) == "RedAire_Network"]
+        nets = sel or _networks(App.ActiveDocument)
+        if nets:
+            from .panels import show_results
+            show_results(nets[0])
+
+
+class CmdQuery(_Cmd):
+    """Consultar: pinchas un tramo, una pieza o una rejilla y sale su cálculo."""
+    ICON = "RedAire_Query.svg"
+    ACCEL = "R, S"
+    MENU = "Consultar (clic en un elemento)"
+    TIP = ("Abre la ficha de cálculo: pincha un tramo, una pieza o una rejilla y sale su caudal, medida, "
+           "velocidad y límite, pérdidas, chapa, soportes y avisos.")
+
+    def Activated(self):
+        from . import inspect_tool
+        inspect_tool.start(App.ActiveDocument)
+
+
+class CmdWarnings(_Cmd):
+    """Mostrar/ocultar las marcas de aviso en el modelo."""
+    ICON = "RedAire_Warnings.svg"
+    ACCEL = "R, W"
+    MENU = "Mostrar/ocultar avisos"
+    TIP = "Pone (o quita) una marca roja sobre cada tramo, pieza o rejilla con avisos. Con Consultar, pincha en ella."
+
+    def Activated(self):
+        from . import inspect_tool
+        doc = App.ActiveDocument
+        if doc.getObject(inspect_tool.MARKS) is not None:
+            inspect_tool.show_marks(doc, False)
+            return
+        auto_calculate(doc, show=False)
+        n = inspect_tool.show_marks(doc, True)
+        App.Console.PrintMessage(f"RedAire: {n} elementos con avisos marcados\n" if n else
+                                 "RedAire: sin avisos, todo cumple\n")
+
+
+class CmdProfile:
+    """Perfil de trabajo: red de aire, tuberías de agua o tuberías de gas (desplegable en la barra)."""
+    KEYS = ["aire", "agua", "gas"]
+    ICONS = {"aire": "RedAire_ProfileAir.svg", "agua": "RedAire_ProfileWater.svg", "gas": "RedAire_ProfileGas.svg"}
+    ICON = "RedAire_ProfileAir.svg"
+    MENU = "Perfil"
+    ACCEL = ""
+
+    def GetCommands(self):
+        return tuple(f"RedAire_Profile_{k}" for k in self.KEYS)
+
+    def GetDefaultCommand(self):
+        from .profiles import current
+        return self.KEYS.index(current())
+
+    def GetResources(self):
+        return {"MenuText": "Perfil", "ToolTip": "Cambia entre red de aire, tuberías de agua y tuberías de gas",
+                "DropDownMenu": True, "Exclusive": True}
+
+    def IsActive(self):
+        return True
+
+    def Activated(self, index=0):
+        from .profiles import set_profile
+        set_profile(self.KEYS[int(index)] if 0 <= int(index) < len(self.KEYS) else "aire")
+
+
+class CmdProfileKey(_Cmd):
+    """Una opción del perfil."""
+
+    def __init__(self, key):
+        from .toolbars import PROFILES
+        self.key = key
+        self.ICON = CmdProfile.ICONS[key]
+        self.MENU, self.TIP = PROFILES[key][0], "Perfil: " + PROFILES[key][1]
+
+    def IsActive(self):
+        return True
+
+    def Activated(self):
+        from .profiles import set_profile
+        set_profile(self.key)
+
+
+class CmdDemo(_Cmd):
+    """Ejemplo: oficina (examples/oficina.json) en un documento nuevo, ya calculado."""
+    ICON = "RedAire_Demo.svg"
+    MENU = "Ejemplo: oficina"
+    TIP = "Crea un documento nuevo con una red de ejemplo (UTA + 7 difusores) y la calcula."
+
+    def IsActive(self):
+        """Siempre activo (crea su propio documento)."""
+        return True
+
+    def Activated(self):
+        """Construye y calcula el ejemplo."""
+        from .demo import build_demo
+        build_demo()
+
+
+class CmdExtraLoss(_Cmd):
+    """Pérdida de carga adicional (Pa fijos) en un punto de la ruta."""
+    ICON = "RedAire_ExtraLoss.svg"
+    MENU = "Pérdida adicional / compuerta"
+    TIP = ("Pincha en la ruta y da una pérdida fija (Pa) de catálogo: compuerta (va al BIM como "
+           "IfcDamper), batería, filtro, silenciador...")
+
+    def Activated(self):
+        """Pide tipo, Pa, largo (compuertas) y descripción; crea el elemento y recalcula."""
+        from ..core.model import EXTRA_KINDS
+        pts = _picked_on_route()
+        if len(pts) != 1:
+            _warn("Pincha UN punto de la ruta donde va la pérdida adicional o la compuerta.")
+            return
+        mw = Gui.getMainWindow()
+        kind, ok = QtWidgets.QInputDialog.getItem(mw, "RedAire", "Tipo:", list(EXTRA_KINDS), 0, False)
+        if not ok:
+            return
+        from ..core.model import REGULATING_DAMPERS
+        from ..core.smacna_fittings import DAMPER_METHODS
+        method, angle, blades, dp = "catálogo", 0.0, 0, 0.0
+        if kind in REGULATING_DAMPERS:
+            method, ok = QtWidgets.QInputDialog.getItem(
+                mw, "RedAire", "ΔP de la compuerta: catálogo o SMACNA 1990 Tabla 14-18:",
+                list(DAMPER_METHODS), 0, False)
+            if not ok:
+                return
+        if method == "catálogo":
+            dp, ok = QtWidgets.QInputDialog.getDouble(mw, "RedAire", "Pérdida de carga de catálogo (Pa):",
+                                                      50.0, 0.0, 5000.0, 1)
+            if not ok:
+                return
+        else:
+            angle, ok = QtWidgets.QInputDialog.getDouble(mw, "RedAire", "Ángulo de cierre (0° = abierta):",
+                                                         0.0, 0.0, 80.0, 0)
+            if not ok:
+                return
+            if method.startswith("lamas"):
+                blades, ok = QtWidgets.QInputDialog.getInt(mw, "RedAire", "Nº de lamas:", 3, 1, 50)
+                blades = blades if ok else 0
+        length = 0.0
+        if kind != "genérica":
+            length, ok = QtWidgets.QInputDialog.getDouble(
+                mw, "RedAire", "Largo de la compuerta según catálogo (mm, 0 = dibujo representativo):",
+                0.0, 0.0, 3000.0, 0)
+            length = length if ok else 0.0
+        name, ok = QtWidgets.QInputDialog.getText(mw, "RedAire", "Descripción:",
+                                                  text="Pérdida adicional" if kind == "genérica" else kind.capitalize())
+        App.ActiveDocument.openTransaction("Pérdida adicional")
+        objects.make_extra_loss(pts[0], dp, name if ok else "", kind=kind, length=length,
+                                method=method, angle=angle, blades=blades)
+        App.ActiveDocument.commitTransaction()
+        auto_calculate(App.ActiveDocument)
+
+
+class CmdUpdateResults(_Cmd):
+    """Actualizar resultados sin redimensionar: fija todas las medidas actuales y recalcula."""
+    ICON = "RedAire_UpdateResults.svg"
+    ACCEL = "R, A"
+    MENU = "Actualizar resultados (sin redimensionar)"
+    TIP = "Fija las medidas actuales de todos los tramos y recalcula pérdidas sin cambiar secciones."
+
+    def Activated(self):
+        """Fija medidas de todas las redes y recalcula."""
+        doc = App.ActiveDocument
+        nets = _networks(doc)
+        if not nets:
+            _warn("Primero calcula la red.")
+            return
+        for n in nets:
+            objects.lock_all(n)
+        auto_calculate(doc)
+
+
+class CmdResize(_Cmd):
+    """Dimensionar todo de nuevo: libera las medidas fijadas y recalcula."""
+    ICON = "RedAire_Resize.svg"
+    MENU = "Dimensionar todo de nuevo"
+    TIP = "Libera todas las medidas fijadas y redimensiona la red."
+
+    def Activated(self):
+        """Libera medidas de todas las redes y recalcula."""
+        doc = App.ActiveDocument
+        for n in _networks(doc):
+            objects.clear_locks(n)
+        auto_calculate(doc)
+
+
+class CmdExportBC3(_Cmd):
+    """Mediciones BC3: exporta la medición UNE, terminales y soportación a FIEBDC-3 (Presto)."""
+    ICON = "RedAire_ExportBC3.svg"
+    ACCEL = "R, X"
+    MENU = "Mediciones BC3 (Presto)…"
+    TIP = ("Guarda en BC3 para Presto las mediciones de todas las redes (o las seleccionadas), "
+           "desglosadas por circuito: conductos UNE, rejillas y cuelgues, sin precios.")
+
+    def Activated(self):
+        """Exporta las redes seleccionadas o, sin selección, todas las del documento."""
+        sel = [s.Object for s in Gui.Selection.getSelectionEx()
+               if objects.proxy_type(s.Object) == "RedAire_Network"]
+        nets = sel or _networks(App.ActiveDocument)
+        if not nets:
+            _warn("Primero calcula la red.")
+            return
+        from .panels import export_bc3_dialog
+        export_bc3_dialog(nets)
+
+
+class CmdRecovery(_Cmd):
+    """Recuperador de calor de catálogo (Luymar UR-EC, ARFIT ECOEVO 3...)."""
+    ICON = "RedAire_Recovery.svg"
+    MENU = "Recuperador de calor"
+    TIP = ("Coloca un recuperador (pincha un punto o nada) y lo enlaza con las redes de impulsión, "
+           "admisión, retorno/extracción y expulsión. Comprueba los dos ventiladores.")
+
+    def Activated(self):
+        """Crea el recuperador, enlaza redes por tipo, calcula y muestra la pestaña Equipos."""
+        pts = _picked_on_route() if Gui.Selection.getSelectionEx() else []
+        doc = App.ActiveDocument
+        doc.openTransaction("Recuperador")
+        rec = objects.make_recovery(pts[0] if pts else None, doc)
+        missing = [(p, k) for p, k in objects.NET_LINKS if getattr(rec, p) is None]
+        if missing:                                   # arranque en las bocas sin red, para seguir trazando
+            objects.start_lines(rec, [k for _, k in missing])
+        doc.commitTransaction()
+        auto_calculate(doc)
+        if missing:
+            _warn("Recuperador creado. He dejado un arranque de 600 mm en cada boca sin red (" +
+                  ", ".join(p for p, _ in missing) + "): sigue trazando desde su punta y pon las rejillas.\n"
+                  "Las bocas están en la propiedad «Bocas» del recuperador.")
+
+
+class CmdBIM(_Cmd):
+    """Generar modelo BIM: componentes con tipo IFC y propiedades de cálculo, por circuito."""
+    ICON = "RedAire_BIM.svg"
+    ACCEL = "R, B"
+    MENU = "Generar modelo BIM"
+    TIP = ("Crea (o regenera) los grupos «BIM · circuito» con un componente BIM por tramo, pieza, "
+           "terminal, ventilador y recuperador, con su tipo IFC y sus datos de cálculo.")
+
+    def Activated(self):
+        """Recalcula y genera el modelo BIM; resume en un aviso."""
+        doc = App.ActiveDocument
+        if auto_calculate(doc, show=False) is None:
+            _warn("No hay red: dibuja la ruta y coloca las rejillas.")
+            return
+        from .bim import make_bim
+        doc.openTransaction("Modelo BIM")
+        info = make_bim(doc)
+        doc.commitTransaction()
+        msg = f"Modelo BIM: {info['elementos']} elementos en {info['redes']} circuito(s)."
+        if info["avisos"]:
+            msg += "\n\n" + "\n".join(info["avisos"][:15])
+        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire", msg)
+
+
+class CmdIFC(_Cmd):
+    """Exportar IFC del modelo BIM, con un IfcDistributionSystem por circuito."""
+    ICON = "RedAire_IFC.svg"
+    ACCEL = "R, I"
+    MENU = "Exportar IFC…"
+    TIP = "Exporta el modelo BIM a IFC4 (tramos, piezas, terminales, equipos y sistemas por circuito)."
+
+    def Activated(self):
+        """Pide ruta, exporta y resume."""
+        from .bim import bim_components, export_ifc
+        doc = App.ActiveDocument
+        if not bim_components(doc):
+            _warn("Primero: RedAire → Generar modelo BIM.")
+            return
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(Gui.getMainWindow(), "Exportar IFC",
+                                                        f"{doc.Label}.ifc", "IFC (*.ifc)")
+        if not path:
+            return
+        try:
+            info = export_ifc(doc, path)
+        except Exception as e:
+            _warn(f"No se pudo exportar: {e}")
+            return
+        msg = (f"IFC guardado: {info['elementos']} elementos, {len(info['sistemas'])} sistema(s): "
+               + ", ".join(info["sistemas"]))
+        if info.get("aviso"):
+            msg += "\n\n" + info["aviso"]
+        msg += f"\nGlobalId estables: {info.get('globalid_estables', 0)} (se conservan entre entregas)."
+        ids = info.get("ids") or {}
+        if ids.get("ok") is True:
+            msg += f"\nIDS de RedAire: cumple las {ids.get('especificaciones', 0)} especificaciones."
+        elif ids.get("ok") is False:
+            msg += f"\nIDS de RedAire: NO cumple: {', '.join(ids.get('fallan', []))}."
+        elif ids.get("nota"):
+            msg += f"\nIDS: {ids['nota']}."
+        if ids.get("informe"):
+            msg += f"\nInforme IDS: {ids['informe']}"
+        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire", msg)
+
+
+class CmdHelp(_Cmd):
+    """Ayuda y versión (HELP.md en un diálogo)."""
+    ICON = "RedAire_Help.svg"
+    MENU = "Ayuda y versión"
+    TIP = "Cómo se usa RedAire, versión instalada y búsqueda de actualizaciones."
+
+    def IsActive(self):
+        """Siempre activo."""
+        return True
+
+    def Activated(self):
+        """Abre el diálogo de ayuda."""
+        from .help import show_help
+        show_help()
+
+
+class CmdCheatSheet(_Cmd):
+    """Hoja de ayuda: flujo, atajos, imán, copiar zona, numeración y catálogos (ventana que no bloquea)."""
+    ICON = "RedAire_CheatSheet.svg"
+    MENU = "Hoja de ayuda"
+    TIP = "Resumen de bolsillo: flujo de trabajo, atajos, imán, copiar zona y catálogos. Se queda abierta."
+    ACCEL = "R, U"
+
+    def IsActive(self):
+        """Siempre activo."""
+        return True
+
+    def Activated(self):
+        """Abre la hoja de ayuda."""
+        from .help import show_sheet
+        show_sheet()
+
+
+class CmdUpdate(_Cmd):
+    """Buscar actualizaciones en GitHub e instalarlas."""
+    ICON = "RedAire_Update.svg"
+    MENU = "Buscar actualizaciones"
+    TIP = "Comprueba si hay una versión nueva publicada en GitHub y la instala."
+
+    def IsActive(self):
+        """Siempre activo."""
+        return True
+
+    def Activated(self):
+        """Comprueba la versión publicada y ofrece instalarla."""
+        from .help import check_and_install
+        check_and_install()
+
+
+COMMANDS = {
+    "RedAire_Network": CmdNetwork(),
+    "RedAire_Source": CmdSource(),
+    "RedAire_Route": CmdRoute(),
+    "RedAire_Place": CmdPlace(),
+    "RedAire_Connect": CmdConnect(),
+    "RedAire_Series": CmdSeries(),
+    "RedAire_Floors": CmdFloors(),
+    "RedAire_Report": CmdReport(),
+    "RedAire_Workshop": CmdWorkshop(),
+    "RedAire_Labels": CmdLabels(),
+    "RedAire_Sheet": CmdSheet(),
+    "RedAire_CopyArea": CmdCopyArea(),
+    "RedAire_CutLine": CmdCutLine(),
+    "RedAire_Flex": CmdFlex(),
+    "RedAire_ExportView": CmdExportView(),
+    "RedAire_Query": CmdQuery(),
+    "RedAire_Warnings": CmdWarnings(),
+    "RedAire_Terminal": CmdTerminal(),
+    "RedAire_Fancoil": CmdFancoil(),
+    "RedAire_Diffuser": CmdDiffuser(),
+    "RedAire_Calculate": CmdCalculate(),
+    "RedAire_Results": CmdResults(),
+    "RedAire_Demo": CmdDemo(),
+    "RedAire_ExtraLoss": CmdExtraLoss(),
+    "RedAire_UpdateResults": CmdUpdateResults(),
+    "RedAire_Resize": CmdResize(),
+    "RedAire_ExportBC3": CmdExportBC3(),
+    "RedAire_Recovery": CmdRecovery(),
+    "RedAire_BIM": CmdBIM(),
+    "RedAire_IFC": CmdIFC(),
+    "RedAire_Help": CmdHelp(),
+    "RedAire_CheatSheet": CmdCheatSheet(),
+    "RedAire_Organizer": CmdOrganizer(),
+    "RedAire_Components": CmdComponents(),
+    "RedAire_Balance": CmdBalance(),
+    "RedAire_Clash": CmdClash(),
+    "RedAire_FireDampers": CmdFireDampers(),
+    "RedAire_Ambiente": CmdAmbiente(),
+    "RedAire_Update": CmdUpdate(),
+    "RedAire_Profile": CmdProfile(),
+    "RedAire_Profile_aire": CmdProfileKey("aire"),
+    "RedAire_Profile_agua": CmdProfileKey("agua"),
+    "RedAire_Profile_gas": CmdProfileKey("gas"),
+}
+
+
+def register():
+    """Registra todos los comandos en FreeCAD (lo llama InitGui.Initialize)."""
+    for name, cmd in COMMANDS.items():
+        Gui.addCommand(name, cmd)
+    install_labels_observer()                         # etiquetas al día tras cada recálculo

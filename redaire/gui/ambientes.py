@@ -1,0 +1,290 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Ambientes de proyecto: plantillas por tipo de instalación que dejan el proyecto preparado (circuito por
+defecto, sección, datos que pide la normativa en cada planta) y añaden sus comprobaciones.
+
+Ambientes previstos: ventilación de garajes (hecho), ventilación de viviendas, climatización de oficinas,
+de residencias y de viviendas (pendientes).
+
+Garaje (core/garage.py, CTE DB-HS HS 3 3.1.4.2 y DB-SI SI 3-8):
+  - Al aplicarlo: circuito de trazado «extracción», sección rectangular, y en cada planta el grupo «Garaje»
+    (plazas, superficie útil, trasteros, altura libre, trabajadores, control de humo).
+  - *Repartir caudal*: pone en cada abertura de extracción de la planta el caudal exigido / n.º de aberturas.
+  - *Comprobar*: tabla por planta (CUMPLE / NO CUMPLE / PENDIENTE con su fuente) en HTML.
+"""
+from __future__ import annotations
+
+import html
+import math
+import os
+
+import FreeCAD as App
+
+from ..core import garage as gar
+from . import objects
+
+PARAMS = "User parameter:BaseApp/Preferences/Mod/RedAire"
+AMBIENTES = {
+    "garaje": ("Ventilación de garajes", "CTE DB-HS HS 3 (3.1.4.2) y DB-SI SI 3 apdo. 8", True),
+    "ventilacion_viviendas": ("Ventilación de viviendas", "CTE DB-HS HS 3", False),
+    "clima_oficinas": ("Climatización de oficinas", "RITE", False),
+    "clima_residencias": ("Climatización de residencias", "RITE", False),
+    "clima_viviendas": ("Climatización de viviendas", "RITE", False),
+}
+G = "Garaje"
+
+
+def current(doc) -> str:
+    from .openbim import project_info
+    return (project_info(doc) or {}).get("ambiente", "")
+
+
+def set_current(doc, key: str) -> None:
+    from .openbim import project_info, set_project_info
+    info = project_info(doc)
+    info["ambiente"] = key
+    set_project_info(doc, info)
+
+
+def ensure_garage_props(f) -> None:
+    """Datos de garaje de la planta (0 = sin dato: la comprobación queda PENDIENTE)."""
+    if not hasattr(f, "CriterioCaudal"):           # también en ficheros de la 0.88
+        f.addProperty("App::PropertyEnumeration", "CriterioCaudal", G,
+                      "Criterio de caudal de extracción: auto = CTE DB-SI con control de humo (si no, DB-HS); "
+                      "máximo = el mayor de CTE, OCAS (7 ren/h) y REBT (15 m³/h·m²)")
+        f.CriterioCaudal = list(gar.CRITERIOS)
+        f.CriterioCaudal = "auto"
+        f.addProperty("App::PropertyFloat", "HuecosAdmisionM2", G,
+                      "Superficie útil total de los huecos de admisión natural (m²); 0 = sin dato")
+    if hasattr(f, "Plazas"):
+        return
+    f.addProperty("App::PropertyInteger", "Plazas", G, "Plazas de aparcamiento de la planta (coches y motos)")
+    f.addProperty("App::PropertyFloat", "SuperficieUtil", G, "Superficie útil de la planta (m²)")
+    f.addProperty("App::PropertyFloat", "TrasterosM2", G, "m² útiles de trasteros ventilados por el garaje")
+    f.addProperty("App::PropertyLength", "AlturaLibre", G, "Altura libre suelo-techo (mm) de la planta")
+    f.addProperty("App::PropertyBool", "Trabajadores", G, "Hay trabajadores (CO a 50 ppm; si no, 100 ppm)")
+    f.addProperty("App::PropertyBool", "ControlHumo", G,
+                  "La ventilación hace también de control de humo (SI 3-8: 150 l/s·plaza, F300 60)")
+    f.ControlHumo = True
+
+
+def apply(doc, key: str) -> str:
+    """Aplica el ambiente al documento. Devuelve su nombre."""
+    if key not in AMBIENTES or not AMBIENTES[key][2]:
+        raise ValueError(f"Ambiente «{key}» aún no disponible")
+    set_current(doc, key)
+    if key == "garaje":
+        from . import floors as fl
+        for f in fl.floors(doc):
+            ensure_garage_props(f)
+        p = App.ParamGet(PARAMS)
+        p.SetString("Circuito", "extraccion")
+        p.SetString("Seccion", "rectangular")
+    return AMBIENTES[key][0]
+
+
+def _floor_data(f) -> gar.FloorData:
+    def pos(v):
+        try:
+            v = float(getattr(v, "Value", v) or 0)
+        except (TypeError, ValueError):
+            return None
+        return v if v > 0 else None
+    pl = pos(getattr(f, "Plazas", 0))
+    return gar.FloorData(f.Label, int(pl) if pl else None, pos(getattr(f, "SuperficieUtil", 0)),
+                         float(getattr(f, "TrasterosM2", 0) or 0), pos(getattr(f, "AlturaLibre", 0)),
+                         bool(getattr(f, "Trabajadores", False)), bool(getattr(f, "ControlHumo", True)),
+                         criterio=str(getattr(f, "CriterioCaudal", "auto") or "auto"),
+                         huecos_adm_m2=pos(getattr(f, "HuecosAdmisionM2", 0)))
+
+
+def _per_floor(doc):
+    """{planta: (objeto planta, [Opening], [Fan], redes de extracción, [terminales])}."""
+    from . import floors as fl
+    out = {f.Label: (f, [], [], 0, []) for f in fl.floors(doc)}
+    for n in doc.Objects:
+        if objects.proxy_type(n) != "RedAire_Network" or n.Name not in objects.RESULTS:
+            continue
+        net, res = objects.RESULTS[n.Name]
+        sysk = getattr(n, "TipoRed", "") or net.settings.system
+        floor = getattr(n, "Planta", "")
+        if floor not in out:                   # sin planta escrita: la de la cota de sus terminales
+            zs = [net.nodes[t.node].xyz[2] for t in res.terminals.values() if t.node in net.nodes]
+            ff = fl.floor_for_z(doc, min(zs)) if zs else None
+            floor = ff.Label if ff is not None else ""
+        if floor not in out:
+            continue
+        f, ops, fans, nets, terms = out[floor]
+        if sysk == "extraccion":
+            nets += 1
+        src = getattr(getattr(n, "Proxy", None), "_source_obj", None)
+        if src is not None:
+            if not hasattr(src, "ClasificacionHumos"):
+                src.addProperty("App::PropertyString", "ClasificacionHumos", G,
+                                "Clasificación de temperatura/tiempo de la ficha (p. ej. F300 60, F400 120); vacío = "
+                                "la que diga el modelo de catálogo")
+            fs = getattr(res, "fan_selection", None)
+            model = (getattr(fs, "model", "") if fs is not None else "") or getattr(src, "ModeloVentilador", "")
+            fans.append(gar.Fan(src.Label, n.Label, sysk, res.q_total or 0.0, model, src.ClasificacionHumos))
+        for t in res.terminals.values():
+            nd = net.nodes.get(t.node) if hasattr(net.nodes, "get") else None
+            if nd is None:
+                continue
+            x, y, z = nd.xyz
+            ops.append(gar.Opening(t.name, x, y, z, sysk, t.q, n.Label))
+        terms += [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"
+                  and o.Label in {t.name for t in res.terminals.values()}]
+        out[floor] = (f, ops, fans, nets, terms)
+    return out
+
+
+def check_garage(doc):
+    """[core.garage.FloorReport] de las plantas con plazas o superficie (o todas si ninguna tiene datos)."""
+    reps = []
+    for name, (f, ops, fans, nets, _) in _per_floor(doc).items():
+        ensure_garage_props(f)
+        fd = _floor_data(f)
+        ceiling = float(f.Cota) + fd.altura_libre if fd.altura_libre else None
+        if not ops and fd.plazas is None and fd.area_m2 is None:
+            continue
+        reps.append(gar.check_floor(fd, ops, fans, nets, ceiling))
+    return reps
+
+
+def _same_size(terms, q) -> None:
+    """Una sola medida de rejilla para el mismo modelo y caudal (como en los planos: «18 rejillas 1200x200»):
+    la más pequeña del catálogo que cumple su LwA máx. Solo en las que no tienen medida puesta por el usuario."""
+    from ..core import terminals as tcat
+    for model in {getattr(t, "Modelo", "") for t in terms}:
+        if not model or model not in tcat.catalogs():
+            continue
+        group = [t for t in terms if getattr(t, "Modelo", "") == model and not (getattr(t, "Medida", "") or "").strip()]
+        if not group:
+            continue
+        try:
+            sel = tcat.select(model, q, None, min(float(getattr(t, "LwAMax", 35.0) or 35.0) for t in group))
+        except Exception:
+            sel = None
+        if sel is not None and sel.size:
+            for t in group:
+                t.Medida = sel.size
+
+
+def distribute_garage(doc) -> dict:
+    """Pone en cada terminal de extracción de cada planta el caudal exigido repartido por igual."""
+    out = {}
+    for name, (f, ops, fans, nets, terms) in _per_floor(doc).items():
+        ensure_garage_props(f)
+        fd = _floor_data(f)
+        q, _, _ = gar.required_flow(fd)
+        ext = [t for t in terms if getattr(t, "Tipo", "") in ("rejilla", "boca", "difusor", "difusor lineal")
+               and any(o.name == t.Label and o.system == "extraccion" for o in ops)]
+        if q is None or not ext:
+            continue
+        each = math.ceil(gar.distribute(q, len(ext)) / 10.0) * 10.0      # m³/h, redondeado a 10 por arriba
+        for t in ext:
+            t.Caudal = each
+        _same_size(ext, each)
+        out[name] = (len(ext), each, q)
+    if out:
+        doc.recompute()
+        from .commands import auto_calculate
+        auto_calculate(doc, show=False)
+    return out
+
+
+def report_html(doc, reps, path=None) -> str:
+    import tempfile
+    if path is None:
+        folder = os.path.dirname(doc.FileName) if getattr(doc, "FileName", "") else tempfile.gettempdir()
+        path = os.path.join(folder, f"{doc.Label}_garaje_CTE.html")
+    e = html.escape
+    color = {"CUMPLE": "#2a9d4b", "NO CUMPLE": "#d62828", "PENDIENTE": "#e9a01a"}
+    parts = [f"<!doctype html><meta charset='utf-8'><title>{e(doc.Label)} · garaje</title>",
+             "<style>body{font-family:sans-serif;margin:24px}table{border-collapse:collapse;width:100%}"
+             "td,th{border:1px solid #ccc;padding:4px 6px;font-size:13px;vertical-align:top}th{background:#eef}"
+             "</style>", f"<h1>{e(doc.Label)} · Ventilación de garaje (CTE)</h1>",
+             f"<p>Fuentes: {e(gar.SRC_T22)}; {e(gar.SRC_3142)}; {e(gar.SRC_SI3)}.</p>"]
+    for r in reps:
+        st = {True: "CUMPLE", False: "NO CUMPLE", None: "PENDIENTE"}[r.ok]
+        q = f"{r.q_ext_req_ls:.0f} l/s ({r.q_ext_req_ls * 3.6:.0f} m³/h)" if r.q_ext_req_ls else "PENDIENTE"
+        parts.append(f"<h2>{e(r.floor.name)} — <span style='color:{color[st]}'>{st}</span></h2>"
+                     f"<p>Plazas {r.floor.plazas or 'PENDIENTE'} · superficie útil "
+                     f"{r.floor.area_m2 or 'PENDIENTE'} m² · extracción exigida {q}</p>")
+        parts.append("<h3>Caudales de extracción por criterio</h3><table><tr><th>Criterio</th><th>Cálculo</th>"
+                     "<th>Caudal</th><th>Fuente</th></tr>")
+        for c in gar.criteria(r.floor):
+            qq = f"{c.q_ls * 3.6:,.0f} m³/h".replace(",", ".") if c.q_ls is not None else "PENDIENTE"
+            mark = " <b>(criterio elegido)</b>" if c.chosen else ""
+            parts.append(f"<tr><td>{e(c.key)}{mark}</td><td>{e(c.formula)}</td><td>{qq}</td><td>{e(c.source)}</td></tr>")
+        qa = gar.admission_flow(r.floor)
+        if qa is not None:
+            parts.append(f"<tr><td>Admisión (CTE DB-HS)</td><td>120 l/s·plaza</td><td>"
+                         f"{qa * 3.6:,.0f} m³/h".replace(",", ".") + f"</td><td>{e(gar.SRC_T22)}</td></tr>")
+        parts.append("</table><h3>Comprobaciones</h3>")
+        parts.append("<table><tr><th>Comprobación</th><th>Exigido</th><th>Proyecto</th><th>Estado</th>"
+                     "<th>Fuente</th><th>Nota</th></tr>")
+        for c in r.checks:
+            parts.append(f"<tr><td>{e(c.item)}</td><td>{e(c.required)}</td><td>{e(c.actual)}</td>"
+                         f"<td style='color:{color[c.state]};font-weight:bold'>{c.state}</td>"
+                         f"<td>{e(c.source)}</td><td>{e(c.note)}</td></tr>")
+        parts.append("</table>")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(parts))
+    return path
+
+
+def sheet_table(doc, floor_name: str):
+    """Cuadro «Caudales garaje» de la lámina de una planta, como en los planos: criterios con el elegido,
+    admisión y huecos de admisión natural. None si la planta no tiene datos de garaje."""
+    from . import floors as fl
+    f = next((x for x in fl.floors(doc) if x.Label == floor_name), None)
+    if f is None or current(doc) != "garaje" or not getattr(f, "Plazas", 0):
+        return None
+    fd = _floor_data(f)
+    m3 = lambda q: f"{q * 3.6:,.0f}".replace(",", ".") if q is not None else "PENDIENTE"
+    rows = [[f"{fd.plazas} plazas · Su {fd.area_m2 or '?'} m² · H {(fd.altura_libre or 0) / 1000:.2f} m", "", ""]]
+    for c in gar.criteria(fd):
+        rows.append([f"Qext {c.key}" + (" (criterio elegido)" if c.chosen else ""), m3(c.q_ls), c.formula])
+    rows.append(["Qadm (CTE DB-HS)", m3(gar.admission_flow(fd)), "120 l/s·plaza"])
+    smin = gar.min_natural_area(fd)
+    if smin is not None:
+        rows.append(["Huecos admisión natural", f"{fd.huecos_adm_m2:.2f} m²" if fd.huecos_adm_m2 else "sin dato",
+                     f"mínimo {smin:.2f} m² (2,5 m/s)"])
+    return (f"Caudales garaje · {floor_name}", ["Concepto", "m³/h", "Cálculo"], rows)
+
+
+def dialog(doc):
+    """Elegir ambiente; con garaje: repartir caudal y comprobar."""
+    import FreeCADGui as Gui
+    from .qt import QtCore, QtGui, QtWidgets
+    mw = Gui.getMainWindow()
+    cur = current(doc)
+    opts = [f"{v[0]}" + ("" if v[2] else " (próximamente)") for v in AMBIENTES.values()]
+    keys = list(AMBIENTES)
+    if cur == "garaje":
+        opts = ["Garaje: repartir caudal exigido en las aberturas", "Garaje: comprobar CTE (HS 3 / SI 3)"] + opts
+        keys = ["_repartir", "_comprobar"] + keys
+    item, ok = QtWidgets.QInputDialog.getItem(mw, "RedAire · Ambiente del proyecto",
+                                              f"Ambiente actual: {AMBIENTES.get(cur, ('ninguno',))[0]}", opts, 0, False)
+    if not ok:
+        return None
+    k = keys[opts.index(item)]
+    if k == "_repartir":
+        out = distribute_garage(doc)
+        msg = "\n".join(f"{p}: {n} aberturas × {q:.0f} m³/h (exigido {t:.0f} l/s)" for p, (n, q, t) in out.items())
+        QtWidgets.QMessageBox.information(mw, "RedAire · Garaje", msg or "Pon plazas en las plantas y dibuja las "
+                                          "rejillas de extracción.")
+        return out
+    if k == "_comprobar":
+        reps = check_garage(doc)
+        path = report_html(doc, reps)
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path))
+        return reps
+    if not AMBIENTES[k][2]:
+        QtWidgets.QMessageBox.information(mw, "RedAire", f"«{AMBIENTES[k][0]}» está en preparación.")
+        return None
+    name = apply(doc, k)
+    QtWidgets.QMessageBox.information(mw, "RedAire · Ambiente", f"Ambiente: {name} ({AMBIENTES[k][1]}).\n"
+                                      "Pon en cada planta los datos del grupo «Garaje» (plazas, superficie útil, "
+                                      "altura libre…) y usa «Repartir caudal» y «Comprobar».")
+    return name

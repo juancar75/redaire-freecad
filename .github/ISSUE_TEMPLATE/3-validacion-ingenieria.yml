@@ -1,0 +1,34 @@
+name: Validación de ingeniería
+description: Propón o revisa una regla de cálculo, una tabla, un catálogo o un caso de prueba (no hace falta programar)
+labels: ["needs-engineering-review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Usa solo **datos ficticios**. Puedes adjuntar una hoja de cálculo o la página de la norma/catálogo; la convertiremos en prueba automática.
+  - type: textarea
+    id: regla
+    attributes:
+      label: Regla o situación
+      description: P. ej. «la te 14-14A en retorno debe usar la tabla de convergencia, no la de divergencia».
+    validations:
+      required: true
+  - type: textarea
+    id: ejemplo
+    attributes:
+      label: Ejemplo numérico resuelto a mano
+      description: Datos de entrada (caudal, medidas, velocidades), operaciones y resultado.
+    validations:
+      required: true
+  - type: textarea
+    id: referencia
+    attributes:
+      label: Fuente
+      description: Norma y apartado, tabla SMACNA y edición, catálogo y página, o comportamiento de otro programa (EasyDuct, CYPE...).
+    validations:
+      required: true
+  - type: input
+    id: autor
+    attributes:
+      label: Perfil del revisor
+      placeholder: Ingeniero/a de instalaciones, instalador/a, fabricante de conductos…

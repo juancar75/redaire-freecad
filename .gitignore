@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.FCStd1
+*.csv
+dist/
+build/
+*.spec
+freecad_real_result.txt
+artefactos/
+freecad_bim_result.txt

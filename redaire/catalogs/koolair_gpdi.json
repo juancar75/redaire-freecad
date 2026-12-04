@@ -1,0 +1,147 @@
+{
+ "model": "KOOLAIR GPDI",
+ "type": "boca",
+ "system": "impulsion",
+ "source": "KOOLAIR, catálogo de bocas GPD, tabla de selección y dimensiones GPDI (p. 57)",
+ "notes": "Datos para 6 mm de ajuste de núcleo (tabla del catálogo). Placa ØA, cuello ØB. Medida = Ø de conducto.",
+ "groups": [
+  {
+   "sizes": [
+    "GPDI-80"
+   ],
+   "plate": "115x115",
+   "neck": "76",
+   "duct": 80,
+   "q": [
+    40,
+    45,
+    50
+   ],
+   "lwa": [
+    20,
+    25,
+    30
+   ],
+   "dp": [
+    18,
+    28,
+    38
+   ]
+  },
+  {
+   "sizes": [
+    "GPDI-100"
+   ],
+   "plate": "138x138",
+   "neck": "92",
+   "duct": 100,
+   "q": [
+    45,
+    55,
+    65
+   ],
+   "lwa": [
+    20,
+    25,
+    30
+   ],
+   "dp": [
+    18,
+    28,
+    38
+   ]
+  },
+  {
+   "sizes": [
+    "GPDI-125"
+   ],
+   "plate": "164x164",
+   "neck": "111",
+   "duct": 125,
+   "q": [
+    80,
+    100,
+    115
+   ],
+   "lwa": [
+    20,
+    25,
+    30
+   ],
+   "dp": [
+    21,
+    29,
+    42
+   ]
+  },
+  {
+   "sizes": [
+    "GPDI-150"
+   ],
+   "plate": "202x202",
+   "neck": "135",
+   "duct": 150,
+   "q": [
+    105,
+    135,
+    160
+   ],
+   "lwa": [
+    20,
+    25,
+    30
+   ],
+   "dp": [
+    28,
+    48,
+    75
+   ]
+  },
+  {
+   "sizes": [
+    "GPDI-160"
+   ],
+   "plate": "211x211",
+   "neck": "147",
+   "duct": 160,
+   "q": [
+    110,
+    140,
+    170
+   ],
+   "lwa": [
+    20,
+    25,
+    30
+   ],
+   "dp": [
+    27,
+    37,
+    50
+   ]
+  },
+  {
+   "sizes": [
+    "GPDI-200"
+   ],
+   "plate": "248x248",
+   "neck": "194",
+   "duct": 200,
+   "q": [
+    200,
+    270,
+    320
+   ],
+   "lwa": [
+    20,
+    25,
+    30
+   ],
+   "dp": [
+    29,
+    38,
+    55
+   ]
+  }
+ ]
+}

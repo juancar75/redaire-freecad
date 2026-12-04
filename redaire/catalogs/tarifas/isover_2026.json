@@ -1,0 +1,90 @@
+{
+ "fabricante": "ISOVER",
+ "nombre": "Lista de precios Isover Soluciones Técnicas febrero 2026",
+ "anio": 2026,
+ "moneda": "EUR",
+ "precio": "PVP de lista, €/m² de panel (superficie interior)",
+ "material": "panel_lana_vidrio",
+ "extraccion": "Transcrita a mano de la lista de precios (PDF público isover.es, ldp-soltec-26-web.pdf); comprobar con el PDF.",
+ "paginas_pdf": {
+  "climaver": 8,
+  "cinta": 10
+ },
+ "unidades": {
+  "climaver": "€/m² de panel de 3,00 m de largo",
+  "cinta": "€/rollo de 50 m"
+ },
+ "reglas": {},
+ "notas": [
+  "Panel de 3,00 m × 1,19 m (25 mm) o 1,21 m (40 mm).",
+  "Cola, perfiles PERFIVER y soportes: precios en la misma lista, no valorados por RedAire (incluidos en la partida por texto). Cinta: valorada con el rendimiento de climaver.TAPE_M_PER_M2.",
+  "Condiciones generales: sin descuentos en la lista; poner el pactado en la configuración (tarifa_paneles.descuento_pct)."
+ ],
+ "tablas": {
+  "climaver": {
+   "plus_r": {
+    "pvp": 28.5,
+    "kd": "KD10840",
+    "e": 25,
+    "ancho": 1.19
+   },
+   "neto": {
+    "pvp": 29.1,
+    "kd": "KD10843",
+    "e": 25,
+    "ancho": 1.19
+   },
+   "a2_plus": {
+    "pvp": 32.75,
+    "kd": "KD10845",
+    "e": 25,
+    "ancho": 1.19
+   },
+   "a2_neto": {
+    "pvp": 34.7,
+    "kd": "KD10844",
+    "e": 25,
+    "ancho": 1.19
+   },
+   "star": {
+    "pvp": 73.5,
+    "kd": "KD10884",
+    "e": 40,
+    "ancho": 1.21
+   },
+   "apta": {
+    "pvp": 51.3,
+    "kd": "KD10882",
+    "e": 40,
+    "ancho": 1.21
+   },
+   "a2_apta": {
+    "pvp": 57.4,
+    "kd": "KD10883",
+    "e": 40,
+    "ancho": 1.21
+   }
+  },
+  "cinta": {
+   "360": {
+    "pvp": 29.25,
+    "kd": "KD10821",
+    "m": 50,
+    "label": "Cinta CLIMAVER 360 aluminio 63 mm"
+   },
+   "neto": {
+    "pvp": 35.05,
+    "kd": "KD24988",
+    "m": 50,
+    "label": "Cinta CLIMAVER Neto negra 63 mm"
+   },
+   "star": {
+    "pvp": 134.5,
+    "kd": "KD69617",
+    "m": 50,
+    "label": "Cinta CLIMAVER STAR exteriores 75 mm"
+   }
+  }
+ },
+ "erratas": {}
+}

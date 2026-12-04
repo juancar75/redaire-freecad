@@ -1,0 +1,62 @@
+name: Instalador Windows
+
+# Cada vez que cambia la versión en package.xml (o a mano desde Actions) compila
+# Instalar_RedAire.exe y lo publica en la release vX.Y.Z.
+on:
+  push:
+    branches: [main]
+    paths: [package.xml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pruebas
+        run: |
+          pip install pytest
+          python -m pytest -q tests/test_core.py tests/test_auto_update.py
+
+      - name: Versión
+        id: ver
+        shell: bash
+        run: echo "v=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' package.xml)" >> "$GITHUB_OUTPUT"
+
+      - name: Preparar banco de trabajo
+        shell: bash
+        run: |
+          mkdir -p payload/RedAire
+          cp -r Init.py InitGui.py package.xml README.md HELP.md HOJA_AYUDA.md CHANGELOG.md LICENSE icons redaire examples payload/RedAire/
+          find payload -name __pycache__ -type d -prune -exec rm -rf {} +
+
+      - name: Compilar .exe
+        run: |
+          pip install pyinstaller
+          pyinstaller --onefile --windowed --name Instalar_RedAire --add-data "payload/RedAire;RedAire" installer/instalar_redaire.py
+
+      - name: Publicar release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.ver.outputs.v }}
+        run: |
+          awk -v v="$V" '$0 ~ "^## "v {f=1; next} /^## / {f=0} f' CHANGELOG.md > notas.md
+          if gh release view "v$V" >/dev/null 2>&1; then
+            gh release upload "v$V" dist/Instalar_RedAire.exe --clobber
+          else
+            gh release create "v$V" dist/Instalar_RedAire.exe --target "$GITHUB_SHA" --title "RedAire $V" --notes-file notas.md
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Instalar_RedAire-${{ steps.ver.outputs.v }}
+          path: dist/Instalar_RedAire.exe

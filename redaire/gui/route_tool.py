@@ -1,0 +1,551 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Herramienta *Trazar conducto*: dibujar la red con el ratón, al estilo de 3skeng.
+
+Uso: pinchar el origen y los puntos siguientes en la vista 3D. Se traza a la **altura de
+trabajo** (los clics en planta caen a esa cota). El tramo se alinea solo con X o Y cerca de los
+ejes; pinchar sobre un conducto existente engancha a su extremo o, en su interior, crea una te.
+Teclas en la vista: X / Y / A (auto) / L (libre) para los ejes, U / D para subir o bajar un
+montante, Retroceso para deshacer, Esc para terminar. La longitud se puede teclear en el panel.
+
+Al terminar se crean líneas normales de FreeCAD (lo que RedAire ya sabe calcular) y se
+recalcula: medidas, codos, reducciones y tes salen solos.
+
+La lógica está en ``core/route.py`` (probada sin pantalla); aquí solo hay eventos, panel y
+dibujo provisional. Para enganchar a otros objetos del modelo (muros, pilares) se usa el
+Snapper de Draft si está disponible.
+"""
+from __future__ import annotations
+
+import math
+
+import FreeCAD as App
+import FreeCADGui as Gui
+import Part
+
+from ..core.route import AXIS_MODES, Route, Snap
+from . import objects
+from .qt import QtWidgets
+
+PARAMS = "User parameter:BaseApp/Preferences/Mod/RedAire"
+SNAP_PX = 12          # radio de enganche en píxeles
+
+
+def working_height() -> float:
+    """Altura de trabajo guardada (mm); 2800 por defecto."""
+    try:
+        return App.ParamGet(PARAMS).GetFloat("AlturaTrabajo", 2800.0)
+    except Exception:
+        return 2800.0
+
+
+def _save_height(z: float) -> None:
+    try:
+        App.ParamGet(PARAMS).SetFloat("AlturaTrabajo", float(z))
+    except Exception:
+        pass
+
+
+def last_circuit() -> str:
+    """Circuito con el que se trazó la última vez (impulsión por defecto)."""
+    from ..core.model import SYSTEM_VELOCITIES
+    try:
+        v = App.ParamGet(PARAMS).GetString("Circuito", "impulsion")
+    except Exception:
+        v = "impulsion"
+    return v if v in SYSTEM_VELOCITIES else "impulsion"
+
+
+def save_circuit(system: str) -> None:
+    try:
+        App.ParamGet(PARAMS).SetString("Circuito", system)
+    except Exception:
+        pass
+
+
+def circuit_combo(current: str):
+    """Desplegable de circuitos (texto visible en español, dato = clave del circuito)."""
+    from ..core.model import SYSTEM_LABELS
+    cb = QtWidgets.QComboBox()
+    for k, lab in SYSTEM_LABELS.items():
+        cb.addItem(lab, k)
+    i = cb.findData(current)
+    cb.setCurrentIndex(i if i >= 0 else 0)
+    return cb
+
+
+def existing_lines(doc):
+    """Líneas de eje del documento: [((p1, p2), objeto)] (las de todas las redes)."""
+    out = []
+    seen = set()
+    cands = list(objects.auto_lines(doc))
+    for n in doc.Objects:
+        if objects.proxy_type(n) == "RedAire_Network":
+            cands += [o for o in getattr(n, "Lineas", []) or []]
+    for o in cands:
+        if o.Name in seen:
+            continue
+        seen.add(o.Name)
+        for e in getattr(o.Shape, "Edges", []):
+            a, b = e.Vertexes[0].Point, e.Vertexes[-1].Point
+            out.append((((a.x, a.y, a.z), (b.x, b.y, b.z)), o))
+    return out
+
+
+def adopt_lines(doc, new_objs, existing_obj) -> None:
+    """Si existing_obj es de una red hecha con líneas seleccionadas, añade new_objs a esa red."""
+    for n in doc.Objects:
+        if (objects.proxy_type(n) == "RedAire_Network" and not getattr(n, "LineasAuto", False)
+                and existing_obj in (n.Lineas or [])):
+            n.Lineas = list(n.Lineas) + [o for o in new_objs if o not in n.Lineas]
+            return
+
+
+def plane_point(view, pos, z: float):
+    """Punto de la pantalla proyectado sobre el plano horizontal z (mm)."""
+    p = view.getPoint(*pos)
+    d = view.getViewDirection()
+    try:                                   # cámara en perspectiva: rayo desde el ojo
+        cam = view.getCameraNode()
+        if cam.getTypeId().getName() == "PerspectiveCamera":
+            eye = App.Vector(*cam.position.getValue().getValue())
+            d = p - eye
+    except Exception:
+        pass
+    if abs(d.z) < 1e-9:
+        return (p.x, p.y, z)
+    t = (z - p.z) / d.z
+    return (p.x + d.x * t, p.y + d.y * t, z)
+
+
+def pixel_size(view, pos) -> float:
+    """mm que mide un radio de SNAP_PX píxeles alrededor de pos."""
+    a = view.getPoint(*pos)
+    b = view.getPoint(pos[0] + SNAP_PX, pos[1])
+    return max((b - a).Length, 1.0)
+
+
+class RoutePanel:
+    """Panel de tareas: altura, ejes, longitud, montantes y estado."""
+
+    def __init__(self, tool):
+        self.tool = tool
+        self.form = w = QtWidgets.QWidget()
+        w.setWindowTitle("RedAire · trazar conducto")
+        lay = QtWidgets.QFormLayout(w)
+        self.circuit = circuit_combo(tool.system)
+        self.circuit.currentIndexChanged.connect(self._circuit)
+        lay.addRow("Circuito", self.circuit)
+        self.height = QtWidgets.QDoubleSpinBox()
+        self.height.setRange(-100000, 100000)
+        self.height.setDecimals(0)
+        self.height.setSuffix(" mm")
+        self.height.setValue(tool.route.z)
+        self.height.valueChanged.connect(self._height)
+        lay.addRow("Altura de trabajo", self.height)
+        self.axis = QtWidgets.QComboBox()
+        self.axis.addItems(list(AXIS_MODES))
+        self.axis.currentTextChanged.connect(self._axis)
+        lay.addRow("Ejes (X/Y/A/L)", self.axis)
+        self.length = QtWidgets.QLineEdit()
+        self.length.setPlaceholderText("mm y Enter: tramo hacia donde apunta el ratón")
+        self.length.returnPressed.connect(self._length)
+        lay.addRow("Longitud", self.length)
+        self.rise = QtWidgets.QDoubleSpinBox()
+        self.rise.setRange(1, 100000)
+        self.rise.setDecimals(0)
+        self.rise.setSuffix(" mm")
+        self.rise.setValue(500)
+        lay.addRow("Montante", self.rise)
+        # montante hasta otra planta (cota de suelo + altura de instalación de esa planta)
+        from . import floors as _floors
+        self.floors = _floors.floors(tool.doc)
+        if self.floors:
+            frow = QtWidgets.QHBoxLayout()
+            self.floor = QtWidgets.QComboBox()
+            for f in self.floors:
+                self.floor.addItem(f"{f.Label} ({f.Cota + f.AlturaInstalacion:.0f} mm)")
+            go = QtWidgets.QPushButton("Montante hasta esta planta")
+            go.clicked.connect(lambda: tool.to_floor(self.floors[self.floor.currentIndex()]))
+            frow.addWidget(self.floor)
+            frow.addWidget(go)
+            lay.addRow("Planta", frow)
+        # sección del conducto, como en EasyDuct: forma y cotas con candado (sin candado, la calcula RedAire)
+        self.shape = QtWidgets.QComboBox()
+        self.shape.addItems(objects.LINE_SHAPES)
+        lay.addRow("Sección", self.shape)
+        self.sizes = {}
+        for key, label in (("ancho", "Ancho"), ("alto", "Alto"), ("diametro", "Ø")):
+            r = QtWidgets.QHBoxLayout()
+            sp = QtWidgets.QDoubleSpinBox()
+            sp.setRange(50, 5000)
+            sp.setDecimals(0)
+            sp.setSingleStep(50)
+            sp.setSuffix(" mm")
+            ck = QtWidgets.QCheckBox("🔒 fijar")
+            ck.setToolTip("Marcado: el cálculo usa esta cota. Sin marcar: la calcula RedAire.")
+            sp.setEnabled(False)
+            ck.toggled.connect(sp.setEnabled)
+            r.addWidget(sp)
+            r.addWidget(ck)
+            lay.addRow(label, r)
+            self.sizes[key] = (sp, ck)
+        self._load_sizes()
+        self.shape.currentTextChanged.connect(self._shape_rows)
+        self._shape_rows(self.shape.currentText())
+        row = QtWidgets.QHBoxLayout()
+        for text, fn in (("Subir (U)", lambda: tool.riser(+1)), ("Bajar (D)", lambda: tool.riser(-1)),
+                         ("Deshacer", tool.undo)):
+            b = QtWidgets.QPushButton(text)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        lay.addRow(row)
+        self.status = QtWidgets.QLabel()
+        self.status.setWordWrap(True)
+        lay.addRow(self.status)
+        self.update()
+
+    def _shape_rows(self, shape):
+        """Circular: solo Ø; rectangular u oval: ancho y alto; auto: todas."""
+        for key, (sp, ck) in self.sizes.items():
+            show = shape == "auto" or (key == "diametro") == (shape == "circular")
+            sp.setVisible(show)
+            ck.setVisible(show)
+            if not show:
+                ck.setChecked(False)
+
+    def size_rule(self):
+        """(forma, ancho, alto, Ø) para las líneas que se van a crear; 0 = libre."""
+        vals = {k: (sp.value() if ck.isChecked() else 0.0) for k, (sp, ck) in self.sizes.items()}
+        self._save_sizes()
+        return self.shape.currentText(), vals["ancho"], vals["alto"], vals["diametro"]
+
+    def _load_sizes(self):
+        try:
+            p = App.ParamGet(PARAMS)
+            i = self.shape.findText(p.GetString("Seccion", "auto"))
+            self.shape.setCurrentIndex(max(0, i))
+            for k, (sp, ck) in self.sizes.items():
+                sp.setValue(p.GetFloat(f"Medida_{k}", 300.0) or 300.0)
+                ck.setChecked(p.GetBool(f"Fija_{k}", False))
+        except Exception:
+            pass
+
+    def _save_sizes(self):
+        try:
+            p = App.ParamGet(PARAMS)
+            p.SetString("Seccion", self.shape.currentText())
+            for k, (sp, ck) in self.sizes.items():
+                p.SetFloat(f"Medida_{k}", sp.value())
+                p.SetBool(f"Fija_{k}", ck.isChecked())
+        except Exception:
+            pass
+
+    def _height(self, v):
+        self.tool.set_height(v)
+
+    def _circuit(self, *_):
+        self.tool.set_system(self.circuit.currentData())
+
+    def _axis(self, t):
+        self.tool.route.axis = t
+
+    def _length(self):
+        txt = self.length.text().strip().replace(",", ".")
+        self.length.clear()
+        try:
+            self.tool.add_length(float(txt))
+        except ValueError as e:
+            self.tool.message(str(e) if str(e) else "Longitud no válida")
+
+    def update(self, extra: str = ""):
+        r = self.tool.route
+        self.status.setText(f"{len(r.lines())} tramos · {r.total_length() / 1000:.2f} m · cota {r.z:.0f} mm"
+                            + (f"\n{extra}" if extra else ""))
+        if abs(self.height.value() - r.z) > 0.5:
+            self.height.blockSignals(True)
+            self.height.setValue(r.z)
+            self.height.blockSignals(False)
+
+    # protocolo de Gui.Control
+    def accept(self):
+        """Aceptar = terminar y calcular."""
+        self.tool.finish(close=False)
+        return True
+
+    def reject(self):
+        """Cancelar (o Esc del panel): pregunta antes de tirar lo trazado."""
+        keep = True
+        if self.tool.route.lines():
+            ans = QtWidgets.QMessageBox.question(
+                Gui.getMainWindow(), "RedAire", "¿Descartar el trazado?\n\nNo = conservarlo y calcular.",
+                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+            keep = ans != QtWidgets.QMessageBox.Yes
+        self.tool.finish(keep=keep, close=False)
+        return True
+
+    def getStandardButtons(self):
+        """Aceptar (terminar y calcular) y Cancelar."""
+        return QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
+
+
+def equipment_mouths(doc):
+    """Bocas de conducto de los equipos para el imán del trazado: [(punta, sentido de salida)].
+
+    Recuperadores: la punta del cuello de sus cuatro bocas; fancoils de catálogo ya calculados: la boca
+    de impulsión y la toma de aire (cara trasera); ventiladores de catálogo con caja (CVHT, CHGT, TD)
+    ya calculados: la impulsión y la aspiración. Se omiten las bocas de las que ya sale un conducto
+    (se sigue desde su final)."""
+    ends = []
+    for ln, _ in existing_lines(doc):
+        ends += [ln[0], ln[1]]
+
+    def free(p):
+        return all(math.dist(p, q) > 5.0 for q in ends)
+    out = []
+    for o in doc.Objects:
+        try:
+            if objects.proxy_type(o) == "RedAire_Recovery":
+                for prt in objects.recovery_ports(o).values():
+                    if free(prt.tip):
+                        out.append((prt.tip, prt.direction))
+            elif getattr(o, "TipoEquipo", "") == "fancoil":
+                from .commands import fancoil_frame
+                fr = fancoil_frame(o)
+                if fr is not None:
+                    b = o.Placement.Base
+                    ux = fr[2]
+                    if free((b.x, b.y, b.z)):
+                        out.append(((b.x, b.y, b.z), (ux[0], ux[1], 0.0)))
+                    Lf = float(fr[0]["medidas_mm"]["fondo"])              # toma de aire: cara trasera
+                    back = (b.x - ux[0] * Lf, b.y - ux[1] * Lf, b.z)
+                    if free(back):
+                        out.append((back, (-ux[0], -ux[1], 0.0)))
+            elif objects.proxy_type(o) == "RedAire_Source":
+                from ..core.fan_geom import mouths
+                from .commands import fan_frame
+                fr = fan_frame(o)
+                if fr is not None:
+                    box, c, air, _ = fr
+                    for _, p, d in mouths(box, c, air):
+                        if free(p):
+                            out.append((p, d))
+        except Exception:
+            continue
+    return out
+
+
+class RouteTool:
+    """Estado de la herramienta activa: eventos de la vista + Route + dibujo provisional."""
+
+    def __init__(self, doc, view=None):
+        self.doc = doc
+        self.view = view or Gui.ActiveDocument.ActiveView
+        self.system = last_circuit()
+        self.all_lines = existing_lines(doc)
+        # solo se engancha a conductos del mismo circuito (y a los que no tienen circuito)
+        self.lines_objs = objects.lines_for_system(self.all_lines, self.system)
+        self.route = Route(working_height(), [ln for ln, _ in self.lines_objs], ports=equipment_mouths(doc))
+        self.mouse = None                 # último punto propuesto (para la longitud tecleada)
+        self.temp = None
+        self.cb = None
+        self.active = True
+        self.panel = RoutePanel(self)
+        self.cb = self.view.addEventCallback("SoEvent", self.on_event)
+        try:
+            Gui.Control.showDialog(self.panel)
+        except Exception:
+            pass
+        self.message("Pincha el origen (equipo, final de un conducto o punto libre).")
+
+    # ------------------------------------------------------------ eventos
+    def on_event(self, info):
+        """Eventos de la vista 3D (API de diccionario de FreeCAD)."""
+        if not self.active:
+            return
+        t = info.get("Type")
+        if t == "SoLocation2Event":
+            snap = self._snap(info["Position"])
+            self.mouse = info["Position"]
+            self._draw(snap.point)
+            self.panel.update(f"{snap.kind}: ({snap.point[0]:.0f}, {snap.point[1]:.0f}, {snap.point[2]:.0f})")
+        elif t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "DOWN":
+            snap = self._snap(info["Position"])
+            self.route.add(snap)
+            self.mouse = info["Position"]
+            self._draw()
+            self.panel.update(f"Punto añadido ({snap.kind})" + (" · aquí saldrá una te" if snap.kind == "en tramo" else ""))
+        elif t == "SoKeyboardEvent" and info.get("State") == "DOWN":
+            self.on_key(str(info.get("Key", "")).upper())
+
+    def on_key(self, key: str):
+        """Atajos: ejes, montantes, deshacer, terminar; los números van a Longitud."""
+        modes = {"X": "x", "Y": "y", "A": "auto", "L": "libre"}
+        if key in modes:
+            self.panel.axis.setCurrentText(modes[key])
+        elif key == "U":
+            self.riser(+1)
+        elif key == "D":
+            self.riser(-1)
+        elif key in ("BACKSPACE", "DELETE"):
+            self.undo()
+        elif key in ("ESCAPE", "RETURN", "ENTER") and not self.panel.length.text():
+            self.finish()
+        elif len(key) == 1 and (key.isdigit() or key in ".,"):
+            self.panel.length.setText(self.panel.length.text() + key)
+            self.panel.length.setFocus()
+
+    def _snap(self, pos) -> Snap:
+        tol = pixel_size(self.view, pos)
+        raw = plane_point(self.view, pos, self.route.z)
+        try:                               # enganches de Draft a otros objetos (muros, pilares...)
+            sp = Gui.Snapper.snap(pos, lastpoint=App.Vector(*self.route.last) if self.route.last else None,
+                                  active=True)
+            info = getattr(Gui.Snapper, "snapInfo", None) or {}
+            name = info.get("Object", "") if isinstance(info, dict) else ""
+            own = name.startswith("RedAire_Trazando") or objects.proxy_type(self.doc.getObject(name)) \
+                if name else True
+            if sp is not None and not own:       # enganche a un objeto que no es de RedAire
+                raw = (sp.x, sp.y, self.route.z)
+        except Exception:
+            pass
+        return self.route.propose(raw, tol)
+
+    # ------------------------------------------------------------ acciones
+    def set_system(self, system: str):
+        """Cambia el circuito. Antes del primer punto también cambia a qué conductos se engancha."""
+        self.system = system
+        save_circuit(system)
+        if not self.route.points:
+            self.lines_objs = objects.lines_for_system(self.all_lines, system)
+            self.route.existing = [ln for ln, _ in self.lines_objs]
+        else:
+            self.message("El circuito se aplica a lo que estás trazando; los enganches siguen los del inicio.")
+
+    def add_length(self, length: float):
+        toward = plane_point(self.view, self.mouse, self.route.z) if self.mouse else None
+        self.route.add_length(length, toward, pixel_size(self.view, self.mouse) if self.mouse else 0.0)
+        self._draw()
+        self.panel.update(f"Tramo de {length:.0f} mm")
+
+    def riser(self, sign: int):
+        if self.route.last is None:
+            self.message("Primero pincha el punto de origen.")
+            return
+        dz = sign * self.panel.rise.value()
+        self.route.change_height(dz)
+        self._draw()
+        self.panel.update(f"Montante de {dz:+.0f} mm: sigues a la cota {self.route.z:.0f}")
+
+    def to_floor(self, floor):
+        """Montante (o cambio de cota si aún no hay puntos) hasta la altura de instalación de otra planta."""
+        z = floor.Cota + floor.AlturaInstalacion
+        self.set_height(z)
+        try:
+            self.panel.height.blockSignals(True)
+            self.panel.height.setValue(z)
+            self.panel.height.blockSignals(False)
+        except Exception:
+            pass
+        self.message(f"En {floor.Label}: trazando a {z:.0f} mm")
+
+    def set_height(self, z: float):
+        if self.route.last is not None and abs(z - self.route.z) > 0.5:
+            self.route.change_height(z - self.route.z)   # con puntos ya dados: montante
+        else:
+            self.route.set_height(z)
+        _save_height(z)
+        self._draw()
+        self.panel.update()
+
+    def undo(self):
+        self.route.undo()
+        self._draw()
+        self.panel.update("Deshecho el último punto")
+
+    def message(self, txt: str):
+        self.panel.update(txt)
+
+    # ------------------------------------------------------------ dibujo provisional
+    def _draw(self, rubber=None):
+        """Polilínea trazada (y la goma hasta el ratón) en un objeto temporal."""
+        pts = list(self.route.points) + ([rubber] if rubber is not None and self.route.points else [])
+        edges = [Part.LineSegment(App.Vector(*a), App.Vector(*b)).toShape()
+                 for a, b in zip(pts, pts[1:]) if any(abs(a[i] - b[i]) > 1e-6 for i in range(3))]
+        try:
+            if self.temp is None:
+                self.temp = self.doc.addObject("Part::Feature", "RedAire_Trazando")
+                vo = getattr(self.temp, "ViewObject", None)
+                if vo is not None:
+                    vo.LineColor = (1.0, 0.45, 0.0)
+                    vo.LineWidth = 4.0
+            self.temp.Shape = Part.makeCompound(edges) if edges else Part.Shape()
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------ fin
+    def finish(self, keep: bool = True, close: bool = True):
+        """Crea las líneas, las añade a la red que toque y recalcula (keep=False: descarta)."""
+        if not self.active:
+            return []
+        self.active = False
+        try:
+            self.view.removeEventCallback("SoEvent", self.cb)
+        except Exception:
+            pass
+        try:
+            Gui.Snapper.off()
+        except Exception:
+            pass
+        if self.temp is not None:
+            try:
+                self.doc.removeObject(self.temp.Name)
+            except Exception:
+                pass
+            self.temp = None
+        if close:
+            try:
+                Gui.Control.closeDialog()
+            except Exception:
+                pass
+        try:                                   # sección elegida en el panel, antes de soltarlo
+            size = self.panel.size_rule()
+        except Exception:
+            size = ("auto", 0.0, 0.0, 0.0)
+        try:                                   # el panel no se vuelve a usar
+            self.panel.form.deleteLater()
+        except Exception:
+            pass
+        made = []
+        if not keep or not self.route.lines():
+            return made
+        self.doc.openTransaction("Trazar conducto")
+        forma, w, h, d = size
+        for a, b in self.route.lines():
+            o = self.doc.addObject("Part::Feature", "Conducto")
+            o.Shape = Part.LineSegment(App.Vector(*a), App.Vector(*b)).toShape()
+            objects.tag_line(o, self.system)
+            if forma != "auto" or w or h or d:
+                objects.set_line_size(o, forma, w, h, d)
+            made.append(o)
+        # si arranca o acaba en una red hecha con líneas seleccionadas, las nuevas van a esa red
+        for st in self.route.starts:
+            if st.line is not None:
+                adopt_lines(self.doc, made, self.lines_objs[st.line][1])
+                break
+        self.doc.commitTransaction()
+        from .commands import auto_calculate
+        auto_calculate(self.doc)
+        return made
+
+
+ACTIVE = []
+
+
+def start(doc=None, view=None) -> RouteTool:
+    """Arranca la herramienta (termina la anterior si seguía abierta)."""
+    for t in ACTIVE:
+        t.finish(keep=True)
+    ACTIVE.clear()
+    tool = RouteTool(doc or App.ActiveDocument, view)
+    ACTIVE.append(tool)
+    return tool

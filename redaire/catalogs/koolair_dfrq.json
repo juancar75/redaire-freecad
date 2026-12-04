@@ -1,0 +1,144 @@
+{
+ "model": "KOOLAIR DF-RQ",
+ "type": "difusor rotacional",
+ "system": "impulsion",
+ "source": "KOOLAIR, catálogo Serie 40.2, tabla de preselección DF-RQ (caudal - potencia sonora - ΔPt)",
+ "notes": "Medida = nº de ranuras (tamaño básico); 'plate' = dimensión mínima de placa (mm). Sin alcance: la Serie 40.2 da Vz en zona ocupada según separación B y altura H (tablas aparte, no cargadas).",
+ "groups": [
+  {
+   "sizes": [
+    "28"
+   ],
+   "plate": "494x494",
+   "q": [
+    420.0,
+    490.0,
+    580.0,
+    680.0
+   ],
+   "lwa": [
+    30,
+    35,
+    40,
+    45
+   ],
+   "dp": [
+    18.0,
+    25.0,
+    34.0,
+    48.0
+   ],
+   "plenum": {
+    "A": 488,
+    "B": 470,
+    "C": 199,
+    "D": 300,
+    "E": 494,
+    "F": 490
+   },
+   "neck": "199"
+  },
+  {
+   "sizes": [
+    "36"
+   ],
+   "plate": "594x594",
+   "q": [
+    655.0,
+    770.0,
+    900.0,
+    1060.0
+   ],
+   "lwa": [
+    30,
+    35,
+    40,
+    45
+   ],
+   "dp": [
+    18.0,
+    24.0,
+    34.0,
+    46.0
+   ],
+   "plenum": {
+    "A": 588,
+    "B": 570,
+    "C": 249,
+    "D": 350,
+    "E": 594,
+    "F": 590
+   },
+   "neck": "249"
+  },
+  {
+   "sizes": [
+    "40"
+   ],
+   "plate": "670x670",
+   "q": [
+    820.0,
+    965.0,
+    1130.0,
+    1325.0
+   ],
+   "lwa": [
+    30,
+    35,
+    40,
+    45
+   ],
+   "dp": [
+    15.0,
+    21.0,
+    29.0,
+    40.0
+   ],
+   "plenum": {
+    "A": 663,
+    "B": 645,
+    "C": 314,
+    "D": 350,
+    "E": 670,
+    "F": 665,
+    "boca_oval": true
+   },
+   "neck": "314 oval"
+  },
+  {
+   "sizes": [
+    "48"
+   ],
+   "plate": "794x794",
+   "q": [
+    960.0,
+    1130.0,
+    1330.0,
+    1560.0
+   ],
+   "lwa": [
+    30,
+    35,
+    40,
+    45
+   ],
+   "dp": [
+    16.0,
+    22.0,
+    30.0,
+    42.0
+   ],
+   "plenum": {
+    "A": 788,
+    "B": 770,
+    "C": 314,
+    "D": 410,
+    "E": 794,
+    "F": 790
+   },
+   "neck": "314"
+  }
+ ],
+ "plenum_source": "Guía de selección técnica KOOLAIR, DFRQ (pp. 96-97): plenum PDL-RE de conexión lateral",
+ "plenum_notes": "A = ancho del plenum (cara de la boca), B = largo (eje de la boca), C = Ø boca, D = alto total, E = placa, F = marco; hueco sin plenum = E-25. La boca se dibuja centrada en D (el plano no la acota): VERIFICAR."
+}

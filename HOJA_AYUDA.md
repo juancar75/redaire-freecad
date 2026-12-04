@@ -1,0 +1,173 @@
+# Hoja de ayuda de RedAire
+
+Resumen de bolsillo. La ayuda completa está en la pestaña *Ayuda completa*.
+
+## Flujo de trabajo
+
+1. **Plantas** (R, P): cada planta con su cota de suelo, altura del eje de conductos y cara de terminales.
+   Importa el DXF de arquitectura y colócalo (*Origen*, *Escala*, *Alinear*, *Mover*). *Activar* o doble clic =
+   planta de trabajo (marcada ▶). El panel queda fijo a la izquierda, como en EasyDuct.
+2. **Traza el conducto** (R, T): eliges circuito (impulsión, retorno, extracción, admisión, expulsión).
+   Cada circuito va a su red y con su color. *Sección* y cotas con 🔒: ancho, alto o Ø fijados (sin candado los
+   calcula RedAire); se cambian luego en la línea (*RedAire · medida*).
+3. **Equipo**: ventilador o UTA (R, Q), fancoil (R, K) o recuperador. Sin equipo, RedAire lo pone en
+   el único extremo libre.
+4. **Terminales**: con imán (R, G rejillas, R, H difusores) o repartidos en un conducto (R, R).
+5. **Calcula** (R, D) o **Calcular e informe** (R, C): dimensiona, dibuja en 3D y abre el informe con
+   los recorridos y el camino crítico primero.
+6. **Revisa**: consulta con clic (R, S), avisos (R, W) y el estado del cálculo.
+7. **Entrega**: planos PDF (R, M), etiquetas y DXF (R, E), despiece (R, F), BC3 (R, X), BIM (R, B), IFC (R, I).
+
+**Cuadrícula**: 100 mm, línea gruesa cada metro (como EasyDuct). Mostrar/ocultar: G, R. Cambiarla:
+Preferencias → Draft → Cuadrícula.
+
+## Atajos (pulsa R y luego la letra)
+
+| Barra | Comando | Atajo |
+|---|---|---|
+| Edificio | Plantas y plantillas DXF | R, P |
+| Edificio | Organizador (plantas, sistemas, etiquetas, escenas) | R, Y |
+| Trazado | Crear red de conductos | R, N |
+| Trazado | Trazar conducto | R, T |
+| Trazado | Colocar ventilador / UTA | R, Q |
+| Trazado | Colocar fancoil | R, K |
+| Trazado | Colocar rejillas (imán) | R, G |
+| Trazado | Colocar difusores | R, H |
+| Trazado | Terminales en conducto | R, R |
+| Trazado | Flexible a difusores | R, J |
+| Trazado | Copiar o mover zona | R, O |
+| Trazado | Eje de corte | R, L |
+| Cálculo | Calcular red | R, D |
+| Cálculo | Actualizar resultados (sin redimensionar) | R, A |
+| Cálculo | Ver resultados | R, V |
+| Cálculo | Consultar (clic en un elemento) | R, S |
+| Cálculo | Mostrar/ocultar avisos | R, W |
+| Documentos | Calcular e informe | R, C |
+| Documentos | Etiquetas y plano DXF | R, E |
+| Documentos | Planos con cajetín (PDF) | R, M |
+| Documentos | Despiece de taller y materiales | R, F |
+| Documentos | Exportar vista (DXF) | R, Z |
+| Documentos | Mediciones BC3 (Presto) | R, X |
+| BIM | Generar modelo BIM | R, B |
+| BIM | Exportar IFC | R, I |
+| Ayuda | Hoja de ayuda | R, U |
+
+Sin atajo: recuperador, pérdida adicional o compuerta, conectar seleccionados, dimensionar de nuevo.
+
+## Imán de terminales (R, G · R, H)
+
+El terminal sigue al ratón y se pega a la cara más cercana del conducto; clic lo deja puesto, con
+cuello y conectado.
+
+- **Caras**: lateral izquierda/derecha, abajo, arriba y frontal (final libre). Bocas y difusores
+  lineales: solo abajo o frontal.
+- **Colores**: verde bien · ámbar se puede, pero en impulsión el recto desde la pieza anterior es
+  menor que 1,5 × lado mayor · rojo no cabe o se solapa (hueco 100 mm).
+- **Anclajes**: primer punto posible, primero con recto suficiente, centro del hueco y último punto.
+  A menos de 150 mm se engancha; entre medias, pasos de 50 mm.
+- **Cara opuesta**: pon una rejilla y acerca la siguiente a la cara de enfrente: anclaje
+  «enfrentada con R-xx» (garajes, extracción a dos caras).
+- **Alineación**: misma X o Y que otro terminal = anclaje «alineada con R-xx», con línea discontinua.
+- **Flexible**: bocas y difusores lineales con plenum van con flexible; campo *Flexible a la boca*.
+
+| Tecla | Hace |
+|---|---|
+| R | Gira el terminal |
+| T | Cambia la cara interior (abajo/arriba) |
+| Retroceso | Deshace el último |
+| Esc o Aceptar | Termina y calcula |
+
+## Organizador (R, Y)
+
+Panel fijo como el Esquema de SketchUp, ordenado como el IFC:
+
+- **Plantas**: planta → red → clase IFC → elementos. **Sistemas**: circuito → red (aunque cruce plantas).
+- Casilla = ojo; clic selecciona (un tramo o una pieza) y centra; doble clic renombra; buscador.
+- **Estilo**: tipo, circuito, velocidad (verde / ámbar / rojo) o estado del cálculo. **Rayos X**.
+- **Etiquetas**: escribe (Fase 1, Existente…) y *Poner a la selección*; van al IFC.
+- **Corte**: aísla la planta activa (o la elegida); la barra baja el corte superior.
+- **Ficha**: clic en una red, tramo o terminal. **Informe de lo seleccionado**: CSV para Excel.
+- **Escenas**: *Guardar vista actual* (cámara, planta, visibilidad, estilo); doble clic para volver;
+  *Lámina* saca su plano con cajetín. R, M con escenas pregunta: por planta o por escena.
+
+## Componentes (barra Edificio)
+
+Selecciona (conductos, terminales, equipos) → *Componentes* → *Guardar la selección* con un nombre.
+Para repetirlo: *Componentes* → *Insertar*, elige planta y haz clic en su punto base. Sirve en otros proyectos.
+
+## Equilibrar redes (barra Cálculo)
+
+Propone por ramal la **apertura** del terminal (curvas del catálogo) y una **compuerta de mariposa** (CR-…)
+con el ángulo; *Aplicar* las pone, dibuja las compuertas y recalcula. Tolerancia 5 % del ΔP crítico.
+
+## Interferencias (barra Cálculo)
+
+Cruza conductos con otras redes, pilares y vigas del DXF (pon el *CantoVigas* en la planta), equipos y sólidos
+de otros oficios. Cubos rojos en los choques y lista de **pasos de muro** con el hueco (medida + 50 mm/lado).
+
+## openBIM
+
+- Panel Plantas → *Plantas del IFC de arquitectura*: mismas plantas, cotas y GlobalId que el arquitecto.
+- El IFC conserva los **GlobalId** entre entregas; cada elemento lleva su rótulo en *Tag*.
+- Interferencias → *Exportar BCF*: incidencias para BIMcollab, Solibri, Navisworks, Bonsai…
+- Al exportar IFC se comprueba el IDS de RedAire (si está ifctester).
+
+## Sectorización (barra Cálculo)
+
+Capas de sector en el DXF (SECTOR, EI 90…) o forjados con *ForjadoSectoriza*: dibuja la compuerta cortafuegos
+EI t (i↔o) en cada cruce (CTE DB-SI, SI 1-3). Pon la ΔP de su ficha: sin ella el cálculo queda INCOMPLETO.
+
+## Ambiente garaje (barra Edificio → Ambiente del proyecto)
+
+Aplica *Ventilación de garajes*, pon en cada planta plazas, superficie útil y altura libre (grupo «Garaje»),
+dibuja las redes de extracción con sus rejillas, *Repartir caudal* y *Comprobar CTE* (HS 3 3.1.4.2 y SI 3-8).
+*CriterioCaudal* de la planta: auto (SI con control de humo), máximo, CTE DB-HS, CTE DB-SI, OCAS (7 ren/h) o REBT
+(15 m³/h·m²). Con admisión natural, pon *HuecosAdmisionM2*: se compara con Qadm / 2,5 m/s.
+
+## Copiar o mover zona (R, O)
+
+1. Selecciona con Ctrl+clic o recuadro (Mayús+B): conductos, terminales, compuertas, equipos.
+2. R, O: **Copiar** o **Mover**, dX y dY en mm, planta de destino (o la misma).
+3. Aceptar: copia y calcula. En otra planta queda a la misma altura sobre el suelo.
+
+Con su equipo o en otra planta sale como **red independiente**; un trozo de conducto sin equipo en la
+misma planta se suma a la red de su circuito.
+
+## Numeración
+
+| Elemento | Al calcular | Al copiar |
+|---|---|---|
+| Tramos y piezas | Se renumeran en cada cálculo | Se renumeran al calcular |
+| Terminales (R-01, B-01, DL-01…) | Conservan su rótulo | Siguiente número libre |
+| Equipos | Conservan su rótulo | Siguiente número libre |
+| Redes | Toman la planta de sus líneas | «… 2» |
+
+No cites un tramo por su número hasta el cálculo final.
+
+## Catálogos
+
+| Tipo | Modelos |
+|---|---|
+| Rejilla impulsión | KOOLAIR 20-DH, 20-SH |
+| Rejilla retorno | KOOLAIR 20-45-H, 22-5, 22-5-I |
+| Rejilla en conducto circular | KOOLAIR 21-DVC, 21-SVC |
+| Difusor rotacional | KOOLAIR DF-RA, DF-RO, DF-RQ |
+| Difusor lineal con plenum | KOOLAIR DF-LIT-E-4.0 (impulsión, vertical, retorno, 4.0-R) |
+| Boca | KOOLAIR KVE, KVE impulsión, GPD, GPDI, BEAK |
+| Toma exterior | KOOLAIR 210-TA |
+| Ventilador | S&P CVHT, CHGT, TD-SILENT, TD-SILENT ECOWATT |
+| Recuperador | S&P CAD-COMPACT, Luymar UR-EC, ARFIT ECOEVO 3 |
+| Fancoil | Daikin FWD (frío; calor FWD-AT y FWD-AF) |
+
+Cualquier terminal admite *manual* (caudal, ΔP y LwA a mano).
+
+**Accesorios de ventiladores S&P**: casillas en *Propiedades → Accesorios* (acoplamientos, antirretorno,
+viseras, persiana, antivibratorios…). Se dibujan, salen en el BC3 (sin precio) y en el IFC. Los de línea
+retiran la caja. **Boca libre** (la que no lleva la red): RedAire pregunta si va libre, con conducto,
+persiana, visera o rejilla (las del catálogo); se cambia en *Accesorios → BocaLibre*.
+
+## Estado del cálculo
+
+- **VALIDADO**: todo de tablas y catálogos, dentro de rango.
+- **COMPLETO NO VALIDADO**: algún coeficiente genérico, fuera de rango o extrapolado (ver *Fuente*).
+- **INCOMPLETO**: falta un dato (PENDIENTE). No se inventa ningún valor.

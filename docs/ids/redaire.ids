@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+  <info>
+    <title>RedAire · requisitos del IFC de redes de conductos</title>
+    <copyright>RedAire (GPL-3.0-or-later)</copyright>
+    <version>1.0</version>
+    <description>Qué debe llevar el IFC que exporta RedAire (o cualquier red de conductos que quiera seguir el mismo criterio): clases, tipos predefinidos, datos de cálculo, sistema por circuito, planta y puertos conectados.</description>
+    <author>redaire@example.org</author>
+    <purpose>Control de calidad del modelo de climatización</purpose>
+    <milestone>Proyecto de ejecución</milestone>
+  </info>
+  <specifications>
+    <specification name="Tramos de conducto" ifcVersion="IFC4" description="Cada tramo lleva su tipo, su cálculo y su longitud, y pertenece a un circuito y a una planta.">
+      <applicability minOccurs="1" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCDUCTSEGMENT</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <entity><name><simpleValue>IFCDUCTSEGMENT</simpleValue></name><predefinedType><xs:restriction base="xs:string"><xs:enumeration value="RIGIDSEGMENT"/><xs:enumeration value="FLEXIBLESEGMENT"/></xs:restriction></predefinedType></entity>
+        <attribute><name><simpleValue>Name</simpleValue></name></attribute>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Seccion</simpleValue></baseName></property>
+        <property dataType="IFCREAL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Caudal_m3h</simpleValue></baseName></property>
+        <property dataType="IFCREAL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Velocidad_ms</simpleValue></baseName></property>
+        <property dataType="IFCREAL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Friccion_Pa_m</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Circuito</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Material</simpleValue></baseName></property>
+        <property dataType="IFCLENGTHMEASURE"><propertySet><simpleValue>Qto_DuctSegmentBaseQuantities</simpleValue></propertySet><baseName><simpleValue>Length</simpleValue></baseName></property>
+        <property dataType="IFCAREAMEASURE"><propertySet><simpleValue>Qto_DuctSegmentBaseQuantities</simpleValue></propertySet><baseName><simpleValue>GrossCrossSectionArea</simpleValue></baseName></property>
+        <partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue></name></entity></partOf>
+        <partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE"><entity><name><simpleValue>IFCBUILDINGSTOREY</simpleValue></name></entity></partOf>
+      </requirements>
+    </specification>
+    <specification name="Piezas especiales" ifcVersion="IFC4" description="Codos, reducciones y tes con su tipo predefinido, nudo y secciones.">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCDUCTFITTING</simpleValue></name><predefinedType><xs:restriction base="xs:string"><xs:enumeration value="BEND"/><xs:enumeration value="TRANSITION"/><xs:enumeration value="JUNCTION"/></xs:restriction></predefinedType></entity>
+      </applicability>
+      <requirements>
+        <entity><name><simpleValue>IFCDUCTFITTING</simpleValue></name><predefinedType><xs:restriction base="xs:string"><xs:enumeration value="BEND"/><xs:enumeration value="TRANSITION"/><xs:enumeration value="JUNCTION"/></xs:restriction></predefinedType></entity>
+        <attribute><name><simpleValue>Name</simpleValue></name></attribute>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Nudo</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Entrada</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Salida</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Circuito</simpleValue></baseName></property>
+        <partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue></name></entity></partOf>
+        <partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE"><entity><name><simpleValue>IFCBUILDINGSTOREY</simpleValue></name></entity></partOf>
+      </requirements>
+    </specification>
+    <specification name="Registros de limpieza" ifcVersion="IFC4" description="Registros de inspección y limpieza UNE-EN 12097: tramo, abertura y motivo (apartado de la norma).">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCDUCTFITTING</simpleValue></name><predefinedType><simpleValue>USERDEFINED</simpleValue></predefinedType></entity>
+      </applicability>
+      <requirements>
+        <attribute><name><simpleValue>ObjectType</simpleValue></name><value><simpleValue>ACCESSPANEL</simpleValue></value></attribute>
+        <attribute><name><simpleValue>Name</simpleValue></name></attribute>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Tramo</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Abertura_mm</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Motivo</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Circuito</simpleValue></baseName></property>
+        <partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue></name></entity></partOf>
+        <partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE"><entity><name><simpleValue>IFCBUILDINGSTOREY</simpleValue></name></entity></partOf>
+      </requirements>
+    </specification>
+    <specification name="Rejillas y difusores" ifcVersion="IFC4" description="Cada terminal con su tipo, caudal (RedAire y estándar IFC) y pérdida de carga.">
+      <applicability minOccurs="1" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCAIRTERMINAL</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <entity><name><simpleValue>IFCAIRTERMINAL</simpleValue></name><predefinedType><xs:restriction base="xs:string"><xs:enumeration value="DIFFUSER"/><xs:enumeration value="GRILLE"/><xs:enumeration value="REGISTER"/><xs:enumeration value="LOUVRE"/></xs:restriction></predefinedType></entity>
+        <attribute><name><simpleValue>Name</simpleValue></name></attribute>
+        <property dataType="IFCREAL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Caudal_m3h</simpleValue></baseName></property>
+        <property dataType="IFCREAL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>DP_terminal_Pa</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Modelo</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Circuito</simpleValue></baseName></property>
+        <property dataType="IFCVOLUMETRICFLOWRATEMEASURE"><propertySet><simpleValue>Pset_AirTerminalOccurrence</simpleValue></propertySet><baseName><simpleValue>AirFlowRate</simpleValue></baseName></property>
+        <partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue></name></entity></partOf>
+        <partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE"><entity><name><simpleValue>IFCBUILDINGSTOREY</simpleValue></name></entity></partOf>
+      </requirements>
+    </specification>
+    <specification name="Compuertas" ifcVersion="IFC4" description="Cada compuerta con su tipo (cortafuegos, regulación...) y la pérdida de carga de catálogo.">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCDAMPER</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <entity><name><simpleValue>IFCDAMPER</simpleValue></name><predefinedType><xs:restriction base="xs:string"><xs:enumeration value="BALANCINGDAMPER"/><xs:enumeration value="CONTROLDAMPER"/><xs:enumeration value="FIREDAMPER"/><xs:enumeration value="SMOKEDAMPER"/><xs:enumeration value="BACKDRAFTDAMPER"/></xs:restriction></predefinedType></entity>
+        <attribute><name><simpleValue>Name</simpleValue></name></attribute>
+        <property dataType="IFCREAL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>DP_Pa</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Tipo</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Seccion</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Circuito</simpleValue></baseName></property>
+        <partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue></name></entity></partOf>
+        <partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE"><entity><name><simpleValue>IFCBUILDINGSTOREY</simpleValue></name></entity></partOf>
+      </requirements>
+    </specification>
+    <specification name="Ventiladores" ifcVersion="IFC4" description="Ventilador de la red con caudal y presión requerida.">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCFAN</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute><name><simpleValue>Name</simpleValue></name></attribute>
+        <property dataType="IFCREAL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Caudal_m3h</simpleValue></baseName></property>
+        <property dataType="IFCREAL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>DP_requerida_Pa</simpleValue></baseName></property>
+        <partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue></name></entity></partOf>
+      </requirements>
+    </specification>
+    <specification name="Circuitos" ifcVersion="IFC4" description="Cada circuito es un IfcDistributionSystem de ventilación o extracción con nombre.">
+      <applicability minOccurs="1" maxOccurs="unbounded"><entity><name><simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue></name></entity></applicability>
+      <requirements>
+        <entity><name><simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue></name><predefinedType><xs:restriction base="xs:string"><xs:enumeration value="VENTILATION"/><xs:enumeration value="EXHAUST"/></xs:restriction></predefinedType></entity>
+        <attribute><name><simpleValue>Name</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Puertos" ifcVersion="IFC4" description="Cada boca es un IfcDistributionPort con su sentido, anidado en su elemento: de conducto (DUCT) en la red; en los equipos, también de tubería (PIPE: agua, condensados, refrigerante) y eléctrico (CABLE).">
+      <applicability minOccurs="1" maxOccurs="unbounded"><entity><name><simpleValue>IFCDISTRIBUTIONPORT</simpleValue></name></entity></applicability>
+      <requirements>
+        <attribute><name><simpleValue>FlowDirection</simpleValue></name><value><xs:restriction base="xs:string"><xs:enumeration value="SOURCE"/><xs:enumeration value="SINK"/><xs:enumeration value="SOURCEANDSINK"/></xs:restriction></value></attribute>
+        <attribute><name><simpleValue>PredefinedType</simpleValue></name><value><xs:restriction base="xs:string"><xs:enumeration value="DUCT"/><xs:enumeration value="PIPE"/><xs:enumeration value="CABLE"/></xs:restriction></value></attribute>
+        <partOf relation="IFCRELNESTS"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCDUCTSEGMENT"/><xs:enumeration value="IFCDUCTFITTING"/><xs:enumeration value="IFCAIRTERMINAL"/><xs:enumeration value="IFCDAMPER"/><xs:enumeration value="IFCFAN"/><xs:enumeration value="IFCAIRTOAIRHEATRECOVERY"/></xs:restriction></name></entity></partOf>
+      </requirements>
+    </specification>
+    <specification name="Aislamiento de conductos" ifcVersion="IFC4" description="Cada aislamiento es un IfcCovering INSULATION con el tramo que cubre, su espesor y su material; va en el sistema del circuito.">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCCOVERING</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <entity><name><simpleValue>IFCCOVERING</simpleValue></name><predefinedType><simpleValue>INSULATION</simpleValue></predefinedType></entity>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Cubre</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>MaterialAislante</simpleValue></baseName></property>
+        <property dataType="IFCREAL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Espesor_aislamiento_mm</simpleValue></baseName></property>
+        <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Circuito</simpleValue></baseName></property>
+        <partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue></name></entity></partOf>
+      </requirements>
+    </specification>
+  </specifications>
+</ids>

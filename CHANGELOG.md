@@ -1,0 +1,1137 @@
+# Cambios de RedAire
+
+## 0.89.2 — 2026-12-04
+
+- **Buscar actualizaciones sin token**: consulta y descarga primero sin token; con el repositorio público
+  (como presupuestos-bc3) es un clic, sin preguntas. Solo si GitHub lo niega usa el token guardado.
+- El token se pide **como mucho una vez por sesión** y un token sin permiso ya no se borra (antes se borraba y
+  se volvía a pedir cada vez). Se cambia con Ayuda → *Cambiar token*.
+- Sin datos personales ni de obras reales en código, pruebas y documentación (repositorio público).
+
+## 0.89.1 — 2026-12-04
+
+- **Actualizar**: el aviso dice la causa (token caducado o mal copiado, token sin acceso a redaire-freecad,
+  falta token o límite de GitHub); un token que no sirve se borra y se pide otro (hasta tres veces), con
+  el enlace y los permisos para crearlo.
+- Ayuda: botones **Cambiar token** e **Instalar desde zip** (GitHub → Code → Download ZIP), que no necesita token.
+
+## 0.89.0 — 2026-12-04
+
+- **Garaje, criterios de caudal como en planos reales de garajes**:
+  por planta se calculan CTE DB-HS (120 l/s·plaza), CTE DB-SI (150 l/s·plaza), OCAS/PGOUM Madrid
+  (7 ren/h × Su × H) y REBT (15 m³/h·m²); propiedad *CriterioCaudal* (auto, máximo o uno de ellos) marca el
+  **criterio elegido**. Con control de humo nunca baja del SI 3. OCAS y REBT: artículo y página VERIFICAR.
+- **Admisión natural**: *HuecosAdmisionM2* (superficie útil total) frente al mínimo = Qadm (120 l/s·plaza) /
+  2,5 m/s, el criterio de esos planos (criterio RedAire; norma VERIFICAR).
+- *Repartir caudal* pone **una sola medida de rejilla** por modelo (la menor del catálogo que cumple su LwA),
+  como en los planos; respeta la que hayas puesto tú.
+- **Rejilla en un nudo de paso** (el conducto sigue, como en garajes): va sobre el lateral del conducto mayor,
+  junto al nudo, sin embocadura ni transición (antes salía de frente con dos transiciones en reloj de arena);
+  su medida, con H ≤ alto del conducto − 50 mm (criterio RedAire).
+- **Cuadro «Caudales garaje»** en la lámina de cada planta y en el informe HTML.
+- Ejemplo de CI «garaje de referencia» (sótano -1): da los caudales del plano (12.960 / 16.200 /
+  23.291 / 15.310 m³/h; 18 rejillas de 900 m³/h; 1,53 m² ≥ 1,44 m²).
+
+## 0.88.1 — 2026-12-04
+
+- **Proyecto de ejemplo de garaje** (CI): sótano de 40 plazas y 1000 m² con plantilla DXF (muros, pilares,
+  plazas, rampa), dos redes de extracción con CHGT y persiana, admisión mecánica, reparto de caudal,
+  comprobación CTE, interferencias, lámina, BC3, IFC y FCStd.
+- Ventilador renombrado (VE-01): su nombre pasa a listados, avisos y lámina (antes salía «UTA»).
+- Con el ambiente garaje, el título de la lámina es «Ventilación de garaje».
+
+## 0.88.0 — 2026-12-04
+
+- **Ambientes de proyecto** (barra Edificio, *Ambiente del proyecto*): plantillas por tipo de instalación.
+  Primero **Ventilación de garajes**; viviendas, oficinas y residencias, en preparación.
+- **Garaje** (CTE DB-HS HS 3 tabla 2.2 y apdo. 3.1.4.2; DB-SI SI 3 apdo. 8):
+  - Al aplicarlo: circuito de trazado «extracción», sección rectangular y, en cada planta, el grupo «Garaje»:
+    plazas, superficie útil, m² de trasteros, altura libre, trabajadores y control de humo.
+  - **Repartir caudal**: 120 l/s·plaza (150 l/s·plaza si la ventilación hace de control de humo) + 0,7 l/s·m²
+    de trasteros, repartido por igual en las aberturas de extracción de la planta.
+  - **Comprobar**: por planta, CUMPLE / NO CUMPLE / PENDIENTE con su fuente: caudal, aportación máxima
+    120 l/s·plaza y depresión, 1 abertura por cada 100 m², separación < 10 m entre las más próximas, 2/3 a
+    ≤ 0,5 m del techo, dos redes con 15 o más plazas, detección de CO (50/100 ppm), ventiladores F300 60 (de la
+    ficha o del modelo de catálogo), compuertas E300 60 si la planta pasa de 4 m, conductos E300 60 / EI 60.
+    Informe HTML. Lo que falta (plazas, superficie, altura) queda PENDIENTE.
+
+## 0.87.0 — 2026-12-02
+
+- **Sectorización: compuertas cortafuegos** (barra Cálculo). Busca dónde cruzan los conductos los muros de
+  sector de la plantilla DXF (capas con SECTOR, CORTAFUEGOS, «EI 90», «RF-120»… o las de *CapasSectores*) y los
+  forjados marcados (*ForjadoSectoriza* en la planta) y dibuja la **compuerta cortafuegos automática
+  EI t (i↔o)** que falte (CF-…), con t de la capa o de la planta (*ResistenciaSector*); sin dato, PENDIENTE.
+  - Excluye las penetraciones de sección ≤ 50 cm². CTE DB-SI (2025), SI 1, apartado 3, punto 2 (página:
+    VERIFICAR); se propone la alternativa a) (compuerta); la b) (conducto EI) queda a criterio del proyectista.
+  - No duplica: si ya hay una cortafuegos a menos de 300 mm del cruce, se deja.
+- Cálculo: una **compuerta cortafuegos o cortahumos sin ΔP de catálogo** (0 Pa) queda **PENDIENTE** y el
+  cálculo sale INCOMPLETO hasta poner la ΔP de su ficha (antes contaba como 0 Pa).
+
+## 0.86.0 — 2026-12-02
+
+Flujo **openBIM** (coordinación con el modelo de arquitectura):
+
+- **GlobalId estables**: cada elemento conserva su GlobalId IFC de una entrega a otra, aunque se recalcule y se
+  renumeren los tramos (identidad por sus nudos, su pieza o su objeto; UUID v5 del documento). También los
+  sistemas, las plantas y los puertos. El coordinador ve qué cambia de verdad y las incidencias BCF siguen
+  apuntando a su conducto. Cada elemento lleva su rótulo en *Tag* (R-01, T7…).
+- **Plantas del IFC de arquitectura** (panel Plantas): crea o actualiza las plantas con los nombres, cotas (en
+  mm aunque el IFC esté en m) y GlobalId del IFC del arquitecto, y toma proyecto, emplazamiento y edificio. El
+  IFC de RedAire usa los mismos nombres y GlobalId: los dos modelos se federan sin plantas duplicadas.
+- Plantas del IFC con su **cota** (Elevation y colocación).
+- **BCF 2.1** (*Interferencias* → *Exportar BCF*): cada choque y cada paso de muro es una incidencia con punto de
+  vista (cámara al punto) y los GlobalId de los elementos implicados. Lo abren BIMcollab, Solibri, Navisworks,
+  Bonsai/BlenderBIM, usBIM…
+- **IDS al exportar**: si está *ifctester* en el Python de FreeCAD, el IFC se comprueba con el IDS de RedAire y
+  se guarda el informe HTML al lado; si no, se avisa.
+
+## 0.85.0 — 2026-12-01
+
+- **Arreglo**: con una plantilla DXF de solo líneas rectas, la planta (que contiene la plantilla) entraba como
+  eje de conducto y salía una red fantasma «RedConductos» con las líneas de la arquitectura. Ya no.
+- **Interferencias y pasos de muro** (barra Cálculo). Cruza los conductos calculados (con su aislamiento) con:
+  - los conductos de **otras redes** (no los contiguos de la misma red);
+  - los **pilares** (polilíneas cerradas de capas PILAR / COLUMN… de la plantilla DXF), de suelo a techo;
+  - las **vigas** (capas VIGA / BEAM…), con el **canto** que pongas en la planta (*CantoVigas*; sin canto
+    no se comprueban y se avisa);
+  - los **equipos** de otras redes y los **sólidos de otros oficios** del documento (p. ej. estructura de un
+    IFC), por su caja.
+  - Marca cada choque con un cubo rojo (grupo «Interferencias RedAire») y lo lista; clic para ir a él.
+  - **Pasos de muro** (capas MURO / TABIQUE / WALL…): dónde cruza cada conducto y el hueco necesario (medida +
+    50 mm por lado, criterio RedAire, VERIFICAR).
+  - CSV para Excel con choques, pasos de muro y avisos. Las capas se reconocen por su nombre o se indican en la
+    planta (*CapasPilares*, *CapasVigas*, *CapasMuros*).
+
+## 0.84.0 — 2026-12-01
+
+- **Equilibrado automático** (barra Cálculo, *Equilibrar redes*). Por cada terminal que no es el crítico,
+  quita lo que sobra en su ramal:
+  1. con la **apertura del terminal** si su catálogo trae curvas de regulación (núcleo de las KOOLAIR KVE:
+     5, 10, 15, 20 mm), la más cerrada que no se pasa; su LwA sale de la misma curva (aviso si supera el límite);
+  2. con una **compuerta de mariposa** en el tramo que llega al terminal, al ángulo que da el resto
+     (SMACNA 1990, tabla 14-18 A circular / B rectangular); si ni a 60° llega, aviso.
+  - Propuesta en pantalla y *Aplicar*: pone la apertura en el terminal (propiedad *Apertura*, que el cálculo
+    ya usa) y dibuja las compuertas **CR-…** (pérdida adicional, compuerta de regulación, mariposa); quita las
+    del equilibrado anterior y recalcula (dos pasadas).
+  - Tolerancia: 5 % del ΔP crítico, mínimo 2 Pa (criterio RedAire, VERIFICAR).
+  - Informe HTML: tabla de equilibrado por red.
+
+## 0.83.0 — 2026-12-01
+
+- **Corte horizontal** en el organizador (como los planos de sección de SketchUp): casilla *Corte* que deja
+  solo la franja de la planta activa (o la elegida en el árbol), y barra para bajar el corte superior dentro
+  de la planta. Solo cambia la vista: no toca el modelo, el cálculo ni el IFC.
+
+## 0.82.0 — 2026-12-01
+
+- Organizador: **ficha** del elemento al hacer clic (red, tramo o terminal: medida, caudal, velocidad y su
+  máxima, pérdidas, LwA, embocadura…), como la *Info. de la entidad* de SketchUp.
+- Organizador: **informe de lo seleccionado** (planta, sistema, red, grupo o elemento) en CSV para Excel
+  (punto y coma, coma decimal): redes, tramos y terminales.
+- **Componentes** (barra Edificio): guarda lo seleccionado con nombre («baño tipo con su extracción») en la
+  biblioteca del usuario y lo inserta en este proyecto o en otro, en la planta elegida, con un clic para su
+  punto base. Conserva circuito, medidas fijadas, modelos, caudales y etiquetas.
+- Copiar zona: las copias conservan las medidas fijadas de las líneas y las etiquetas.
+
+## 0.81.0 — 2026-12-01
+
+- **Láminas de escenas**: una lámina con cajetín (PDF y DXF) por escena del organizador, con su planta, solo
+  las redes visibles en la escena y su nombre en el título del plano.
+  - *Planos con cajetín* (R, M): si hay escenas, pregunta: una por planta, una por escena o una escena.
+  - Organizador → Escenas → botón *Lámina*.
+
+## 0.80.0 — 2026-12-01
+
+- **Organizador del proyecto** (R, Y), como el Esquema de SketchUp pero ordenado como el IFC. Panel fijo,
+  en pestaña junto a Plantas:
+  - **Plantas**: planta (IfcBuildingStorey) → red → clase IFC (ventiladores, terminales, compuertas, tramos,
+    piezas…) → elementos. Con la plantilla DXF de cada planta.
+  - **Sistemas**: circuito (IfcDistributionSystem, VENTILATION / EXHAUST) → red, aunque cruce plantas.
+  - Casilla = ojo (mostrar / ocultar planta, sistema, red u objeto); clic selecciona (un tramo o una pieza:
+    sus caras de la red) y centra la vista; doble clic cambia el nombre; buscador.
+- **Estilos del 3D**: por tipo (como hasta ahora), por circuito, **por velocidad** (verde < 85 % de la máxima,
+  ámbar hasta el 100 %, rojo por encima; criterio RedAire) y **por estado del cálculo**. **Rayos X**.
+- **Escenas**: vistas guardadas en el documento (cámara, planta activa, visibilidad, estilo y rayos X):
+  guardar, ir (doble clic), actualizar, borrar.
+- **Etiquetas libres** (Fase 1, Zona A, Existente, Nuevo, Desmontar…): se ponen a lo seleccionado, tienen su
+  ojo en el organizador y van al IFC (propiedad *Etiquetas* de cada elemento; las de la red, a todos sus
+  elementos).
+
+## 0.79.0 — 2026-12-01
+
+- **Medidas fijadas al trazar**, como EasyDuct. En el panel de *Trazar conducto*:
+  - *Sección*: auto (la de la red), rectangular, circular u oval.
+  - *Ancho*, *Alto* y *Ø* con candado (🔒 fijar): con candado el cálculo usa esa cota; sin él, la calcula
+    RedAire. Se puede fijar solo una (p. ej. el alto por el falso techo) y RedAire busca la otra.
+  - Se guardan en cada línea (*Propiedades → RedAire · medida*) y se pueden cambiar después; 0 = libre.
+  - *Fijar medidas* del panel de resultados sigue mandando sobre todo.
+
+## 0.78.0 — 2026-12-01
+
+- **Panel de plantas fijo**, como en EasyDuct: R, P lo abre como panel acoplado (pestaña junto a la vista
+  combinada) y ya no desaparece al trazar, calcular o usar otras herramientas.
+  - Sigue al documento activo y se actualiza al añadir o borrar plantas.
+  - La planta activa sale marcada (▶ y negrita); **doble clic** en una fila la activa.
+  - Botón *Aplicar cambios de la tabla* (nombre y alturas).
+  - Vuelve a salir al activar RedAire si lo dejaste abierto; si lo cierras, no.
+
+## 0.77.0 — 2026-12-01
+
+- **Cuadrícula a escala de edificio**, como EasyDuct: 100 mm entre líneas y una línea gruesa cada metro
+  (20 m de lado). Se pone al activar RedAire la primera vez, solo si la cuadrícula de Draft está con los
+  valores de fábrica (1 mm); si ya la has cambiado, no se toca. Se ajusta en Preferencias → Draft.
+
+## 0.76.0 — 2026-11-30
+
+- Ventilador de catálogo: **qué lleva la boca libre** (aspiración en impulsión/admisión, descarga en
+  extracción). Al elegir el ventilador pregunta: libre, conducto (acoplamiento elástico a otro conducto),
+  persiana (solo descarga), visera o rejilla, según lo que trae el catálogo de ese modelo. Se cambia luego en
+  *Accesorios → BocaLibre*, que manda sobre las casillas de esa boca.
+
+## 0.75.1 — 2026-11-30
+
+- Ventilador: **transición opcional** de la boca (o del último accesorio en línea) al primer tramo de
+  conducto, p. ej. 305x265 → Ø250. Casilla *Transición* en Accesorios, sin marcar; solo aparece si la boca y
+  el conducto no coinciden. Largo: 15° por cara, 150 mm mínimo (criterio RedAire, VERIFICAR). Se dibuja,
+  retira la caja y sale en el BC3 (ud, sin precio). ΔP: no se suma (aviso).
+
+## 0.75.0 — 2026-11-29
+
+- **Accesorios de montaje de los ventiladores S&P**, opcionales (casillas en *Propiedades → Accesorios*):
+  - CVHT: ACOP RECT F400 ASP/IMP, viseras CVD/CVA, antivibratorios PAVZ (n.º por peso), tapa CHTI
+    (catálogo CVHT, PDF pp. 7-8).
+  - CHGT: ACOP RECT CHGT/CGT F400, visera CVD, persiana PER-CR (pág. 330).
+  - TD-SILENT: antirretorno MCA-S, enderezador MPC-S, acoplamiento a rectangular MAR-S, rejilla MRJ-S
+    (págs. 30-31).
+  - Se dibujan con sus cotas; los de línea retiran la caja lo que miden. BC3: partidas RA5 en ud, sin precio.
+    IFC: propiedad *Accesorios* del ventilador.
+  - Avisos: accesorio de boca libre en la boca con conducto; ΔP sin dato de catálogo (no se suma).
+- CI: PNG e IFC de cada ventilador con sus accesorios.
+
+## 0.74.0 — 2026-11-29
+
+- BC3: los **fancoils** de catálogo (Daikin FWD) salen en el capítulo de equipos (RA5), en ud y **sin
+  precio**, con velocidad, caudal de la red, presión disponible y frío/calor de las tablas del fabricante
+  en el texto. Ventiladores (CVHT, CHGT, TD-SILENT…) y recuperadores ya salían; bocas y lineales van en
+  terminales (RA3). Sin tarifa de equipos: se valoran en Presto.
+- CI: BC3 del fancoil y de cada ventilador de catálogo en FreeCAD real.
+
+## 0.73.0 — 2026-11-29
+
+- **Hoja de ayuda** dentro de RedAire (botón en la barra Perfil, atajo **R, U**, y menú RedAire).
+  - Resumen de bolsillo: flujo de trabajo, todos los atajos, imán (anclajes, cara opuesta, alineación,
+    flexible), copiar o mover zona, numeración al calcular, catálogos y estado del cálculo.
+  - Ventana que no bloquea: se puede tener abierta mientras se dibuja.
+  - *Ayuda y versión* tiene ahora dos pestañas: Hoja de ayuda y Ayuda completa.
+- Prueba: la hoja lista todos los atajos de los comandos (si se añade uno, falla hasta ponerlo).
+
+## 0.72.1 — 2026-11-29
+
+- Copiar zona: si la copia lleva su equipo (ventilador, fancoil o recuperador) o va a otra planta, es una
+  **red nueva** con los datos de la original (antes se juntaba con la original en una sola red y daba
+  error). Si no, las líneas copiadas prolongan la red automática de su circuito.
+
+## 0.72.0 — 2026-11-29
+
+- **Copiar o mover zona** (botón nuevo en Trazado, atajo R, O), como EasyDuct.
+  - Copia o mueve lo seleccionado (Ctrl+clic o recuadro con Mayús+B): líneas de conducto, terminales,
+    compuertas y pérdidas, ventiladores y recuperadores.
+  - Desplazamiento en planta, X e Y; opcionalmente a otra planta, conservando la altura sobre el suelo.
+  - Las copias guardan circuito, modelo, medida y caudal; los rótulos siguen la numeración libre (R-05,
+    DL-04…). Las redes se rehacen al calcular.
+  - Las líneas de la plantilla de arquitectura no se copian.
+- CI: el ejemplo de lineales se copia a la planta 2 y calcula las dos redes.
+
+## 0.71.0 — 2026-11-29
+
+- **Líneas de alineación** en el imán de rejillas, bocas y difusores lineales (como EasyDuct).
+  - Al acercarte a un conducto, los puntos a la misma X o a la misma Y (en planta) que otro terminal ya
+    puesto son anclajes «alineada con R-xx».
+  - Cerca de uno (150 mm), la rejilla se engancha y se dibuja una línea discontinua hasta el terminal con el
+    que queda alineada.
+
+## 0.70.1 — 2026-11-29
+
+- Rejilla 21-SVC/21-DVC: el marco sobresale 20 mm del tubo (valor representativo; antes 12). Con 12 mm la cara
+  vista quedaba a unos 8 mm de la pared y en los visores IFC la rejilla casi no se veía.
+
+## 0.70.0 — 2026-11-29
+
+- **Rejillas enfrentadas** (por ejemplo, extracción de garaje a las dos caras del conducto), con el imán:
+  - Con una rejilla ya puesta, la cara contraria muestra el anclaje «enfrente de R-xx».
+  - Al engancharse, la segunda rejilla sale de la misma te, que pasa a ser cruz; vale en conducto circular
+    y rectangular.
+  - La separación mínima entre rejillas sigue valiendo en la misma cara y entre puntos distintos.
+- Cálculo de la cruz: cada ramal con la tabla de te de SMACNA, con aviso (criterio: SMACNA no tiene tabla de
+  cruz).
+- CI: el ejemplo «ejemplo_svc» lleva dos 21-SVC enfrentadas.
+
+## 0.69.4 — 2026-11-29
+
+- **Rejilla 21-SVC/21-DVC puesta en el lateral de un conducto circular** (con el imán): se dibuja sobre la pared
+  del conducto, a lo largo de su eje. El cuello corto de la te queda dentro de la rejilla y no se dibuja; antes la
+  rejilla salía sobre ese cuello, separada del conducto. El cálculo no cambia (la te de la rejilla).
+- CI: ejemplo «ejemplo_svc» (3 rejillas en la pared y 1 al final del conducto).
+
+## 0.69.3 — 2026-11-29
+
+- Difusor lineal: el flexible llega a la boca del plenum. La boca se dibuja en el centro, bajo el flexible; antes
+  quedaban dos bocas en los extremos y el flexible no tocaba ninguna. En el catálogo, con L > 1200 mm, el plenum
+  lleva 2 bocas: queda anotado como VERIFICAR.
+
+## 0.69.2 — 2026-11-29
+
+- IFC: el difusor lineal sale como IfcAirTerminal DIFFUSER, como pide el IDS; antes salía NOTDEFINED.
+- CI: ejemplo «ejemplo_lineales» (3 DF-LIT-E-4.0 y 1 boca KVE con flexible), con IFC, imagen y FCStd.
+
+## 0.69.1 — 2026-11-29
+
+- Dibujo de los difusores lineales: la boca del plenum se dibuja arriba, que es donde llega el flexible. En la
+  PFL-RL va en un lateral; queda anotado en el dibujo.
+
+## 0.69.0 — 2026-11-29
+
+- **Difusor lineal Koolair DF-LIT-E-4.0** con plenum PFL-RL. Datos leídos de las tablas del catálogo, columna a
+  columna:
+  - Impulsión con descarga horizontal (pp. 9-10) y vertical (pp. 11-12); retorno con lama (pp. 13-14) y
+    retorno sin lama con plenum, -R (pp. 15-16).
+  - Pasos de aire de 15, 20, 33, 40 y 50 mm y largos de 600, 1000, 1500 y 2000 mm.
+  - ΔP, LwA, Vk y alcance (X, o Y en vertical).
+  - Selección automática por caudal y LwA, o medida fija «LIT-<paso>-<largo>».
+  - Plenum PFL-RL (p. 4): ancho B, alto F, Ø de la boca C; 1 boca hasta 1200 mm y 2 por encima.
+  - Con 2 bocas RedAire lo une con una sola: el reparto queda como VERIFICAR.
+  - Conexión siempre con flexible del Ø de la boca del plenum. Dibujo en 3D del marco, el plenum y sus
+    bocas, e imán (cara de abajo o punta). Se rotulan DL-01…
+- Las **bocas** fijan también el Ø de su ramal al de su medida, como los difusores con plenum.
+
+## 0.68.2 — 2026-11-29
+
+- **Difusores lineales con plenum de boca**: nuevo tipo de terminal «difusor lineal». Se conectan siempre
+  con flexible tipo Biflex, igual que las bocas. Los difusores rotacionales siguen con flexible solo si la
+  red tiene «Flexible a difusores».
+
+## 0.68.1 — 2026-11-29
+
+- Las **bocas se conectan siempre con flexible (tipo Biflex)**, aunque la red no tenga «Flexible a
+  difusores».
+  - Tramo circular de flexible desde la te hasta la boca, como mucho 1,5 m (RITE IT 1.3.4.2.10.3).
+  - Pérdida de carga ASHRAE con compresión; se dibuja con su espiral y va al IFC como segmento flexible.
+- Imán: nuevo campo «Flexible a la boca» (por defecto 500 mm; de 100 a 1500 mm). Es la bajada desde la
+  cara del conducto hasta la boca y se recuerda entre sesiones.
+
+## 0.68.0 — 2026-11-29
+
+- **Bocas de extracción e impulsión Koolair**, nuevo tipo de terminal «boca»:
+  - **KVE** (extracción) y **KVE (impulsión)**, Ø100, 125 y 160:
+    - Gráficos de selección técnica del catálogo KVE (p. 71), leídos del trazado vectorial.
+    - Datos de diseño con el núcleo abierto 20 mm. Las curvas a 5, 10 y 15 mm quedan guardadas para
+      equilibrar, con ΔP y LwA en cada isolínea de 20 a 40 dB(A).
+  - **GPD** (extracción, 5 mm de núcleo), **GPDI** (impulsión, 6 mm) y **BEAK** (extracción, aluminio),
+    Ø80 a 200: tablas de selección y dimensiones del catálogo de bocas (p. 57).
+  - Selección por caudal y LwA, ΔP de la boca, dibujo en 3D (placa, núcleo y cuello), IFC y medición.
+  - Imán: las bocas se pegan solo a la cara de abajo del conducto o a su punta libre, con los mismos
+    puntos de anclaje que las rejillas. Se rotulan B-01, B-02…
+
+## 0.67.0 — 2026-11-29
+
+- **Puntos de anclaje de las rejillas con imán** (como EasyDuct). Al acercar la rejilla, la cara del
+  conducto muestra sus anclajes:
+  - el primero posible;
+  - el primero con recto suficiente tras la pieza anterior (1,5 × lado mayor, en impulsión);
+  - el centro del hueco libre;
+  - el último posible.
+  - A menos de 150 mm de uno, la rejilla se engancha a él: se ve más grande y el panel dice cuál. Entre
+    medias sigue por pasos de 50 mm.
+
+## 0.66.1 — 2026-11-29
+
+- Imán del trazado en la aspiración y en la descarga de los ventiladores de catálogo (CVHT, CHGT, TD) y en
+  la toma de aire de los fancoils. Las bocas libres atraen el conducto y el primer tramo sale en su eje.
+
+## 0.66.0 — 2026-11-29
+
+- **Ventiladores S&P TD-SILENT y TD-SILENT ECOWATT** (helicocentrífugos en línea), nuevos catálogos.
+  - Curvas extraídas del trazado vectorial del PDF:
+    - TD-SILENT: velocidades VL/VM/VR (pp. 25-28).
+    - ECOWATT: tensión de control 4, 6, 8 y 10 V (pp. 38-42).
+  - Selección automática del modelo y de la velocidad (o tensión) que cumple.
+  - Potencia absorbida de la tabla de características (pp. 23 y 36), para la SFP.
+  - Comprobación: el caudal en descarga libre de cada curva coincide con la tabla (±3 %), salvo el
+    TD-500 ECOWATT a 4 V. Allí la curva llega a 274 m3/h y la tabla dice 240; se usa la curva y queda
+    anotado.
+- **Caja de los TD** a su medida (pp. 24 y 37).
+  - Zona de mantenimiento: la planta del equipo, con acceso desde abajo, porque el cuerpo-motor se
+    desmonta sin tocar los conductos (pp. 20-21 y 33).
+  - Conexión eléctrica: caja de bornes orientable 360°, posición VERIFICAR.
+
+## 0.65.0 — 2026-11-29
+
+- **Caja de los ventiladores de catálogo** S&P CVHT y CHGT, a su medida, con la boca en el arranque de la red.
+  - En impulsión la red sale de la boca de impulsión; en extracción entra por la aspiración.
+  - Sale en 3D, en la planta «como en CAD» de las láminas y en el IFC.
+  - Fuentes:
+    - CVHT: catálogo pp. 5-6, horizontal; boca D x E a F1 de arriba.
+    - CHGT: catálogo p. 329.
+- **Zonas de mantenimiento de los ventiladores:**
+  - CHGT: barrido de sus puertas de inspección a ambos lados, con fondo igual al ancho de la puerta F
+    (p. 327: «puertas de inspección a ambos lados»).
+  - CVHT: lado de la transmisión (motor y correa, «a la derecha visto desde la boca de impulsión»,
+    p. 1). S&P no da distancia: criterio y PENDIENTE.
+- **Conexión eléctrica del motor** en el lado de servicio (VERIFICAR: no está acotada).
+
+## 0.64.2 — 2026-11-29
+
+- Conexiones de los recuperadores con los planos del fabricante:
+  - **S&P CAD-COMPACT** (catálogo pp. 55-57): armario eléctrico en el lateral de acceso a filtros y dos
+    salidas de condensados 1/2" en ese lateral, abajo, a la cota K de cada extremo (256 a 594 mm según
+    modelo).
+  - **Luymar UR-EC** (catálogo 2020 p. 46): desagüe Ø12 mm abajo en la cara de bocas, entre las dos bocas.
+  - **ARFIT ECOEVO 3 H** (catálogo CTA26B1 p. 135): cuadro QE arriba en el módulo central de un lateral
+    largo; desagüe Ø22 abajo en el lateral opuesto.
+- Siguen como VERIFICAR las cotas que los planos no dan:
+  - posición del armario a lo largo (CAD-COMPACT y ARFIT);
+  - cara de bocas del desagüe en Luymar.
+
+## 0.64.1 — 2026-11-29
+
+- Calor de los FWD-AF (batería adicional, 4 tubos): tabla Daikin 4TW60222-1_C (hoja 6/7).
+  - Aire a 20 °C; agua a 50/45, 60/50, 70/60 y 90/70 °C.
+  - AireCalorFancoil «tabla» (por defecto) usa la temperatura de aire de la tabla de cada modelo: 22 °C en
+    los AT y 20 °C en los AF.
+
+## 0.64.0 — 2026-11-29
+
+- **Calor del fancoil al caudal de la red** (FWD-AT, 2 tubos). Tabla de capacidad de calefacción Daikin
+  4TW60222-1_B (hoja 5/7).
+  - Datos: aire a 22 °C; agua a 50/45, 60/50, 70/60 y 90/70 °C; tres caudales por modelo; sin extrapolar.
+  - Propiedades nuevas AireCalorFancoil y AguaCalienteFancoil.
+  - En el informe y en el IFC (Calor_kW, Agua_caliente_l_h, DP_agua_calor_kPa).
+  - La batería adicional de los FWD-AF (4 tubos) necesita su propia tabla: sin ella no se da calor.
+
+## 0.63.0 — 2026-11-29
+
+- **Frío real del fancoil al caudal de la red.** Se cargan las tablas de capacidad de refrigeración Daikin
+  FWD-AT/AF (4TW60222-1, hojas A, B y C).
+  - Datos: aire a 22/16, 25/18 y 27/19 °C; agua a 6/11, 7/12, 8/13 y 9/14 °C; tres caudales por modelo.
+  - Se interpola en el caudal sin extrapolar: fuera de tabla se da el extremo, con aviso.
+  - Salen potencia total y sensible, caudal de agua y ΔP de la batería.
+  - Propiedades nuevas AireFancoil y AguaFriaFancoil.
+  - Va en el informe y en el IFC (Frio_total_kW, Frio_sensible_kW, Agua_fria_l_h, DP_agua_kPa).
+
+## 0.62.3 — 2026-11-29
+
+- FWD: la entrada de agua es la boca inferior y la salida la superior.
+  - Daikin lo recomienda en sus fancoils FWV/FWL/FWM (manual 4PW17548).
+  - El manual del FWD, su databook, el kit de válvulas y los planos de instalación no lo indican.
+- El paso de cables sigue sin cota en toda la documentación del FWD: sigue VERIFICAR.
+
+## 0.62.2 — 2026-11-29
+
+- Daikin FWD: posición real de las bocas de agua y del desagüe, leída del plano dimensional 4TW60224-1A
+  (hoja A: FWD04-10; hoja B: FWD12-18).
+  - Vistas laterales: cotas desde el extremo de admisión y desde la cara superior.
+  - Lateral izquierdo y derecho según LadoAgua.
+  - Batería principal 4 y adicional 4DF; desagüe horizontal Ø17 a 28 mm de la base.
+- Sigue como VERIFICAR:
+  - qué boca de cada par es la entrada (el plano no lo dice; se toma la más baja);
+  - la posición del paso de cables (no está acotado).
+
+## 0.62.1 — 2026-11-29
+
+- Daikin FWD: conexiones contrastadas con el manual de instalación 4PW17549-1. Las fuentes de las
+  conexiones citan ahora la página:
+  - batería con conexiones a la izquierda y girable 180° (p. 1);
+  - desagüe del lado hidráulico por el panel lateral, tubo Ø3/8" (p. 2);
+  - cables por el panel lateral opuesto y regleta tras el panel inferior (p. 3).
+- Las cotas sobre la cara siguen como VERIFICAR: el texto del plano 4TW60224-1A trae los números sin decir a
+  qué se refieren.
+
+## 0.62.0 — 2026-11-29
+
+- **Conexiones de equipos** (core/equip_ports.py): agua fría y caliente, condensados, refrigerante y
+  eléctrica de fancoils y recuperadores.
+  - Daikin FWD: batería principal y adicional (4DF, solo AF) en el lateral hidráulico, rosca 3/4" (04-10) o
+    1" (12-18), plano 4TW60224-1A; desagüe Ø16 mm (databook ECDEN11-400 p. 2); cables por el panel
+    lateral opuesto (FWD-AT p. 25).
+  - Recuperadores: eléctrica en el lateral del cuadro (LadoCuadroElectrico) y desagüe de condensados.
+  - Se conoce la cara; la cota sobre la cara va como VERIFICAR (no viene en el texto de los planos).
+  - Propiedad PuertosEquipo en cada equipo; en la lámina, símbolo y código (AI/AR, CI/CR, C, RL/RG, E) en
+    las capas RA_PUERTOS_AGUA/COND/FRIG/ELEC y tabla «Conexiones de equipos» en la leyenda.
+  - IFC: IfcDistributionPort PIPE (CHILLEDWATER, HEATING, DRAINAGE, REFRIGERATION) y CABLE (ELECTRICAL).
+- **Imán en las bocas de los equipos**: al trazar, el conducto se pega a la boca libre de un recuperador o
+  de un fancoil (radio triple del normal) y el primer tramo sale en el eje de la boca.
+- IFC: «Conexiones» vacía («-») ya no rompe el retoque.
+
+## 0.61.2 — 2026-11-29
+
+- Recuperadores: la zona de mantenimiento va por defecto en el lateral de las conexiones eléctricas (Luymar
+  UR-EC, puertas de inspección en ese lateral). Propiedad nueva LadoCuadroElectrico (por defecto «lado
+  expulsión-retorno», el catálogo no fija cuál de los dos laterales largos); LadoMantenimiento admite «lado del
+  cuadro eléctrico» (por defecto), un lado concreto, ambos o ninguno.
+
+## 0.61.1 — 2026-11-29
+
+- Zonas de mantenimiento sin PENDIENTES en los equipos de catálogo: Luymar UR-EC por modelo (manual de
+  instalación, ap. 10: 500 a 900 mm), S&P CAD-COMPACT 500 mm (manual p. 12, cota C, inspección y
+  limpieza in situ). Compuertas cortafuegos: Koolair no da distancia (FDR-3G p. 22, FDS-3G p. 28); la zona
+  es la compuerta con sus dos registros de UNE-EN 12097 4.3, a lo ancho del conducto (lo que debe
+  alcanzarse desde la trampilla). Solo queda «criterio/PENDIENTE» para un equipo o modelo sin datos.
+
+## 0.61.0 — 2026-11-29
+
+- **Zonas de mantenimiento** en las láminas (capa RA_MANTENIMIENTO, rayadas, marcas ZM-01…, tabla en la
+  leyenda con fondo, fuente e interferencias): fancoils Daikin FWD (500 mm lado agua, 720 con válvulas, y
+  200 mm el opuesto; plano 4TW60229-3), recuperadores (ARFIT ECOEVO 3: 750 mm, catálogo p. 135; S&P
+  CAD-COMPACT y Luymar UR-EC sin distancia del fabricante: 600 mm por criterio y PENDIENTE) y compuertas
+  cortafuegos Koolair (mecanismo accesible e inspección anual, FDS-3G pp. 2, 9, 24 y 28; sin distancia: 600 mm
+  por criterio y PENDIENTE). Aviso si un conducto pasa por dentro. Propiedades nuevas: LadoMantenimiento
+  (recuperador), LadoAgua y ValvulasFancoil (fancoil), LadoMecanismo (compuerta cortafuegos).
+
+## 0.60.0 — 2026-11-29
+
+- **Flechas de sentido del aire** en cada tramo (impulsión y expulsión, del equipo a las rejillas;
+  retorno, extracción y admisión, al revés): en el modelo, en el DXF de planta (capa RA_FLECHAS) y en las
+  láminas.
+- **Planos con cajetín** (botón nuevo, R, M): una lámina por planta en PDF vectorial y en DXF a escala de
+  papel. Formato A3 a A0 y escala normalizada elegidos solos (1:100 o mayor si cabe), arquitectura de la
+  plantilla recortada, conductos, marcas, flechas, leyenda (equipos, conductos, terminales) y cajetín de
+  180 mm (obra, plano, nº, escala, empresa, fecha y firma alineada a la derecha). Empresa y autor, de las
+  propiedades del documento o de `lamina` en la configuración.
+- Con varios circuitos en el mismo plano, las marcas de tramo llevan el prefijo del circuito («I-T2»,
+  «R-T2», «A-T2», «E-T2», «X-T2») y no se repiten. El recuperador se dibuja y se rotula una vez; en la
+  leyenda, cada red sale con su nombre («Recuperador · Impulsión»).
+- Láminas **como en CAD**: los conductos se dibujan con la planta vista desde arriba de sus sólidos 3D
+  (doble línea a escala, codos, tacones, reducciones, derivaciones, embocaduras, aislamiento en discontinua,
+  rejillas a su medida, registros y recuperador), sin el eje.
+- Registros UNE-EN 12097: las rejillas, difusores y tomas cuentan como abertura de acceso (se desmontan;
+  4.2.1, p. 6). Se quitan los registros de 4.4 que sobran: los de tramos a los que ya se llega desde otro
+  registro o desde un terminal sin pasar de 7,5 m, un cambio de sección ni un giro > 45°, en cualquier
+  sentido. Se mantienen los de equipos y componentes (4.3) y los de montantes.
+- **Etiquetas al día solas**: tras cada recálculo, si el documento ya tiene etiquetas, se rehacen (se
+  conserva lo movido u ocultado a mano).
+
+## 0.59.0 — 2026-11-29
+
+- **Panel de la red por pestañas** (doble clic en la red): Red, Conducto, Aislamiento, Cálculo y Estado (último
+  cálculo y avisos). Solo enseña lo que aplica (el panel CLIMAVER solo con CLIMAVER, el aislante solo si el
+  conducto va aislado, la compresión solo con flexible...), las listas con textos legibles y cada campo con su
+  ayuda. Recoge las opciones nuevas (tipo de conducto, CLIMAVER, flexible, registros, criterio acústico).
+
+## 0.58.0 — 2026-11-29
+
+- **Codo de tacón** cuando no cabe el codo de radio entre los nudos (rectangular y CLIMAVER): garganta en
+  escuadra y talón achaflanado, con la K del codo a inglete de SMACNA Duct Design 1990 tabla 14-10D y su
+  corrección por Reynolds (nota 2, pp. 14.19-14.20), del lado seguro. Antes se reducía el radio hasta
+  deformar la pieza (expulsión del ejemplo del recuperador).
+- IFC: los tramos de panel CLIMAVER y los flexibles ya no llevan «Espesor_mm PENDIENTE» (espesor de chapa: no aplica).
+- El sitio de cada codo descuenta la embocadura de la rejilla y, si el tramo acaba en otro codo, deja la
+  mitad para él.
+
+## 0.57.1 — 2026-11-29
+
+- **UNE-EN 13403:2003** contrastada (conductos de planchas de material aislante): los 800 Pa de CLIMAVER son
+  la presión del fabricante (la norma la ensaya a 2,5 veces, 4.2 p. 8); avisos de su apartado 5 (pp. 10-11):
+  extracción de humos de cocina o laboratorio, aire fuera de -30 a 90 °C y montantes de lana mineral de más de
+  10 m sin soporte adicional; puerta de acceso apta para limpieza con cepillos no metálicos (4.6, p. 9).
+
+## 0.57.0 — 2026-11-29
+
+- **Piezas de fibra CLIMAVER (Método del Tramo Recto)**, según el manual de montaje CLIMAVER 2026 de Isover:
+  - codos con la K del ensayo de Isover (anexo III, tabla 2, p. 105): redondo 0,75 o de tres piezas 0,60
+    (propiedad *CodoClimaver*); el de tres piezas se dibuja con sus dos ingletes (anexo III, p. 101);
+  - reducciones con la relación 7 a 1 (p. 64); aviso si el tramo recto a la salida del equipo es menor de
+    1,5 veces el lado mayor (p. 76);
+  - piezas en 3D a medida exterior del panel, como los tramos; registros sobre la cara del panel;
+  - registro UNE-EN 12097 en fibra como «puerta de acceso» (ventana con perfil en H y tapa encintada, pp. 83-85).
+- Rugosidad de la lana de vidrio (0,9 mm) con su fuente: ASHRAE Duct Systems Design Guide 2019, pág. 20.
+- Nombres del IFC: FreeCAD ya no renombra «T1 Ø315» a «T1 Ø316» cuando hay varias redes (etiquetas repetidas permitidas mientras se crea el BIM).
+- Detalle DXF: el conducto CLIMAVER se rotula como panel, no como aislamiento.
+- Ejemplo **ejemplo_climaver** (recuperador con sus cuatro redes en CLIMAVER Neto): FCStd, IFC, DXF, BC3 e imagen.
+
+## 0.56.0 — 2026-11-29
+
+- **Registros de inspección y limpieza UNE-EN 12097:2007** automáticos (propiedad *RegistrosLimpieza*,
+  activa por defecto): salida del equipo y ambos lados de compuertas y componentes (4.3, pág. 10); cada
+  7,5 m, segundo cambio de sección o de dirección > 45° y montantes (4.4, pág. 10). Abertura mínima de las
+  tablas 1 (pág. 8) y 2 (pág. 9). Informe, partida BC3 (capítulo RA8, ud), placa 3D, capa DXF
+  RA_DET_REGISTROS e IFC (IfcDuctFitting USERDEFINED «ACCESSPANEL»).
+- **UNE-EN 16798-3:2025** contrastada con el texto: páginas de las tablas 15, 16 y 17; equilibrado AB con
+  límites cerrados (≥ 1,15, ≥ 1,05…; la tabla 15 de la edición UNE trae las filas corridas: VERIFICAR);
+  nueva fila del resumen con la clase ATC equivalente (tabla 23, pág. 55) frente a la mínima ATC 4 y la
+  recomendada ATC 3 del anexo B.4.5 (pág. 66).
+
+## 0.55.1 — 2026-11-28
+
+- Botón **Flexible a difusores** (R, J) en la barra Trazado, con su icono: activa o quita la conexión flexible en
+  las redes seleccionadas (o en todas) y recalcula; los avisos de longitud van a la vista de informe y a Avisos.
+
+## 0.55.0 — 2026-11-28
+
+- **Flexible (tipo Biflex) a difusores**: propiedad *FlexibleDifusores* de la red. Conexión circular desde
+  el difusor por su ramal hasta 1,5 m (RITE IT 1.3.4.2.10.3, aviso si el tramo del difusor es más largo);
+  pérdidas con ε 0,91 mm y el factor de compresión PDCF de la ASHRAE Duct Systems Design Guide 2019
+  (fig. 2-3, pág. 34; *CompresionFlexible* 4 %), curvas del flexible con K 3,3 (pág. 35, lado seguro).
+  Fuera de la medición de chapa; partida propia en ml y manguito por conexión (MetalAir manguito
+  fibra/biflex); color propio; IFC FLEXIBLESEGMENT.
+- Rugosidad del material «flexible» de 3,0 a 0,91 mm (ASHRAE «medium rough», pág. 20) con la compresión aparte.
+
+## 0.54.0 — 2026-11-28
+
+- **Exportar vista (DXF)** (R, Z): lo que ves en la vista activa, con su orientación y encuadre, a DXF
+  R12 para GstarCAD/AutoCAD: contornos reales sin aristas ocultas (proyección del 3D), aislamiento en
+  discontinua y capa propia, marcas numeradas y leyenda con los datos del cálculo (equipos,
+  transformaciones, embocaduras, conductos con su aislamiento, terminales). Escala del detalle 1:20.
+- **Eje de corte** (R, L): lo marcas tú con dos clics, con letra (A, B…) y sentido de vista
+  (*InvertirVista*). Al exportar, cada eje saca su sección cortando los sólidos reales: chapa en línea
+  gruesa, aislamiento rayado y notas con medida, caudal, velocidad y aislamiento de cada conducto.
+
+## 0.53.0 — 2026-11-28
+
+- **Embocaduras de rejilla** (`core/embocadura.py`): pieza de la cara del conducto a la boca de la rejilla
+  o persiana cuando no coinciden. Largo por ángulo (30°, mín. 100 mm, criterio), ΔP SMACNA sumada al
+  camino crítico, medición UNE 100716, 3D con aislamiento, IFC (IfcDuctFitting TRANSITION con su
+  aislamiento) y puertos conducto → embocadura → rejilla. Sustituye a la «transformación a la rejilla»,
+  que solo se medía cuando la rejilla no cabía.
+
+## 0.52.1 — 2026-11-27
+
+- **Transformación en la boca del recuperador**: el primer tramo de cada red toma la medida de la boca
+  (propiedad *AjustarABocas*) y el cálculo pone la transformación circular/rectangular en el nudo siguiente,
+  con su ΔP, medición, 3D, BC3 e IFC. El cuello son los primeros 300 mm (criterio) de la línea que sale de
+  la boca, aunque sea un tramo recto largo.
+- **Ampliaciones en impulsión con SMACNA 14-11A/B** (antes PENDIENTE): cónica circular o piramidal
+  rectangular, C sobre la Pv de la sección pequeña; la transformación circular→rectangular, como piramidal.
+- **Aislamiento también en codos, reducciones y tes** (3D y IFC: IfcCovering unido a su IfcDuctFitting);
+  antes solo se dibujaba en los tramos rectos y las piezas quedaban desnudas.
+- Imágenes del CI con sombreado por cara, sin las aristas de la triangulación.
+
+## 0.52.0 — 2026-11-27
+
+- **Recuperador dibujado con sus bocas**: caja del catálogo y cuatro cuellos (Ø o rectangulares) en su
+  sitio (admisión y expulsión en el lado exterior, impulsión y retorno en el interior); propiedad *Bocas*;
+  arranque de 600 mm en las bocas sin red para seguir trazando. Gira con el equipo.
+- **Ejemplo `ejemplo_recuperador`** (CI, FreeCAD real): Luymar UR-2200-EC con impulsión y retorno con
+  rejillas 20-DH, admisión y expulsión a persianas 210-TA; IFC con IfcAirToAirHeatRecovery e imagen.
+
+## 0.51.0 — 2026-11-27
+
+- **Recuperadores: RITE tabla 2.4.5.1** (IT 1.2.4.5.2) con la propiedad *HorasFuncionamiento*: eficiencia
+  mínima y ΔP máxima por horas y caudal de aire exterior, comparada con la del fabricante.
+- **ErP 1253/2014** (UVNR bidireccional 2018): eficiencia térmica ≥ 73 % y límite de SFPint cuando el
+  fabricante lo declara (ARFIT: el SFPint declarado supera el límite → aviso para consultarlo).
+- Catálogos completados con sus PDF: Luymar UR-EC eficiencia seca por modelo; S&P CAD-COMPACT medidas
+  de 2500/3200/4500 (tabla pág. 56) y eficiencia de la tabla de rendimiento; ARFIT ECOEVO 3 bocas
+  circulares ØD (plano pág. 135), SFPint, potencia, fugas y ruido (verificación ErP pág. 138).
+
+## 0.50.3 — 2026-11-27
+
+- Daikin FWD: la batería adicional del AF lleva la misma conexión que la principal, rosca macho
+  3/4" (04-10) y 1" (12-18), según el plano dimensional 4TW60224-1A (antes 1/2" de la tabla web).
+
+## 0.50.2 — 2026-11-27
+
+- **Daikin FWD contrastado con el databook ECDEN11-400, el folleto ECPEN17-497 y el catálogo
+  2026**: conexión principal 3/4" (04-10) y 1" (12-18) confirmada en tabla y plano; velocidad
+  media (caudal y potencias); calor del AF a 65/55 °C (no 70/60). El informe del fancoil da la
+  temperatura del agua de calor y la conexión de cada batería.
+
+## 0.50.1 — 2026-11-27
+
+- **Daikin FWD-AT completo** (2 tubos, 04-18): caudal y presión disponible a velocidad baja y
+  alta, frío total y sensible, calor (agua 45/40 °C), caudal de agua y ΔP, ruido, consumo,
+  medidas y peso (daikin.eu). Sin datos PENDIENTE en el catálogo.
+- **Conexiones de agua FWD** corregidas a 3/4" (04-10) y 1" (12-18) según el catálogo Daikin
+  EPCE04-25A; la tabla web pone 1/2" en 12-18 (errata). Desagüe Ø16 mm.
+
+## 0.50.0 — 2026-11-27
+
+- **Catálogo de fancoils Daikin FWD** (`catalogs/fancoils/daikin_fwd.json`): FWD-AF 4 tubos
+  (04-18) completo de daikin.eu; FWD-AT 2 tubos con caudal alto y presión disponible (resto
+  PENDIENTE). Propiedad *CatalogoFancoil*; el cálculo elige velocidad y da el agua de la batería.
+
+## 0.49.0 — 2026-11-27
+
+- **Perfiles**: red de aire, tuberías de agua y tuberías de gas (barra «Perfil» con desplegable
+  y menú RedAire → Perfil). Cada perfil enseña sus barras; las comunes (Perfil, Edificio,
+  Documentos, BIM) siempre. Se recuerda el último. Agua y gas: herramientas en preparación.
+
+## 0.48.0 — 2026-11-27
+
+- **Fancoil** (R, K): botón e icono propios; origen de su red con caudal nominal y presión
+  disponible del fabricante por velocidad (V1-V3); elige la velocidad más baja que cumple o
+  avisa (PENDIENTE sin datos). Fila en el resumen del informe.
+
+## 0.47.0 — 2026-11-27
+
+- **Consultar** (R, S): clic en un tramo, pieza o rejilla → ficha de cálculo con sus avisos, en
+  el panel (como «consultar resultados» de EasyDuct). Núcleo en `core/inspect.py`.
+- **Mostrar/ocultar avisos** (R, W): marca roja en cada elemento con avisos; se rehacen al
+  recalcular.
+- **Etiquetas**: las movidas u ocultadas a mano se conservan al rehacerlas (y en el DXF).
+- Iconos de Consultar y Avisos en la barra Cálculo.
+
+## 0.46.0 — 2026-11-27
+
+- **Rejillas con imán** (R, G), como EasyDuct: la rejilla sigue al ratón y se pega a la cara
+  lateral, de arriba, de abajo o al final libre del conducto; se desliza en pasos de 50 mm y se
+  pinta verde/ámbar/rojo según las reglas (medida que cabe en la cara, solape con otras rejillas,
+  recto desde la pieza anterior). Clic la pone con su cuello y conectada; R gira, T arriba/abajo,
+  Retroceso deshace, Esc termina y calcula. Núcleo en `core/magnet.py`.
+- Cálculo: rejilla en la cara de **arriba o abajo** de un conducto rectangular (cuello
+  vertical): su lado transversal se limita por el **ancho** del conducto − 50 mm.
+
+## 0.45.1 — 2026-11-27
+
+- Botón **Colocar difusores** (R, H) con su icono (difusor de techo con plenum); «Colocar
+  rejillas» crea ahora rejillas (antes el tipo por defecto era difusor). Icono del difusor en el
+  árbol, y de pérdida adicional y recuperador con sus iconos nuevos.
+
+## 0.45.0 — 2026-11-27
+
+- **Iconos nuevos**: uno propio para cada comando (23), con estilo común (conducto de chapa,
+  aire en azul, acción en naranja, insignia de la acción); generados por `tools/make_icons.py`.
+- **Barras por grupos** como la cinta de EasyDuct: Edificio, Trazado, Cálculo, Documentos y BIM
+  (y submenús iguales en el menú RedAire).
+- Atajos nuevos: R, N red · R, Q equipo · R, G rejillas · R, V resultados · R, A actualizar ·
+  R, B modelo BIM · R, I IFC · R, X BC3.
+
+## 0.44.0 — 2026-11-26
+
+- **Criterio acústico**: velocidad máxima por tramo según el NC/RC de la sala y dónde va el
+  conducto (tabla 3-1 de la guía ASHRAE *Duct Systems Design Guide*, 2019): troncal 100 %,
+  ramales 80 %, ramales finales 50 %; rectangular/circular. Propiedades *CriterioNC* y
+  *UbicacionConducto*; columnas «v máx» y «Límite de velocidad» en los tramos y fila en el resumen.
+
+## 0.43.0 — 2026-11-26
+
+- Etiquetas en **modo leyenda** (por defecto): en planta solo marcas (T3, R-01, equipo) y una
+  leyenda a la derecha de la red con equipos, conductos y terminales (los iguales agrupados);
+  en el modelo y en el DXF (capa RA_LEYENDA). `etiquetas.modo = "completo"` para el modo anterior.
+
+## 0.42.0 — 2026-11-26
+
+- **Etiquetas y plano DXF** (R, E): textos en el modelo con medida, caudal y velocidad de cada
+  tramo, montantes, terminales (nombre, modelo, medida, caudal) y equipo; DXF R12 por planta con
+  ejes, contorno, símbolos y textos en las coordenadas del plano de arquitectura (se inserta
+  como referencia en 0,0). Plantillas configurables (`etiquetas`).
+
+## 0.41.0 — 2026-11-26
+
+- Medición de aislamiento y CLIMAVER a elegir: **UNE 92315:2022 con piezas** (por defecto) o
+  **entre ejes** sin piezas (como CYPE), propiedad *MedicionAislamiento*.
+- **Merma del panel** CLIMAVER (*MermaPanel*, 10 % por defecto) en el rendimiento del recurso y
+  en el despiece, no en la medición.
+- **Cinta CLIMAVER** en la descomposición (1,5 m/m², criterio de CYPE; rollos de 50 m a PVP
+  Isover 2026: 360, Neto, STAR).
+- Capítulo RA1 del BC3: «Conductos rectangulares» (chapa o lana mineral).
+
+## 0.40.0 — 2026-11-26
+
+- **Medición UNE 92315:2022** (criterios de medición del aislamiento de conductos), siempre por
+  la cara exterior del aislamiento:
+  - CLIMAVER (cap. 3): tramos por su eje y piezas: codo por la cara exterior (L1+L2+L3),
+    reducción con la sección mayor en toda la pieza, ramal hasta la cara del principal.
+  - Aislamiento de chapa (cap. 4): **corregido**, antes se medía por la superficie del
+    conducto y ahora por la exterior del aislamiento; codos por el arco mayor, reducciones
+    (Pm·L)·1,4, ramal hasta el eje.
+  - Las piezas salen como líneas propias en el BC3 y suman en despiece e informe. Criterios
+    propios marcados: largo de reducción, radio de codo, lado que atraviesa el ramal (el ancho).
+  - Sin aplicar aún: pantalón ×1,4, cajeados y recargo del 40 % en superficies irregulares.
+
+## 0.39.0 — 2026-11-26
+
+- **Conducto CLIMAVER** (Isover) como tipo de conducto, con producto (Neto, Plus R, A2 Neto,
+  A2 Plus, APTA, A2 APTA, STAR): cálculo con medida interior y rugosidad de panel; avisos de
+  18 m/s, 800 Pa, exterior (STAR) y RITE con λ 0,032; soportes (perfil U 15x25 + varilla M4,
+  2,40/1,80/1,20 m) y refuerzos según el manual de montaje CLIMAVER 2026; medición por la cara
+  exterior (UNE 92315 según el manual); BC3 valorado con la lista Isover febrero 2026
+  (`tarifa_paneles`); panel en el despiece; IFC con producto, espesor, λ, reacción al fuego y
+  medida exterior.
+- PENDIENTE: UNE 92315 (comprobar la medición), piezas especiales a medida exterior en 3D,
+  cinta/cola/perfiles sin valorar.
+
+## 0.38.0 — 2026-11-26
+
+- **Precios MetalAir de conducto circular preaislado** (tarifa 2026, pp. 22-29 del PDF):
+  pared doble galva-galva / inox-galva / inox-inox con manguitos o cierre rápido, y aislado
+  interiormente con espuma de 10 y 20 mm. Partida del conducto con su tipo y recurso a PVP con
+  el descuento como factor; fila por cámara (D − d)/2 (criterio, VERIFICAR) y reglas de la tarifa
+  (Ø < 200 como Ø200; 20 mm desde Ø250). Piezas (codos, tes, manguitos, tapas) ya en el JSON.
+- Red: propiedades *ParedDoble* y *UnionPreaislado*.
+- Extractor de la tarifa: números de 4 cifras sin punto de millar y fuera la fila basura «2» del tubo.
+- PENDIENTE: pared doble galva-galva con cierre rápido (p. 25) trae filas «300-350» y
+  «350-400» (en inox son 300/355 y 355/400): ¿errata?
+
+## 0.37.0 — 2026-11-26
+
+- **Aislado por dentro**: el cálculo usa la sección libre (nominal − 2·espesor) para velocidad,
+  fricción y piezas, y la rugosidad del forro (espuma elastomérica 0,9 mm VERIFICAR); el
+  conducto nominal sale mayor que sin aislar.
+- **Aislamiento en BIM**: cada tramo recto aislado lleva su capa 3D (exterior, entre chapas o
+  interior) exportada como **IfcCovering INSULATION**, unida a su IfcDuctSegment con
+  IfcRelCoversBldgElements, en el sistema del circuito, con Pset RedAire_Calculo (Cubre,
+  Posicion, MaterialAislante, Espesor, λ, densidad, superficie) y Qto_CoveringBaseQuantities.
+  Nueva categoría de color «aislamiento» y especificación en el IDS.
+- Ejemplo de CI `ejemplo_conducto_aislado` (IFC validado + IDS + PNG).
+- Pendiente: aislamiento en codos, tes y reducciones; precios MetalAir de pared doble y aislado
+  interior.
+
+## 0.36.0 — 2026-11-25
+
+- **Tipo de conducto** en la red: sin aislar, chapa + aislamiento exterior, pared doble
+  preaislado, aislado por dentro; con aislante (λ y densidad representativos, VERIFICAR con la
+  ficha), espesor (0 = mínimo RITE), ubicación interior/exterior y «aire tratado».
+- **RITE IT 1.2.4.2.2**: espesor mínimo 30 mm interior / 50 mm exterior (λ 0,040, ≤ 70 kW), con
+  corrección por conductividad (IT 1.2.4.2.1.2, plana y cilíndrica); aviso si la impulsión de
+  aire tratado va sin aislar o con menos espesor.
+- El **peso del aislamiento** (y de la segunda chapa en pared doble) entra en la carga de los
+  soportes en lugar de la hipótesis fija de SMACNA (4,89 kg/m²).
+- Aislamiento exterior medido en m² (superficie exterior del conducto, criterio): capítulo
+  **RA7 Aislamiento** del BC3, resumen y lista de materiales.
+- Pendiente (siguientes pasos): efecto del aislamiento interior en la sección libre y la
+  rugosidad, dibujo 3D, IfcCovering en el IFC y precios MetalAir de pared doble/aislado interior.
+
+## 0.35.0 — 2026-11-25
+
+- **Soportes de conducto rectangular** (antes PENDIENTE), SMACNA HVAC Duct Construction
+  Standards 2005: pares de varillas o flejes por semiperímetro y separación (tabla 5-1M; columna
+  de separación igual o mayor, máximo 3 m) y perfil del trapecio por largo y carga (5-3M), con su
+  carril (strut) equivalente (5-4M).
+- **Comprobaciones UNE-EN 12236** en todos los soportes (rectangular y circular): carga de
+  cálculo de cada anclaje ×3 (7.1), varilla o fleje ×1,5 frente a su carga admisible (7.2) y
+  flecha del trapecio ≤ 0,4 % entre varillas (7.2; el perfil elegido ya la cumple). La carga que
+  la norma pide sumar sin dar número (persona de mantenimiento, componentes, cargas exteriores, 6)
+  se pone por red en *CargaAdicionalSoporte* (kg).
+- Nueva tabla **Soportes** en el informe; partidas de soporte de trapecio en el BC3 (capítulo
+  RA4) y en la lista de materiales del despiece.
+
+## 0.34.0 — 2026-11-25
+
+- **Largo de la pieza recta rectangular según la unión**: vaina 1,25 m, perfil integral 20
+  1,36 m, perfil 30 1,31 m (valores de catálogos de fabricantes; ni la UNE 100716 ni ANFACA lo
+  fijan). Se cambia por obra en la red (*LargoPiezaRect*, 0 = según la unión).
+- **Troceo como en taller**: piezas enteras + una pieza de ajuste con el resto; si el resto es
+  menor de 0,30 m se junta con la última pieza y se parten en dos iguales (antes, piezas iguales
+  de hasta 1,50 m). Cambia la medición UNE 100716 y el despiece.
+
+## 0.33.0 — 2026-11-25
+
+- **Colocar la plantilla DXF** de cada planta (panel *Plantas y plantillas*), como en EasyDuct:
+  - **Origen: 1 clic** en un punto de referencia (el mismo pilar o esquina en todas las plantas):
+    va a 0,0 y las plantas quedan alineadas.
+  - **Escala: 2 clics** sobre dos puntos de distancia conocida y la medida real.
+  - **Alinear con X: 2 clics** sobre una línea que tiene que quedar horizontal (giro).
+  - **Mover: 2 clics** (desde, hasta) para desplazar la plantilla.
+  - Los valores (escala, giro, desplazamiento, origen) se ven y se pueden teclear; se guardan en
+    la planta y se aplican al volver a leer el DXF.
+
+## 0.32.0 — 2026-11-25
+
+- **Despiece de taller y lista de materiales** (R, F): HTML para imprimir y CSV para Excel.
+  - Lista de materiales: chapa por material y espesor (m² y kg), tubo helicoidal por Ø (ml,
+    tubos enteros y trozos), piezas circulares, manguitos tubo-tubo (criterio), cuelgues,
+    rejillas/difusores y compuertas.
+  - Despiece: cada pieza con **marca** (I/R/E/A/X + nº de red + nº de pieza), medidas, ángulo y
+    radio de codos, gajos, espesor, unión, largo real, chapa y peso; y agrupado por piezas iguales.
+- Medición UNE 100716: **la reducción del tronco rectangular tras una te ya se mide** (faltaba;
+  el BC3 de rectangular sale con algo más de m²).
+
+## 0.31.0 — 2026-11-25
+
+- **Montantes entre plantas**: en *Trazar conducto*, «Montante hasta esta planta» sube o baja a la
+  altura de instalación de la planta elegida. Al pinchar el extremo de un conducto o montante de
+  otra cota, se llega en horizontal hasta su vertical y se baja o sube en montante: nunca un
+  tramo inclinado.
+- Trazando ya no se engancha al interior de un conducto de otra cota (evita uniones sin querer
+  con la planta de abajo). Empezar un ramal pinchando un conducto sigue adoptando su cota.
+- La Planta de una red que ocupa varias plantas queda vacía (la que escribas a mano se respeta).
+
+## 0.30.0 — 2026-11-25
+
+- **Plantas y plantillas DXF** (R, P), como el panel «Edificio» de EasyDuct: cada planta con su
+  cota de suelo, altura del eje de los conductos y de la cara de los terminales; importar el DXF
+  de arquitectura de cada planta (capas a elegir, unidades de $INSUNITS o forzadas, origen
+  común) como plantilla gris a su cota. *Activar* una planta fija las alturas de *Trazar
+  conducto* y *Colocar terminales* y deja visible solo su plantilla.
+- Lector DXF propio (`core/dxf.py`, sin dependencias): LINE, LWPOLYLINE con arcos, POLYLINE,
+  ARC, CIRCLE e INSERT de bloques anidados (escala, giro, simetría, matrices). Avisa de lo que no
+  dibuja (textos, cotas y sombreados se ignoran) y del DXF binario. Los DWG hay que guardarlos
+  como DXF.
+- Las plantillas nunca se toman como eje de conducto. Una red con todas sus líneas en una planta
+  toma su nombre (desglose del BC3 por planta).
+
+## 0.29.0 — 2026-11-25
+
+- **Circuito al dibujar**, como en EasyDuct: *Trazar conducto* y *Colocar terminales* piden el
+  circuito (impulsión, retorno, extracción, admisión, expulsión). Cada línea lo guarda
+  (propiedad `RedAireCircuito`) y se pinta de su color; los cuellos y ramales heredan el del
+  conducto.
+- Una red automática por circuito: los conductos de impulsión y de retorno **nunca se unen**
+  aunque se toquen, y el trazado solo engancha a conductos del mismo circuito.
+- *Terminales en conducto* y *Colocar terminales* solo ofrecen rejillas y difusores del tipo del
+  circuito (22-5, 20-45-H… en retorno; 20-DH, DF-RO… en impulsión).
+- Documentos antiguos: su red automática sigue tomando sus líneas y las nuevas de su tipo.
+
+## 0.28.0 — 2026-11-25
+
+- Informe: **listado por recorridos** como el de EasyDuct: del ventilador a cada terminal, el
+  camino crítico primero, pieza a pieza (tramo recto, codo, transición, te, pérdida localizada y
+  terminal) con su tabla SMACNA y la **ΔP acumulada hasta el final**. Los recorridos siguientes
+  empiezan donde se separan de los ya listados.
+
+## 0.27.0 — 2026-11-25
+
+- **Terminales en conducto** (R, R): con el conducto seleccionado se ponen de golpe N rejillas en
+  su lateral (con cuello) o N difusores en el falso techo, repartidos con márgenes y lado
+  (alterno, izquierda, derecha, ambos), ya conectados a ese conducto. Como en EasyDuct.
+- **Calcular e informe** (R, C): calcula todas las redes y abre un informe HTML con el listado de
+  tramos con el camino crítico primero, piezas, terminales y mediciones UNE 100716/100717.
+- Atajos de teclado: R, T trazar · R, R terminales en conducto · R, D calcular · R, C informe.
+
+## 0.26.0 — 2026-11-25
+
+- **Redes de retorno, extracción y admisión con las tablas de flujo convergente de SMACNA 1990**:
+  tes con 14-13 (A, B, C, D; antes se usaban las de impulsión 14-14) y las reducciones, que en el
+  sentido del aire son ampliaciones, con 14-11A/B (antes 14-12A). Codos sin cambios.
+- Aviso (no validado) si la rejilla es de un catálogo de impulsión en una red de retorno, o al revés.
+- La distancia mínima de rejillas a piezas solo se comprueba en impulsión y expulsión.
+
+## 0.25.0 — 2026-11-25
+
+- **Distancia mínima de rejillas a piezas**: aviso si el recto antes de una rejilla (lateral,
+  frontal o 21-SVC) desde un codo, te, reducción o compuerta es menor que 1,5 × el lado mayor del
+  conducto (criterio RedAire, configurable en `rejillas.dist_min_piezas`). No cambia el estado del
+  cálculo; sale en Colocación y en los avisos.
+- El cuello de rejilla lateral solo se aplica si sale de una te (no tras un codo).
+
+## 0.24.0 — 2026-11-25
+
+- **Reglas de colocación de rejillas de pared en conducto rectangular** (criterio RedAire, ninguna
+  norma lo fija; columna «Colocación» en Terminales):
+  - **Lateral** (cuello corto perpendicular al conducto): alto de la rejilla ≤ alto del conducto − 50 mm.
+  - **Frontal** (al final de un tramo): la rejilla se adapta al conducto; se elige la medida que
+    cumple caudal y LwA (sin extrapolar) y mejor encaja en la cara, girada si hace falta. Si
+    ninguna cabe: aviso (no validado) y transformación medida por UNE 100716.
+- El cuello de rejilla solo se aplica si sale del lateral (perpendicular); en línea es frontal.
+- Cuello de rejilla medido como injerto recto (antes como ramal con codo, que no cabía en 0,45 m).
+
+## 0.23.0 — 2026-11-25
+
+- **Rejillas en el lateral de conductos rectangulares**: el tramo corto (≤ 1 m) que acaba en una
+  rejilla de pared de catálogo (KOOLAIR 20-DH, 20-SH...) se hace de la medida nominal de la
+  rejilla (cuello sin reducción, criterio RedAire), igual que el ramal de un difusor con plenum.
+- Nuevo ejemplo de la CI `ejemplo_rect_rejillas` (IFC y PNG): conducto rectangular con rejillas
+  20-DH en los dos laterales.
+
+## 0.22.1 — 2026-11-25
+
+- Tarifa MetalAir 2026: erratas confirmadas. Reducción 315/300 corregida a 53,37 € (el PDF dice
+  553,37); codos de 30º y 60º de Ø100 a Ø200 quedan sin precio hasta tener el correcto.
+
+## 0.22.0 — 2026-11-25
+
+- **BC3 con precios de la tarifa MetalAir 2026**: tubo helicoidal galvanizado (€/ml por Ø y
+  espesor), compuertas de regulación circulares y abrazaderas, como recurso del fabricante a
+  **PVP** con el **descuento como factor** de la descomposición (visible y recalculable en
+  Presto). Descuento en la configuración (`tarifa.descuento_pct`, por defecto 0 %).
+- Tablas extraídas del PDF a `catalogs/tarifas/metalair_2026.json` (codos, tes, injertos,
+  reducciones, tes de reducción, tapas, manguitos, abrazaderas...) con `tools/extraer_tarifa_metalair.py`.
+- Las partidas circulares se separan por espesor. Las notas internas (tarifa, descuento) van en
+  el recurso, no en el texto de la partida.
+
+## 0.21.1 — 2026-11-25
+
+- **UNE-EN 1507:2007 contrastada con la norma** (tabla 1 confirmada); el Resumen da las condiciones
+  del ensayo de estanquidad rectangular (5.2) separadas de las de circular (UNE-EN 12237).
+- Corregido: codos rectangulares en montante dibujados a inglete sin necesidad (se comparaba el
+  radio con el lado mayor y no con el lado en el plano del codo).
+
+## 0.21.0 — 2026-11-25
+
+- **UNE-EN 1505**: el dimensionado rectangular usa solo los pares de lados de la tabla 1 de la
+  norma (opción "paso 50" para fabricación libre). Codos rectangulares con radio interior mínimo
+  de 100 mm (figura 3) en dibujo y medición.
+
+## 0.20.0 — 2026-11-25
+
+- **UNE-EN 1506:2007**: serie de diámetros de la norma (fuera 90, 112, 140, 180, 224 y 280, que
+  no son de la norma); codos circulares con R = D (tabla 3); reducciones circulares con el largo
+  del cono de 5.4.5 y los solapes de la tabla 2, en dibujo y medición.
+- **UNE-EN 13180**: aviso si un flexible no es circular de Ø63 a Ø630.
+
+## 0.19.1 — 2026-11-25
+
+- **UNE-EN 12237:2003 contrastada con la norma**: clases y límites de fuga confirmados; el Resumen
+  añade la superficie mínima a ensayar in situ y las condiciones del ensayo (7.1.1, 7.2.1).
+
+## 0.19.0 — 2026-11-25
+
+- **UNE-EN 16798-3:2025**: SFP del ventilador con su categoría (tablas 16 y 17) si se da la
+  potencia absorbida (nueva propiedad *PotenciaAbsorbida*); cota superior con la potencia nominal
+  del motor de catálogo. El recuperador indica su **categoría de equilibrado AB** (tabla 15) en
+  lugar del criterio propio del 10 %.
+
+## 0.18.0 — 2026-11-25
+
+- **Medición UNE 100717:2013 contrastada con la norma**: fórmulas y mínimo 1 ml confirmados;
+  cuerpos de te e injertos quedan como criterio de fabricación (la norma no los fija).
+- Nuevo: **injerto plano** (circular sobre rectangular) = 1 ml (4.13); **tapas** en extremos con
+  rejilla de conducto: 1 ml en circular (4.15) y (A+B)·0,8 m² en rectangular (UNE 100716 3.14);
+  **transformaciones de más de Ø1250** con el Ø equivalente de 4.18.
+
+## 0.17.1 — 2026-11-25
+
+- **Medición UNE 100716:2012 contrastada con la norma**: fórmulas, UT, mínimo 1 m² y desarrollo
+  exterior del codo confirmados; lo que la norma no fija queda como criterio de fabricación.
+- Nuevo: **transformación rectangular ↔ circular** medida en m² según 3.13 (antes salía como
+  reducción circular en ml).
+- Nuevo: el ramal circular que sale de un conducto rectangular (difusores con plenum) se mide como
+  **injerto** (VERIFICAR con UNE 100717) y no como te circular.
+
+## 0.17.0 — 2026-11-25
+
+- **Colores por tipo**: difusores en naranja, rejillas en azul, tomas exteriores en verde,
+  compuertas en rojo, equipos en azul oscuro y conductos en gris, en la vista de FreeCAD, en el
+  modelo BIM y en el IFC (IfcSurfaceStyle por tipo). Configurables (`colores`).
+
+## 0.16.2 — 2026-11-25
+
+- Corregido: el ramal de un difusor con plenum salía con el Ø del dimensionado (p. ej. Ø180) y no
+  casaba con la boca del plenum (Ø199). Ahora el ramal exclusivo del difusor va con el Ø comercial
+  de la boca (Ø200), indicado como «boca plenum» en *Tramos* y en el IFC.
+
+## 0.16.1 — 2026-11-25
+
+- Codos que no caben con radio (desnivel corto entre conducto y boca de plenum): se dibujan a
+  inglete en lugar de fallar, y al conectar se avisa de que no caben dos codos normales.
+- CI: ejemplo de muestra (oficina con 6 difusores DF-RO, compuerta y rejilla 21-SVC) en IFC e imagen.
+
+## 0.16.0 — 2026-11-25
+
+- **Difusores DF-RO, DF-RA y DF-RQ con su plenum de catálogo** (PDL-RE, guía de selección técnica
+  KOOLAIR): caja A×B×D, boca lateral ØC y placa E×E en 3D, en el IFC y al conectar. El ramal llega
+  en horizontal a la boca del plenum, como en obra; si no cabe, por arriba.
+
+## 0.15.0 — 2026-11-25
+
+- **Colocar y conectar terminales**: pinchas difusores o rejillas en el falso techo y cada uno se
+  conecta solo al conducto más cercano (te, ramal y bajada), como «Conectar en» de Revit. En los
+  difusores de catálogo la placa queda en el punto pinchado. Retroceso deshace.
+- **Conectar terminales seleccionados**: lo mismo para terminales ya colocados fuera de la ruta.
+- Lógica en `core/connect.py` (probada sin FreeCAD).
+
+## 0.14.0 — 2026-11-25
+
+- **Trazar conducto**: nueva herramienta para dibujar la red con el ratón, al estilo de 3skeng:
+  altura de trabajo, alineación automática con X/Y, longitud tecleada, montantes con U/D, te al
+  pinchar en mitad de un conducto, deshacer, y cálculo al terminar. Lógica en `core/route.py`.
+
+## 0.13.0 — 2026-11-25
+
+- **ΔP de compuertas con SMACNA 1990 Tabla 14-18**: en las de regulación y motorizadas, método
+  mariposa (circular o rectangular), mariposa de perfil aerodinámico, lamas paralelas u opuestas,
+  con ángulo de cierre y nº de lamas. La K y su fuente salen en *Piezas* y en el IFC. Cortafuegos,
+  cortahumos y antirretorno siguen con la ΔP del catálogo.
+
+## 0.12.0 — 2026-11-25
+
+- **Compuertas**: la pérdida adicional tiene *Tipo* (genérica, compuerta de regulación,
+  motorizada, cortafuegos, cortahumos, antirretorno) y *Longitud* de catálogo. La compuerta se
+  dibuja en el conducto, va al IFC como **IfcDamper** con su tipo predefinido y puertos, y al BC3
+  en el capítulo **RA6 Compuertas** (ud por tipo y sección). La ΔP es la del catálogo.
+- **IFC más completo**: cada elemento en su **planta** (IfcBuildingStorey); datos estándar IFC4
+  (Qto_DuctSegmentBaseQuantities, Pset_AirTerminalOccurrence, Pset_ManufacturerTypeInformation);
+  se quitan las propiedades auxiliares de puertos.
+- **IDS 1.0** `docs/ids/redaire.ids` con lo que debe llevar el IFC; se comprueba en las pruebas y
+  en la CI con FreeCAD real.
+- Corregido: un codo circular de 45° (2 gajos según SMACNA C-7) daba error al buscar su K en la
+  tabla 14-10B; ahora usa la columna equivalente por ángulo de junta (HIPÓTESIS indicada).
+
+## 0.11.1 — 2026-11-22
+
+- Rejillas para conducto circular (21-SVC/21-DVC) dibujadas con las dimensiones de su ficha:
+  marco curvado al Ø del tubo con pestañas, largo L+30, cuerpo L−5 × H−5 metido en el tubo con
+  fondo 25/43 mm, lamas verticales (y segunda fila en la de doble deflexión).
+- La tapa del final del tubo queda perpendicular al eje del conducto.
+
+## 0.11.0 — 2026-11-22
+
+- **Rejillas y difusores en 3D** con la medida de catálogo (seleccionada o fija): rejilla con
+  marco y lamas en el extremo del conducto; 21-SVC/21-DVC sobre el lateral del tubo circular con
+  tapa final; difusores rotacionales con placa y cuello bajo el conducto. Entran en el compuesto
+  de la red y en los componentes BIM (Air Terminal).
+- El objeto Terminal ya no dibuja el disco naranja: queda un marcador pequeño para seleccionarlo.
+
+## 0.10.0 — 2026-11-22
+
+- **Puertos IFC**: IfcDistributionPort en cada boca, con el sentido del aire, conectados con
+  IfcRelConnectsPorts (tramos, codos, reducciones, tes, terminales, ventilador y recuperador).
+- La **te** es pieza propia en 3D y en BIM (IfcDuctFitting JUNCTION), con la longitud de la
+  UNE 100717.
+
+## 0.9.0 — 2026-11-22
+
+- **Modelo BIM**: *Generar modelo BIM* crea por circuito componentes con tipo IFC (tramo, pieza,
+  terminal, ventilador, recuperador) y el Pset RedAire_Calculo con los datos de cálculo.
+- **Exportar IFC…**: IFC4 con un IfcDistributionSystem por circuito y el tipo predefinido de cada
+  pieza. Validado con FreeCAD real e IfcOpenShell.
+
+## 0.8.0 — 2026-11-22
+
+- **Piezas 3D**: codos (radio SMACNA), reducciones/transiciones y derivaciones; los tramos se
+  recortan para que todo case. Montantes rectangulares con la sección girada por el codo.
+- La CI prueba la geometría con FreeCAD real (OpenCascade) y publica imagen y STEP de control.
+
+## 0.7.0 — 2026-11-22
+
+- **Ventilador de catálogo** en cada red: S&P CVHT (rpm por semejanza, de 50 en 50) y S&P CHGT
+  (ángulo de álabe, motor de la tabla ErP, filtro por 300/400ºC/2h). Selección automática de
+  modelo y ajuste; resultado en Resumen, pestaña Equipos y BC3.
+
+## 0.6.0 — 2026-11-22
+
+- **Recuperador de calor**: une las redes de impulsión, admisión, retorno/extracción y expulsión y
+  comprueba cada ventilador frente a sus dos redes en serie (Pa necesarios, disponibles y margen),
+  con selección automática del modelo, aviso de desequilibrio y de obligación de recuperar (RITE).
+- Catálogos: Luymar UR-EC, ARFIT ECOEVO 3 y S&P CAD-COMPACT (curvas leídas de los PDF).
+- Pestaña **Equipos** en resultados y capítulo **Equipos** en el BC3.
+
+## 0.5.0 — 2026-11-22
+
+- Etiquetas de circuito en cada red: tipo (impulsión, retorno, extracción y ahora también
+  admisión y expulsión), planta/zona y nombre del circuito.
+- Mediciones BC3 de todas las redes del documento juntas, con la medición de cada partida
+  **desglosada por circuito** y subtotal de cada uno.
+- Varios circuitos en el mismo documento: las líneas de una red creada con selección ya no
+  las recoge la red automática; *Calcular* crea una red automática para las líneas sueltas.
+
+## 0.4.0 — 2026-11-22
+
+- Botón **Mediciones BC3…**: exporta a FIEBDC-3 para Presto 8.8 (conductos UNE, rejillas y
+  cuelgues, sin precios). También por línea de comandos: `--bc3 salida.bc3`.
+- Código comentado entero (docstring en cada función) y documentación para seguir el proyecto:
+  arquitectura, reglas de cálculo con fuentes, ADR, caso de validación calculado a mano,
+  backlog, CONTRIBUTING, AGENTS.md (instrucciones para IA), plantillas de Issues y PR.
+- CI en Linux y Windows. Licencia GPL-3.0-or-later.
+
+## 0.3.1 — 2026-11-22
+
+- Instalador para Windows: Instalar_RedAire.exe (en cada release de GitHub).
+
+## 0.3.0 — 2026-11-22
+
+- Pérdida de carga adicional: elemento con Pa fijos en cualquier punto de la ruta.
+- Medidas fijas: se editan en la pestaña Tramos (doble clic en Sección).
+- Actualizar resultados (sin redimensionar) y Dimensionar todo de nuevo, como en EasyDuct.
+
+## 0.2.0 — 2026-11-22
+
+- Flujo directo: dibujas la ruta, colocas rejillas (en un extremo o a mitad de tramo) y calcula solo.
+- Si no colocas ventilador, el equipo va al único extremo libre sin rejilla.
+- Menú RedAire → Ayuda y versión.
+- Menú RedAire → Buscar actualizaciones: descarga e instala la última versión publicada.
+
+## 0.1.0
+
+- Primera versión: trazado, dimensionado, piezas SMACNA, catálogos KOOLAIR, espesores DCS 2005,
+  mediciones UNE 100716/100717 y estanquidad UNE-EN 1507/12237.

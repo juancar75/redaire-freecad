@@ -1,0 +1,961 @@
+{
+ "fabricante": "Daikin",
+ "serie": "FWD (fancoil de conductos)",
+ "fuentes": {
+  "FWD-AF": "https://www.daikin.eu/en_us/products/product.table.html/FWD-AF.html",
+  "FWD-AT": "https://www.daikin.eu/en_us/products/product.table.html/FWD-AT.html",
+  "Conexiones": "Plano dimensional Daikin 4TW60224-1A (databook EEDEN08-424): «Standard and additional heat exchanger: connection Male», 3/4\" en 04-10 y 1\" en 12-18; coincide con el databook ECDEN11-400 y el catálogo EPCE04-25A",
+  "Velocidad media": "Folleto Daikin FWD-AT/AF ECPEN17-497 y catálogo de fancoils 2026 ECPEN26-403"
+ },
+ "condiciones": {
+  "frio": "aire 27 °C BS / 19 °C BH, agua 7/12 °C, caudal nominal y presión disponible",
+  "calor": "aire 20 °C BS / 15 °C BH; FWD-AT (2 tubos) agua 45/40 °C; FWD-AF (4 tubos, batería adicional) agua 65/55 °C"
+ },
+ "notas": [
+  "Variante AA (horizontal, aire en línea). La AC (vertical) da caudal alto algo distinto: AF 794/1212/1573/1550/2328/3186/3155 m3/h; AT 802/1241/1609/1584/2380/3206/3175 m3/h.",
+  "Velocidad media: Daikin publica caudal y potencias (bloque «media»), pero no la presión disponible a esa velocidad (ni en tablas, ni en folleto, ni en databooks: estos solo dan consumo frente a presión); la comprobación usa baja y alta.",
+  "Conexiones (batería principal y adicional): rosca macho 3/4\" en 04-10 y 1\" en 12-18, según el plano 4TW60224-1A. La tabla web de daikin.eu pone 1/2\" en 12-18: errata.",
+  "Desagüe Ø16 mm exterior en la variante AA (tabla web y databook); la AC y el catálogo 2026 dan Ø17 mm.",
+  "Potencia y ruido del fabricante a 0 Pa de presión disponible."
+ ],
+ "models": {
+  "FWD04AF": {
+   "codigo": "FWD04AAFN6V3",
+   "tubos": 4,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 532,
+     "esp": 38
+    },
+    {
+     "nombre": "alta",
+     "q": 800,
+     "esp": 67
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 2.73,
+     "alta": 3.62
+    },
+    "kw_sensible_alta": 2.8,
+    "agua_l_h": {
+     "baja": 491,
+     "alta": 666
+    },
+    "dp_kpa": {
+     "baja": 10,
+     "alta": 17
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 3.23,
+     "alta": 3.91
+    },
+    "agua_l_h": {
+     "baja": 283,
+     "alta": 342
+    },
+    "dp_kpa": {
+     "baja": 5,
+     "alta": 7
+    },
+    "agua_c": "65/55"
+   },
+   "conexion_agua": "3/4\" macho",
+   "lwa_alta_dBA": 66,
+   "medidas_mm": {
+    "ancho": 754,
+    "fondo": 559,
+    "alto": 280
+   },
+   "conexion_agua_calor": "3/4\" macho",
+   "desague_mm": 16,
+   "media": {
+    "q": 694,
+    "kw_frio_total": 3.33,
+    "kw_frio_sensible": 2.57,
+    "kw_calor": 3.68
+   }
+  },
+  "FWD06AF": {
+   "codigo": "FWD06AAFN6V3",
+   "tubos": 4,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 1004,
+     "esp": 41
+    },
+    {
+     "nombre": "alta",
+     "q": 1250,
+     "esp": 59
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 4.92,
+     "alta": 5.6
+    },
+    "kw_sensible_alta": 4.08,
+    "agua_l_h": {
+     "baja": 904,
+     "alta": 1040
+    },
+    "dp_kpa": {
+     "baja": 18,
+     "alta": 23
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 5.25,
+     "alta": 5.72
+    },
+    "agua_l_h": {
+     "baja": 460,
+     "alta": 501
+    },
+    "dp_kpa": {
+     "baja": 12,
+     "alta": 14
+    },
+    "agua_c": "65/55"
+   },
+   "conexion_agua": "3/4\" macho",
+   "lwa_alta_dBA": 69,
+   "medidas_mm": {
+    "ancho": 964,
+    "fondo": 559,
+    "alto": 280
+   },
+   "conexion_agua_calor": "3/4\" macho",
+   "desague_mm": 16,
+   "media": {
+    "q": 1115,
+    "kw_frio_total": 5.32,
+    "kw_frio_sensible": 3.89,
+    "kw_calor": 5.51
+   }
+  },
+  "FWD08AF": {
+   "codigo": "FWD08AAFN6V3",
+   "tubos": 4,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 1194,
+     "esp": 38
+    },
+    {
+     "nombre": "alta",
+     "q": 1600,
+     "esp": 67
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 5.97,
+     "alta": 7.2
+    },
+    "kw_sensible_alta": 5.94,
+    "agua_l_h": {
+     "baja": 1075,
+     "alta": 1322
+    },
+    "dp_kpa": {
+     "baja": 16,
+     "alta": 23
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 7.02,
+     "alta": 7.99
+    },
+    "agua_l_h": {
+     "baja": 614,
+     "alta": 700
+    },
+    "dp_kpa": {
+     "baja": 8,
+     "alta": 10
+    },
+    "agua_c": "65/55"
+   },
+   "conexion_agua": "3/4\" macho",
+   "lwa_alta_dBA": 72,
+   "medidas_mm": {
+    "ancho": 1174,
+    "fondo": 559,
+    "alto": 280
+   },
+   "conexion_agua_calor": "3/4\" macho",
+   "desague_mm": 16,
+   "media": {
+    "q": 1362,
+    "kw_frio_total": 6.54,
+    "kw_frio_sensible": 5.31,
+    "kw_calor": 7.47
+   }
+  },
+  "FWD10AF": {
+   "codigo": "FWD10AAFN6V3",
+   "tubos": 4,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 1186,
+     "esp": 38
+    },
+    {
+     "nombre": "alta",
+     "q": 1600,
+     "esp": 66
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 6.61,
+     "alta": 8.1
+    },
+    "kw_sensible_alta": 6.46,
+    "agua_l_h": {
+     "baja": 1185,
+     "alta": 1476
+    },
+    "dp_kpa": {
+     "baja": 10,
+     "alta": 15
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 6.99,
+     "alta": 7.94
+    },
+    "agua_l_h": {
+     "baja": 612,
+     "alta": 695
+    },
+    "dp_kpa": {
+     "baja": 20,
+     "alta": 25
+    },
+    "agua_c": "65/55"
+   },
+   "conexion_agua": "3/4\" macho",
+   "lwa_alta_dBA": 72,
+   "medidas_mm": {
+    "ancho": 1174,
+    "fondo": 559,
+    "alto": 280
+   },
+   "conexion_agua_calor": "3/4\" macho",
+   "desague_mm": 16,
+   "media": {
+    "q": 1349,
+    "kw_frio_total": 7.31,
+    "kw_frio_sensible": 5.77,
+    "kw_calor": 7.44
+   }
+  },
+  "FWD12AF": {
+   "codigo": "FWD12AAFN6V3",
+   "tubos": 4,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 1466,
+     "esp": 30
+    },
+    {
+     "nombre": "alta",
+     "q": 2200,
+     "esp": 78
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 8.33,
+     "alta": 11.66
+    },
+    "kw_sensible_alta": 9.06,
+    "agua_l_h": {
+     "baja": 1493,
+     "alta": 2130
+    },
+    "dp_kpa": {
+     "baja": 15,
+     "alta": 28
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 10.86,
+     "alta": 14.43
+    },
+    "agua_l_h": {
+     "baja": 950,
+     "alta": 1264
+    },
+    "dp_kpa": {
+     "baja": 6,
+     "alta": 10
+    },
+    "agua_c": "65/55"
+   },
+   "conexion_agua": "1\" macho",
+   "lwa_alta_dBA": 74,
+   "medidas_mm": {
+    "ancho": 1174,
+    "fondo": 718,
+    "alto": 352
+   },
+   "conexion_agua_calor": "1\" macho",
+   "desague_mm": 16,
+   "media": {
+    "q": 1871,
+    "kw_frio_total": 10.0,
+    "kw_frio_sensible": 7.66,
+    "kw_calor": 12.63
+   }
+  },
+  "FWD16AF": {
+   "codigo": "FWD16AAFN6V3",
+   "tubos": 4,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 2084,
+     "esp": 31
+    },
+    {
+     "nombre": "alta",
+     "q": 3000,
+     "esp": 76
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 11.59,
+     "alta": 15.84
+    },
+    "kw_sensible_alta": 12.14,
+    "agua_l_h": {
+     "baja": 2138,
+     "alta": 2940
+    },
+    "dp_kpa": {
+     "baja": 21,
+     "alta": 36
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 14.88,
+     "alta": 19.3
+    },
+    "agua_l_h": {
+     "baja": 1302,
+     "alta": 1690
+    },
+    "dp_kpa": {
+     "baja": 12,
+     "alta": 21
+    },
+    "agua_c": "65/55"
+   },
+   "conexion_agua": "1\" macho",
+   "lwa_alta_dBA": 78,
+   "medidas_mm": {
+    "ancho": 1384,
+    "fondo": 718,
+    "alto": 352
+   },
+   "conexion_agua_calor": "1\" macho",
+   "desague_mm": 16,
+   "media": {
+    "q": 2626,
+    "kw_frio_total": 13.77,
+    "kw_frio_sensible": 10.38,
+    "kw_calor": 17.17
+   }
+  },
+  "FWD18AF": {
+   "codigo": "FWD18AAFN6V3",
+   "tubos": 4,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 2065,
+     "esp": 32
+    },
+    {
+     "nombre": "alta",
+     "q": 3000,
+     "esp": 74
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 12.87,
+     "alta": 17.66
+    },
+    "kw_sensible_alta": 13.41,
+    "agua_l_h": {
+     "baja": 2358,
+     "alta": 3254
+    },
+    "dp_kpa": {
+     "baja": 27,
+     "alta": 48
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 14.79,
+     "alta": 19.2
+    },
+    "agua_l_h": {
+     "baja": 1295,
+     "alta": 1680
+    },
+    "dp_kpa": {
+     "baja": 13,
+     "alta": 20
+    },
+    "agua_c": "65/55"
+   },
+   "conexion_agua": "1\" macho",
+   "lwa_alta_dBA": 78,
+   "medidas_mm": {
+    "ancho": 1384,
+    "fondo": 718,
+    "alto": 352
+   },
+   "conexion_agua_calor": "1\" macho",
+   "desague_mm": 16,
+   "media": {
+    "q": 2590,
+    "kw_frio_total": 15.29,
+    "kw_frio_sensible": 11.34,
+    "kw_calor": 17.03
+   }
+  },
+  "FWD04AT": {
+   "codigo": "FWD04AAT (variante AA, horizontal)",
+   "tubos": 2,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 534,
+     "esp": 38
+    },
+    {
+     "nombre": "alta",
+     "q": 800,
+     "esp": 67
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 2.74,
+     "alta": 3.65
+    },
+    "kw_sensible": {
+     "baja": 2.1,
+     "alta": 2.83
+    },
+    "kw_sensible_alta": 2.83,
+    "agua_l_h": {
+     "baja": 493,
+     "alta": 671
+    },
+    "dp_kpa": {
+     "baja": 10,
+     "alta": 17
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 3.04,
+     "alta": 4.05
+    },
+    "agua_l_h": {
+     "baja": 529,
+     "alta": 705
+    },
+    "dp_kpa": {
+     "baja": 9,
+     "alta": 15
+    },
+    "agua_c": "45/40"
+   },
+   "conexion_agua": "3/4\" macho",
+   "desague_mm": 16,
+   "lwa_dBA": {
+    "baja": 54,
+    "alta": 66
+   },
+   "lwa_alta_dBA": 66,
+   "potencia_kw": {
+    "baja": 0.14,
+    "alta": 0.265
+   },
+   "medidas_mm": {
+    "ancho": 754,
+    "fondo": 559,
+    "alto": 280
+   },
+   "peso_kg": 33,
+   "media": {
+    "q": 700,
+    "kw_frio_total": 3.36,
+    "kw_frio_sensible": 2.59,
+    "kw_calor": 3.69
+   }
+  },
+  "FWD06AT": {
+   "codigo": "FWD06AAT (variante AA, horizontal)",
+   "tubos": 2,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 1021,
+     "esp": 41
+    },
+    {
+     "nombre": "alta",
+     "q": 1250,
+     "esp": 59
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 4.99,
+     "alta": 5.71
+    },
+    "kw_sensible": {
+     "baja": 3.66,
+     "alta": 4.16
+    },
+    "kw_sensible_alta": 4.16,
+    "agua_l_h": {
+     "baja": 915,
+     "alta": 1059
+    },
+    "dp_kpa": {
+     "baja": 18,
+     "alta": 24
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 5.59,
+     "alta": 6.42
+    },
+    "agua_l_h": {
+     "baja": 972,
+     "alta": 1114
+    },
+    "dp_kpa": {
+     "baja": 17,
+     "alta": 22
+    },
+    "agua_c": "45/40"
+   },
+   "conexion_agua": "3/4\" macho",
+   "desague_mm": 16,
+   "lwa_dBA": {
+    "baja": 59,
+    "alta": 69
+   },
+   "lwa_alta_dBA": 69,
+   "potencia_kw": {
+    "baja": 0.35,
+    "alta": 0.46
+   },
+   "medidas_mm": {
+    "ancho": 964,
+    "fondo": 559,
+    "alto": 280
+   },
+   "peso_kg": 41,
+   "media": {
+    "q": 1134,
+    "kw_frio_total": 5.39,
+    "kw_frio_sensible": 3.94,
+    "kw_calor": 6.03
+   }
+  },
+  "FWD08AT": {
+   "codigo": "FWD08AAT (variante AA, horizontal)",
+   "tubos": 2,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 1208,
+     "esp": 38
+    },
+    {
+     "nombre": "alta",
+     "q": 1600,
+     "esp": 67
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 6.03,
+     "alta": 7.33
+    },
+    "kw_sensible": {
+     "baja": 4.84,
+     "alta": 6.04
+    },
+    "kw_sensible_alta": 6.04,
+    "agua_l_h": {
+     "baja": 1085,
+     "alta": 1344
+    },
+    "dp_kpa": {
+     "baja": 17,
+     "alta": 24
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 6.47,
+     "alta": 7.88
+    },
+    "agua_l_h": {
+     "baja": 1124,
+     "alta": 1369
+    },
+    "dp_kpa": {
+     "baja": 15,
+     "alta": 21
+    },
+    "agua_c": "45/40"
+   },
+   "conexion_agua": "3/4\" macho",
+   "desague_mm": 16,
+   "lwa_dBA": {
+    "baja": 62,
+    "alta": 72
+   },
+   "lwa_alta_dBA": 72,
+   "potencia_kw": {
+    "baja": 0.29,
+    "alta": 0.505
+   },
+   "medidas_mm": {
+    "ancho": 1174,
+    "fondo": 559,
+    "alto": 280
+   },
+   "peso_kg": 47,
+   "media": {
+    "q": 1384,
+    "kw_frio_total": 6.63,
+    "kw_frio_sensible": 5.39,
+    "kw_calor": 7.11
+   }
+  },
+  "FWD10AT": {
+   "codigo": "FWD10AAT (variante AA, horizontal)",
+   "tubos": 2,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 1200,
+     "esp": 38
+    },
+    {
+     "nombre": "alta",
+     "q": 1600,
+     "esp": 66
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 6.68,
+     "alta": 8.25
+    },
+    "kw_sensible": {
+     "baja": 5.23,
+     "alta": 6.58
+    },
+    "kw_sensible_alta": 6.58,
+    "agua_l_h": {
+     "baja": 1197,
+     "alta": 1501
+    },
+    "dp_kpa": {
+     "baja": 11,
+     "alta": 16
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 7.28,
+     "alta": 8.93
+    },
+    "agua_l_h": {
+     "baja": 1264,
+     "alta": 1551
+    },
+    "dp_kpa": {
+     "baja": 10,
+     "alta": 14
+    },
+    "agua_c": "45/40"
+   },
+   "conexion_agua": "3/4\" macho",
+   "desague_mm": 16,
+   "lwa_dBA": {
+    "baja": 62,
+    "alta": 72
+   },
+   "lwa_alta_dBA": 72,
+   "potencia_kw": {
+    "baja": 0.29,
+    "alta": 0.505
+   },
+   "medidas_mm": {
+    "ancho": 1174,
+    "fondo": 559,
+    "alto": 280
+   },
+   "peso_kg": 49,
+   "media": {
+    "q": 1371,
+    "kw_frio_total": 7.41,
+    "kw_frio_sensible": 5.86,
+    "kw_calor": 8.04
+   }
+  },
+  "FWD12AT": {
+   "codigo": "FWD12AAT (variante AA, horizontal)",
+   "tubos": 2,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 1485,
+     "esp": 30
+    },
+    {
+     "nombre": "alta",
+     "q": 2200,
+     "esp": 78
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 8.42,
+     "alta": 11.86
+    },
+    "kw_sensible": {
+     "baja": 6.35,
+     "alta": 9.22
+    },
+    "kw_sensible_alta": 9.22,
+    "agua_l_h": {
+     "baja": 1509,
+     "alta": 2163
+    },
+    "dp_kpa": {
+     "baja": 15,
+     "alta": 29
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 9.06,
+     "alta": 12.72
+    },
+    "agua_l_h": {
+     "baja": 1573,
+     "alta": 2209
+    },
+    "dp_kpa": {
+     "baja": 14,
+     "alta": 25
+    },
+    "agua_c": "45/40"
+   },
+   "conexion_agua": "1\" macho",
+   "desague_mm": 16,
+   "lwa_dBA": {
+    "baja": 60,
+    "alta": 74
+   },
+   "lwa_alta_dBA": 74,
+   "potencia_kw": {
+    "baja": 0.37,
+    "alta": 0.75
+   },
+   "medidas_mm": {
+    "ancho": 1174,
+    "fondo": 718,
+    "alto": 352
+   },
+   "peso_kg": 65,
+   "media": {
+    "q": 1898,
+    "kw_frio_total": 10.12,
+    "kw_frio_sensible": 7.75,
+    "kw_calor": 10.84
+   }
+  },
+  "FWD16AT": {
+   "codigo": "FWD16AAT (variante AA, horizontal)",
+   "tubos": 2,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 2092,
+     "esp": 31
+    },
+    {
+     "nombre": "alta",
+     "q": 3000,
+     "esp": 76
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 11.63,
+     "alta": 15.92
+    },
+    "kw_sensible": {
+     "baja": 8.61,
+     "alta": 12.21
+    },
+    "kw_sensible_alta": 12.21,
+    "agua_l_h": {
+     "baja": 2145,
+     "alta": 2953
+    },
+    "dp_kpa": {
+     "baja": 21,
+     "alta": 37
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 12.68,
+     "alta": 17.29
+    },
+    "agua_l_h": {
+     "baja": 2203,
+     "alta": 3008
+    },
+    "dp_kpa": {
+     "baja": 18,
+     "alta": 31
+    },
+    "agua_c": "45/40"
+   },
+   "conexion_agua": "1\" macho",
+   "desague_mm": 16,
+   "lwa_dBA": {
+    "baja": 69,
+    "alta": 78
+   },
+   "lwa_alta_dBA": 78,
+   "potencia_kw": {
+    "baja": 0.87,
+    "alta": 1.3
+   },
+   "medidas_mm": {
+    "ancho": 1384,
+    "fondo": 718,
+    "alto": 352
+   },
+   "peso_kg": 77,
+   "media": {
+    "q": 2641,
+    "kw_frio_total": 13.83,
+    "kw_frio_sensible": 10.43,
+    "kw_calor": 15.05
+   }
+  },
+  "FWD18AT": {
+   "codigo": "FWD18AAT (variante AA, horizontal)",
+   "tubos": 2,
+   "velocidades": [
+    {
+     "nombre": "baja",
+     "q": 2073,
+     "esp": 32
+    },
+    {
+     "nombre": "alta",
+     "q": 3000,
+     "esp": 74
+    }
+   ],
+   "frio": {
+    "kw_total": {
+     "baja": 12.92,
+     "alta": 17.74
+    },
+    "kw_sensible": {
+     "baja": 9.37,
+     "alta": 13.49
+    },
+    "kw_sensible_alta": 13.49,
+    "agua_l_h": {
+     "baja": 2365,
+     "alta": 3270
+    },
+    "dp_kpa": {
+     "baja": 27,
+     "alta": 48
+    }
+   },
+   "calor": {
+    "kw": {
+     "baja": 13.73,
+     "alta": 19.05
+    },
+    "agua_l_h": {
+     "baja": 2389,
+     "alta": 3311
+    },
+    "dp_kpa": {
+     "baja": 23,
+     "alta": 41
+    },
+    "agua_c": "45/40"
+   },
+   "conexion_agua": "1\" macho",
+   "desague_mm": 16,
+   "lwa_dBA": {
+    "baja": 69,
+    "alta": 78
+   },
+   "lwa_alta_dBA": 78,
+   "potencia_kw": {
+    "baja": 0.87,
+    "alta": 1.3
+   },
+   "medidas_mm": {
+    "ancho": 1384,
+    "fondo": 718,
+    "alto": 352
+   },
+   "peso_kg": 80,
+   "media": {
+    "q": 2604,
+    "kw_frio_total": 15.36,
+    "kw_frio_sensible": 11.4,
+    "kw_calor": 16.4
+   }
+  }
+ }
+}

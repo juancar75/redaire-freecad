@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Medición UNE 92315:2022: conductos aislantes (CLIMAVER) y aislamiento de conductos metálicos.
+
+Solo valores y cláusulas (la norma no se guarda en el repositorio):
+
+* Todo se mide por la **cara exterior del aislamiento** (cap. 3 y 4).
+* Cap. 3, conductos de material aislante (CLIMAVER): tramo recto, codos y reducciones
+  S = 2·(a+b)·L; codo rectangular L = L1+L2+L3 por la cara exterior (fig. 3); reducción con la
+  sección mayor en toda su longitud (fig. 4); injertos y tes S = 2(a1+b1)·L1 + 2(a2+b2)·L2 con
+  L2 hasta la cara exterior del conducto principal (fig. 5); pantalón, suma de las tres secciones.
+* Cap. 4, aislamiento de conductos metálicos: recto S = 2·(a+b)·L, circular S = Pm·L; codos
+  S = P·L con L la longitud mayor del arco (4.3); reducciones S = (Pm·L)·1,4 con Pm en la mitad
+  (4.4); injertos y tes S = P1·L1 + P2·L2 con L2 hasta el eje del principal (4.5); pantalón ×1,4
+  (4.6); superficies irregulares, cajeados y tolvas: recargo del 40 %.
+
+Cómo lo aplica RedAire: cada tramo se mide por su eje entre nudos (perímetro exterior del
+aislamiento × longitud) y las piezas añaden lo que la norma cuenta de más o de menos respecto
+del eje. Criterios propios (la norma no los fija): largo de reducción (``une100716`` /
+``une100717`` ``reduction_length``), radio de codo (``fittings.rect_elbow_rw`` o R/D del codo
+circular), y el lado del principal que atraviesa el ramal (el ancho: ramal horizontal).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import List
+
+UNE = "UNE 92315:2022"
+
+
+@dataclass
+class Line:
+    """Superficie de una pieza que se suma (o resta) a la medición por ejes."""
+    ref: str          # id de la pieza
+    seg: str          # tramo al que se imputa
+    kind: str
+    m2: float
+    note: str
+
+
+def ext_perimeter_m(sec, e_mm: float) -> float:
+    """Perímetro exterior del aislamiento (m)."""
+    if sec.shape == "circular":
+        return math.pi * (sec.a + 2 * e_mm) / 1000
+    return 2 * (sec.a + (sec.b or sec.a) + 4 * e_mm) / 1000
+
+
+def mode(duct_type: str) -> str:
+    """'aislante' (cap. 3), 'aislamiento' (cap. 4) o '' (no se mide por esta norma)."""
+    return {"climaver": "aislante", "aislado_exterior": "aislamiento"}.get(duct_type, "")
+
+
+def fitting_lines(res, duct_type: str, cfg: dict) -> List[Line]:
+    """Correcciones por pieza respecto de la medición por ejes."""
+    m = mode(duct_type)
+    if not m:
+        return []
+    segs = res.segments
+    rw = cfg.get("fittings", {}).get("rect_elbow_rw", 1.0)
+    out: List[Line] = []
+    c = lambda x: f"{x:.2f}".replace(".", ",")
+    for f in res.fittings.values():
+        so, si = segs.get(f.seg_out), segs.get(f.seg_in)
+        if so is None or so.section is None or not so.insulation_mm:
+            continue
+        e = so.insulation_mm
+        P = ext_perimeter_m(so.section, e)
+        if f.kind == "codo" and f.angle:
+            th = math.radians(f.angle)
+            w = (f.bend_w or so.section.a) / 1000
+            w_ext = w + 2 * e / 1000
+            if m == "aislante":          # codo rectangular, L1+L2+L3 por la cara exterior
+                extra = P * w_ext * math.tan(th / 2)
+                note = f"{UNE} 3.2.2: L por la cara exterior (+{c(w_ext * math.tan(th / 2))} m)"
+            else:                        # longitud mayor del arco
+                r = (f.rd or 1.0) * w if so.section.shape == "circular" else rw * w
+                extra = P * max(0.0, th * (r + w_ext / 2) - 2 * r * math.tan(th / 2))
+                note = f"{UNE} 4.3: arco mayor (R = {c(r)} m, criterio)"
+            out.append(Line(f.id, so.id, "codo", extra, note))
+        elif f.kind == "reduccion" and si is not None and si.section is not None:
+            key = "une100717" if so.section.shape in ("circular", "oval") else "une100716"
+            l_red = cfg.get(key, {}).get("reduction_length", 0.30)
+            Pi = ext_perimeter_m(si.section, si.insulation_mm or e)
+            if m == "aislante":          # sección mayor en toda la reducción
+                extra = abs(Pi - P) * l_red / 2
+                note = f"{UNE} 3.3: sección mayor en L = {c(l_red)} m (largo: criterio)"
+            else:                        # (Pm·L)·1,4
+                extra = 0.4 * (Pi + P) / 2 * l_red
+                note = f"{UNE} 4.4: (Pm·L)·1,4 con L = {c(l_red)} m (largo: criterio)"
+            out.append(Line(f.id, so.id, "reduccion", extra, note))
+        elif f.kind == "derivacion" and f.path == "ramal" and m == "aislante" \
+                and si is not None and si.section is not None:
+            # L2 hasta la cara exterior del principal: se descuenta medio lado (ancho) del principal
+            half = ((si.section.a if si.section.shape != "circular" else si.section.a) + 2 * e) / 2000
+            out.append(Line(f.id, so.id, "derivacion", -P * min(half, so.length),
+                            f"{UNE} 3.4: ramal hasta la cara exterior del principal (−{c(half)} m; "
+                            "lado atravesado: el ancho, criterio)"))
+    return out

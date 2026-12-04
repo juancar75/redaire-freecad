@@ -1,0 +1,1100 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Prueba de humo de la GUI con un FreeCAD simulado y Qt sin pantalla.
+
+Comprueba el cableado (objetos -> red -> cálculo -> tablas). La geometría 3D
+real y la integración con FreeCAD hay que probarlas dentro de FreeCAD.
+"""
+import os
+import sys
+
+import pytest
+
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests", "fake_freecad"))
+
+from PySide6 import QtWidgets  # noqa: E402
+
+APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+@pytest.fixture()
+def demo():
+    from redaire.gui.demo import build_demo
+    doc = build_demo()
+    net = [o for o in doc.Objects if getattr(o, "Proxy", None) and o.Proxy.Type == "RedAire_Network"][0]
+    return doc, net
+
+
+def test_demo_network_calculates(demo):
+    doc, net = demo
+    assert net.Estado.startswith("CÁLCULO") and "INCOMPLETO" not in net.Estado, net.Estado
+    assert net.CaudalTotal == pytest.approx(2450)
+    assert net.PresionCritica == pytest.approx(48.3, abs=0.1)  # mismo valor que la CLI
+    assert len(net.Shape.children) == 11 + _n_fittings_3d(net) + 7   # tramos + piezas + 7 terminales
+
+
+def _n_fittings_3d(net_obj):
+    """Número de piezas 3D que debe dibujar la red (según el plan del motor)."""
+    from redaire.core import load_config
+    from redaire.core.geom3d import plan
+    from redaire.gui import objects
+    n, res = objects.RESULTS[net_obj.Name]
+    pl = plan(n, res, load_config())
+    assert pl.fittings, "la red de ejemplo tiene codos y reducciones"
+    return len(pl.fittings) + len([r for r in res.registros if r.a])     # + registros UNE-EN 12097
+
+
+def test_terminal_off_network_is_ignored(demo):
+    from FreeCAD import Vector
+    from redaire.gui import objects
+    doc, net = demo
+    objects.make_terminal(Vector(50000, 0, 0), 999, doc)
+    doc.recompute()
+    assert net.CaudalTotal == pytest.approx(2450)
+
+
+def test_rectangular_and_oval_build(demo):
+    doc, net = demo
+    for shape in ("rectangular", "oval"):
+        net.Forma = shape
+        net.AlturaFija = 250.0
+        doc.recompute()
+        assert net.Estado.startswith("CÁLCULO"), net.Estado
+        assert len(net.Shape.children) == 11 + _n_fittings_3d(net) + 7
+
+
+def test_missing_source_goes_to_free_end(demo):
+    doc, net = demo
+    doc.Objects = [o for o in doc.Objects if getattr(o, "Proxy", None) is None or o.Proxy.Type != "RedAire_Source"]
+    doc.recompute()
+    assert net.Estado.startswith("CÁLCULO"), net.Estado
+    assert any("extremo libre" in w for w in objects_results(net).warnings)
+
+
+def objects_results(net):
+    from redaire.gui import objects
+    return objects.RESULTS[net.Name][1]
+
+
+def test_results_dock_and_panel(demo):
+    from redaire.gui import panels
+    doc, net = demo
+    panels.show_results(net)
+    w = panels.Gui.getMainWindow().findChild(QtWidgets.QDockWidget, panels.DOCK_NAME).widget()
+    assert w.tables["seg"].rowCount() == 11
+    assert w.tables["term"].rowCount() == 7
+    assert w.tables["fit"].rowCount() == 10
+
+    p = panels.NetworkTaskPanel(net)
+    p.system.setCurrentIndex(p.system.findData("retorno"))
+    assert p.vmain.value() == 4.0 and p.vbranch.value() == 3.0
+    p.shape.setCurrentIndex(p.shape.findData("rectangular"))
+    # campos según lo elegido: CLIMAVER enseña su panel y quita la chapa
+    p.w["TipoConducto"].setCurrentIndex(p.w["TipoConducto"].findData("climaver"))
+    assert not p.w["ProductoClimaver"].isHidden() and p.w["Material"].isHidden()
+    p.w["TipoConducto"].setCurrentIndex(p.w["TipoConducto"].findData("sin_aislar"))
+    assert p.w["ProductoClimaver"].isHidden() and not p.w["Material"].isHidden()
+    assert p.w["EspesorAislamiento"].isHidden()
+    p.height.setValue(300)
+    assert p.accept()
+    assert net.Forma == "rectangular" and net.AlturaFija == 300 and net.TipoRed == "retorno"
+    res = panels.RESULTS[net.Name][1]
+    assert res.pressure == -500
+    assert all(s.section.b == 300 for s in panels.RESULTS[net.Name][1].segments.values())
+
+
+def _route_doc(extra_end=False):
+    import FreeCAD as App
+    import Part
+    doc = App.newDocument("ruta")
+    pts = [((0, 0, 2800), (8000, 0, 2800)), ((4000, 0, 2800), (4000, 3000, 2800))]
+    if extra_end:
+        pts.append(((8000, 0, 2800), (8000, -3000, 2800)))
+    for i, (a, b) in enumerate(pts):
+        o = doc.addObject("Part::Feature", f"Linea{i}")
+        o.Shape = Part.LineSegment(App.Vector(*a), App.Vector(*b)).toShape()
+    return doc
+
+
+def test_route_grilles_calculate():
+    """Dibujo ruta, pongo rejillas (una a mitad de tramo) y calcula sin crear red ni ventilador."""
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects
+    doc = _route_doc()
+    for p in [(8000, 0, 2800), (4000, 3000, 2800), (6000, 0, 2800)]:
+        objects.make_terminal(Vector(*p), 400, doc)
+    net = commands.auto_calculate(doc, show=False)
+    assert net is not None and net.LineasAuto
+    assert net.Estado.startswith("CÁLCULO"), net.Estado
+    assert net.CaudalTotal == pytest.approx(1200)
+    _, res = objects.RESULTS[net.Name]
+    assert any("extremo libre" in w for w in res.warnings)
+    assert len(net.Elementos) == 3
+
+
+def test_route_needs_fan_when_several_free_ends():
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects
+    doc = _route_doc(extra_end=True)
+    objects.make_terminal(Vector(4000, 3000, 2800), 400, doc)
+    net = commands.auto_calculate(doc, show=False)
+    assert net.Estado.startswith("ERROR") and "extremos sin rejilla" in net.Estado
+    objects.make_source(Vector(0, 0, 2800), doc)
+    objects.make_terminal(Vector(8000, -3000, 2800), 400, doc)
+    commands.auto_calculate(doc, show=False)
+    assert net.Estado.startswith("CÁLCULO"), net.Estado
+
+
+def test_help_dialog():
+    from redaire import __version__
+    from redaire.gui import help as rhelp
+    d = rhelp.HelpDialog()
+    assert __version__ in d.windowTitle()
+    assert "Flujo rápido" in d.view.toPlainText()
+
+
+def test_extra_loss_and_size_edit(demo):
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects, panels
+    doc, net = demo
+    base = net.PresionCritica
+    term = [o for o in doc.Objects if getattr(o, "Proxy", None) and o.Proxy.Type == "RedAire_Terminal"][0]
+    objects.make_extra_loss(Vector(*term.Placement.Base), 40, "silenciador", doc)
+    commands.auto_calculate(doc, show=False)
+    assert net.PresionCritica >= base  # está en un ramal: el crítico no baja
+    _, res = objects.RESULTS[net.Name]
+    assert any(f.kind == "adicional" and f.dp == 40 for f in res.fittings.values())
+
+    panels.show_results(net)
+    w = panels.Gui.getMainWindow().findChild(QtWidgets.QDockWidget, panels.DOCK_NAME).widget()
+    t = w.tables["seg"]
+    item = t.item(0, w.SIZE_COL)
+    item.setText("Ø800")                     # edición del usuario -> fija y recalcula
+    _, res = objects.RESULTS[net.Name]
+    s = res.segments[t.item(0, 0).text()]
+    assert s.section.label() == "Ø800" and s.locked
+    w.lock_all()
+    assert len(net.MedidasFijas) == 11
+    w.resize_all()
+    assert net.MedidasFijas == []
+    _, res = objects.RESULTS[net.Name]
+    assert not any(s.locked for s in res.segments.values())
+
+
+def test_two_circuits_same_document_and_bc3(tmp_path):
+    """Impulsión (líneas seleccionadas) y retorno (resto de líneas) en el mismo documento."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects, panels
+    doc = App.newDocument("dos")
+    def line(name, a, b):
+        o = doc.addObject("Part::Feature", name)
+        o.Shape = Part.LineSegment(Vector(*a), Vector(*b)).toShape()
+        return o
+    imp = [line("I1", (0, 0, 2800), (6000, 0, 2800))]
+    line("R1", (0, 2000, 2800), (6000, 2000, 2800))
+    objects.make_terminal(Vector(6000, 0, 2800), 500, doc)
+    objects.make_terminal(Vector(6000, 2000, 2800), 500, doc)
+    n_imp = objects.make_network(imp, doc)
+    n_imp.Planta, n_imp.Circuito = "Sótano 1", "UTA-01"
+    commands.auto_calculate(doc, show=False)          # crea la red automática con el resto
+    nets = commands._networks(doc)
+    assert len(nets) == 2
+    n_ret = [n for n in nets if n.LineasAuto][0]
+    n_ret.TipoRed = "retorno"
+    commands.auto_calculate(doc, show=False)
+    assert len(commands._networks(doc)) == 2
+    assert [o.Name for o in n_ret.Lineas] == ["R1"]
+    assert n_imp.CaudalTotal == pytest.approx(500) and n_ret.CaudalTotal == pytest.approx(500)
+    path = panels.export_bc3_dialog(commands._networks(doc), path=str(tmp_path / "obra.bc3"))
+    text = open(path, encoding="cp1252").read()
+    assert "Impulsión · Sótano 1 · UTA-01" in text and "Retorno" in text
+
+
+def test_recuperador_with_four_networks(tmp_path):
+    """Cuatro circuitos + recuperador: se enlazan por tipo, se comprueba y sale en el BC3."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects, panels
+    doc = App.newDocument("recup")
+    nets = {}
+    for i, kind in enumerate(("impulsion", "admision", "retorno", "expulsion")):
+        y = i * 3000
+        o = doc.addObject("Part::Feature", f"L{i}")
+        o.Shape = Part.LineSegment(Vector(0, y, 2800), Vector(5000, y, 2800)).toShape()
+        objects.make_terminal(Vector(5000, y, 2800), 1500, doc)
+        n = objects.make_network([o], doc)
+        n.TipoRed = kind
+        nets[kind] = n
+    rec = objects.make_recovery(Vector(-1000, 0, 2800), doc)
+    assert rec.RedImpulsion is nets["impulsion"] and rec.RedRetorno is nets["retorno"]
+    rec.Familia = "ARFIT ECOEVO 3"                      # cambia modelos y filtros
+    assert "ECOEVO 3 40" in rec.getEnumerationsOfProperty("Modelo")
+    assert rec.FiltroImpulsion in rec.getEnumerationsOfProperty("FiltroImpulsion")
+    commands.auto_calculate(doc, show=False)
+    assert rec.Estado == "CUMPLE" and rec.ModeloElegido == "ECOEVO 3 40" and rec.MargenImpulsion > 0
+    assert "Impulsión: Ø450" in rec.Bocas
+    starts = objects.start_lines(rec, ["impulsion"])
+    assert len(starts) == 1 and objects.line_system(starts[0]) == "impulsion"
+    rows = panels.equipment_rows(doc)
+    assert any(r[0] == "Estado" and r[1] == "CUMPLE" for r in rows)
+    path = panels.export_bc3_dialog(commands._networks(doc), path=str(tmp_path / "r.bc3"))
+    text = open(path, encoding="cp1252").read()
+    assert "~C|RA5#||Equipos|" in text and "ECOEVO 3 40" in text
+
+
+def test_catalog_fan_on_network(tmp_path):
+    """Extracción de garaje con caja CHGT de catálogo: selección de ángulo y partida en el BC3."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects, panels
+    doc = App.newDocument("garaje")
+    o = doc.addObject("Part::Feature", "L")
+    o.Shape = Part.LineSegment(Vector(0, 0, 2500), Vector(20000, 0, 2500)).toShape()
+    t = objects.make_terminal(Vector(20000, 0, 2500), 20000, doc)
+    t.PerdidaPropia = 30.0
+    src = objects.make_source(Vector(0, 0, 2500), doc)
+    src.Catalogo = "S&P CHGT"
+    assert "auto" in src.getEnumerationsOfProperty("ModeloVentilador")
+    src.TemperaturaHumos = "400ºC/2h"
+    net = objects.make_network([o], doc)
+    net.TipoRed = "extraccion"
+    commands.auto_calculate(doc, show=False)
+    fs = objects.RESULTS[net.Name][1].fan_selection
+    assert fs is not None and fs.status == "CUMPLE" and "400ºC/2h" in fs.model and fs.motor_kw
+    src.ModeloVentilador = fs.model                    # al fijar modelo, aparecen sus ángulos
+    assert fs.setting in src.getEnumerationsOfProperty("Ajuste")
+    rows = panels.equipment_rows(doc)
+    assert any("Ventilador de catálogo" in r[0] for r in rows)
+    path = panels.export_bc3_dialog([net], path=str(tmp_path / "g.bc3"))
+    assert "Ventilador S&P CHGT" in open(path, encoding="cp1252").read()
+
+
+def test_make_bim_groups_and_regeneration(demo):
+    from redaire.gui import bim
+    doc, net = demo
+    info = bim.make_bim(doc)
+    comps = bim.bim_components(doc)
+    types = sorted({c.IfcType for c in comps})
+    assert types == ["Air Terminal", "Duct Fitting", "Duct Segment", "Fan"]
+    assert info["elementos"] == len(comps) and sum(c.IfcType == "Air Terminal" for c in comps) == 7
+    seg = [c for c in comps if c.IfcType == "Duct Segment"][0]
+    assert "RedAire_Calculo;;" in seg.IfcProperties["Caudal_m3h"]
+    assert ";;a,SINK," in seg.IfcProperties["Puertos"] and ">" in seg.IfcProperties["Conexiones"]
+    n_objs = len(doc.Objects)
+    bim.make_bim(doc)                                   # regenerar no duplica
+    assert len(doc.Objects) == n_objs and len(bim.bim_components(doc)) == len(comps)
+
+
+def test_damper_object_with_smacna_method():
+    """Compuerta de regulación en FreeCAD (simulado): Tipo/Metodo/Angulo/Lamas llegan al cálculo y al 3D."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects
+    doc = App.newDocument("comp")
+    lines = []
+    for i, (a, b) in enumerate((((0, 0, 2800), (3000, 0, 2800)), ((3000, 0, 2800), (6000, 0, 2800)))):
+        o = doc.addObject("Part::Feature", f"E{i}")
+        o.Shape = Part.LineSegment(Vector(*a), Vector(*b)).toShape()
+        lines.append(o)
+    objects.make_terminal(Vector(6000, 0, 2800), 800, doc)
+    net = objects.make_network(lines, doc)
+    objects.make_source(Vector(0, 0, 2800), doc)
+    d = objects.make_extra_loss(Vector(3000, 0, 2800), 0, "CR-1", doc, kind="compuerta de regulación",
+                                method="mariposa", angle=10)
+    assert d.Tipo == "compuerta de regulación" and d.Metodo == "mariposa"
+    commands.auto_calculate(doc, show=False)
+    _, res = objects.RESULTS[net.Name]
+    f = next(f for f in res.fittings.values() if f.kind == "adicional")
+    assert f.k == pytest.approx(0.52) and "14-18 A" in f.source and f.dp > 0
+
+
+class _FakeView:
+    """Vista en planta: 1 píxel = 10 mm, mirando hacia -Z."""
+
+    def __init__(self):
+        self.cbs = []
+
+    def getPoint(self, x, y):
+        from FreeCAD import Vector
+        return Vector(x * 10.0, y * 10.0, 10000.0)
+
+    def getViewDirection(self):
+        from FreeCAD import Vector
+        return Vector(0, 0, -1)
+
+    def getCameraNode(self):
+        raise RuntimeError("sin cámara")
+
+    def addEventCallback(self, kind, cb):
+        self.cbs.append(cb)
+        return cb
+
+    def removeEventCallback(self, kind, cb):
+        self.cbs.remove(cb)
+
+
+def test_route_tool_draws_tee_riser_and_calculates():
+    """Trazar conducto con eventos simulados: origen, tramo, montante, ramal desde el tramo y fin."""
+    import FreeCAD as App
+    from redaire.gui import objects, route_tool
+    doc = App.newDocument("trazado")
+    view = _FakeView()
+    tool = route_tool.start(doc, view)
+    tool.set_height(2800)
+
+    def click(x, y):
+        view.cbs[0]({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN", "Position": (x, y)})
+
+    def move(x, y):
+        view.cbs[0]({"Type": "SoLocation2Event", "Position": (x, y)})
+
+    click(0, 0)                         # origen (0, 0, 2800)
+    move(600, 8)                        # casi en X: se alinea
+    click(600, 8)                       # (6000, 0, 2800)
+    tool.panel.rise.setValue(400)
+    tool.on_key("D")                    # montante -400
+    move(600, 300)
+    for k in "3000":
+        tool.on_key(k)
+    tool.panel._length()                # 3000 mm hacia +Y
+    assert tool.route.last == pytest.approx((6000, 3000, 2400))
+    tool.on_key("ESCAPE")
+    lines = [o for o in doc.Objects if o.Name.startswith("Conducto")]
+    assert len(lines) == 3 and not [o for o in doc.Objects if o.Name.startswith("RedAire_Trazando")]
+    nets = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Network"]
+    assert len(nets) == 1 and view.cbs == []
+
+    # segunda pasada: ramal que sale de mitad del primer tramo -> te
+    tool = route_tool.start(doc, view)
+    assert len(tool.route.existing) == 3
+    click(300, 3)                       # en el interior del tramo (3000, 0, 2800)
+    assert tool.route.starts[-1].kind == "en tramo"
+    click(305, -250)                    # se alinea con Y: (3000, -2500, 2800)
+    from FreeCAD import Vector
+    objects.make_source(Vector(0, 0, 2800), doc)
+    objects.make_terminal(Vector(6000, 3000, 2400), 400, doc)
+    objects.make_terminal(Vector(3000, -2500, 2800), 400, doc)
+    tool.finish()
+    net = nets[0]
+    _, res = objects.RESULTS[net.Name]
+    assert len(res.segments) == 5       # el primer tramo partido en dos + montante + 2
+    assert any(f.kind == "derivacion" for f in res.fittings.values())
+    assert sum(f.kind == "codo" for f in res.fittings.values()) == 2
+
+
+def test_place_tool_puts_diffusers_and_connects_them():
+    """Colocar y conectar: dos difusores DF-RO en el techo, uno deshecho y otro manual conectado aparte."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import objects, place_tool
+    doc = App.newDocument("colocar")
+    o = doc.addObject("Part::Feature", "Principal")
+    o.Shape = Part.LineSegment(Vector(0, 0, 2800), Vector(10000, 0, 2800)).toShape()
+    objects.make_source(Vector(0, 0, 2800), doc)
+    objects.make_terminal(Vector(10000, 0, 2800), 300, doc)
+    view = _FakeView()
+    tool = place_tool.start(doc, view)
+    tool.panel.kind.setCurrentText("difusor")
+    tool.panel.model.setCurrentText("KOOLAIR DF-RO")
+    tool.panel.flow.setValue(250)
+    tool.panel.height.setValue(2400)
+
+    def click(x, y):
+        view.cbs[0]({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN", "Position": (x, y)})
+
+    click(300, 200)                   # (3000, 2000) -> te en x=3000
+    click(600, -150)                  # (6000, -1500)
+    click(800, 100)
+    tool.on_event({"Type": "SoKeyboardEvent", "Key": "BACKSPACE", "State": "DOWN"})   # deshace el tercero
+    assert len(tool.placed) == 2
+    term = tool.placed[0][0]
+    lat = place_tool.lateral_for("KOOLAIR DF-RO", 250)          # medida que elegirá el cálculo (16)
+    assert lat == {"half": 370 / 2 + 30, "z_off": 150, "top": 300, "d": 199}
+    # llega en horizontal a la boca del plenum, mirando al conducto (de +Y hacia el difusor)
+    assert tuple(term.Placement.Base) == pytest.approx((3000, 2000 - lat["half"], 2400 + 150))
+    tool.on_event({"Type": "SoKeyboardEvent", "Key": "ESCAPE", "State": "DOWN"})
+    assert view.cbs == []
+    net = [x for x in doc.Objects if objects.proxy_type(x) == "RedAire_Network"][0]
+    _, res = objects.RESULTS[net.Name]
+    assert res.q_total == pytest.approx(800)
+    assert sum(f.kind == "derivacion" for f in res.fittings.values()) >= 2
+    assert all(t.model == "KOOLAIR DF-RO" for t in res.terminals.values() if t.q == 250)
+
+    # terminal colocado fuera de la ruta y conectado después
+    t = objects.make_terminal(Vector(8000, 1000, 2700), 200, doc)
+    made, notes = place_tool.connect_terminal_obj(doc, t, place_tool.existing_lines(doc), drop=0.0)
+    assert len(made) == 2 and tuple(t.Placement.Base) == pytest.approx((8000, 1000, 2700))
+
+    # botón «Flexible a difusores»: lo pone y, pulsado otra vez, lo quita
+    from redaire.gui import commands
+    commands.COMMANDS["RedAire_Flex"].Activated()
+    assert net.FlexibleDifusores and objects.RESULTS[net.Name][1].flex
+    r = objects.RESULTS[net.Name][1]
+    for x in r.flex:                        # más de 1,5 m solo si el tramo del difusor ya lo es, con aviso
+        assert x["m"] <= 1.5 + 1e-6 or (len(x["tramos"]) == 1 and any(x["terminal"] in w and "1,5" in w
+                                                                         for w in r.warnings))
+    commands.COMMANDS["RedAire_Flex"].Activated()
+    assert not net.FlexibleDifusores and not objects.RESULTS[net.Name][1].flex
+
+
+def test_series_tool_grilles_and_diffusers_then_report(tmp_path):
+    """Terminales en conducto: 4 rejillas laterales y 3 difusores en otro tramo; calcular e informe."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects, series_tool
+    doc = App.newDocument("serie")
+    main = doc.addObject("Part::Feature", "Principal")
+    main.Shape = Part.LineSegment(Vector(0, 0, 3000), Vector(13000, 0, 3000)).toShape()
+    objects.make_source(Vector(0, 0, 3000), doc)
+    ducts = [(((0, 0, 3000), (13000, 0, 3000)), main)]
+    made, notes = series_tool.apply(doc, ducts, "rejilla", "KOOLAIR 20-DH", 4, 450, "alterno",
+                                    3000, 1000, 450, 1500, 2600)
+    assert [t.Label for t in made] == ["R-01", "R-02", "R-03", "R-04"]
+    assert all(t.Modelo == "KOOLAIR 20-DH" and t.Tipo == "rejilla" for t in made)
+    cuellos = [o for o in doc.Objects if o.Label.startswith("Cuello")]
+    assert len(cuellos) == 4
+    net = commands.auto_calculate(doc, show=False)
+    net.Forma, net.AlturaFija = "rectangular", 300.0
+    net.VmaxTronco, net.VmaxRamal, net.FriccionObjetivo = 4.0, 3.0, 0.5
+    path = commands.calculate_and_report(doc, str(tmp_path / "informe.html"), open_it=False)
+    text = open(path, encoding="utf-8").read()
+    assert "camino crítico primero" in text and "R-04" in text and "KOOLAIR 20-DH" in text
+    _, res = objects.RESULTS[net.Name]
+    assert sum("cuello de rejilla" in s.size_src for s in res.segments.values()) == 4
+    # difusores en un segundo conducto, conectados a ESE conducto
+    doc2 = App.newDocument("serie2")
+    d = doc2.addObject("Part::Feature", "Principal")
+    d.Shape = Part.LineSegment(Vector(0, 0, 3200), Vector(9000, 0, 3200)).toShape()
+    objects.make_source(Vector(0, 0, 3200), doc2)
+    made, notes = series_tool.apply(doc2, [(((0, 0, 3200), (9000, 0, 3200)), d)], "difusor",
+                                    "KOOLAIR DF-RO", 3, 250, "ambos", 1500, 1500, 500, 2000, 2600)
+    assert len(made) == 6 and all(t.Label.startswith("D-") for t in made)
+    net2 = commands.auto_calculate(doc2, show=False)
+    assert net2.Estado.startswith("CÁLCULO"), net2.Estado
+    assert commands.calculate_and_report(doc2, str(tmp_path / "i2.html"), open_it=False)
+
+
+def test_new_commands_have_shortcuts():
+    from redaire.gui import commands
+    accels = [c.GetResources().get("Accel") for c in commands.COMMANDS.values()]
+    accels = [a for a in accels if a]
+    assert len(accels) == len(set(accels)) and "R, R" in accels and "R, C" in accels
+
+
+def test_supply_and_return_circuits_never_join():
+    """Impulsión y retorno trazados en el mismo documento: cada uno a su red, sin unirse aunque se toquen."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects, route_tool, series_tool
+    doc = App.newDocument("circuitos")
+    view = _FakeView()
+
+    def click(x, y):
+        view.cbs[0]({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN", "Position": (x, y)})
+
+    tool = route_tool.start(doc, view)
+    tool.panel.circuit.setCurrentIndex(tool.panel.circuit.findData("impulsion"))
+    tool.set_height(3000)
+    click(0, 0)
+    click(1200, 0)                       # impulsión (0,0)→(12000,0)
+    tool.finish()
+    tool = route_tool.start(doc, view)
+    tool.panel.circuit.setCurrentIndex(tool.panel.circuit.findData("retorno"))
+    assert tool.system == "retorno" and tool.route.existing == []      # no se engancha a impulsión
+    tool.set_height(3000)
+    click(600, 0)                        # arranca encima del conducto de impulsión...
+    click(600, 800)                      # ...y no crea te: (6000,0)→(6000,8000)
+    tool.finish()
+    lines = [o for o in doc.Objects if o.Name.startswith("Conducto")]
+    assert sorted(objects.line_system(o) for o in lines) == ["impulsion", "retorno"]
+    objects.make_source(Vector(0, 0, 3000), doc)
+    objects.make_source(Vector(6000, 8000, 3000), doc)
+    main = next(o for o in lines if objects.line_system(o) == "impulsion")
+    ret = next(o for o in lines if objects.line_system(o) == "retorno")
+    series_tool.apply(doc, [(((0, 0, 3000), (12000, 0, 3000)), main)], "rejilla", "KOOLAIR 20-DH",
+                      3, 400, "izquierda", 2000, 1000, 450, 0, 0)
+    made, _ = series_tool.apply(doc, [(((6000, 8000, 3000), (6000, 0, 3000)), ret)], "rejilla",
+                                "KOOLAIR 22-5", 2, 400, "izquierda", 2000, 1500, 450, 0, 0)
+    cuellos = [o for o in doc.Objects if o.Label.startswith("Cuello")]
+    assert sorted({objects.line_system(o) for o in cuellos}) == ["impulsion", "retorno"]
+    commands.auto_calculate(doc, show=False)
+    nets = {n.TipoRed: n for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network"}
+    assert set(nets) == {"impulsion", "retorno"}
+    for tipo, n in nets.items():
+        _, res = objects.RESULTS[n.Name]
+        assert len(res.terminals) == (3 if tipo == "impulsion" else 2)
+        assert not any("no está sobre la ruta" in w for w in res.warnings)
+    # cada red solo tiene sus propias líneas
+    assert set(nets["retorno"].Lineas) & set(nets["impulsion"].Lineas) == set()
+
+
+def test_models_filtered_by_circuit():
+    from redaire.gui import objects
+    sup = objects.models_for_system("impulsion")
+    ret = objects.models_for_system("retorno")
+    assert "KOOLAIR 20-DH" in sup and "KOOLAIR 20-DH" not in ret
+    assert "KOOLAIR 22-5" in ret and "KOOLAIR 22-5" not in sup
+    assert "manual" in sup and "manual" in ret
+
+
+def test_old_auto_network_takes_new_lines_of_its_type():
+    """Documento antiguo (red automática sin circuito): lo que se traza de su tipo se une a ella."""
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects
+    doc = _route_doc()                                  # líneas de Draft, sin circuito
+    for p in [(8000, 0, 2800), (4000, 3000, 2800)]:
+        objects.make_terminal(Vector(*p), 400, doc)
+    net = commands.auto_calculate(doc, show=False)
+    assert net.SistemaLineas == "" and net.TipoRed == "impulsion"
+    o = doc.addObject("Part::Feature", "Conducto")
+    o.Shape = Part.LineSegment(Vector(8000, 0, 2800), Vector(8000, 2000, 2800)).toShape()
+    objects.tag_line(o, "impulsion")
+    commands.auto_calculate(doc, show=False)
+    nets = [n for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network"]
+    assert len(nets) == 1 and o in objects.auto_lines(doc, net)
+    r = doc.addObject("Part::Feature", "Conducto")
+    r.Shape = Part.LineSegment(Vector(0, 5000, 2800), Vector(3000, 5000, 2800)).toShape()
+    objects.tag_line(r, "retorno")
+    objects.make_terminal(Vector(3000, 5000, 2800), 300, doc)
+    commands.auto_calculate(doc, show=False)
+    nets = [n for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network"]
+    assert sorted(n.TipoRed for n in nets) == ["impulsion", "retorno"]
+
+
+def test_floors_dxf_templates_and_network_floor(tmp_path):
+    """Plantas con plantilla DXF: no son ejes, la red toma el nombre de su planta, panel."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, floors, objects
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    from test_dxf import ent, make
+    path = tmp_path / "planta.dxf"
+    path.write_text(make(ent("LINE", (8, "MUROS"), (10, 0), (20, 0), (11, 20), (21, 0))
+                         + ent("LINE", (8, "MOBILIARIO"), (10, 1), (20, 1), (11, 2), (21, 2)), units=6))
+    doc = App.newDocument("plantas")
+    sot = floors.make_floor(doc, "Sótano 1", -3500, 3000, 2600)
+    p1 = floors.make_floor(doc, "Planta 1", 0, 2800, 2600)
+    d, tpl = floors.import_dxf(sot, str(path), "auto", ["MUROS"])
+    assert d.scale_to_mm == 1000 and floors.is_template(tpl) and tpl in sot.Group
+    assert sot.Capas == ["MUROS"] and floors.template_of(sot) is tpl
+    floors.reload(sot)                                   # rehace la plantilla, no la duplica
+    assert sum(floors.is_template(o) for o in doc.Objects) == 1
+    assert floors.activate(p1) == (2800, 2600)
+    assert floors.floor_for_z(doc, -500).Label == "Sótano 1" and floors.floor_for_z(doc, 2800) is p1
+    # un circuito dibujado en el sótano: la plantilla no entra como eje y la red se llama «Sótano 1»
+    o = doc.addObject("Part::Feature", "Conducto")
+    o.Shape = Part.LineSegment(Vector(0, 0, -500), Vector(8000, 0, -500)).toShape()
+    objects.tag_line(o, "extraccion")
+    objects.make_terminal(Vector(8000, 0, -500), 1500, doc)
+    assert tpl not in objects.auto_lines(doc)
+    net = commands.auto_calculate(doc, show=False)
+    assert net.Planta == "Sótano 1" and net.TipoRed == "extraccion"
+    # panel
+    panel = floors.FloorsPanel(doc)
+    assert panel.table.rowCount() == 2 and panel.table.item(0, 0).text() == "Sótano 1"
+    panel.add()
+    assert len(floors.floors(doc)) == 3 and floors.floors(doc)[-1].Cota == 3000
+    assert panel.do_import(floors.floors(doc)[-1], str(path)) is not None
+    assert "líneas" in panel.status.text()
+    # panel fijo (como EasyDuct): aplicar no lo cierra; doble clic activa la planta y la marca
+    from redaire.gui.qt import QtWidgets
+    floors._DOCK = None
+    dk = floors.start(doc)
+    dock = floors._DOCK[0]
+    assert isinstance(dock, QtWidgets.QDockWidget) and dock.windowTitle() == "RedAire · Plantas"
+    assert dk.accept() and floors._DOCK[0] is dock
+    dk.table.setCurrentCell(0, 0)
+    dk.activate_selected()
+    old_active = floors._active_label
+    floors._active_label = lambda: "Sótano 1"       # (FreeCAD falso: sin parámetros de usuario)
+    dk.refresh()
+    assert dk.table.item(0, 0).text().startswith("▶ ") and dk.table.item(0, 0).font().bold()
+    dk._apply_table()
+    assert floors.floors(doc)[0].Label == "Sótano 1"            # la marca no entra en el nombre
+    floors._active_label = old_active
+    assert floors.start(doc) is dk                              # se reutiliza, no se duplica
+    dk.set_doc(None)
+    assert dk.table.rowCount() == 0
+    floors._DOCK = None
+
+
+def test_riser_between_floors_one_network():
+    """Montante hasta otra planta con el panel y conexión al conducto de abajo: una sola red."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.gui import commands, floors, objects, route_tool
+    doc = App.newDocument("dos_plantas")
+    pb = floors.make_floor(doc, "Planta baja", 0, 3000, 2600)
+    p1 = floors.make_floor(doc, "Planta 1", 3500, 3000, 2600)
+    view = _FakeView()
+
+    def click(x, y):
+        view.cbs[0]({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN", "Position": (x, y)})
+
+    floors.activate(pb)
+    tool = route_tool.start(doc, view)
+    tool.to_floor(pb)
+    click(0, 0)
+    click(1000, 0)                                  # PB: (0,0)→(10000,0) a 3000
+    tool.finish()
+    tool = route_tool.start(doc, view)
+    assert tool.panel.floor.count() == 2
+    tool.to_floor(p1)
+    click(500, 600)                                 # P1 a 6500: (5000,6000)
+    click(500, 300)
+    tool.panel.floor.setCurrentIndex(0)
+    tool.to_floor(pb)                               # montante hasta la PB
+    assert tool.route.last == pytest.approx((5000, 3000, 3000))
+    click(500, 2)                                   # al tronco de la PB: te
+    tool.finish()
+    objects.make_source(Vector(0, 0, 3000), doc)
+    objects.make_terminal(Vector(10000, 0, 3000), 400, doc)
+    objects.make_terminal(Vector(5000, 6000, 6500), 400, doc)
+    net = commands.auto_calculate(doc, show=False)
+    nets = [n for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network"]
+    assert len(nets) == 1 and net.Estado.startswith("CÁLCULO"), net.Estado
+    _, res = objects.RESULTS[net.Name]
+    assert len(res.terminals) == 2 and any(f.kind == "derivacion" for f in res.fittings.values())
+    assert net.Planta == ""                         # la red ocupa dos plantas
+
+
+def test_workshop_command_files(demo, tmp_path):
+    from redaire.gui import commands
+    doc, _ = demo
+    h, c = commands.workshop_files(doc, str(tmp_path), open_it=False)
+    assert os.path.exists(h) and os.path.exists(c) and "despiece" in os.path.basename(h)
+
+
+def test_floor_template_align_scale_rotate_move(tmp_path):
+    """Alinear plantas por un punto común, escalar por dos puntos, girar y mover (con clics simulados)."""
+    import math
+    import FreeCAD as App
+    from redaire.gui import floors
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    from test_dxf import ent, make
+    # dos plantas del mismo edificio dibujadas con coordenadas distintas; la de arriba a escala 1:2
+    a = tmp_path / "pb.dxf"
+    a.write_text(make(ent("LINE", (8, "M"), (10, 100), (20, 50), (11, 120), (21, 50)), units=6))
+    b = tmp_path / "p1.dxf"
+    b.write_text(make(ent("LINE", (8, "M"), (10, 7), (20, 3), (11, 17), (21, 3)), units=6))
+    doc = App.newDocument("alinear")
+    pb = floors.make_floor(doc, "PB", 0)
+    p1 = floors.make_floor(doc, "P1", 3500)
+    floors.import_dxf(pb, str(a))
+    floors.import_dxf(p1, str(b))
+    # origen: el arranque del muro de cada planta va a 0,0
+    floors.set_origin(pb, (100000, 50000))
+    floors.set_origin(p1, (7000, 3000))
+    assert (pb.OrigenX, pb.OrigenY) == pytest.approx((100000, 50000))
+    # P1 mide 10 m y tiene que medir 20 m: escala por dos puntos (ahora en 0,0 y 10000,0)
+    floors.scale_by_points(p1, (0, 0), (10000, 0), 20000)
+    assert p1.Escala == pytest.approx(2.0)
+    end = floors.model_to_dxf(p1, (20000, 0))
+    assert end == pytest.approx((17000, 3000))             # el final del muro cae en 20 m
+    # girar: una línea a 90° se lleva al eje X
+    floors.align_by_points(pb, (0, 0), (0, 1000))
+    assert pb.Giro == pytest.approx(270.0)
+    assert floors.model_to_dxf(pb, (1000, 0)) == pytest.approx((100000, 51000))
+    # mover 500 en X
+    floors.move_by_points(pb, (0, 0), (500, 0))
+    assert pb.DesplazamientoX == pytest.approx(500)
+    # con el panel y clics en una vista simulada (1 px = 10 mm)
+    panel = floors.FloorsPanel(doc, _FakeView())
+    panel.table.setCurrentCell(1, 0)
+    pick = panel.pick_move()
+    pick.on_event({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN", "Position": (0, 0)})
+    pick.on_event({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN", "Position": (100, 0)})
+    assert p1.DesplazamientoX == pytest.approx(1000) and "escala" in panel.status.text()
+    assert math.isclose(panel.k.value(), 2.0)
+
+
+def test_labels_command(demo, tmp_path):
+    from redaire.gui import commands
+    doc, _ = demo
+    out = commands.plan_labels(doc, str(tmp_path), open_it=False)
+    assert out and all(os.path.exists(p) and p.endswith(".dxf") for p in out)
+    g = doc.getObject(commands.LABELS_GROUP)
+    assert g is not None and g.Group
+    n = len(g.Group)
+    commands.plan_labels(doc, str(tmp_path), open_it=False)            # se rehacen, no se duplican
+    assert len(doc.getObject(commands.LABELS_GROUP).Group) == n
+
+
+def test_toolbars_iconos():
+    """Cada comando de las barras existe y tiene su propio icono SVG, sin repetir."""
+    from redaire.gui import commands, toolbars
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    cmds = toolbars.all_commands()
+    icons = [commands.COMMANDS[c].ICON for c in cmds]
+    assert len(set(icons)) == len(icons)
+    for ic in icons:
+        assert os.path.exists(os.path.join(root, "icons", ic)), ic
+    assert set(cmds) <= set(commands.COMMANDS)
+    acc = [getattr(c, "ACCEL", None) for c in commands.COMMANDS.values() if getattr(c, "ACCEL", None)]
+    assert len(acc) == len(set(acc))
+
+
+def test_magnet_tool_places_grilles():
+    """Rejillas con imán: el ratón junto al lateral pone una rejilla con cuello; Esc calcula."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import magnet_tool, objects
+    doc = App.newDocument("iman")
+    main = doc.addObject("Part::Feature", "Principal")
+    main.Shape = Part.LineSegment(Vector(0, 0, 3000), Vector(10000, 0, 3000)).toShape()
+    objects.make_source(Vector(0, 0, 3000), doc)
+    view = _FakeView()
+    tool = magnet_tool.start(doc, view)
+    assert tool.ducts and "provisional" in tool.ducts[0].name          # aún sin calcular
+    tool.panel.model.setCurrentText("KOOLAIR 20-DH")
+    tool.panel.flow.setValue(300)
+
+    def ev(kind, x, y, **kw):
+        view.cbs[0](dict({"Type": kind, "Position": (x, y)}, **kw))
+
+    ev("SoLocation2Event", 300, 30)                  # (3000, 300): junto al lateral izquierdo
+    assert tool.snap is not None and tool.snap.face == "lateral izquierda"
+    ev("SoMouseButtonEvent", 300, 30, Button="BUTTON1", State="DOWN")
+    ev("SoLocation2Event", 700, -30)
+    assert tool.snap.face == "lateral derecha"
+    ev("SoMouseButtonEvent", 700, -30, Button="BUTTON1", State="DOWN")
+    ev("SoLocation2Event", 1010, 0)                  # más allá del final libre: frontal
+    assert tool.snap.face == "frontal"
+    ev("SoMouseButtonEvent", 1010, 0, Button="BUTTON1", State="DOWN")
+    terms = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]
+    assert len(terms) == 3 and all(t.Tipo == "rejilla" and t.Modelo == "KOOLAIR 20-DH" for t in terms)
+    assert len([o for o in doc.Objects if o.Label.startswith("Cuello")]) == 2
+    tool.undo()                                      # quita la frontal
+    assert len([o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]) == 2
+    view.cbs[0]({"Type": "SoKeyboardEvent", "State": "DOWN", "Key": "ESCAPE"})
+    assert view.cbs == [] and not [o for o in doc.Objects if o.Name.startswith("RedAire_Iman")]
+    nets = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Network"]
+    _, res = objects.RESULTS[nets[0].Name]
+    assert len(res.terminals) == 2
+    # segunda vez: ya calculado, con las rejillas como obstáculos
+    tool = magnet_tool.start(doc, view)
+    assert not any("provisional" in d.name for d in tool.ducts)
+    assert any(d.end_a.kind == "rejilla" or d.end_b.kind == "rejilla" for d in tool.ducts)
+    tool.finish()
+
+
+def test_inspect_panel_and_marks(demo):
+    """Consultar: pinchar un terminal y un punto de tramo da su ficha; las marcas se ponen y se quitan."""
+    from redaire.gui import commands, inspect_tool, objects
+    doc, net = demo
+    panel = inspect_tool.start(doc)
+    t = next(o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal")
+    p = t.Placement.Base
+    hit = panel.show_at((p.x, p.y, p.z), t)
+    assert hit[1] == "term" and t.Label in panel.view.toHtml()
+    _, res = objects.RESULTS[net.Name]
+    s = next(iter(res.segments.values()))
+    n_, _ = objects.RESULTS[net.Name][:2]
+    a, b = n_.nodes[s.n_from].xyz, n_.nodes[s.n_to].xyz
+    hit = panel.show_at(tuple((x + y) / 2 for x, y in zip(a, b)))
+    assert hit[1] in ("seg", "fit")
+    panel.accept()
+    n = inspect_tool.show_marks(doc, True)
+    marks = doc.getObject(inspect_tool.MARKS)
+    assert (marks is not None) == (n > 0)
+    commands.auto_calculate(doc, show=False)                 # se rehacen al recalcular
+    assert (doc.getObject(inspect_tool.MARKS) is not None) == (n > 0)
+    inspect_tool.show_marks(doc, False)
+    assert doc.getObject(inspect_tool.MARKS) is None
+
+
+def test_labels_keep_manual_moves(demo, tmp_path):
+    """Una etiqueta movida a mano conserva su desplazamiento al rehacerlas; una ocultada sigue oculta."""
+    from FreeCAD import Vector
+    from redaire.gui import commands
+    doc, _ = demo
+    commands.plan_labels(doc, str(tmp_path), open_it=False)
+    g = doc.getObject(commands.LABELS_GROUP)
+    t = next(o for o in g.Group if getattr(o, "RedAireClave", ""))
+    key = t.RedAireClave
+    ann = hasattr(t, "LabelText")
+    if ann:
+        t.Position = t.Position + Vector(500, 0, 0)
+    else:
+        t.Placement.Base = t.Placement.Base + Vector(500, 0, 0)
+    adj = commands.label_adjustments(doc)
+    assert key in adj and adj[key][0][0] == 500
+    commands.plan_labels(doc, str(tmp_path), open_it=False)
+    t2 = next(o for o in doc.getObject(commands.LABELS_GROUP).Group if getattr(o, "RedAireClave", "") == key)
+    pos = t2.Position if hasattr(t2, "LabelText") else t2.Placement.Base
+    assert (pos - t2.RedAireAuto).x == 500
+
+
+def test_fancoil_source():
+    """Fancoil como origen de su red: botón propio, icono propio y comprobación de presión disponible."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects
+    doc = App.newDocument("fc")
+    ln = doc.addObject("Part::Feature", "L")
+    ln.Shape = Part.LineSegment(Vector(0, 0, 2800), Vector(4000, 0, 2800)).toShape()
+    fc = objects.make_fancoil(Vector(0, 0, 2800), doc)
+    objects.make_terminal(Vector(4000, 0, 2800), 500, doc, kind="difusor")
+    net = commands.auto_calculate(doc, show=False)
+    _, res = objects.RESULTS[net.Name]
+    assert fc.TipoEquipo == "fancoil" and fc.Nombre == "FC-01"
+    assert res.fancoil.ok is None and any("PENDIENTE" in w for w in res.warnings)
+    fc.CaudalesFancoil = [300.0, 450.0, 600.0]
+    fc.PresionesFancoil = [10.0, 20.0, 400.0]
+    commands.auto_calculate(doc, show=False)
+    _, res = objects.RESULTS[net.Name]
+    assert res.fancoil.ok and res.fancoil.speed == "V3"
+    fc.CatalogoFancoil = "FWD04AF"                        # Daikin FWD-AF 4 tubos
+    commands.auto_calculate(doc, show=False)
+    _, res = objects.RESULTS[net.Name]
+    assert res.fancoil.speed in ("baja", "alta") and "l/h" in res.fancoil.water
+    assert fc.ModeloFancoil.startswith("Daikin FWD04")
+    assert "RedAire_Fancoil" in commands.COMMANDS and commands.COMMANDS["RedAire_Fancoil"].ICON == "RedAire_Fancoil.svg"
+
+
+def test_profiles():
+    """Perfiles: aire enseña Trazado y Cálculo; agua y gas los ocultan; las comunes siempre."""
+    from redaire.gui import commands, profiles, toolbars
+    assert "RedAire · Trazado" in toolbars.visible("aire") and "RedAire · Trazado" in toolbars.hidden("agua")
+    for k in toolbars.PROFILES:
+        v = toolbars.visible(k)
+        assert "RedAire · Edificio" in v and "RedAire · BIM" in v and "RedAire · Perfil" in v
+    assert profiles.set_profile("gas", apply_now=False) == "gas"
+    assert profiles.set_profile("xx", apply_now=False) == "aire"
+    profiles.apply("agua")
+    cmd = commands.COMMANDS["RedAire_Profile"]
+    assert cmd.GetCommands() == ("RedAire_Profile_aire", "RedAire_Profile_agua", "RedAire_Profile_gas")
+    commands.COMMANDS["RedAire_Profile_aire"].Activated()
+
+
+def test_laminas_y_etiquetas_al_dia(demo, tmp_path):
+    """Láminas PDF/DXF por planta; las etiquetas se ponen al día solas tras recalcular."""
+    from redaire.gui import commands
+    doc, net = demo
+    out = commands.plan_sheets(doc, str(tmp_path), open_it=False)
+    assert out and all(os.path.exists(p) and open(p, "rb").read(5) == b"%PDF-" for p in out)
+    assert all(os.path.exists(p[:-4] + ".dxf") for p in out)
+    obs = commands.LabelsObserver()
+    obs.slotRecomputedDocument(doc)                       # sin etiquetas pedidas: no hace nada
+    assert doc.getObject(commands.LABELS_GROUP) is None
+    commands.plan_labels(doc, str(tmp_path), open_it=False)
+    g = doc.getObject(commands.LABELS_GROUP)
+    n = len(g.Group)
+    from redaire.gui.objects import RESULTS
+    RESULTS[net.Name][1].segments.popitem()               # como si el recálculo diera un tramo menos
+    obs.slotRecomputedDocument(doc)
+    assert len(doc.getObject(commands.LABELS_GROUP).Group) < n
+
+
+def test_flechas_no_son_ejes(demo, tmp_path):
+    """Las flechas de sentido del aire son Part::Feature con aristas: no deben tomarse como conducto."""
+    from redaire.gui import commands, objects
+    doc, net = demo
+    commands.plan_labels(doc, str(tmp_path), open_it=False)
+    fl = [o for o in doc.Objects if getattr(o, "Label", "").startswith("Flecha")]
+    assert fl and not set(o.Name for o in fl) & set(o.Name for o in objects.auto_lines(doc))
+
+
+def test_hoja_ayuda_atajos():
+    """La hoja de ayuda (dentro de RedAire) lista todos los atajos de teclado de los comandos."""
+    from redaire.gui import commands
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "HOJA_AYUDA.md"), encoding="utf-8") as f:
+        txt = f.read()
+    for name, c in commands.COMMANDS.items():
+        acc = getattr(c, "ACCEL", "")
+        if acc:
+            assert f"| {acc} |" in txt, (name, acc)
+
+
+def test_medida_fijada_en_la_linea():
+    """Línea dibujada con alto fijado (candado): el cálculo respeta el alto y calcula el ancho."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects
+    doc = App.newDocument("Cotas")
+    o = doc.addObject("Part::Feature", "Conducto")
+    o.Shape = Part.LineSegment(Vector(0, 0, 2800), Vector(6000, 0, 2800)).toShape()
+    objects.tag_line(o, "impulsion")
+    objects.set_line_size(o, "rectangular", 0.0, 250.0, 0.0)
+    objects.make_source(Vector(0, 0, 2800), doc)
+    objects.make_terminal(Vector(6000, 0, 2800), 1800, doc)
+    net = commands.auto_calculate(doc, show=False)
+    res = objects.RESULTS[net.Name][1]
+    secs = [s.section for s in res.segments.values()]
+    assert secs and all(s.shape == "rectangular" and s.b == 250 for s in secs)
+    assert objects.line_size_rule(o) == {"forma": "rectangular", "ancho": 0.0, "alto": 250.0, "diametro": 0.0}
+    objects.set_line_size(o, "auto", 0.0, 0.0, 0.0)
+    assert objects.line_size_rule(o) is None
+
+
+def test_organizador_plantas_sistemas_etiquetas_escenas():
+    """Organizador como el IFC: planta → red → clase IFC; sistemas; etiquetas con ojo; escenas."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.core import organizer as org
+    from redaire.gui import commands, floors, objects, organizer
+    doc = App.newDocument("Organizador")
+    p1 = floors.make_floor(doc, "Planta 1", 0.0)
+    z = p1.Cota + p1.AlturaInstalacion
+    for i, (a, b) in enumerate((((0, 0, z), (4000, 0, z)), ((4000, 0, z), (4000, 2000, z)))):
+        o = doc.addObject("Part::Feature", f"L{i}")
+        o.Shape = Part.LineSegment(Vector(*a), Vector(*b)).toShape()
+        objects.tag_line(o, "impulsion")
+    src = objects.make_source(Vector(0, 0, z), doc)
+    t = objects.make_terminal(Vector(4000, 2000, z), 600, doc)
+    t.Label = "R-01"
+    net = commands.auto_calculate(doc, show=False)
+    assert objects.FACE_MAP.get(net.Name)                       # caras de cada elemento guardadas
+    pl = organizer.floors_tree(doc)
+    assert pl[0].label == "Planta 1" and pl[0].children[0].kind == "red"
+    groups = {g.info for g in pl[0].children[0].children}
+    assert {"IfcFan", "IfcAirTerminal", "IfcDuctSegment"} <= groups
+    tramo = next(g for g in pl[0].children[0].children if g.info == "IfcDuctSegment").children[0]
+    assert tramo.sub and tramo.sub[0].startswith("Face") and "m/s" in tramo.info
+    sy = organizer.systems_tree(doc)
+    assert sy[0].label.lower().startswith("impuls") and "VENTILATION" in sy[0].info
+    assert pl[0].find("R-01") and not pl[0].find("zzz")
+    # etiquetas y ojo
+    organizer.set_tags(t, ["Fase 1"])
+    tg = organizer.tags_tree(doc)
+    assert tg[0].label == "Fase 1" and tg[0].children[0].obj == t.Name
+    # escenas
+    sc = organizer.capture(doc, "P1 impulsión", "", "velocidad", True)
+    organizer.save_scene(doc, sc)
+    assert [s["nombre"] for s in organizer.scenes(doc)] == ["P1 impulsión"]
+    organizer.restore(doc, organizer.scenes(doc)[0])
+    organizer.delete_scene(doc, "P1 impulsión")
+    assert organizer.scenes(doc) == []
+    # panel
+    panel = organizer.OrganizerPanel(doc)
+    assert panel.trees["plantas"].topLevelItemCount() == 1
+    panel.search.setText("R-01")
+    assert panel.trees["plantas"].topLevelItemCount() == 1
+    assert org.velocity_color(4.0, 5.0) == org.GREEN and org.velocity_color(4.5, 5.0) == org.AMBER
+    assert org.velocity_color(5.5, 5.0) == org.RED and org.estado_color("COMPLETO NO VALIDADO") == org.AMBER
+    # ficha e informe filtrado
+    assert "Velocidad" in organizer.card(doc, tramo) and "m/s" in organizer.card(doc, tramo)
+    red = pl[0].children[0]
+    assert "Caudal total" in organizer.card(doc, red)
+    term = next(g for g in red.children if g.info == "IfcAirTerminal").children[0]
+    assert "ΔP terminal" in organizer.card(doc, term)
+    import tempfile
+    out = organizer.report(doc, tramo, os.path.join(tempfile.mkdtemp(), "t.csv"))
+    txt = open(out, encoding="utf-8-sig").read()
+    assert "TRAMOS" in txt and "TERMINALES" not in txt and ";" in txt   # solo el tramo elegido
+    out = organizer.report(doc, pl[0], os.path.join(tempfile.mkdtemp(), "p.csv"))
+    txt = open(out, encoding="utf-8-sig").read()
+    assert "REDES" in txt and "TRAMOS" in txt and "R-01" in txt
+    del src
+
+
+def test_componentes_guardar_e_insertar(tmp_path, monkeypatch):
+    """Componente: se guarda con sus medidas y etiquetas y se inserta en otra planta a su altura."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import components, floors, objects, organizer
+    monkeypatch.setattr(components, "library_dir", lambda: str(tmp_path))
+    doc = App.newDocument("Componentes")
+    p1 = floors.make_floor(doc, "Planta 1", 0.0)
+    p2 = floors.make_floor(doc, "Planta 2", 3500.0)
+    z = 2800.0
+    o = doc.addObject("Part::Feature", "Eje")
+    o.Shape = Part.LineSegment(Vector(1000, 1000, z), Vector(4000, 1000, z)).toShape()
+    objects.tag_line(o, "extraccion")
+    objects.set_line_size(o, "rectangular", 0.0, 200.0, 0.0)
+    t = objects.make_terminal(Vector(4000, 1000, z), 90, doc, kind="boca")
+    t.Label = "B-01"
+    organizer.set_tags(t, ["Baño tipo"])
+    path = components.save(doc, [o, t], "Baño tipo")
+    assert components.library() == [("Baño tipo", path)]
+    data = components.load(path)
+    assert data["objetos"][0]["aristas"][0][0] == [0.0, 0.0, 2800.0]      # referido al punto base
+    made = components.insert(doc, data, 10000.0, 5000.0, p2.Cota)
+    line = next(m for m in made if not objects.proxy_type(m))
+    v = line.Shape.Vertexes[0].Point
+    assert (round(v.x), round(v.y), round(v.z)) == (10000, 5000, 6300)     # misma altura sobre el suelo
+    assert objects.line_size_rule(line)["alto"] == 200.0
+    bt = next(m for m in made if objects.proxy_type(m) == "RedAire_Terminal")
+    assert bt.Label == "B-02" and bt.Tipo == "boca" and organizer.tags_of(bt) == ["Baño tipo"]
+    del p1
+
+
+def test_equilibrar_redes():
+    """Equilibrar: apertura en la boca cercana, compuerta CR dibujada en su ramal y exceso dentro de tolerancia."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import balance_tool, commands, objects
+    doc = App.newDocument("Equilibrar")
+    z = 2800
+    for i, (a, b) in enumerate((((0, 0, z), (3000, 0, z)), ((3000, 0, z), (3000, 1000, z)),
+                                ((3000, 0, z), (28000, 0, z)))):
+        o = doc.addObject("Part::Feature", f"L{i}")
+        o.Shape = Part.LineSegment(Vector(*a), Vector(*b)).toShape()
+        objects.tag_line(o, "extraccion")
+    objects.make_source(Vector(0, 0, z), doc)
+    for k, p in enumerate(((3000, 1000, z), (28000, 0, z)), 1):
+        t = objects.make_terminal(Vector(*p), 150, doc, kind="boca")
+        t.Label = f"B-0{k}"
+        t.Modelo = "KOOLAIR KVE"
+        t.Medida = "KVE-125"
+    commands.auto_calculate(doc, show=False)
+    out = balance_tool.run(doc)
+    assert [d.Label for d in out["compuertas"]] == ["CR-B-01"] and out["aperturas"] == ["B-01"]
+    assert next(o for o in doc.Objects if o.Label == "B-01").Apertura
+    assert not out["pendientes"]
+    assert balance_tool.run(doc)["compuertas"][0].Label == "CR-B-01"            # se rehace, no se duplica
+    assert len([o for o in doc.Objects if getattr(o, balance_tool.AUTO_PROP, False)]) == 1
+
+
+def test_plantas_desde_ifc_de_arquitectura(tmp_path):
+    """openBIM: plantas (nombre, cota en mm aunque el IFC esté en m, GlobalId) y edificio de la arquitectura."""
+    import pytest
+    ifcopenshell = pytest.importorskip("ifcopenshell")
+    import ifcopenshell.api
+    import FreeCAD as App
+    from redaire.gui import floors, openbim
+    f = ifcopenshell.file(schema="IFC4")
+    proj = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcProject", name="Obra 24 vv")
+    ifcopenshell.api.run("unit.assign_unit", f, length={"is_metric": True, "raw": "METERS"})
+    site = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcSite", name="Parcela")
+    bld = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcBuilding", name="Bloque A")
+    ifcopenshell.api.run("aggregate.assign_object", f, relating_object=proj, products=[site])
+    ifcopenshell.api.run("aggregate.assign_object", f, relating_object=site, products=[bld])
+    sts = []
+    for name, z in (("Sótano -1", -3.2), ("Planta baja", 0.0), ("Planta 1", 3.5)):
+        s = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcBuildingStorey", name=name)
+        s.Elevation = z
+        ifcopenshell.api.run("aggregate.assign_object", f, relating_object=bld, products=[s])
+        sts.append(s)
+    path = str(tmp_path / "arq.ifc")
+    f.write(path)
+    doc = App.newDocument("OpenBIM")
+    floors.make_floor(doc, "Planta baja", 100.0)
+    out = openbim.import_storeys(doc, path)
+    assert out["creadas"] == ["Sótano -1", "Planta 1"] and out["actualizadas"] == ["Planta baja"]
+    fl = {x.Label: x for x in floors.floors(doc)}
+    assert abs(fl["Sótano -1"].Cota + 3200) < 1e-6 and abs(fl["Planta baja"].Cota) < 1e-6
+    assert fl["Planta 1"].IfcGuidPlanta == sts[2].GlobalId
+    ctx = openbim.export_context(doc)
+    assert ctx["edificio"] == {"nombre": "Bloque A", "guid": bld.GlobalId} and ctx["proyecto"]["nombre"] == "Obra 24 vv"
+    assert ctx["plantas"]["Planta 1"] == {"cota": 3500.0, "guid": sts[2].GlobalId}

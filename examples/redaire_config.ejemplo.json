@@ -1,0 +1,13 @@
+{
+  "_comentario": "Copiar como redaire_config.json en la carpeta de usuario de FreeCAD. Solo lo que cambie respecto a redaire/core/data.py.",
+  "fittings": {
+    "derivacion_ramal": 1.0,
+    "codo_circular_90": 0.25
+  },
+  "sheet": {
+    "overlap_pct": 5.0
+  },
+  "materials": {
+    "climaver_neto": {"roughness_mm": 0.9, "sheet": false}
+  }
+}

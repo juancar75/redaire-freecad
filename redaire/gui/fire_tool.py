@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Compuertas cortafuegos en los pasos por elementos de sectorización (core/fire.py).
+
+Busca dónde cruzan los conductos calculados los muros de sector de la plantilla DXF y los forjados marcados
+como sectorizadores, y al aplicar dibuja en cada cruce una **compuerta cortafuegos** (pérdida adicional tipo
+compuerta cortafuegos, rótulo CF-…, propiedad *ResistenciaFuego* «EI 90 (i↔o)»). Su ΔP es la de la ficha del
+fabricante: queda PENDIENTE hasta que se escriba (el cálculo lo marca). No se duplican: si ya hay una
+compuerta cortafuegos a menos de 300 mm del cruce, se deja la que hay.
+"""
+from __future__ import annotations
+
+import FreeCAD as App
+
+from ..core import fire
+from . import objects
+from .clash_tool import ensure_floor_props, floor_layers
+
+AUTO_PROP = "RedAireSectorizacion"
+NEAR_MM = 300.0
+
+
+def _ducts(doc):
+    out = []
+    for n in doc.Objects:
+        if objects.proxy_type(n) != "RedAire_Network" or n.Name not in objects.RESULTS:
+            continue
+        net, res = objects.RESULTS[n.Name]
+        for sid, sr in res.segments.items():
+            sec = sr.section
+            if sec is None:
+                continue
+            p, q = net.nodes[sr.n_from].xyz, net.nodes[sr.n_to].xyz
+            out.append((f"{n.Label} {sid}", (n.Name, ("seg", sid)), p, q, sec.shape, sec.a,
+                        sec.b if sec.shape != "circular" else sec.a, sec.label()))
+    return out
+
+
+def find(doc):
+    """(cruces, avisos)."""
+    from . import floors as fl
+    for f in fl.floors(doc):
+        ensure_floor_props(f)
+    walls, notes = [], []
+    fls, ns = floor_layers(doc)
+    notes += ns
+    for f, layers, cota, ceiling in fls:
+        listed = list(getattr(f, "CapasSectores", []) or [])
+        rating = getattr(f, "ResistenciaSector", "") or ""
+        for lay, pls in layers.items():
+            if fire.is_sector_layer(lay, listed):
+                walls += [(lay, pl, cota, ceiling, rating) for pl in pls]
+    slabs = [(f.Label, float(f.Cota), getattr(f, "ResistenciaSector", "") or "")
+             for f in fl.floors(doc) if getattr(f, "ForjadoSectoriza", False)]
+    if not walls and not slabs:
+        notes.append("No hay muros de sector (capas SECTOR, EI 90… o CapasSectores) ni forjados sectorizadores "
+                     "(ForjadoSectoriza en la planta)")
+    cs = fire.crossings(_ducts(doc), walls, slabs)
+    if any(c.rating == "PENDIENTE" for c in cs):
+        notes.append("Resistencia PENDIENTE en algún cruce: ponla en el nombre de la capa (EI 90) o en la planta "
+                     "(ResistenciaSector)")
+    return cs, notes
+
+
+def _existing(doc):
+    return [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_ExtraLoss"
+            and getattr(o, "Tipo", "") == "compuerta cortafuegos"]
+
+
+def apply(doc, cs) -> list:
+    """Dibuja una compuerta cortafuegos en cada cruce que no tenga ya una cerca."""
+    have = [o.Placement.Base for o in _existing(doc)]
+    made = []
+    k = len(_existing(doc))
+    for c in cs:
+        p = App.Vector(*c.point)
+        if any((p - h).Length <= NEAR_MM for h in have):
+            continue
+        k += 1
+        d = objects.make_extra_loss(p, 0.0, f"Cortafuegos {c.rating} (i↔o) · {c.element}", doc,
+                                    kind="compuerta cortafuegos")
+        d.Label = f"CF-{k:02d}"
+        d.addProperty("App::PropertyString", "ResistenciaFuego", "Sectorización",
+                      f"Resistencia exigida ({fire.SOURCE})")
+        d.ResistenciaFuego = f"{c.rating} (i↔o)" if c.rating != "PENDIENTE" else "PENDIENTE"
+        d.addProperty("App::PropertyBool", AUTO_PROP, "Sectorización", "Puesta por la comprobación de sectorización")
+        setattr(d, AUTO_PROP, True)
+        have.append(p)
+        made.append(d)
+    return made
+
+
+def run(doc, place: bool = True) -> dict:
+    from .commands import auto_calculate
+    cs, notes = find(doc)
+    made = []
+    if place and cs:
+        doc.openTransaction("Compuertas cortafuegos")
+        made = apply(doc, cs)
+        doc.commitTransaction()
+        doc.recompute()
+        auto_calculate(doc, show=False)
+    return {"cruces": cs, "compuertas": made, "avisos": notes}
+
+
+def dialog(doc):
+    import FreeCADGui as Gui
+    from .qt import QtWidgets
+    cs, notes = find(doc)
+    lines = [f"{c.duct} ({c.size}, {c.area_cm2:.0f} cm²) cruza {c.element} → {c.damper}" for c in cs]
+    lines += [f"Aviso: {n}" for n in notes]
+    box = QtWidgets.QMessageBox(Gui.getMainWindow())
+    box.setWindowTitle("RedAire · Sectorización")
+    box.setText(f"{len(cs)} pasos por elementos de sectorización ({fire.SOURCE}).")
+    box.setDetailedText("\n".join(lines) or "Ninguno")
+    if cs:
+        box.setInformativeText("¿Dibujo las compuertas cortafuegos (CF-…) que falten? Su ΔP queda PENDIENTE "
+                               "hasta que pongas la de la ficha del fabricante.")
+        box.setStandardButtons(QtWidgets.QMessageBox.Apply | QtWidgets.QMessageBox.Cancel)
+    if box.exec() == QtWidgets.QMessageBox.Apply and cs:
+        doc.openTransaction("Compuertas cortafuegos")
+        made = apply(doc, cs)
+        doc.commitTransaction()
+        doc.recompute()
+        from .commands import auto_calculate
+        auto_calculate(doc)
+        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Sectorización",
+                                          f"{len(made)} compuertas cortafuegos dibujadas.")
+    return cs

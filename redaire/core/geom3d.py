@@ -1,0 +1,399 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Plan geométrico 3D de la red: tramos recortados y piezas especiales (sin FreeCAD).
+
+La GUI (gui/objects.py) solo convierte este plan en sólidos de FreeCAD; todo lo que se puede
+calcular (recortes, radios, ejes de giro, orientación de las secciones) se calcula aquí y se
+prueba con pytest.
+
+Piezas que se dibujan (en mm):
+
+- **Codo**: barrido de la sección por un arco de radio R en el eje. R = (R/D de SMACNA IG C-7)
+  × Ø en circular y oval; R = (R/W de la configuración, 1,0) × lado en el plano del codo en
+  rectangular. Ocupa t = R·tan(θ/2) de cada tramo. Si los tramos no dan para t, se reduce R
+  y se anota.
+- **Reducción / transición**: tronco de pirámide o cono entre las dos secciones, de longitud
+  `une100716.reduction_length` (0,30 m, la misma que mide la UNE). Va al principio del tramo
+  de salida (después del codo si lo hay).
+- **Derivación (te)**: cuerpo recto con la sección del tronco y longitud L1 = mayor dimensión de
+  los ramales + `une100717.tee_body_extra` (0,10 m), centrado en el nudo (como mide la UNE
+  100717). El paso recto sigue tras el cuerpo (con reducción si cambia de sección) y cada ramal
+  nace en la pared del cuerpo.
+
+Orientación de las secciones rectangulares y ovales: en tramos horizontales el ancho va en
+horizontal y el alto en vertical (como el dimensionado); en montantes se hereda la del tramo
+anterior girada por el codo, para que codo y montante casen.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Sequence, Tuple
+
+from .geom import Vec, _cross, _norm, duct_frame
+
+Frame = Tuple[Vec, Vec, Vec]
+
+
+def _dot(a, b) -> float:
+    """Producto escalar."""
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _add(a, b, k=1.0) -> Vec:
+    """a + k·b."""
+    return (a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2])
+
+
+def _rotate(v, axis, ang) -> Vec:
+    """Gira v un ángulo ang (rad) alrededor del eje unitario axis (Rodrigues)."""
+    c, s = math.cos(ang), math.sin(ang)
+    kxv = _cross(axis, v)
+    kdv = _dot(axis, v)
+    return tuple(v[i] * c + kxv[i] * s + axis[i] * kdv * (1 - c) for i in range(3))
+
+
+def transport(frame: Frame, u_new: Sequence[float]) -> Frame:
+    """Lleva un sistema de ejes a la nueva dirección con el giro mínimo (sin torcer la sección)."""
+    x, y, z = frame
+    u = _norm(u_new)
+    axis = _cross(z, u)
+    s = math.sqrt(_dot(axis, axis))
+    if s < 1e-9:
+        return frame if _dot(z, u) > 0 else (tuple(-c for c in x), y, u)
+    axis = tuple(c / s for c in axis)
+    ang = math.atan2(s, _dot(z, u))
+    return _rotate(x, axis, ang), _rotate(y, axis, ang), u
+
+
+@dataclass
+class SegGeo:
+    """Tramo recto ya recortado por las piezas de sus extremos."""
+    seg: str
+    start: Vec
+    end: Vec
+    frame: Frame
+    section: object                  # core.section.Section
+    trim_start: float = 0.0
+    trim_end: float = 0.0
+
+    @property
+    def length(self) -> float:
+        """Longitud que queda para el tubo recto (mm)."""
+        return math.dist(self.start, self.end)
+
+
+@dataclass
+class FitGeo:
+    """Pieza especial para dibujar."""
+    kind: str                        # codo | reduccion | derivacion (cuerpo de la te)
+    node: str
+    start: Vec                       # punto de entrada en el eje
+    frame_in: Frame                  # ejes de la sección de entrada (z = dirección de entrada)
+    section_in: object
+    section_out: object = None
+    # codo
+    center: Optional[Vec] = None
+    axis: Optional[Vec] = None
+    angle_deg: float = 0.0
+    radius: float = 0.0
+    # reducción
+    end: Optional[Vec] = None
+    frame_out: Optional[Frame] = None
+    note: str = ""
+    branch_starts: list = field(default_factory=list)   # derivación: [(tramo ramal, punto de su boca)]
+    subtype: str = ""                # compuerta: tipo (model.DAMPER_TYPES)
+    name: str = ""                   # compuerta: descripción del usuario
+
+
+@dataclass
+class Plan3D:
+    """Resultado: tramos recortados, piezas y avisos."""
+    segments: Dict[str, SegGeo] = field(default_factory=dict)
+    fittings: List[FitGeo] = field(default_factory=list)
+    notes: List[str] = field(default_factory=list)
+    tacon: List[str] = field(default_factory=list)   # nudos con codo de tacón (no cabe el de radio)
+
+
+def _extent(frame: Frame, section, direction) -> float:
+    """Media dimensión de la sección medida en una dirección perpendicular al eje (mm)."""
+    x, y, _ = frame
+    a = section.a
+    b = section.b if section.shape != "circular" else section.a
+    return 0.5 * (abs(_dot(x, direction)) * a + abs(_dot(y, direction)) * b)
+
+
+def plan(net, res, cfg: dict) -> Plan3D:
+    """Calcula tramos recortados y piezas 3D a partir de la red y su resultado de cálculo."""
+    out = Plan3D()
+    segs = {sid: s for sid, s in res.segments.items() if s.section is not None}
+    if not segs:
+        return out
+    pos = {nid: n.xyz for nid, n in net.nodes.items()}
+    unit = {sid: _norm(tuple(pos[s.n_to][i] - pos[s.n_from][i] for i in range(3))) for sid, s in segs.items()}
+    length = {sid: math.dist(pos[s.n_from], pos[s.n_to]) for sid, s in segs.items()}
+    into = {s.n_to: sid for sid, s in segs.items()}            # tramo que llega a cada nudo
+    children: Dict[str, List[str]] = {}
+    for sid, s in segs.items():
+        children.setdefault(s.n_from, []).append(sid)
+    l_red = cfg.get("une100716", {}).get("reduction_length", 0.30) * 1000.0
+    tee_extra = cfg.get("une100717", {}).get("tee_body_extra", 0.10) * 1000.0
+    rw = cfg.get("fittings", {}).get("rect_elbow_rw", 1.0)
+    min_ang = cfg.get("fittings", {}).get("min_angle_deg", 10.0)
+    l_damper = cfg.get("dibujo", {}).get("compuerta_largo", 0.20) * 1000.0   # representativo
+    alpha = cfg.get("fittings", {}).get("contraction_angle", 30.0)
+
+    st = getattr(res, "settings", None)
+    is_cv = getattr(st, "duct_type", "") == "climaver"
+    cv_elbow = getattr(st, "climaver_elbow", "redondo") if is_cv else ""
+
+    def red_len(a, b):
+        """Largo de la reducción (mm): UNE-EN 1506 entre circulares; CLIMAVER con la relación 7 a 1 del
+        manual (p. 64); si no, el de la configuración."""
+        if a.shape == "circular" and b.shape == "circular":
+            from .une_en1506 import reduction_length_mm
+            return reduction_length_mm(a.a, b.a, alpha)
+        if is_cv and a.shape == "rectangular" and b.shape == "rectangular":
+            from .climaver import reduction_length_mm as cv_len
+            return cv_len(max(abs(a.a - b.a), abs(a.b - b.b)), l_red)
+        return l_red
+    from .model import DAMPER_TYPES
+
+    # 1) ejes de cada tramo: horizontales con el ancho en horizontal; montantes heredan del
+    #    tramo anterior (o, si no hay, del siguiente) girados con el mínimo giro
+    frames: Dict[str, Frame] = {sid: duct_frame(unit[sid]) for sid in segs if abs(unit[sid][2]) < 0.99}
+    vertical = [sid for sid in segs if sid not in frames]
+    for _ in range(len(vertical) + 1):
+        for sid in vertical:
+            if sid in frames:
+                continue
+            parent = into.get(segs[sid].n_from)
+            kids = [c for c in children.get(segs[sid].n_to, []) if c in frames]
+            if parent in frames:
+                frames[sid] = transport(frames[parent], unit[sid])
+            elif kids:
+                frames[sid] = transport(frames[kids[0]], unit[sid])
+    for sid in vertical:
+        frames.setdefault(sid, duct_frame(unit[sid]))
+
+    trim_s = {sid: 0.0 for sid in segs}
+    trim_e = {sid: 0.0 for sid in segs}
+    fits = {f.node: [] for f in res.fittings.values()}
+    for f in res.fittings.values():
+        fits[f.node].append(f)
+    # reservas al final de cada tramo: embocadura de su rejilla y medio tramo si acaba en otro codo
+    emb_res = {}
+    for tr in res.terminals.values():
+        sid = into.get(tr.node)
+        if sid is not None and getattr(tr, "emb_size", "") and getattr(tr, "emb_len", 0):
+            emb_res[sid] = float(tr.emb_len)
+
+    def ends_in_elbow(sid):
+        nxt = children.get(segs[sid].n_to, [])
+        if len(nxt) != 1:
+            return False
+        c = max(-1.0, min(1.0, _dot(unit[sid], unit[nxt[0]])))
+        return math.degrees(math.acos(c)) >= min_ang
+
+    # 2) piezas por nudo
+    for node, sin in into.items():
+        outs = children.get(node, [])
+        if not outs:
+            continue
+        s_in = segs[sin]
+        u_in, f_in = unit[sin], frames[sin]
+        p = pos[node]
+        if len(outs) == 1:
+            so = outs[0]
+            s_out = segs[so]
+            u_out = unit[so]
+            ang = math.degrees(math.acos(max(-1.0, min(1.0, _dot(u_in, u_out)))))
+            if ang >= min_ang and ang < 179:
+                n_vec = _norm(_add(u_out, u_in, -_dot(u_out, u_in)))
+                if s_in.section.shape == "circular":
+                    rd = next((f.rd for f in fits.get(node, []) if f.kind == "codo" and f.rd), 1.5)
+                    R = rd * s_in.section.a
+                elif s_in.section.shape == "oval":
+                    rd = next((f.rd for f in fits.get(node, []) if f.kind == "codo" and f.rd), 1.5)
+                    R = rd * 2 * _extent(f_in, s_in.section, n_vec)
+                else:
+                    from .une_en1506 import rect_elbow_center_radius_mm
+                    R = rect_elbow_center_radius_mm(2 * _extent(f_in, s_in.section, n_vec), rw)
+                half = math.radians(ang) / 2
+                t = R * math.tan(half)
+                free_out = length[so] - (l_red if s_out.section != s_in.section else 0.0) - emb_res.get(so, 0.0)
+                if ends_in_elbow(so):
+                    free_out *= 0.5                              # el otro medio, para el codo siguiente
+                free_in = length[sin] - trim_s[sin]
+                up = into.get(segs[sin].n_from)
+                if up is not None and ends_in_elbow(up):
+                    free_in = min(free_in, 0.5 * length[sin])       # el otro medio es del codo anterior
+                avail = min(free_in, free_out)
+                note = ""
+                forced = any(f.kind == "codo" and f.subtype == "tacón" for f in fits.get(node, []))
+                side = 2 * _extent(f_in, s_in.section, n_vec)
+                if s_in.section.shape == "rectangular" and (forced or t > 0.95 * avail) and \
+                        getattr(s_out, "material", "") != "flexible":
+                    # no cabe el codo de radio: codo de tacón (garganta en escuadra, talón achaflanado)
+                    R = side / 2
+                    t = R * math.tan(half)
+                    if t > 0.95 * avail:
+                        note = "codo de tacón: tampoco cabe entero entre los nudos (revisar trazado)"
+                        out.notes.append(f"Codo en {node}: {note}")
+                    out.tacon.append(node)
+                    start = _add(p, u_in, -t)
+                    axis = _norm(_cross(u_in, u_out))
+                    out.fittings.append(FitGeo("codo", node, start, f_in, s_in.section, s_in.section,
+                                               center=_add(start, n_vec, R), axis=axis, angle_deg=ang,
+                                               radius=R, note=note, subtype="tacón"))
+                    trim_e[sin] += t
+                    trim_s[so] += t
+                    t = -1.0                                     # ya colocado
+                if t > 0.95 * avail:
+                    t = max(0.0, 0.95 * avail)
+                    R = t / math.tan(half) if half > 0 else 0.0
+                    note = "radio reducido: no cabe el de SMACNA entre los nudos"
+                    out.notes.append(f"Codo en {node}: {note}")
+                if R > 0 and t >= 0:
+                    start = _add(p, u_in, -t)
+                    axis = _norm(_cross(u_in, u_out))
+                    out.fittings.append(FitGeo("codo", node, start, f_in, s_in.section, s_in.section,
+                                               center=_add(start, n_vec, R), axis=axis, angle_deg=ang,
+                                               radius=R, note=note,
+                                               subtype="flexible" if getattr(s_out, "material", "") == "flexible"
+                                               else (cv_elbow if s_in.section.shape == "rectangular" else "")))
+                    trim_e[sin] += t
+                    trim_s[so] += t
+            if s_out.section != s_in.section:
+                p0 = _add(p, u_out, trim_s[so])
+                L = min(red_len(s_in.section, s_out.section), 0.9 * (length[so] - trim_s[so]))
+                out.fittings.append(FitGeo("reduccion", node, p0, frames[so], s_in.section, s_out.section,
+                                           end=_add(p0, u_out, L), frame_out=frames[so]))
+                trim_s[so] += L
+            dampers = [f for f in fits.get(node, []) if f.kind == "adicional" and f.subtype in DAMPER_TYPES]
+            if dampers:
+                d = dampers[0]
+                if ang >= min_ang or s_out.section != s_in.section:
+                    out.notes.append(f"Compuerta '{d.detail}' en {node}: coincide con un codo o una "
+                                     "reducción; no se dibuja (muévela a un tramo recto)")
+                else:
+                    want = d.length or l_damper
+                    h_in = min(want / 2, 0.45 * (length[sin] - trim_s[sin] - trim_e[sin]))
+                    h_out = min(want / 2, 0.45 * (length[so] - trim_s[so] - trim_e[so]))
+                    if h_in + h_out < 0.95 * want:
+                        out.notes.append(f"Compuerta '{d.detail}' en {node}: no cabe entera "
+                                         f"({h_in + h_out:.0f} de {want:.0f} mm)")
+                    out.fittings.append(FitGeo("compuerta", node, _add(p, u_in, -h_in), f_in, s_in.section,
+                                               s_in.section, end=_add(p, u_in, h_out), frame_out=f_in,
+                                               subtype=d.subtype, name=d.detail,
+                                               note="" if d.length else "largo de dibujo representativo"))
+                    trim_e[sin] += h_in
+                    trim_s[so] += h_out
+        else:
+            # derivación: cuerpo de te (tramo del tronco de L1 = mayor ramal + holgura, como la
+            # UNE 100717) con el ramal naciendo en su pared y el paso recto a continuación
+            straight = min(outs, key=lambda so: math.acos(max(-1.0, min(1.0, _dot(u_in, unit[so])))))
+            if _dot(u_in, unit[straight]) < math.cos(math.radians(45)):
+                straight = None
+            branches = [so for so in outs if so != straight]
+            l1 = max(2 * _extent(frames[b], segs[b].section, u_in) for b in branches) + tee_extra
+            half_in = min(l1 / 2 if straight else l1, 0.9 * (length[sin] - trim_s[sin]))
+            half_out = min(l1 / 2, 0.9 * length[straight]) if straight else 0.0
+            body = FitGeo("derivacion", node, _add(p, u_in, -half_in), f_in, s_in.section, s_in.section,
+                          end=_add(p, u_in, half_out), frame_out=f_in)
+            body.branch_starts = []
+            out.fittings.append(body)
+            trim_e[sin] += half_in
+            for so in outs:
+                s_out = segs[so]
+                if so == straight:
+                    trim_s[so] += half_out
+                    if s_out.section != s_in.section:
+                        p0 = _add(p, unit[so], trim_s[so])
+                        L = min(red_len(s_in.section, s_out.section), 0.9 * (length[so] - trim_s[so]))
+                        out.fittings.append(FitGeo("reduccion", node, p0, frames[straight], s_in.section,
+                                                   s_out.section, end=_add(p0, unit[so], L), frame_out=frames[so]))
+                        trim_s[so] += L
+                else:
+                    off = _extent(f_in, s_in.section, unit[so])
+                    trim_s[so] += min(off, 0.9 * length[so])
+                    body.branch_starts.append((so, _add(p, unit[so], trim_s[so])))
+    # 2b) embocaduras de rejilla (core/embocadura.py): al final del tramo que llega al terminal
+    from .section import Section
+    for tid, tr in res.terminals.items():
+        sid = into.get(tr.node)
+        if not getattr(tr, "emb_size", "") or sid is None:
+            continue
+        w, h = (float(x) for x in tr.emb_size.split("x"))
+        free = length[sid] - trim_s[sid] - trim_e[sid]
+        L = min(tr.emb_len, 0.9 * free)
+        if L < 1.0:
+            out.notes.append(f"Embocadura de {tr.name}: no cabe en el tramo {sid}")
+            continue
+        u = unit[sid]
+        end = _add(pos[tr.node], u, -trim_e[sid])
+        out.fittings.append(FitGeo("embocadura", tr.node, _add(end, u, -L), frames[sid], segs[sid].section,
+                                   Section("rectangular", w, h), end=end, frame_out=frames[sid],
+                                   name=f"embocadura {tr.name}"))
+        trim_e[sid] += L
+    # 3) tramos recortados
+    for sid, s in segs.items():
+        a, b = pos[s.n_from], pos[s.n_to]
+        u = unit[sid]
+        out.segments[sid] = SegGeo(sid, _add(a, u, trim_s[sid]), _add(b, u, -trim_e[sid]), frames[sid],
+                                   s.section, trim_s[sid], trim_e[sid])
+        if trim_s[sid] + trim_e[sid] > length[sid] + 1e-6:
+            out.notes.append(f"Tramo {sid} más corto que sus piezas: revisar trazado")
+    return out
+
+
+def elbow_end(f: FitGeo) -> Vec:
+    """Punto de salida del codo en el eje (para comprobar que casa con el tramo siguiente)."""
+    v = _add(f.start, f.center, -1.0)
+    return _add(f.center, _rotate(v, f.axis, math.radians(f.angle_deg)))
+
+
+@dataclass
+class PanelGeo:
+    """Registro de inspección (core/registros.py) para dibujar: placa A x B sobre una cara."""
+    rid: str
+    seg: str
+    center: Vec                      # centro de la placa, sobre la cara exterior del conducto
+    normal: Vec                      # hacia fuera de la cara
+    u: Vec                           # eje del conducto (lado A)
+    v: Vec                           # transversal (lado B)
+    a: float
+    b: float
+
+
+def panels(net, res, pl: "Plan3D", with_insulation: bool = False) -> List[PanelGeo]:
+    """Placas de los registros: en el tramo recto (recortado por las piezas), en la cara inferior o
+    lateral que eligió core/registros.size_for; ``with_insulation`` la pone sobre el aislamiento."""
+    out = []
+    pos = {nid: n.xyz for nid, n in net.nodes.items()}
+    for r in getattr(res, "registros", []) or []:
+        sg, s = pl.segments.get(r.seg), res.segments.get(r.seg)
+        if sg is None or s is None or not r.a:
+            continue
+        p0 = pos[s.n_from]
+        u = _norm(tuple(pos[s.n_to][i] - p0[i] for i in range(3)))
+        t0 = sum((sg.start[i] - p0[i]) * u[i] for i in range(3))
+        t1 = sum((sg.end[i] - p0[i]) * u[i] for i in range(3))
+        half = r.a / 2.0
+        t = r.pos_m * 1000.0
+        t = min(max(t, t0 + half), t1 - half) if t1 - t0 > r.a else 0.5 * (t0 + t1)
+        x, y, _ = sg.frame
+        cands = [x, tuple(-c for c in x), y, tuple(-c for c in y)]
+        down = min(cands, key=lambda d: d[2])
+        if r.face == "lateral":
+            n = min((d for d in cands if abs(_dot(d, down)) < 0.5), key=lambda d: d[1] + d[0])
+        else:
+            n = down
+        ins = (s.insulation_mm or 0.0) if with_insulation else 0.0
+        st = getattr(res, "settings", None)
+        if getattr(st, "duct_type", "") == "climaver" and sg.section.shape == "rectangular":
+            from .climaver import product
+            ins = product(st.climaver)["e"]                 # sobre la cara exterior del panel
+        off = _extent(sg.frame, sg.section, n) + ins
+        c = tuple(p0[i] + u[i] * t + n[i] * off for i in range(3))
+        out.append(PanelGeo(r.id, r.seg, c, n, u, _cross(n, u), r.a, r.b))
+    return out

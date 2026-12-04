@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Cambio de perfil de RedAire: red de aire, tuberías de agua o tuberías de gas.
+
+El perfil elegido se guarda en las preferencias y enseña sus barras (las comunes siempre).
+"""
+from __future__ import annotations
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+from . import toolbars
+from .qt import QtWidgets
+
+PARAM = "User parameter:BaseApp/Preferences/Mod/RedAire"
+
+
+def current() -> str:
+    try:
+        p = App.ParamGet(PARAM).GetString("Perfil", "aire")
+    except Exception:
+        p = "aire"
+    return p if p in toolbars.PROFILES else "aire"
+
+
+def set_profile(key: str, apply_now: bool = True) -> str:
+    if key not in toolbars.PROFILES:
+        key = "aire"
+    try:
+        App.ParamGet(PARAM).SetString("Perfil", key)
+    except Exception:
+        pass
+    if apply_now:
+        apply(key)
+    return key
+
+
+def apply(key: str = None):
+    """Enseña las barras del perfil y oculta las de los otros. Devuelve cuántas cambió."""
+    key = key or current()
+    show, hide = set(toolbars.visible(key)), set(toolbars.hidden(key))
+    n = 0
+    try:
+        mw = Gui.getMainWindow()
+        for tb in mw.findChildren(QtWidgets.QToolBar):
+            name = tb.objectName() or tb.windowTitle()
+            if name in hide and tb.isVisible():
+                tb.setVisible(False)
+                n += 1
+            elif name in show and not tb.isVisible():
+                tb.setVisible(True)
+                n += 1
+        name, desc = toolbars.PROFILES[key]
+        msg = f"RedAire: perfil «{name}»"
+        if not toolbars.BY_PROFILE.get(key):
+            msg += " — sus herramientas están en preparación"
+        mw.statusBar().showMessage(msg, 6000)
+        App.Console.PrintMessage(msg + "\n")
+    except Exception:
+        pass
+    return n
