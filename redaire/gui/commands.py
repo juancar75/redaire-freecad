@@ -1253,18 +1253,53 @@ class CmdNetwork(_Cmd):
         Gui.ActiveDocument.setEdit(net.Name, 0)
 
 
+def _work_point_z(doc) -> float:
+    """Cota del eje de conductos de la planta activa (suelo + altura de instalación); 0 sin plantas."""
+    from . import floors as fl
+    fls = fl.floors(doc)
+    f = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+    if f is None:
+        return 0.0
+    return float(f.Cota) + float(getattr(f, "AlturaInstalacion", 0.0) or 0.0)
+
+
+def _pick_source_point():
+    """Sin líneas: clic en la vista y el ventilador queda ahí, a la cota de conductos de la planta activa.
+    Luego se traza el conducto desde él (R, T)."""
+    from .floors import PickPoints
+    doc = App.ActiveDocument
+    z = _work_point_z(doc)
+
+    def done(pts):
+        x, y = pts[0][:2]
+        doc.openTransaction("Ventilador")
+        s = objects.make_source(App.Vector(x, y, z), doc)
+        doc.commitTransaction()
+        doc.recompute()
+        App.Console.PrintMessage(f"RedAire: {s.Label} en ({x:.0f}, {y:.0f}, {z:.0f}). Ahora traza el conducto "
+                                 "desde él (R, T).\n")
+    bar = Gui.getMainWindow().statusBar()
+    bar.showMessage("RedAire: clic en la planta donde va el ventilador (Esc cancela)")
+    _pick_source_point.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
+                                           lambda t: bar.showMessage("RedAire: " + t))
+
+
 class CmdSource(_Cmd):
     """Colocar ventilador/UTA en un extremo pinchado (opcional: si no, va al extremo libre)."""
     ICON = "RedAire_Source.svg"
     ACCEL = "R, Q"
     MENU = "Colocar ventilador / UTA"
-    TIP = "Pincha cerca del extremo de una línea: ahí se coloca el ventilador (origen de la red)."
+    TIP = ("Pincha cerca del extremo de una línea: ahí se coloca el ventilador (origen de la red). "
+           "Sin nada seleccionado: clic en la planta y luego traza el conducto desde él.")
 
     def Activated(self):
         """Coloca el ventilador en el extremo pinchado y recalcula."""
         pts = _picked_endpoints()
+        if not pts and not Gui.Selection.getSelectionEx():
+            return _pick_source_point()          # proyecto en blanco: clic en la planta, como en EasyDuct
         if len(pts) != 1:
-            _warn("Pincha UNA línea cerca de su extremo (o un vértice) para colocar el ventilador.")
+            _warn("Pincha UNA línea cerca de su extremo (o un vértice) para colocar el ventilador, "
+                  "o no selecciones nada y haz clic en la planta.")
             return
         App.ActiveDocument.openTransaction("Ventilador")
         objects.make_source(pts[0])

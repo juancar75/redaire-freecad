@@ -1,5 +1,10 @@
 # Cambios de RedAire
 
+## 0.90.1 — 2026-12-04
+
+- **Colocar ventilador (R, Q) en un proyecto en blanco**: sin nada seleccionado, clic en la planta y el
+  ventilador queda ahí, a la cota de conductos de la planta activa; luego se traza el conducto desde él.
+
 ## 0.90.0 — 2026-12-04
 
 - **«¿Qué vas a hacer?» al empezar**: al activar RedAire sin documento, o con uno vacío sin ambiente, pregunta
