@@ -117,6 +117,10 @@ de otros oficios. Cubos rojos en los choques y lista de **pasos de muro** con el
 Capas de sector en el DXF (SECTOR, EI 90…) o forjados con *ForjadoSectoriza*: dibuja la compuerta cortafuegos
 EI t (i↔o) en cada cruce (CTE DB-SI, SI 1-3). Pon la ΔP de su ficha: sin ella el cálculo queda INCOMPLETO.
 
+## Empezar
+
+Al activar RedAire pregunta **¿Qué vas a hacer?**: elige el tipo de proyecto y lo prepara. Otra vez: botón *Nuevo proyecto* (barra Perfil).
+
 ## Ambiente garaje (barra Edificio → Ambiente del proyecto)
 
 Aplica *Ventilación de garajes*: aparece la barra **«RedAire · Garaje»** y se oculta «Climatización» (fancoil,

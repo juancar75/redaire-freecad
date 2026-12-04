@@ -223,6 +223,12 @@ ICONS["RedAire_Ambiente"] = svg(
     + f'<rect x="36" y="36" width="14" height="10" rx="3" fill="#ffffff" stroke="{INK}" stroke-width="2"/>'
     + f'<path d="M12 28h40" stroke="{AIR}" stroke-width="2.4" stroke-dasharray="4 3"/>')
 
+ICONS["RedAire_Start"] = svg(
+    f'<path d="M12 4h28l12 12v44H12z" fill="#ffffff" stroke="{INK}" stroke-width="2.2" stroke-linejoin="round"/>'
+    + f'<path d="M40 4v12h12" fill="none" stroke="{INK}" stroke-width="2.2" stroke-linejoin="round"/>'
+    + f'<text x="32" y="46" font-family="Arial" font-weight="bold" font-size="26" text-anchor="middle" '
+      f'fill="{AIR}">?</text>')
+
 # Trazado
 ICONS["RedAire_Network"] = svg(
     duct_h(4, 12, 44) + duct_v(30, 20, 36) + duct_h(36, 40, 24, 12)
@@ -397,7 +403,7 @@ ICONS["RedAire_Demo"] = svg(
 
 #: grupos de la barra (para la hoja de muestra)
 GROUPS = [
-    ("Edificio", ["RedAire_Ambiente", "RedAire_Floors", "RedAire_Organizer", "RedAire_Components"]),
+    ("Edificio", ["RedAire_Start", "RedAire_Ambiente", "RedAire_Floors", "RedAire_Organizer", "RedAire_Components"]),
     ("Trazado", ["RedAire_Network", "RedAire_Route", "RedAire_Source", "RedAire_Fancoil", "RedAire_Recovery",
                  "RedAire_Diffuser", "RedAire_Flex",
                  "RedAire_Terminal",

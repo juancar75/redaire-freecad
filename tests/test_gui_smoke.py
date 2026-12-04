@@ -1125,3 +1125,24 @@ def test_ambiente_garaje_barras_y_plantas(monkeypatch):
     assert hasattr(f, "Plazas") and hasattr(f, "SuperficieUtil") and f.ControlHumo
     assert commands.COMMANDS["RedAire_GarageCheck"].IsActive()
     assert "grupo «Garaje»" in ambientes.applied_message(doc, "garaje")
+
+
+def test_inicio_que_vas_a_hacer(monkeypatch):
+    """Al empezar sin documento se pregunta; al elegir garaje se crea el documento con su ambiente."""
+    import FreeCAD as App
+    from redaire.gui import ambientes, start
+
+    class _P:
+        def __getattr__(self, name):
+            return lambda k, d=None: d
+    monkeypatch.setattr(App, "ParamGet", lambda path: _P(), raising=False)
+    assert start.needs_ask(None)
+    doc = start.start(None, "garaje")
+    assert ambientes.current(doc) == "garaje" and not start.needs_ask(doc)
+    d2 = App.newDocument("Vacio")
+    assert start.needs_ask(d2)
+    start.start(d2, start.LIBRE)
+    assert ambientes.current(d2) == "libre" and not start.needs_ask(d2)
+    dlg = start.StartDialog()
+    names = [b.text() for b in dlg.findChildren(QtWidgets.QPushButton)]
+    assert any(n.startswith("Ventilación de garajes") for n in names)

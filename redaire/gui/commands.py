@@ -1169,6 +1169,18 @@ class CmdAmbiente(_Cmd):
         ambientes.dialog(App.ActiveDocument)
 
 
+class CmdStart(_Cmd):
+    """Nuevo proyecto: pregunta qué vas a hacer (garaje, viviendas, climatización…) y lo prepara."""
+    ICON = "RedAire_Start.svg"
+    MENU = "Nuevo proyecto…"
+    TIP = ("¿Qué vas a hacer? Elige el tipo de proyecto (ventilación de garajes, viviendas, climatización…) "
+           "o una red libre: crea el documento y prepara circuito, sección, datos de planta y barras.")
+
+    def Activated(self):
+        from . import start
+        start.show(force=True)
+
+
 class _CmdGarage(_Cmd):
     """Base de los botones de la barra Garaje: activos solo en un proyecto con ambiente garaje."""
 
@@ -1735,6 +1747,7 @@ COMMANDS = {
     "RedAire_Clash": CmdClash(),
     "RedAire_FireDampers": CmdFireDampers(),
     "RedAire_Ambiente": CmdAmbiente(),
+    "RedAire_Start": CmdStart(),
     "RedAire_GarageDistribute": CmdGarageDistribute(),
     "RedAire_GarageCheck": CmdGarageCheck(),
     "RedAire_Update": CmdUpdate(),

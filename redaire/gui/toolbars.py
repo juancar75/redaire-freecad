@@ -12,7 +12,7 @@ PROFILES = {
 }
 
 #: barras comunes a todos los perfiles (las de cada perfil van entre Edificio y Documentos)
-COMMON_TOP = [("RedAire · Perfil", ["RedAire_Profile", "RedAire_CheatSheet"]), ("RedAire · Edificio", ["RedAire_Ambiente", "RedAire_Floors", "RedAire_Organizer", "RedAire_Components"])]
+COMMON_TOP = [("RedAire · Perfil", ["RedAire_Start", "RedAire_Profile", "RedAire_CheatSheet"]), ("RedAire · Edificio", ["RedAire_Ambiente", "RedAire_Floors", "RedAire_Organizer", "RedAire_Components"])]
 COMMON_BOTTOM = [
     ("RedAire · Documentos", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet", "RedAire_CutLine", "RedAire_ExportView",
                               "RedAire_Workshop", "RedAire_ExportBC3"]),

@@ -1,5 +1,12 @@
 # Cambios de RedAire
 
+## 0.90.0 — 2026-12-04
+
+- **«¿Qué vas a hacer?» al empezar**: al activar RedAire sin documento, o con uno vacío sin ambiente, pregunta
+  el tipo de proyecto (ventilación de garajes; viviendas, oficinas y residencias en preparación) o una red de
+  conductos libre, crea el documento y lo prepara (circuito, sección, datos de planta y barras).
+  Casilla «Preguntar al empezar»; siempre en el botón **Nuevo proyecto** (barra Perfil).
+
 ## 0.89.3 — 2026-12-04
 
 - **Ambiente garaje más claro**: barra nueva **«RedAire · Garaje»** con *Repartir caudal del garaje* y
