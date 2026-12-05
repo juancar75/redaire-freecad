@@ -173,6 +173,13 @@ Madrid (OCAS art. 18-19) y Alcobendas, detectores de **CO + NO₂** (NO₂ y cob
 peligrosa — No acceder» (entradas, cada 50 m, ≥ 1 por planta). Comprobar CTE revisa número, altura, NO₂,
 cobertura, central y paneles; el BC3 lleva cada aparato y el **cableado de bus** por planta (ml: árbol mínimo por
 techo + bajadas + 10 %, criterio RedAire). La **cobertura** se ve con Voronoi: verde cubierto, rojo con huecos (> 11 m).
+**Barrido del aire (CFD)** (barra Garaje, paso opcional): con **CfdOF** instalado (Herramientas → Gestor de
+complementos; en sus preferencias, que instale OpenFOAM) RedAire monta solo el caso de la planta activa: la zona de
+garaje con su altura libre, vigas y pilares, cada rejilla con su caudal por su **área efectiva** y mirando hacia
+donde mira (el chorro sale a la vk de la ficha: su **alcance** sale del cálculo) y la admisión natural. Lo calcula
+en segundo plano (simpleFoam) y pinta a 1,7 m del suelo: rojo aire casi quieto (< 0,10 m/s), ámbar lento, verde
+barrido. Antes avisa si el alcance de una rejilla de impulsión choca con el muro o no llega a la mitad del
+recorrido. El caso queda junto al .FCStd (ábrelo en ParaView: redaire.foam). Orientativo: el CTE no lo pide.
 **Cuadro de bomberos** (barra Garaje): clic junto al acceso; mando manual de la extracción de humos con prioridad
 sobre el cuadro de mando y la central de CO (SI 3-8). Va al BC3.
 

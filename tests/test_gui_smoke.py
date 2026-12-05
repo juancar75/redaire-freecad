@@ -1689,3 +1689,50 @@ def test_cobertura_detectores_voronoi():
     out = ambientes.detection_zones(doc)
     assert all(d <= 11 for _, _, d in out["Sótano 1"]) and "todo cubierto" in ambientes.detection_zones_text(out)
     assert doc.getObject("DeteccionHuecos_" + f.Name) is None and doc.getObject("DeteccionBien_" + f.Name)
+
+
+def test_cfd_barrido_del_garaje(tmp_path, monkeypatch):
+    """CFD: RedAire monta el caso de OpenFOAM con la zona, los pilares, las rejillas (área efectiva, dirección,
+    alcance) y la admisión natural; sin OpenFOAM lo dice; el resultado se pinta por colores en la planta."""
+    import os
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.core import cfd_case as cc
+    from redaire.gui import ambientes, cfd, commands, floors, objects
+    from redaire.gui.structure_tool import make_element
+    from redaire.gui.zone_tool import make_zone
+    doc = App.newDocument("garaje_cfd")
+    ambientes.set_current(doc, "garaje")
+    f = floors.make_floor(doc, "Sótano 1", -3000.0)
+    ambientes.ensure_garage_props(f)
+    make_zone([(0, 0), (30000, 0), (30000, 20000), (0, 20000)], f, doc)
+    o = doc.addObject("Part::Feature", "L")
+    o.Shape = Part.LineSegment(Vector(2000, 10000, -700), Vector(28000, 10000, -700)).toShape()
+    for x in (8000, 16000, 24000):
+        objects.make_terminal(Vector(x, 10000, -700), 1500, doc)
+    objects.make_terminal(Vector(28000, 10000, -700), 1500, doc)
+    objects.make_source(Vector(2000, 10000, -700), doc, "extractor")
+    net = objects.make_network([o], doc)
+    net.TipoRed = "extraccion"
+    commands.auto_calculate(doc, show=False)
+    rn = objects.make_natural_opening(Vector(0, 5000, -1500), doc)
+    rn.Ancho, rn.Alto = 1000.0, 600.0
+    make_element("pilar", [(14800, 4800), (15200, 4800), (15200, 5200), (14800, 5200)], f, doc)
+    inp = cfd.build_input(doc, f)
+    assert len(inp.zones) == 1 and inp.height == 3000.0 and len(inp.grilles) >= 3 and len(inp.openings) == 1
+    assert len(inp.obstacles) == 1
+    assert all(g.kind == "extraccion" and g.q > 0 for g in inp.grilles)
+    monkeypatch.setattr(cfd, "case_dir", lambda d, fl: str(tmp_path / "caso"))
+    case, info, throws = cfd.prepare(doc, f)
+    for p in ("Allrun", "system/blockMeshDict", "system/snappyHexMeshDict", "0/U", "constant/triSurface/garaje.stl"):
+        assert os.path.exists(os.path.join(case, p)), p
+    u = open(os.path.join(case, "0", "U")).read()
+    assert "flowRateOutletVelocity" in u and "pressureInletOutletVelocity" in u
+    monkeypatch.setattr(cfd, "runner", lambda c: None)
+    assert "No encuentro OpenFOAM" in cfd.launch(doc, f, case)
+    res = cc.Result([(500, 500, 0.02), (1500, 500, 0.15), (2500, 500, 0.6)], 1.0, 3.0, 0.26, 300, True)
+    cfd.draw(doc, f, res)
+    for pre in ("CFD_quieto_", "CFD_lento_", "CFD_bien_"):
+        assert doc.getObject(pre + f.Name) is not None
+    assert "33 %" in cfd.summary(f.Label, res) and "RedAire_GarageCFD" in commands.COMMANDS

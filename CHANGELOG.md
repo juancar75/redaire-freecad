@@ -1,5 +1,17 @@
 # Cambios de RedAire
 
+## 0.113.0 — 2026-12-05
+
+- **Barrido del aire del garaje con OpenFOAM** (botón «Barrido del aire (CFD)», barra Garaje, paso opcional en
+  Pasos). RedAire monta el caso él solo (core/cfd_case.py): dominio = zona de garaje × altura libre; vigas y
+  pilares como obstáculos (refinado por distancia para que no se pierdan); rejillas de extracción y de impulsión
+  con su caudal por el **área efectiva** de la ficha y en su dirección (el **alcance** sale del cálculo); admisión
+  natural a presión ambiente. Malla blockMesh + snappyHexMesh (celda 0,5 m), simpleFoam k-ε.
+  - Se lanza con el OpenFOAM del sistema o con el de **CfdOF**; si no hay, deja el caso escrito y explica cómo.
+  - Al terminar pinta a 1,7 m: rojo < 0,10 m/s (aire casi quieto), ámbar 0,10-0,25, verde > 0,25, con resumen.
+  - Antes de calcular: alcance de ficha de cada rejilla de impulsión frente al recorrido libre delante.
+  - Probado con OpenFOAM v1912 (ESI): 38.000 celdas en 600 m², unos 40 s. Criterios RedAire, VERIFICAR.
+
 ## 0.112.0 — 2026-12-05
 
 - **Cobertura de los detectores con Voronoi** (idea de Juancar): la zona de cada detector es la parte de la zona de
