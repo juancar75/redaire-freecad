@@ -2044,3 +2044,16 @@ def test_dxf_y_ifc_con_todo_lo_del_garaje(tmp_path):
     assert rows["Detectores CO / NO₂"] == 1 and rows["Tramos de conducto"] >= 2
     dlg2 = export_dialog.IfcDialog(doc)
     assert dlg2.table.rowCount() == len(rows) and dlg2.opts["spaces"].isChecked()
+
+
+def test_avisos_con_ayuda_y_pasos_nuevos():
+    from redaire.core import guide
+    from redaire.gui import whatsthis
+    from redaire.gui.qt import QtWidgets
+    box = QtWidgets.QMessageBox()
+    b = whatsthis.add_box_help(box, "RedAire_Balance")
+    assert b.redaire_command == "RedAire_Balance" and b.text() == "? Ayuda"
+    keys = [s.key for s in guide.STEPS]
+    assert {"equilibrar", "sectorizacion", "interferencias", "planos", "ifc"} <= set(keys)
+    assert {"sectorizacion", "planos", "ifc"} <= {s.key for s in guide.STEPS_GARAJE}
+    assert guide.done_steps({"ifc": True})["ifc"]

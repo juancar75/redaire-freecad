@@ -100,6 +100,15 @@ def network_section(res, label: str, first: bool = False) -> str:
     parts = [f"{h2}{_esc(name)}</h2>",
              f'<p>Estado: <span class="{ok}">{_esc(res.status)}</span></p>',
              "<h3>Resumen</h3>", _table(["Concepto", "Valor"], summ)]
+    fs = getattr(res, "fan_selection", None)
+    if fs is not None and fs.model:                      # curva del ventilador con el punto de trabajo
+        from .fan_chart import svg
+        chart = svg(fs.family, fs.model, fs.setting, fs.q, fs.required)
+        if chart:
+            parts += [f"<h3>Curva del ventilador: {_esc(fs.family)} {_esc(fs.model)} "
+                      f"{_esc(fs.setting or '')}</h3>", chart,
+                      f'<p class="nota">Curvas del catálogo del fabricante ({_esc(fs.source)}). Punto: caudal de la '
+                      "red y presión necesaria; discontinua: curva de la red.</p>"]
     if warns:
         parts += ["<h3>Avisos</h3>", '<ul class="avisos">' + "".join(f"<li>{_esc(w)}</li>" for w in warns) + "</ul>"]
     paths = path_rows(res)

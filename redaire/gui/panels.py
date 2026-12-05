@@ -11,6 +11,18 @@ from . import objects
 from .objects import RESULTS
 from .qt import QtCore, QtGui, QtWidgets
 
+
+def _wt_message(parent, title, text, command="", warning=False):
+    """Aviso con «? Ayuda» (whatsthis.message); el botón en marcha da la ficha si no se indica."""
+    from .whatsthis import message
+    if not command:
+        try:
+            from .commands import _CURRENT
+            command = _CURRENT[0]
+        except Exception:
+            pass
+    return message(parent, title, text, command, warning)
+
 DOCK_NAME = "RedAireResultados"
 
 
@@ -386,7 +398,7 @@ class ResultsWidget(QtWidgets.QWidget):
         try:
             set_lock(self.net_obj, net.nodes[s.n_from].xyz, net.nodes[s.n_to].xyz, item.text())
         except ValueError as e:
-            QtWidgets.QMessageBox.warning(self, "RedAire", str(e))
+            _wt_message(self, "RedAire", str(e), "RedAire_Results", warning=True)
             self.show_for(self.net_obj)
             return
         self.recalc()
@@ -547,7 +559,7 @@ def export_bc3_dialog(nets, parent=None, path=None):
     mw = parent or Gui.getMainWindow()
     done = [n for n in nets if n.Name in RESULTS]
     if not done:
-        QtWidgets.QMessageBox.warning(mw, "RedAire", "Primero calcula la red.")
+        _wt_message(mw, "RedAire", "Primero calcula la red.", "RedAire_ExportBC3", warning=True)
         return None
     doc = done[0].Document
     if path is None:
@@ -573,11 +585,11 @@ def export_bc3_dialog(nets, parent=None, path=None):
     App.Console.PrintMessage(f"RedAire: {n} partidas de {len(done)} circuito(s) guardadas en {path}\n")
     skipped = [n.Label for n in nets if n.Name not in RESULTS]
     if skipped:
-        QtWidgets.QMessageBox.warning(mw, "RedAire", "Sin calcular, no van en el BC3: " + ", ".join(skipped))
+        _wt_message(mw, "RedAire", "Sin calcular, no van en el BC3: " + ", ".join(skipped), "RedAire_ExportBC3", warning=True)
     if any(not RESULTS[n.Name][1].complete for n in done) or "PENDIENTE" in open(path, encoding="cp1252").read():
-        QtWidgets.QMessageBox.information(mw, "RedAire",
+        _wt_message(mw, "RedAire",
                                           "BC3 guardado. Ojo: hay partidas con datos PENDIENTES (espesor o "
-                                          "modelo de terminal): revísalas antes de valorar.")
+                                          "modelo de terminal): revísalas antes de valorar.", "RedAire_ExportBC3")
     return path
 
 

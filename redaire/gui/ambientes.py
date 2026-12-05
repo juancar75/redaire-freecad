@@ -22,6 +22,18 @@ import FreeCAD as App
 from ..core import garage as gar
 from . import objects
 
+
+def _wt_message(parent, title, text, command="", warning=False):
+    """Aviso con «? Ayuda» (whatsthis.message); el botón en marcha da la ficha si no se indica."""
+    from .whatsthis import message
+    if not command:
+        try:
+            from .commands import _CURRENT
+            command = _CURRENT[0]
+        except Exception:
+            pass
+    return message(parent, title, text, command, warning)
+
 PARAMS = "User parameter:BaseApp/Preferences/Mod/RedAire"
 AMBIENTES = {
     "garaje": ("Ventilación de garajes", "CTE DB-HS HS 3 (3.1.4.2) y DB-SI SI 3 apdo. 8", True),
@@ -580,10 +592,10 @@ def dialog(doc):
     if k == "_comprobar":
         return run_check(doc)
     if not AMBIENTES[k][2]:
-        QtWidgets.QMessageBox.information(mw, "RedAire", f"«{AMBIENTES[k][0]}» está en preparación.")
+        _wt_message(mw, "RedAire", f"«{AMBIENTES[k][0]}» está en preparación.", "")
         return None
     name = apply(doc, k)
-    QtWidgets.QMessageBox.information(mw, "RedAire · Ambiente", applied_message(doc, k))
+    _wt_message(mw, "RedAire · Ambiente", applied_message(doc, k), "")
     if k == "garaje":                                # modo guiado: datos del garaje y panel de pasos
         try:
             from . import guide_panel
@@ -823,11 +835,10 @@ def applied_message(doc, key: str) -> str:
 def run_distribute(doc):
     """Botón Repartir caudal: reparte y enseña el resumen por planta."""
     import FreeCADGui as Gui
-    from .qt import QtWidgets
     out = distribute_garage(doc)
     msg = "\n".join(f"{p}: {n} aberturas × {q:.0f} m³/h (exigido {t:.0f} l/s)" for p, (n, q, t) in out.items())
-    QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Garaje", msg or "Pon plazas en las plantas y "
-                                      "dibuja las rejillas de extracción.")
+    _wt_message(Gui.getMainWindow(), "RedAire · Garaje", msg or "Pon plazas en las plantas y "
+                                      "dibuja las rejillas de extracción.", "")
     return out
 
 

@@ -12,6 +12,17 @@ from . import objects
 from .qt import QtWidgets
 
 
+def _wt_message(parent, title, text, command="", warning=False):
+    """Aviso con «? Ayuda» (whatsthis.message); el botón en marcha da la ficha si no se indica."""
+    from .whatsthis import message
+    if not command:
+        try:
+            from .commands import _CURRENT
+            command = _CURRENT[0]
+        except Exception:
+            pass
+    return message(parent, title, text, command, warning)
+
 def _picked_endpoints():
     """Extremos de arista más cercanos a cada punto pinchado (Ctrl+clic para varios)."""
     pts = []
@@ -131,9 +142,18 @@ def _networks(doc):
     return [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Network"]
 
 
-def _warn(msg):
-    """Aviso modal al usuario."""
-    QtWidgets.QMessageBox.warning(Gui.getMainWindow(), "RedAire", msg)
+_CURRENT = [""]          # botón de RedAire en marcha: sus avisos llevan su «? Ayuda»
+
+
+def _warn(msg, command: str = ""):
+    """Aviso modal al usuario, con el «? Ayuda» de la herramienta que lo da."""
+    from .whatsthis import message
+    message(Gui.getMainWindow(), "RedAire", msg, command or _CURRENT[0], warning=True)
+
+
+def _info(title: str, msg: str, command: str = ""):
+    from .whatsthis import message
+    message(Gui.getMainWindow(), title, msg, command or _CURRENT[0])
 
 
 class _Cmd:
@@ -155,6 +175,7 @@ class _Cmd:
 
         def Activated(self, *a, _act=act, **k):
             mode = type(self).UNDO
+            _CURRENT[0] = next((n for n, c in COMMANDS.items() if c is self), "")
             if not mode:
                 return _act(self, *a, **k)
             with objects.undo_step(App.ActiveDocument, self.MENU or type(self).__name__, lazy=mode != "eager"):
@@ -311,7 +332,8 @@ class CmdLabels(_Cmd):
 
     def Activated(self):
         from .export_dialog import dxf_dialog
-        dxf_dialog(App.ActiveDocument)
+        if dxf_dialog(App.ActiveDocument):
+            _mark("planos")
 
 
 class CmdSheet(_Cmd):
@@ -458,9 +480,9 @@ class CmdExportView(_Cmd):
             _warn("No hay nada calculado que exportar: dibuja y calcula alguna red.")
             return
         path, det = out
-        QtWidgets.QMessageBox.information(
+        _wt_message(
             Gui.getMainWindow(), "RedAire",
-            f"Vista exportada:\n{path}\n\n{len(det.marks)} marcas en la leyenda y {len(det.cuts)} cortes.")
+            f"Vista exportada:\n{path}\n\n{len(det.marks)} marcas en la leyenda y {len(det.cuts)} cortes.", "")
 
 
 LABELS_GROUP = "RedAireEtiquetas"
@@ -1266,7 +1288,8 @@ class CmdBalance(_Cmd):
 
     def Activated(self):
         from . import balance_tool
-        balance_tool.dialog(App.ActiveDocument)
+        if balance_tool.dialog(App.ActiveDocument) is not None:
+            _mark("equilibrar")
 
 
 class CmdClash(_Cmd):
@@ -1282,7 +1305,8 @@ class CmdClash(_Cmd):
 
     def Activated(self):
         from . import clash_tool
-        clash_tool.dialog(App.ActiveDocument)
+        if clash_tool.dialog(App.ActiveDocument) is not None:
+            _mark("interferencias")
 
 
 class CmdFireDampers(_Cmd):
@@ -1298,7 +1322,8 @@ class CmdFireDampers(_Cmd):
 
     def Activated(self):
         from . import fire_tool
-        fire_tool.dialog(App.ActiveDocument)
+        if fire_tool.dialog(App.ActiveDocument) is not None:
+            _mark("sectorizacion")
 
 
 class CmdAmbiente(_Cmd):
@@ -1394,8 +1419,8 @@ class CmdGarageZones(_CmdGarage):
             _warn("No hay rejillas de extracción en las plantas.")
             return
         _mark("zonas")
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Zonas de extracción",
-                                          ambientes.zones_text(out))
+        _wt_message(Gui.getMainWindow(), "RedAire · Zonas de extracción",
+                                          ambientes.zones_text(out), "")
 
 
 class CmdGarageCFD(_CmdGarage):
@@ -1752,8 +1777,18 @@ class CmdFanAccessories(_Cmd):
         if not fans:
             allf = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Source"] if doc else []
             fans = allf if len(allf) == 1 else []
+        if not fans and doc is not None:          # varios: se elige en una lista (sin seleccionar antes)
+            allf = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Source"]
+            if not allf:
+                _warn("Aún no hay ningún extractor, impulsor o ventilador: colócalo primero (barra Trazado).")
+                return
+            lab, ok = QtWidgets.QInputDialog.getItem(Gui.getMainWindow(), "RedAire · Accesorios del ventilador",
+                                                     "¿De qué ventilador?", [o.Label for o in allf], 0, False)
+            if not ok:
+                return
+            fans = [o for o in allf if o.Label == lab][:1]
         if len(fans) != 1:
-            _warn("Selecciona UN extractor, impulsor o ventilador.")
+            _warn("Elige UN solo extractor, impulsor o ventilador (has seleccionado varios).")
             return
         src = fans[0]
         got = fan_accessory_rows(src)
@@ -1886,8 +1921,8 @@ class CmdGarageCO(_Cmd):
         rule = amb.floor_rule(f)
         if choice == amb.CO_CHOICES[4]:
             out = amb.detection_zones(doc)
-            QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Cobertura de los detectores",
-                                              amb.detection_zones_text(out))
+            _wt_message(Gui.getMainWindow(), "RedAire · Cobertura de los detectores",
+                                              amb.detection_zones_text(out), "")
             return
         if choice == amb.CO_CHOICES[0]:
             objects.begin(doc, "Repartir detectores")
@@ -2023,19 +2058,32 @@ class CmdTerminal(_Cmd):
             from . import magnet_tool
             magnet_tool.start()
             return
-        if not pts:
-            _warn(f"Pincha en la ruta (Ctrl+clic para varios) donde van los terminales ({self.KIND}).")
-            return
         q, ok = QtWidgets.QInputDialog.getDouble(Gui.getMainWindow(), "RedAire",
                                                  f"Caudal por terminal (m3/h) — {len(pts)} terminal(es):",
                                                  300.0, 1.0, 100000.0, 0)
         if not ok:
+            return
+        if not pts:                              # sin puntos pinchados: clic a clic en el conducto (Esc termina)
+            self._pick_loop(q)
             return
         objects.begin(App.ActiveDocument, "Terminales")
         for p in pts:
             objects.make_terminal(p, q, kind=self.KIND)
         objects.end(App.ActiveDocument)
         auto_calculate(App.ActiveDocument)
+
+    def _pick_loop(self, q):
+        from .route_pick import pick
+        n = [0]
+
+        def done(pt):
+            with objects.undo_step(App.ActiveDocument, self.MENU):
+                objects.make_terminal(pt, q, kind=self.KIND)
+                auto_calculate(App.ActiveDocument, show=False)
+            n[0] += 1
+            pick(f"{n[0]} {self.KIND}(es) puesto(s) de {q:.0f} m³/h. Pincha el siguiente en el conducto, o Esc "
+                 "para terminar", done)
+        pick(f"pincha en el conducto donde va cada {self.KIND} ({q:.0f} m³/h); Esc termina", done)
 
 
 class CmdDiffuser(CmdTerminal):
@@ -2044,8 +2092,8 @@ class CmdDiffuser(CmdTerminal):
     ACCEL = "R, H"
     MENU = "Colocar difusores"
     KIND = "difusor"
-    TIP = ("Pincha en la ruta donde va cada difusor de techo (Ctrl+clic para varios): en un extremo o "
-           "a mitad de tramo. Pide el caudal y calcula. Para elegir modelo de catálogo y conectarlo "
+    TIP = ("Pide el caudal y luego pincha en el conducto donde va cada difusor de techo (en un extremo o a mitad de "
+           "tramo); cada uno se calcula al ponerlo y Esc termina. Para elegir modelo de catálogo y conectarlo "
            "con su plenum, usa «Colocar y conectar».")
 
     def IsActive(self):
@@ -2185,16 +2233,26 @@ class CmdExtraLoss(_Cmd):
     """Pérdida de carga adicional (Pa fijos) en un punto de la ruta."""
     ICON = "RedAire_ExtraLoss.svg"
     MENU = "Pérdida adicional / compuerta"
-    TIP = ("Pincha en la ruta y da una pérdida fija (Pa) de catálogo: compuerta (va al BIM como "
-           "IfcDamper), batería, filtro, silenciador...")
+    TIP = ("Clic en el conducto donde va y elige el tipo (compuerta de regulación o cortafuegos, batería, filtro…) "
+           "con su pérdida de catálogo o SMACNA: va al cálculo, al BC3 y al BIM (IfcDamper).")
 
     def Activated(self):
-        """Pide tipo, Pa, largo (compuertas) y descripción; crea el elemento y recalcula."""
-        from ..core.model import EXTRA_KINDS
+        """Pide el punto (clic en el conducto si no hay nada pinchado), tipo, Pa, largo y descripción; crea el
+        elemento y recalcula."""
         pts = _picked_on_route()
+        if not pts and not Gui.Selection.getSelectionEx():
+            from .route_pick import pick
+            pick("pincha en el conducto donde va la pérdida adicional o la compuerta", self.place)
+            return
         if len(pts) != 1:
             _warn("Pincha UN punto de la ruta donde va la pérdida adicional o la compuerta.")
             return
+        self.place(pts[0])
+
+    @_undo_place
+    def place(self, pt):
+        from ..core.model import EXTRA_KINDS
+        pts = [pt]
         mw = Gui.getMainWindow()
         kind, ok = QtWidgets.QInputDialog.getItem(mw, "RedAire", "Tipo:", list(EXTRA_KINDS), 0, False)
         if not ok:
@@ -2246,9 +2304,11 @@ class CmdUpdateResults(_Cmd):
     def Activated(self):
         """Fija medidas de todas las redes y recalcula."""
         doc = App.ActiveDocument
+        if not any(n.Name in objects.RESULTS for n in _networks(doc)):
+            auto_calculate(doc, show=False)          # sin resultados: se calcula antes de fijar
         nets = _networks(doc)
         if not nets:
-            _warn("Primero calcula la red.")
+            _warn("Aún no hay ninguna red: dibuja el conducto (Pasos o R, T) y se calcula sola.")
             return
         for n in nets:
             objects.lock_all(n)
@@ -2287,8 +2347,10 @@ class CmdExportBC3(_Cmd):
         sel = [s.Object for s in Gui.Selection.getSelectionEx()
                if objects.proxy_type(s.Object) == "RedAire_Network"]
         nets = sel or _networks(App.ActiveDocument)
+        if nets and not any(n.Name in objects.RESULTS for n in nets):
+            auto_calculate(App.ActiveDocument, show=False)
         if not nets:
-            _warn("Primero calcula la red.")
+            _warn("Aún no hay ninguna red: dibuja el conducto (Pasos o R, T) y se calcula sola; luego el BC3.")
             return
         from .panels import export_bc3_dialog
         if export_bc3_dialog(nets):
@@ -2344,7 +2406,7 @@ class CmdBIM(_Cmd):
         msg = f"Modelo BIM: {info['elementos']} elementos en {info['redes']} circuito(s)."
         if info["avisos"]:
             msg += "\n\n" + "\n".join(info["avisos"][:15])
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire", msg)
+        _wt_message(Gui.getMainWindow(), "RedAire", msg, "")
 
 
 class CmdIFC(_Cmd):
@@ -2368,6 +2430,7 @@ class CmdIFC(_Cmd):
             return
         if info is None:
             return
+        _mark("ifc")
         msg = (f"IFC guardado: {info['elementos']} elementos, {len(info['sistemas'])} sistema(s): "
                + ", ".join(info["sistemas"]))
         if info.get("aviso"):
@@ -2385,7 +2448,7 @@ class CmdIFC(_Cmd):
             msg += f"\nIDS: {ids['nota']}."
         if ids.get("informe"):
             msg += f"\nInforme IDS: {ids['informe']}"
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire", msg)
+        _wt_message(Gui.getMainWindow(), "RedAire", msg, "")
 
 
 class CmdHelp(_Cmd):

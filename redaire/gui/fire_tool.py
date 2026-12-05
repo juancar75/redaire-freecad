@@ -15,6 +15,18 @@ from ..core import fire
 from . import objects
 from .clash_tool import ensure_floor_props, floor_layers
 
+
+def _wt_message(parent, title, text, command="", warning=False):
+    """Aviso con «? Ayuda» (whatsthis.message); el botón en marcha da la ficha si no se indica."""
+    from .whatsthis import message
+    if not command:
+        try:
+            from .commands import _CURRENT
+            command = _CURRENT[0]
+        except Exception:
+            pass
+    return message(parent, title, text, command, warning)
+
 AUTO_PROP = "RedAireSectorizacion"
 NEAR_MM = 300.0
 
@@ -118,6 +130,8 @@ def dialog(doc):
         box.setInformativeText("¿Dibujo las compuertas cortafuegos (CF-…) que falten? Su ΔP queda PENDIENTE "
                                "hasta que pongas la de la ficha del fabricante.")
         box.setStandardButtons(QtWidgets.QMessageBox.Apply | QtWidgets.QMessageBox.Cancel)
+    from .whatsthis import add_box_help
+    add_box_help(box, "RedAire_FireDampers")
     if box.exec() == QtWidgets.QMessageBox.Apply and cs:
         objects.begin(doc, "Compuertas cortafuegos")
         made = apply(doc, cs)
@@ -127,6 +141,6 @@ def dialog(doc):
             auto_calculate(doc)
         finally:
             objects.end(doc)
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Sectorización",
-                                          f"{len(made)} compuertas cortafuegos dibujadas.")
+        _wt_message(Gui.getMainWindow(), "RedAire · Sectorización",
+                                          f"{len(made)} compuertas cortafuegos dibujadas.", "RedAire_FireDampers")
     return cs

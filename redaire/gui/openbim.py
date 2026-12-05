@@ -18,6 +18,18 @@ import FreeCAD as App
 
 from . import objects
 
+
+def _wt_message(parent, title, text, command="", warning=False):
+    """Aviso con «? Ayuda» (whatsthis.message); el botón en marcha da la ficha si no se indica."""
+    from .whatsthis import message
+    if not command:
+        try:
+            from .commands import _CURRENT
+            command = _CURRENT[0]
+        except Exception:
+            pass
+    return message(parent, title, text, command, warning)
+
 PROJ_OBJ = "RedAire_Proyecto"
 
 
@@ -122,14 +134,14 @@ def dialog(doc):
     try:
         out = import_storeys(doc, path)
     except Exception as e:
-        QtWidgets.QMessageBox.warning(Gui.getMainWindow(), "RedAire · openBIM", f"No se pudo leer el IFC: {e}")
+        _wt_message(Gui.getMainWindow(), "RedAire · openBIM", f"No se pudo leer el IFC: {e}", "RedAire_Floors", warning=True)
         return None
     p = out["proyecto"]
-    QtWidgets.QMessageBox.information(
+    _wt_message(
         Gui.getMainWindow(), "RedAire · openBIM",
         f"Proyecto: {p.get('proyecto', {}).get('nombre', '—')} · Edificio: {p.get('edificio', {}).get('nombre', '—')}\n"
         f"Plantas nuevas: {', '.join(out['creadas']) or 'ninguna'}\n"
         f"Plantas actualizadas: {', '.join(out['actualizadas']) or 'ninguna'}\n\n"
-        "El IFC de RedAire usará los mismos nombres y GlobalId de plantas, edificio y proyecto.")
+        "El IFC de RedAire usará los mismos nombres y GlobalId de plantas, edificio y proyecto.", "RedAire_Floors")
     App.Console.PrintMessage(f"RedAire: plantas del IFC de arquitectura {path}\n")
     return out

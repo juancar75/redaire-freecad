@@ -60,6 +60,21 @@ STEPS: List[Step] = [
          "RedAire_Report"),
     Step("bc3", "Mediciones BC3",
          "Mediciones para Presto por circuito y por planta.", "RedAire_ExportBC3"),
+    Step("equilibrar", "Equilibrar redes (opcional)",
+         "Propone y dibuja las compuertas de regulación y aperturas para que cada rama tenga la misma presión.",
+         "RedAire_Balance", optional=True),
+    Step("sectorizacion", "Sectorización: compuertas cortafuegos (opcional)",
+         "Busca los pasos por muros y forjados de sector y dibuja las compuertas EI que falten (CTE DB-SI SI 1).",
+         "RedAire_FireDampers", optional=True),
+    Step("interferencias", "Interferencias y pasos de muro (opcional)",
+         "Cruza los conductos con otras redes, estructura y otros oficios; marca los choques y lista los huecos.",
+         "RedAire_Clash", optional=True),
+    Step("planos", "Plano DXF por planta (opcional)",
+         "Cuadro guiado: plantas, capas y carpeta; marcas cortas y leyenda aparte.", "RedAire_Labels",
+         optional=True),
+    Step("ifc", "Exportar IFC (opcional)",
+         "Cuadro guiado: enseña lo que va, calcula, genera el modelo BIM y exporta con un sistema por circuito.",
+         "RedAire_IFC", optional=True),
 ]
 
 
@@ -124,6 +139,18 @@ STEPS_GARAJE: List[Step] = [
     Step("bc3", "Mediciones BC3",
          "Mediciones para Presto por circuito y planta: conductos, rejillas, equipos, cuadros y CO.",
          "RedAire_ExportBC3"),
+    Step("sectorizacion", "Sectorización: compuertas cortafuegos (opcional)",
+         "Busca los pasos por muros y forjados de sector y dibuja las compuertas EI que falten (CTE DB-SI SI 1).",
+         "RedAire_FireDampers", optional=True),
+    Step("interferencias", "Interferencias y pasos de muro (opcional)",
+         "Cruza los conductos con otras redes, estructura y otros oficios; marca los choques y lista los huecos.",
+         "RedAire_Clash", optional=True),
+    Step("planos", "Plano DXF por planta (opcional)",
+         "Cuadro guiado: plantas, capas y carpeta; marcas cortas y leyenda aparte.", "RedAire_Labels",
+         optional=True),
+    Step("ifc", "Exportar IFC (opcional)",
+         "Cuadro guiado: enseña lo que va, calcula, genera el modelo BIM y exporta con un sistema por circuito.",
+         "RedAire_IFC", optional=True),
 ]
 
 
@@ -155,7 +182,10 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "mando": n("cuadro_mando"), "bomberos": n("cuadro_bomberos"),
             "informe": bool(state.get("informe")), "bc3": bool(state.get("bc3")),
             "zonas": bool(state.get("zonas")), "cfd": bool(state.get("cfd")), "zona": n("zonas_garaje"),
-            "estructura": n("estructura"), "montante": n("montantes"), "plantas": n("plantas")}
+            "estructura": n("estructura"), "montante": n("montantes"), "plantas": n("plantas"),
+            "equilibrar": bool(state.get("equilibrar")), "sectorizacion": bool(state.get("sectorizacion")),
+            "interferencias": bool(state.get("interferencias")), "planos": bool(state.get("planos")),
+            "ifc": bool(state.get("ifc"))}
 
 
 def next_step(state: Dict, ambiente: str = "") -> Step:

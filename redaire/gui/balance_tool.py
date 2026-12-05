@@ -10,6 +10,18 @@ import FreeCAD as App
 from ..core.balance import balance
 from . import objects
 
+
+def _wt_message(parent, title, text, command="", warning=False):
+    """Aviso con «? Ayuda» (whatsthis.message); el botón en marcha da la ficha si no se indica."""
+    from .whatsthis import message
+    if not command:
+        try:
+            from .commands import _CURRENT
+            command = _CURRENT[0]
+        except Exception:
+            pass
+    return message(parent, title, text, command, warning)
+
 AUTO_PROP = "RedAireEquilibrado"
 
 
@@ -107,8 +119,8 @@ def dialog(doc):
     from .qt import QtWidgets
     items = networks_balance(doc)
     if not items:
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Equilibrar",
-                                          "No hay redes calculadas con camino crítico.")
+        _wt_message(Gui.getMainWindow(), "RedAire · Equilibrar",
+                                          "No hay redes calculadas con camino crítico.", "RedAire_Balance")
         return None
     lines = []
     for n, b in items:
@@ -125,11 +137,13 @@ def dialog(doc):
     box.setInformativeText("¿Aplico? Pone las aperturas en los terminales y dibuja las compuertas de "
                            "regulación (CR-…) en cada ramal; quita las del equilibrado anterior.")
     box.setStandardButtons(QtWidgets.QMessageBox.Apply | QtWidgets.QMessageBox.Cancel)
+    from .whatsthis import add_box_help
+    add_box_help(box, "RedAire_Balance")
     if box.exec() != QtWidgets.QMessageBox.Apply:
         return None
     out = run(doc)
     msg = f"{len(out.get('compuertas', []))} compuertas y {len(out.get('aperturas', []))} aperturas."
     if out.get("pendientes"):
         msg += "<br>Sin resolver: " + "; ".join(f"{t} ({r:.0f} Pa) {n}" for _, t, r, n in out["pendientes"])
-    QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Equilibrado aplicado", msg)
+    _wt_message(Gui.getMainWindow(), "RedAire · Equilibrado aplicado", msg, "RedAire_Balance")
     return out

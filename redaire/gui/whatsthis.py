@@ -162,8 +162,30 @@ class AskDialog(QtWidgets.QDialog):
         self.raise_()
 
 
+def card_window(name: str, parent):
+    """Ficha en una ventana encima de un cuadro modal (la ventana «?» normal quedaría bloqueada detrás)."""
+    d = QtWidgets.QDialog(parent)
+    d.setWindowTitle("RedAire · ? Ayuda")
+    lay = QtWidgets.QVBoxLayout(d)
+    v = QtWidgets.QTextBrowser()
+    md = card_md(name)
+    v.setMarkdown(md) if hasattr(v, "setMarkdown") else v.setPlainText(md)
+    lay.addWidget(v)
+    b = QtWidgets.QPushButton("Cerrar")
+    b.clicked.connect(d.accept)
+    lay.addWidget(b, 0, QtCore.Qt.AlignRight)
+    d.resize(640, 520)
+    return d
+
+
 def show(name: str = ""):
-    """Abre (o trae delante) la ventana «?» y, si se da, la ficha de ``name``."""
+    """Abre (o trae delante) la ventana «?» y, si se da, la ficha de ``name``. Desde un cuadro modal, la ficha
+    sale en una ventana encima de él (si no, no se podría leer ni desplazar)."""
+    modal = QtWidgets.QApplication.activeModalWidget() if QtWidgets.QApplication.instance() else None
+    if name and modal is not None and not isinstance(modal, AskDialog):
+        w = card_window(name, modal)
+        w.show()
+        return w
     d = STATE["dialog"]
     if d is None:
         d = AskDialog()
@@ -252,6 +274,35 @@ def help_button(command: str, parent=None, text: str = "?") -> QtWidgets.QPushBu
     b.setFixedWidth(32 if text == "?" else b.sizeHint().width())
     b.clicked.connect(lambda: show(command))
     return b
+
+
+def add_box_help(box, command: str):
+    """Botón «? Ayuda» dentro de un QMessageBox (en su rejilla, no como botón de respuesta: no lo cierra)."""
+    b = QtWidgets.QPushButton("? Ayuda")
+    b.setToolTip("Ayuda de esta herramienta: qué hace, cómo se usa y qué norma aplica")
+    b.clicked.connect(lambda: show(command))
+    b.redaire_command = command
+    lay = box.layout()
+    try:
+        lay.addWidget(b, lay.rowCount(), 0, 1, 1, QtCore.Qt.AlignLeft)
+    except Exception:
+        try:
+            box.addButton(b, QtWidgets.QMessageBox.HelpRole)
+        except Exception:
+            pass
+    return b
+
+
+def message(parent, title: str, text: str, command: str = "", warning: bool = False):
+    """Aviso o resultado de una herramienta de RedAire, con su «? Ayuda» (si se sabe la herramienta)."""
+    box = QtWidgets.QMessageBox(parent or Gui.getMainWindow())
+    box.setIcon(QtWidgets.QMessageBox.Warning if warning else QtWidgets.QMessageBox.Information)
+    box.setWindowTitle(title)
+    box.setText(text)
+    box.setStandardButtons(QtWidgets.QMessageBox.Ok)
+    if command:
+        add_box_help(box, command)
+    return box.exec()
 
 
 def add_help(button_box, command: str):

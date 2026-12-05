@@ -19,6 +19,18 @@ from . import objects
 from .copy_area import KINDS, SKIP_PROPS, _new_label, is_line, zone_items, zone_z
 from .floors import floor_for_z
 
+
+def _wt_message(parent, title, text, command="", warning=False):
+    """Aviso con «? Ayuda» (whatsthis.message); el botón en marcha da la ficha si no se indica."""
+    from .whatsthis import message
+    if not command:
+        try:
+            from .commands import _CURRENT
+            command = _CURRENT[0]
+        except Exception:
+            pass
+    return message(parent, title, text, command, warning)
+
 FOLDER = "RedAire_componentes"
 LINE_PROPS = ("RedAireForma", "RedAireAncho", "RedAireAlto", "RedAireDiametro")
 
@@ -215,14 +227,23 @@ def dialog(doc, sel):
     from .qt import QtWidgets
     from .commands import auto_calculate
     mw = Gui.getMainWindow()
-    opts = (["Guardar la selección como componente…"] if zone_items(sel) else []) + \
+    opts = (["Guardar la selección como componente…"] if zone_items(sel) else
+            ["Guardar una red como componente: pincha un conducto…"]) + \
         [f"Insertar: {n}" for n, _ in library()]
-    if not opts:
-        QtWidgets.QMessageBox.information(mw, "RedAire · Componentes",
-                                          "Selecciona líneas, terminales o equipos para guardarlos como componente.")
-        return None
     item, ok = QtWidgets.QInputDialog.getItem(mw, "RedAire · Componentes", "¿Qué hago?", opts, 0, False)
     if not ok:
+        return None
+    if item.startswith("Guardar una red"):           # sin selección: se coge la red del conducto pinchado
+        from .copy_tool import network_items
+        from .route_pick import pick
+        from .route_tool import existing_lines
+
+        def got(pt):
+            from .route_pick import snap_click
+            for ln, o in existing_lines(doc):
+                if snap_click(tuple(pt), [ln], tol=5.0) is not None:
+                    return dialog(doc, network_items(doc, o))
+        pick("pincha un conducto de la red que quieres guardar como componente", got)
         return None
     if item.startswith("Guardar"):
         name, ok = QtWidgets.QInputDialog.getText(mw, "Guardar componente", "Nombre (p. ej. «Baño tipo extracción»)")

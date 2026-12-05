@@ -12,6 +12,18 @@ from ..core.model import SYSTEM_LABELS
 from . import objects
 from .qt import QtWidgets
 
+
+def _wt_message(parent, title, text, command="", warning=False):
+    """Aviso con «? Ayuda» (whatsthis.message); el botón en marcha da la ficha si no se indica."""
+    from .whatsthis import message
+    if not command:
+        try:
+            from .commands import _CURRENT
+            command = _CURRENT[0]
+        except Exception:
+            pass
+    return message(parent, title, text, command, warning)
+
 YELLOW = "QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }"
 STATE = {"pick": None}
 
@@ -146,8 +158,8 @@ def start(doc=None):
     doc = doc or App.ActiveDocument
     fls = fl.floors(doc)
     if len(fls) < 1:
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Montante",
-                                          "Crea antes las plantas (botón Plantas): el montante va de una a otra.")
+        _wt_message(Gui.getMainWindow(), "RedAire · Montante",
+                                          "Crea antes las plantas (botón Plantas): el montante va de una a otra.", "RedAire_Riser")
         return
     opts = dialog(doc, fls, fl._active_label(), default_circuit(doc))
     if not opts:
@@ -168,7 +180,7 @@ def start(doc=None):
             pass
         App.Console.PrintMessage("RedAire: " + txt + "\n")
         bar.showMessage("RedAire: " + txt, 15000)
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Montante", "Paso 2 de 2 · " + txt)
+        _wt_message(Gui.getMainWindow(), "RedAire · Montante", "Paso 2 de 2 · " + txt, "RedAire_Riser")
 
     try:
         fl.activate(opts["floor0"])

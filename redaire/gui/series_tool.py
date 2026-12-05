@@ -22,6 +22,18 @@ from .place_tool import _make_lines, _param, _set_param, connect_terminal_obj
 from .qt import QtWidgets
 from .route_tool import adopt_lines
 
+
+def _wt_message(parent, title, text, command="", warning=False):
+    """Aviso con «? Ayuda» (whatsthis.message); el botón en marcha da la ficha si no se indica."""
+    from .whatsthis import message
+    if not command:
+        try:
+            from .commands import _CURRENT
+            command = _CURRENT[0]
+        except Exception:
+            pass
+    return message(parent, title, text, command, warning)
+
 MODE_LABELS = {"rejilla": "Rejillas en el lateral del conducto", "difusor": "Difusores en el falso techo"}
 
 
@@ -207,8 +219,8 @@ def start():
     """Abre el panel con los conductos seleccionados (avisa si no hay ninguno)."""
     ducts = selected_ducts()
     if not ducts:
-        QtWidgets.QMessageBox.warning(Gui.getMainWindow(), "RedAire",
-                                      "Selecciona primero el conducto (línea de eje) donde van los terminales.")
+        _wt_message(Gui.getMainWindow(), "RedAire",
+                                      "Selecciona primero el conducto (línea de eje) donde van los terminales.", "RedAire_Series", warning=True)
         return None
     panel = SeriesPanel(ducts)
     Gui.Control.showDialog(panel)

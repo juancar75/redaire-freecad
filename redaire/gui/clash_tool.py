@@ -327,6 +327,8 @@ def dialog(doc):
         b = QtWidgets.QPushButton(text)
         b.clicked.connect(fn)
         row.addWidget(b)
+    from .whatsthis import help_button
+    row.insertWidget(0, help_button("RedAire_Clash", d))
     lay.addLayout(row)
     d.resize(720, 420)
     d.show()

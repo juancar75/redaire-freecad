@@ -1,5 +1,20 @@
 # Cambios de RedAire
 
+## 0.122.0 — 2026-12-05
+
+- **Acompañar al técnico en todo** (el proyectista: «¿hay algún proceso en el que no acompañes al técnico?»).
+  Repaso con las reglas de la 0.117.0; lo que quedaba:
+  - Colocar difusores y Pérdida adicional / compuerta pedían seleccionar antes: ahora piden el clic en el
+    conducto (difusores: caudal y luego clic a clic, Esc termina).
+  - Accesorios del ventilador con varios ventiladores: lista para elegir en vez de «selecciona UN…».
+  - Componentes sin nada seleccionado: «Guardar una red como componente: pincha un conducto».
+  - Actualizar resultados, Dimensionar de nuevo y BC3 calculan solos si hace falta en vez de «Primero calcula».
+  - Todos los avisos y resultados de RedAire llevan «? Ayuda» con la ficha de su botón (también Equilibrar,
+    Sectorización e Interferencias); desde un cuadro, la ficha sale encima de él y se puede leer.
+  - Pasos: equilibrar, sectorización, interferencias, plano DXF e IFC como pasos opcionales.
+- **Curva del ventilador en el informe**: curvas del modelo S&P (cada ángulo, velocidad o rpm), la del ajuste
+  elegido, la curva de la red y el punto de trabajo (core/fan_chart.py).
+
 ## 0.121.0 — 2026-12-05
 
 - **DXF con todo** (el proyectista: «exportación a DXF»): además de conductos, rótulos, flechas y montantes, el
