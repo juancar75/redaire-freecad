@@ -1323,13 +1323,78 @@ def fan_body(src):
         pass
 
 
-def make_source(point, doc=None):
-    """Crea el objeto Ventilador en point."""
+#: función del ventilador en un garaje → (nombre del objeto, circuito de la red que sale de él)
+GARAGE_FANS = {"extractor": ("Extractor", "extraccion"), "impulsor": ("Impulsor", "admision")}
+
+
+def make_source(point, doc=None, role: str = ""):
+    """Crea el objeto Ventilador en point. ``role`` (garaje): «extractor» o «impulsor»: toma ese nombre,
+    lo guarda en *FuncionGaraje* y deja el circuito de trazado en extracción o admisión."""
     doc = doc or App.ActiveDocument
-    obj = doc.addObject("Part::FeaturePython", "Ventilador")
+    name, circ = GARAGE_FANS.get(role, ("Ventilador", ""))
+    obj = doc.addObject("Part::FeaturePython", name)
     Source(obj)
+    if role in GARAGE_FANS:
+        obj.Nombre = ""                            # listados y láminas con su etiqueta (Extractor, Impulsor001…)
+        obj.addProperty("App::PropertyString", "FuncionGaraje", GROUP,
+                        "Garaje: extractor (red de extracción) o impulsor (red de admisión)")
+        obj.FuncionGaraje = role
+        obj.Label = name
+        try:
+            App.ParamGet("User parameter:BaseApp/Preferences/Mod/RedAire").SetString("Circuito", circ)
+        except Exception:
+            pass
     obj.Placement = App.Placement(App.Vector(point), App.Rotation())
     _view(obj, "RedAire_Source.svg", (0.2, 0.4, 0.8))
+    return obj
+
+
+# ----------------------------------------------------------------- Rejilla de admisión natural (garaje)
+class NaturalOpening(_Proxy):
+    """Rejilla o hueco de admisión natural de un garaje: sin conducto ni ventilador. Cuenta en la
+    comprobación CTE (aberturas de admisión y superficie útil de huecos) y va al BC3 (capítulo RA3)."""
+    TYPE = "RedAire_NaturalOpening"
+
+    def __init__(self, obj):
+        super().__init__(obj)
+        g = "Admisión natural"
+        obj.addProperty("App::PropertyLength", "Ancho", g, "Ancho de la rejilla o del hueco (mm)")
+        obj.addProperty("App::PropertyLength", "Alto", g, "Alto de la rejilla o del hueco (mm)")
+        obj.addProperty("App::PropertyFloat", "AreaLibrePct", g,
+                        "% de área libre de la ficha del fabricante (100 en un hueco sin rejilla). "
+                        "0 = sin dato: la superficie útil queda PENDIENTE")
+        obj.addProperty("App::PropertyString", "Modelo", g, "Marca y modelo de la rejilla (para el BC3)")
+        obj.addProperty("App::PropertyAngle", "Giro", g, "Giro en planta (grados): orientación de la fachada")
+        obj.addProperty("App::PropertyFloat", "SuperficieUtilM2", g, "Calculada: ancho × alto × % libre (m²)")
+        obj.setEditorMode("SuperficieUtilM2", 1)
+        obj.Ancho, obj.Alto = 1000.0, 500.0
+
+    def area(self, obj):
+        """Superficie útil en m² o None si falta el % de área libre."""
+        from ..core.garage import natural_area
+        v = lambda p: float(getattr(getattr(obj, p, 0), "Value", getattr(obj, p, 0)) or 0)  # noqa: E731
+        return natural_area(v("Ancho"), v("Alto"), float(getattr(obj, "AreaLibrePct", 0) or 0))
+
+    def execute(self, obj):
+        """Placa vertical de ancho × 50 × alto en su posición, girada en planta."""
+        a = self.area(obj)
+        obj.SuperficieUtilM2 = round(a, 4) if a is not None else 0.0
+        w = float(getattr(obj.Ancho, "Value", obj.Ancho) or 1.0)
+        h = float(getattr(obj.Alto, "Value", obj.Alto) or 1.0)
+        b = obj.Placement.Base
+        s = Part.makeBox(w, 50, h, App.Vector(b.x - w / 2, b.y - 25, b.z - h / 2))
+        s.rotate(App.Vector(b.x, b.y, b.z), App.Vector(0, 0, 1), float(getattr(obj.Giro, "Value", obj.Giro) or 0.0))
+        obj.Shape = s
+
+
+def make_natural_opening(point, doc=None):
+    """Crea una rejilla de admisión natural en point (garaje)."""
+    doc = doc or App.ActiveDocument
+    obj = doc.addObject("Part::FeaturePython", "RejillaNatural")
+    NaturalOpening(obj)
+    obj.Label = "AN"
+    obj.Placement = App.Placement(App.Vector(point), App.Rotation())
+    _view(obj, "RedAire_GarageNatural.svg", (0.3, 0.75, 0.4))
     return obj
 
 

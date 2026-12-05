@@ -145,14 +145,31 @@ def _per_floor(doc):
 def check_garage(doc):
     """[core.garage.FloorReport] de las plantas con plazas o superficie (o todas si ninguna tiene datos)."""
     reps = []
+    naturals = natural_openings(doc)
     for name, (f, ops, fans, nets, _) in _per_floor(doc).items():
         ensure_garage_props(f)
         fd = _floor_data(f)
         ceiling = float(f.Cota) + fd.altura_libre if fd.altura_libre else None
-        if not ops and fd.plazas is None and fd.area_m2 is None:
+        nat = naturals.get(name, [])
+        if not ops and not nat and fd.plazas is None and fd.area_m2 is None:
             continue
-        reps.append(gar.check_floor(fd, ops, fans, nets, ceiling))
+        reps.append(gar.check_floor(fd, ops, fans, nets, ceiling, nat))
     return reps
+
+
+def natural_openings(doc) -> dict:
+    """{planta: [core.garage.NaturalOpening]}: rejillas de admisión natural dibujadas, por la cota."""
+    from . import floors as fl
+    out: dict = {}
+    for o in doc.Objects:
+        if objects.proxy_type(o) != "RedAire_NaturalOpening":
+            continue
+        b = o.Placement.Base
+        f = fl.floor_for_z(doc, b.z)
+        if f is None:
+            continue
+        out.setdefault(f.Label, []).append(gar.NaturalOpening(o.Label, b.x, b.y, o.Proxy.area(o)))
+    return out
 
 
 def _same_size(terms, q) -> None:
@@ -293,8 +310,9 @@ def applied_message(doc, key: str) -> str:
     msg = f"Proyecto de {name.lower()} ({norma})."
     if key == "garaje":
         msg += ("\n\n· Circuito de trazado: extracción, sección rectangular."
-                "\n· Barra «RedAire · Garaje»: Repartir caudal y Comprobar CTE."
-                "\n· Se oculta la barra «Climatización» (fancoil y recuperador).")
+                "\n· Barra «Trazado garaje»: extractor, impulsor, conductos, rejillas y rejillas de "
+                "admisión natural (sin UTA, fancoil ni recuperador)."
+                "\n· Barra «RedAire · Garaje»: Repartir caudal y Comprobar CTE.")
         if fl.floors(doc):
             msg += ("\n\nSiguiente: selecciona cada planta y rellena en Propiedades el grupo «Garaje» "
                     "(plazas, superficie útil, altura libre…).")

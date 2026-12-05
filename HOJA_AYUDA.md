@@ -125,8 +125,9 @@ Al activar RedAire pregunta **¿Qué vas a hacer?**: elige el tipo de proyecto y
 
 ## Ambiente garaje (barra Edificio → Ambiente del proyecto)
 
-Aplica *Ventilación de garajes*: aparece la barra **«RedAire · Garaje»** y se oculta «Climatización» (fancoil,
-recuperador). Pon en cada planta plazas, superficie útil y altura libre (grupo «Garaje» en Propiedades; las plantas
+Aplica *Ventilación de garajes*: aparecen las barras **«Trazado garaje»** (extractor, impulsor, conductos,
+rejillas y **rejillas de admisión natural**) y **«RedAire · Garaje»**; se ocultan «Trazado» (Ventilador/UTA) y
+«Climatización». Pon en cada planta plazas, superficie útil y altura libre (grupo «Garaje» en Propiedades; las plantas
 nuevas ya lo traen), dibuja las redes de extracción con sus rejillas y usa los botones de la barra Garaje:
 *Repartir caudal* y *Comprobar CTE* (HS 3 3.1.4.2 y SI 3-8).
 *CriterioCaudal* de la planta: auto (SI con control de humo), máximo, CTE DB-HS, CTE DB-SI, OCAS (7 ren/h) o REBT

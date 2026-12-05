@@ -48,6 +48,37 @@ STEPS: List[Step] = [
 ]
 
 
+#: pasos de un garaje (ambiente «garaje»): extractor en vez de UTA, rejillas de extracción, admisión
+#: natural o por impulsor, y la comprobación CTE al final
+STEPS_GARAJE: List[Step] = [
+    Step("equipo", "Coloca el extractor",
+         "Clic en la planta donde va el extractor: es el origen de la red de extracción.",
+         "RedAire_GarageExtractor"),
+    Step("conducto", "Dibuja el conducto de extracción",
+         "Pincha en la boca del extractor y luego cada punto del recorrido. Con 15 plazas o más, dos redes "
+         "por planta.", "RedAire_Route"),
+    Step("ramales", "Saca los ramales",
+         "Pincha sobre un conducto: ahí sale la te. Luego los puntos del ramal.",
+         "RedAire_Branch", optional=True),
+    Step("terminales", "Pon las rejillas de extracción",
+         "Pincha donde va cada rejilla: se conecta sola al conducto más cercano.", "RedAire_Place"),
+    Step("admision", "Pon la admisión: rejillas de aporte natural (o impulsor y su red)",
+         "Clic donde va cada rejilla o hueco de admisión natural; pon su ancho, alto y % de área libre. "
+         "Con admisión mecánica, coloca el impulsor y dibuja su red.", "RedAire_GarageNatural"),
+    Step("calcular", "Reparte el caudal y calcula",
+         "Pon en cada planta plazas, superficie útil y altura libre (grupo «Garaje») y reparte el caudal "
+         "exigido en las rejillas: calcula solo.", "RedAire_GarageDistribute"),
+    Step("revisar", "Comprueba el CTE",
+         "Informe por planta: CUMPLE / NO CUMPLE / PENDIENTE (HS 3 y SI 3), con su fuente.",
+         "RedAire_GarageCheck"),
+]
+
+
+def steps_for(ambiente: str = "") -> List[Step]:
+    """Pasos del modo guiado según el ambiente del proyecto ("" = red de aire general)."""
+    return STEPS_GARAJE if ambiente == "garaje" else STEPS
+
+
 def done_steps(state: Dict) -> Dict[str, bool]:
     """Qué pasos están hechos según el modelo.
 
@@ -60,17 +91,19 @@ def done_steps(state: Dict) -> Dict[str, bool]:
     te = state.get("tes", 0) > 0
     tm = state.get("terminales", 0) > 0
     calc = bool(state.get("calculada")) and ln
-    return {"equipo": eq, "conducto": ln, "ramales": te, "terminales": tm,
+    adm = state.get("admision", 0) > 0          # garaje: rejillas naturales o impulsor
+    return {"equipo": eq, "conducto": ln, "ramales": te, "terminales": tm, "admision": adm,
             "calcular": calc, "revisar": False}
 
 
-def next_step(state: Dict) -> Step:
+def next_step(state: Dict, ambiente: str = "") -> Step:
     """Primer paso obligatorio sin hacer (los opcionales, como los ramales, no bloquean)."""
     done = done_steps(state)
-    for s in STEPS:
+    steps = steps_for(ambiente)
+    for s in steps:
         if not s.optional and not done[s.key]:
             return s
-    return STEPS[-1]
+    return steps[-1]
 
 
 # ------------------------------------------------------------------ trazado

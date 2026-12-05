@@ -1293,23 +1293,24 @@ def _work_point_z(doc) -> float:
     return float(f.Cota) + float(getattr(f, "AlturaInstalacion", 0.0) or 0.0)
 
 
-def _pick_source_point():
+def _pick_source_point(role: str = ""):
     """Sin líneas: clic en la vista y el ventilador queda ahí, a la cota de conductos de la planta activa.
-    Luego se traza el conducto desde él (R, T)."""
+    Luego se traza el conducto desde él (R, T). ``role``: garaje, «extractor» o «impulsor»."""
     from .floors import PickPoints
     doc = App.ActiveDocument
     z = _work_point_z(doc)
+    what = role or "ventilador"
 
     def done(pts):
         x, y = pts[0][:2]
-        doc.openTransaction("Ventilador")
-        s = objects.make_source(App.Vector(x, y, z), doc)
+        doc.openTransaction(what.capitalize())
+        s = objects.make_source(App.Vector(x, y, z), doc, role)
         doc.commitTransaction()
         doc.recompute()
         App.Console.PrintMessage(f"RedAire: {s.Label} en ({x:.0f}, {y:.0f}, {z:.0f}). Ahora traza el conducto "
                                  "desde él (R, T).\n")
     bar = Gui.getMainWindow().statusBar()
-    bar.showMessage("RedAire: clic en la planta donde va el ventilador (Esc cancela)")
+    bar.showMessage(f"RedAire: clic en la planta donde va el {what} (Esc cancela)")
     _pick_source_point.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
                                            lambda t: bar.showMessage("RedAire: " + t))
 
@@ -1335,6 +1336,68 @@ class CmdSource(_Cmd):
         objects.make_source(pts[0])
         App.ActiveDocument.commitTransaction()
         auto_calculate(App.ActiveDocument)
+
+
+class _CmdGarageFan(_Cmd):
+    """Garaje: colocar un extractor o un impulsor (ventilador con su función y su circuito)."""
+    ROLE = ""
+
+    def Activated(self):
+        pts = _picked_endpoints()
+        if not pts and not Gui.Selection.getSelectionEx():
+            return _pick_source_point(self.ROLE)
+        if len(pts) != 1:
+            _warn(f"Pincha UNA línea cerca de su extremo para colocar el {self.ROLE}, "
+                  "o no selecciones nada y haz clic en la planta.")
+            return
+        App.ActiveDocument.openTransaction(self.ROLE.capitalize())
+        objects.make_source(pts[0], role=self.ROLE)
+        App.ActiveDocument.commitTransaction()
+        auto_calculate(App.ActiveDocument)
+
+
+class CmdGarageExtractor(_CmdGarageFan):
+    """Garaje: extractor, origen de una red de extracción."""
+    ROLE = "extractor"
+    ICON = "RedAire_GarageExtractor.svg"
+    MENU = "Colocar extractor"
+    TIP = ("Clic en la planta donde va el extractor (o pincha el extremo de un conducto). Lo que dibujes "
+           "después desde él es extracción. Con control de humo: F300 60 (CTE DB-SI SI 3-8 b).")
+
+
+class CmdGarageImpulsor(_CmdGarageFan):
+    """Garaje: impulsor, origen de una red de admisión mecánica."""
+    ROLE = "impulsor"
+    ICON = "RedAire_GarageImpulsor.svg"
+    MENU = "Colocar impulsor"
+    TIP = ("Admisión mecánica: clic donde va el impulsor; lo que dibujes desde él es admisión. "
+           "Con control de humo, la aportación no pasa de 120 l/s·plaza (SI 3-8 a).")
+
+
+class CmdGarageNatural(_Cmd):
+    """Garaje: rejillas o huecos de admisión natural (sin conducto), con su superficie útil."""
+    ICON = "RedAire_GarageNatural.svg"
+    MENU = "Rejilla de admisión natural"
+    TIP = ("Clic donde va cada rejilla o hueco de admisión natural (Esc termina). En Propiedades: ancho, alto, "
+           "% de área libre de la ficha y modelo. Cuenta en Comprobar CTE y sale en el BC3.")
+
+    def Activated(self):
+        from .floors import PickPoints
+        doc = App.ActiveDocument
+        z = _work_point_z(doc)
+        bar = Gui.getMainWindow().statusBar()
+
+        def done(pts):
+            x, y = pts[0][:2]
+            doc.openTransaction("Rejilla de admisión natural")
+            o = objects.make_natural_opening(App.Vector(x, y, z), doc)
+            doc.commitTransaction()
+            doc.recompute()
+            App.Console.PrintMessage(f"RedAire: {o.Label} en ({x:.0f}, {y:.0f}). Pon ancho, alto y % de área "
+                                     "libre en Propiedades. Otra: vuelve a pulsar el botón.\n")
+        bar.showMessage("RedAire: clic donde va la rejilla de admisión natural (Esc cancela)")
+        CmdGarageNatural.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
+                                             lambda t: bar.showMessage("RedAire: " + t))
 
 
 class CmdFancoil(_Cmd):
@@ -1816,6 +1879,9 @@ COMMANDS = {
     "RedAire_Ambiente": CmdAmbiente(),
     "RedAire_Start": CmdStart(),
     "RedAire_GarageDistribute": CmdGarageDistribute(),
+    "RedAire_GarageExtractor": CmdGarageExtractor(),
+    "RedAire_GarageImpulsor": CmdGarageImpulsor(),
+    "RedAire_GarageNatural": CmdGarageNatural(),
     "RedAire_GarageCheck": CmdGarageCheck(),
     "RedAire_Update": CmdUpdate(),
     "RedAire_Profile": CmdProfile(),

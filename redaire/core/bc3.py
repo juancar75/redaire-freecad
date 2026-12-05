@@ -50,8 +50,21 @@ class EquipItem:
 
     Va en ud y **sin precio** (no hay tarifa de equipos): ``summary`` y ``text`` ya redactados.
     """
-    def __init__(self, kind: str, model: str, summary: str, text: str, qty: float = 1.0):
+    def __init__(self, kind: str, model: str, summary: str, text: str, qty: float = 1.0, chapter: str = "RA5"):
         self.kind, self.model, self.summary, self.text, self.qty = kind, model, summary, text, qty
+        self.chapter = chapter            # capítulo del BC3 (RA5 equipos; RA3 rejillas de admisión natural)
+
+
+def natural_grille_item(ancho: float, alto: float, modelo: str = "", libre_pct: float = 0.0) -> EquipItem:
+    """Partida de una rejilla de admisión natural de garaje (sin conducto), en ud y sin precio."""
+    med = f"{ancho:.0f}x{alto:.0f}"
+    mod = (modelo or "").strip()
+    libre = f", área libre {libre_pct:g} % según ficha del fabricante" if libre_pct else ""
+    text = (f"Rejilla de admisión natural de aire exterior {mod + ' ' if mod else ''}de {med} mm{libre}, "
+            "para ventilación de garaje (CTE DB-HS HS 3), incluso marco, fijación y "
+            "remates.")
+    return EquipItem("rejilla natural", f"{mod} {med}".strip(), f"Rejilla admisión natural {med} {mod}".strip()[:60],
+                     text, 1.0, chapter="RA3")
 
 
 def accessory_item(acc, fan: str) -> EquipItem:
@@ -184,9 +197,10 @@ def build_partidas(res_or_items, settings=None, equipment=None, tarifa=None,
             motor = f", motor {rec.motor_kw:g} kW" if rec.motor_kw is not None else ""
             text = (f"Ventilador {rec.family} {rec.model}, ajuste {rec.setting}{motor}, según catálogo del "
                     f"fabricante. Comprobación RedAire: {rec.status}.")
+        chap = getattr(rec, "chapter", "RA5")
         if key not in index:
-            p = _Partida(f"RA5.{len(chapters['RA5']) + 1:03d}", "ud", summary, text)
-            chapters["RA5"].append(p)
+            p = _Partida(f"{chap}.{len(chapters[chap]) + 1:03d}", "ud", summary, text)
+            chapters[chap].append(p)
             index[key] = p
         index[key].lines.append(("", label, float(getattr(rec, "qty", 1.0))))
     return OrderedDict((k, v) for k, v in chapters.items() if v)

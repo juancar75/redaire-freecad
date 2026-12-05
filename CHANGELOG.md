@@ -1,5 +1,18 @@
 # Cambios de RedAire
 
+## 0.93.0 — 2026-12-05
+
+- **Garaje sin UTA**: con el ambiente garaje, la barra de dibujo es **«Trazado garaje»**: *Colocar extractor*
+  (su red es de extracción), *Colocar impulsor* (su red es de admisión), conductos, rejillas y
+  **Rejilla de admisión natural**. Se ocultan «Trazado» (Ventilador/UTA) y «Climatización».
+- **Rejillas de admisión natural** (sin conducto): ancho, alto, % de área libre de la ficha (100 en un hueco)
+  y modelo. Superficie útil = ancho × alto × % libre; sin el % queda PENDIENTE, nunca un 0.
+  *Comprobar CTE* cuenta las aberturas de admisión (1 por cada 100 m², HS 3 3.1.4.2-3a) y suma sus
+  superficies frente al mínimo a 2,5 m/s (criterio RedAire). En el BC3 van en RA3, en ud y sin precio.
+- Panel **Pasos** de garaje: extractor → conducto de extracción → ramales → rejillas → admisión (natural o
+  impulsor) → repartir caudal → comprobar CTE.
+- Falta probarlo en FreeCAD real (probado con el FreeCAD simulado).
+
 ## 0.92.1 — 2026-12-05
 
 - Botón **«✔ Terminar y calcular la red»** en *Rejillas con imán* y en *Colocar y conectar*: cierra la

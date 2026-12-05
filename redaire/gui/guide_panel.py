@@ -25,12 +25,14 @@ _EQUIPOS = ("RedAire_Source", "RedAire_Recovery")
 
 def state(doc) -> dict:
     """Lo que ``core.guide`` necesita saber del documento (sin calcular nada)."""
-    st = {"equipos": 0, "lineas": 0, "tes": 0, "terminales": 0, "calculada": False}
+    st = {"equipos": 0, "lineas": 0, "tes": 0, "terminales": 0, "admision": 0, "calculada": False}
     if doc is None:
         return st
     for o in doc.Objects:
         t = objects.proxy_type(o)
-        if t in _EQUIPOS:
+        if t == "RedAire_NaturalOpening" or getattr(o, "FuncionGaraje", "") == "impulsor":
+            st["admision"] += 1                 # garaje: admisión natural o impulsor
+        if t in _EQUIPOS and getattr(o, "FuncionGaraje", "") != "impulsor":
             st["equipos"] += 1
         elif t == "RedAire_Terminal":
             st["terminales"] += 1
@@ -45,6 +47,17 @@ def state(doc) -> dict:
     except Exception:
         pass
     return st
+
+
+def _ambiente(doc) -> str:
+    """Ambiente del documento ("" sin documento o sin ambiente)."""
+    if doc is None:
+        return ""
+    try:
+        from . import ambientes
+        return ambientes.current(doc)
+    except Exception:
+        return ""
 
 
 def _run(cmd: str) -> None:
@@ -67,15 +80,11 @@ class GuidePanel:
                                 "Pulsa el paso resaltado. Se marca solo cuando está hecho.")
         head.setWordWrap(True)
         lay.addWidget(head)
+        self.head = head
+        self.box = QtWidgets.QVBoxLayout()          # botones de los pasos (cambian con el ambiente)
+        lay.addLayout(self.box)
         self.buttons = []
-        for s in guide.STEPS:
-            b = QtWidgets.QPushButton()
-            b.setMinimumHeight(30)
-            b.setStyleSheet("text-align: left; padding: 4px 8px;")
-            b.setToolTip(s.help)
-            b.clicked.connect(lambda _=False, c=s.command: _run(c))
-            lay.addWidget(b)
-            self.buttons.append(b)
+        self.steps = None
         self.help = QtWidgets.QLabel()
         self.help.setWordWrap(True)
         self.help.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px;"
@@ -85,16 +94,39 @@ class GuidePanel:
         self.last = None
         self.refresh(App.ActiveDocument)
 
+    def _build_buttons(self, steps):
+        """Un botón por paso (se rehacen al cambiar de ambiente: garaje tiene sus pasos)."""
+        for b in self.buttons:
+            self.box.removeWidget(b)
+            b.deleteLater()
+        self.buttons = []
+        for s in steps:
+            b = QtWidgets.QPushButton()
+            b.setMinimumHeight(30)
+            b.setStyleSheet("text-align: left; padding: 4px 8px;")
+            b.setToolTip(s.help)
+            b.clicked.connect(lambda _=False, c=s.command: _run(c))
+            self.box.addWidget(b)
+            self.buttons.append(b)
+        self.steps = steps
+
     def refresh(self, doc):
         """Marca hechos, resalta el siguiente y pone su explicación (solo si algo cambió)."""
         st = state(doc)
-        key = tuple(sorted(st.items()))
+        amb = _ambiente(doc)
+        key = (amb,) + tuple(sorted(st.items()))
         if key == self.last:
             return
         self.last = key
+        steps = guide.steps_for(amb)
+        if steps is not self.steps:
+            self._build_buttons(steps)
+            self.head.setText("<b>Garaje, paso a paso</b><br>" if amb == "garaje" else
+                              "<b>Dibujar una red, paso a paso</b><br>")
+            self.head.setText(self.head.text() + "Pulsa el paso resaltado. Se marca solo cuando está hecho.")
         done = guide.done_steps(st)
-        nxt = guide.next_step(st)
-        for i, (s, b) in enumerate(zip(guide.STEPS, self.buttons), 1):
+        nxt = guide.next_step(st, amb)
+        for i, (s, b) in enumerate(zip(steps, self.buttons), 1):
             mark = "✓" if done[s.key] else ("➜" if s.key == nxt.key else "○")
             b.setText(f"{mark}  {i}. {s.title}" + ("  (si hay)" if s.optional else ""))
             b.setStyleSheet("text-align: left; padding: 4px 8px;"

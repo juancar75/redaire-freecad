@@ -38,21 +38,32 @@ BY_PROFILE = {
 
 #: barras propias de un ambiente del proyecto (solo se ven con ese ambiente)
 BY_AMBIENTE = {
-    "garaje": [("RedAire · Garaje", ["RedAire_GarageDistribute", "RedAire_GarageCheck"])],
+    # garaje: su propia barra de dibujo (extractor e impulsor en vez de ventilador/UTA, y rejillas de
+    # admisión natural) y la de reparto y comprobación CTE
+    "garaje": [("RedAire · Trazado garaje", ["RedAire_Guide", "RedAire_GarageExtractor", "RedAire_GarageImpulsor",
+                                            "RedAire_Route", "RedAire_Branch", "RedAire_Place",
+                                            "RedAire_Terminal", "RedAire_GarageNatural"]),
+               ("RedAire · Garaje", ["RedAire_GarageDistribute", "RedAire_GarageCheck"])],
 }
-#: barras que sobran en un ambiente (garaje: sin fancoils ni recuperadores)
+#: barras que sobran en un ambiente (garaje: sin UTA, fancoils ni recuperadores)
 HIDE_IN_AMBIENTE = {
-    "garaje": ["RedAire · Climatización"],
+    "garaje": ["RedAire · Trazado", "RedAire · Climatización"],
 }
 
 #: todas las barras en orden (para registrar); compatibilidad: GROUPS
-GROUPS = (COMMON_TOP + [g for p in PROFILES for g in BY_PROFILE[p]] + [g for a in BY_AMBIENTE for g in BY_AMBIENTE[a]]
+#: (las de ambiente van antes: «Trazado garaje» queda donde estaría «Trazado»)
+GROUPS = (COMMON_TOP + [g for a in BY_AMBIENTE for g in BY_AMBIENTE[a]] + [g for p in PROFILES for g in BY_PROFILE[p]]
           + COMMON_BOTTOM)
 EXTRA_MENU = ["RedAire_Demo", "Separator", "RedAire_Help", "RedAire_Update"]
 
 
 def all_commands():
-    return [c for _, cs in GROUPS for c in cs] + [c for c in EXTRA_MENU if c != "Separator"]
+    """Comandos de las barras y del menú, sin repetir (una barra de ambiente puede repetir botones)."""
+    out = []
+    for c in [c for _, cs in GROUPS for c in cs] + [c for c in EXTRA_MENU if c != "Separator"]:
+        if c not in out:
+            out.append(c)
+    return out
 
 
 def visible(profile: str, ambiente: str = ""):

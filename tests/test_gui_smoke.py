@@ -1108,8 +1108,11 @@ def test_ambiente_garaje_barras_y_plantas(monkeypatch):
     assert "RedAire · Climatización" in toolbars.visible("aire")
     assert "RedAire · Garaje" in toolbars.hidden("aire")
     v = toolbars.visible("aire", "garaje")
-    assert "RedAire · Garaje" in v and "RedAire · Climatización" not in v and "RedAire · Trazado" in v
+    assert "RedAire · Garaje" in v and "RedAire · Climatización" not in v and "RedAire · Trazado garaje" in v
     assert "RedAire · Climatización" in toolbars.hidden("aire", "garaje")
+    assert "RedAire · Trazado" in toolbars.hidden("aire", "garaje")         # sin «Ventilador/UTA»
+    garaje = dict(toolbars.BY_AMBIENTE["garaje"])["RedAire · Trazado garaje"]
+    assert "RedAire_Source" not in garaje and "RedAire_GarageExtractor" in garaje and "RedAire_GarageNatural" in garaje
     class _P:                                   # preferencias simuladas (el FreeCAD falso no tiene ParamGet)
         def SetString(self, *a):
             pass
@@ -1242,3 +1245,51 @@ def test_place_and_magnet_guided():
     tool = place_tool.start(doc, view)
     tool.finish(force_calc=True)
     assert any(objects.proxy_type(x) == "RedAire_Network" and x.Name in objects.RESULTS for x in doc.Objects)
+
+
+def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
+    """Garaje: extractor e impulsor con su nombre y circuito; rejillas de admisión natural con su
+    superficie útil en la comprobación CTE y en el BC3 (RA3)."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.core import bc3
+    from redaire.core import garage as gar
+    from redaire.gui import ambientes, floors, guide_panel, objects
+    from redaire.core import guide
+    params = {}
+
+    class _P:
+        def SetString(self, k, v):
+            params[k] = v
+
+        def GetString(self, k, d=""):
+            return params.get(k, d)
+    monkeypatch.setattr(App, "ParamGet", lambda path: _P(), raising=False)
+    doc = App.newDocument("garaje_equipos")
+    ambientes.apply(doc, "garaje")
+    f = floors.make_floor(doc, "Sótano 1", -3000.0)
+    f.Plazas, f.SuperficieUtil = 10, 300.0
+    ex = objects.make_source(Vector(0, 0, -500), doc, "extractor")
+    assert ex.Label.startswith("Extractor") and ex.FuncionGaraje == "extractor" and params["Circuito"] == "extraccion"
+    im = objects.make_source(Vector(5000, 0, -500), doc, "impulsor")
+    assert im.Label.startswith("Impulsor") and params["Circuito"] == "admision"
+    st = guide_panel.state(doc)
+    assert st["equipos"] == 1 and st["admision"] == 1
+    assert guide.steps_for("garaje")[0].command == "RedAire_GarageExtractor"
+    assert all("UTA" not in s.title for s in guide.steps_for("garaje"))
+    rn = objects.make_natural_opening(Vector(1000, 1000, -500), doc)
+    rn.Ancho, rn.Alto = 1000.0, 500.0
+    assert rn.Proxy.area(rn) is None                       # sin % de área libre: PENDIENTE, nunca un 0
+    rn.AreaLibrePct = 60.0
+    assert abs(rn.Proxy.area(rn) - 0.30) < 1e-9
+    nat = ambientes.natural_openings(doc)
+    assert [n.name for n in nat["Sótano 1"]] == [rn.Label]
+    rep = ambientes.check_garage(doc)[0]
+    huecos = next(c for c in rep.checks if c.item.startswith("Huecos de admisión natural"))
+    assert "1 rejillas" in huecos.actual and huecos.ok is False      # 0,30 m² < 10×120 l/s / 2,5 m/s
+    ab = next(c for c in rep.checks if c.item == "Aberturas de admisión (natural)")
+    assert ab.ok is False and ab.actual == "1"                       # 300 m² → 3 aberturas
+    it = bc3.natural_grille_item(1000, 500, "Modelo X", 60)
+    parts = bc3.build_partidas([], equipment=[(it, "Admisión natural")])
+    assert list(parts) == ["RA3"] and parts["RA3"][0].code == "RA3.001"
+    assert gar.natural_area(1000, 500, 0) is None

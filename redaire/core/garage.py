@@ -141,6 +141,25 @@ class Opening:
 
 
 @dataclass
+class NaturalOpening:
+    """Rejilla o hueco de admisión natural (sin conducto ni ventilador): posición y superficie útil.
+
+    ``area_m2`` None = sin dato (falta el % de área libre de la ficha): la comprobación queda PENDIENTE."""
+    name: str
+    x: float
+    y: float
+    area_m2: Optional[float]
+
+
+def natural_area(ancho_mm: float, alto_mm: float, libre_pct: float) -> Optional[float]:
+    """Superficie útil (m²) de una rejilla de admisión natural: ancho × alto × % de área libre de la ficha
+    del fabricante (100 % en un hueco sin rejilla). None si falta algún dato (nunca se supone)."""
+    if not ancho_mm or not alto_mm or not libre_pct or ancho_mm <= 0 or alto_mm <= 0 or libre_pct <= 0:
+        return None
+    return ancho_mm * alto_mm / 1e6 * min(libre_pct, 100.0) / 100.0
+
+
+@dataclass
 class Fan:
     name: str
     network: str
@@ -222,8 +241,10 @@ def fire_rating_ok(text: str) -> Optional[bool]:
 
 
 def check_floor(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
-                n_ext_networks: int, ceiling_z: Optional[float] = None) -> FloorReport:
-    """Comprueba una planta de garaje con sus aberturas (terminales) y ventiladores."""
+                n_ext_networks: int, ceiling_z: Optional[float] = None,
+                naturals: Sequence[NaturalOpening] = ()) -> FloorReport:
+    """Comprueba una planta de garaje con sus aberturas (terminales), ventiladores y rejillas de
+    admisión natural dibujadas (``naturals``)."""
     q_req, q_adm_max, why = required_flow(fd)
     rep = FloorReport(fd, q_req, q_adm_max)
     C = rep.checks.append
@@ -255,17 +276,28 @@ def check_floor(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
         if adm:
             C(Check("Aberturas de admisión (mecánica)", f"≥ {need}", str(len(adm)), len(adm) >= need,
                     SRC_3142 + " punto 3a"))
+        elif naturals:
+            C(Check("Aberturas de admisión (natural)", f"≥ {need}", str(len(naturals)), len(naturals) >= need,
+                    SRC_3142 + " punto 3a"))
         else:
             C(Check("Aberturas de admisión", f"≥ {need} (natural: no están en el modelo)", "—", None,
                     SRC_3142 + " punto 3a", "comprueba en el plano las aberturas de admisión natural"))
     if not adm:
         smin = min_natural_area(fd)
         if smin is not None:
-            have = fd.huecos_adm_m2
-            C(Check("Huecos de admisión natural (superficie útil)",
-                    f"≥ {smin:.2f} m² ({admission_flow(fd) * 3.6:.0f} m³/h a 2,5 m/s)",
-                    f"{have:.2f} m²" if have else "sin dato", None if not have else have >= smin - 1e-6,
-                    SRC_ADM_NAT, "" if have else "pon la superficie útil total de los huecos en la planta"))
+            req = f"≥ {smin:.2f} m² ({admission_flow(fd) * 3.6:.0f} m³/h a 2,5 m/s)"
+            if naturals:                       # rejillas dibujadas: suma de sus superficies útiles
+                missing = [n.name for n in naturals if n.area_m2 is None]
+                have = sum(n.area_m2 for n in naturals if n.area_m2 is not None)
+                C(Check("Huecos de admisión natural (superficie útil)", req,
+                        f"{have:.2f} m² en {len(naturals)} rejillas", None if missing else have >= smin - 1e-6,
+                        SRC_ADM_NAT, ("falta el % de área libre de: " + ", ".join(missing)) if missing else ""))
+            else:
+                have = fd.huecos_adm_m2
+                C(Check("Huecos de admisión natural (superficie útil)", req,
+                        f"{have:.2f} m²" if have else "sin dato", None if not have else have >= smin - 1e-6,
+                        SRC_ADM_NAT, "" if have else "dibuja las rejillas de admisión natural o pon la "
+                        "superficie útil total de los huecos en la planta"))
 
     if len(ext) >= 2:
         worst, who = 0.0, ""
