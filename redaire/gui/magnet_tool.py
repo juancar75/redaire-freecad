@@ -275,8 +275,16 @@ class MagnetPanel:
 
     def show(self, sn, placed: int):
         """Recuadro del paso (y barra de estado) y línea de estado con el color de la rejilla."""
-        show_step(self.step, guide.magnet_hint(placed, getattr(sn, "status", None), getattr(sn, "face", ""),
-                                               getattr(sn, "reasons", ()) or (), bool(self.tool.ducts)))
+        txt = guide.magnet_hint(placed, getattr(sn, "status", None), getattr(sn, "face", ""),
+                                getattr(sn, "reasons", ()) or (), bool(self.tool.ducts))
+        extra = ""
+        if sn is not None and self.sign is False:          # extracción: separación entre rejillas (garaje)
+            try:
+                from . import ambientes
+                extra = ambientes.spacing_hint(self.tool.doc, tuple(sn.center))
+            except Exception:
+                extra = ""
+        show_step(self.step, txt + ("\n" + extra if extra else ""))
         if sn is None:
             txt = "Acerca el ratón a un conducto."
             color = "#555"

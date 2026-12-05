@@ -547,6 +547,92 @@ def QtCore_checked(v: bool):
     return QtCore.Qt.Checked if v else QtCore.Qt.Unchecked
 
 
+def extraction_points(doc, z: float, exclude=()) -> list:
+    """[(nombre, (x, y, z))] de las rejillas de extracción ya puestas en la planta de la cota z (garaje)."""
+    from . import floors as fl
+    from ..core import terminals as tcat
+    f = fl.floor_for_z(doc, z)
+    out = []
+    for o in doc.Objects:
+        if objects.proxy_type(o) != "RedAire_Terminal" or o in exclude:
+            continue
+        if (tcat.catalogs().get(getattr(o, "Modelo", "")) or {}).get("system") == "impulsion":
+            continue
+        b = o.Placement.Base
+        if fl.floor_for_z(doc, b.z) is f:
+            out.append((o.Label, (b.x, b.y, b.z)))
+    return out
+
+
+def spacing_hint(doc, p) -> str:
+    """Frase del recuadro amarillo al colocar una rejilla en un garaje ("" si no es garaje)."""
+    if doc is None or current(doc) != "garaje" or p is None:
+        return ""
+    return gar.spacing_hint(p, extraction_points(doc, p[2]))
+
+
+def zones(doc, draw: bool = True) -> dict:
+    """Zonas de influencia (Voronoi) de las rejillas de extracción de cada planta: {planta: [(nombre, m², m)]}.
+    El contorno es el de la plantilla DXF de la planta (rectángulo que la envuelve) o, sin plantilla, el de las
+    rejillas más 5 m. Con ``draw``, dibuja las celdas en la planta (verde ≤ 100 m², rojo más)."""
+    import Part
+    from . import floors as fl
+    out = {}
+    for f in fl.floors(doc):
+        pts = extraction_points(doc, float(f.Cota) + 1.0)
+        old = doc.getObject("Voronoi_" + f.Name)
+        if old is not None:
+            doc.removeObject(old.Name)
+        if len(pts) < 1:
+            continue
+        xy = [(p[0], p[1]) for _, p in pts]
+        tpl = fl.template_of(f)
+        bb = getattr(getattr(tpl, "Shape", None), "BoundBox", None) if tpl is not None else None
+        if bb is not None and getattr(bb, "XLength", 0) > 0:
+            box = (bb.XMin, bb.YMin, bb.XMax, bb.YMax)
+        else:
+            box = (min(x for x, _ in xy) - 5000, min(y for _, y in xy) - 5000,
+                   max(x for x, _ in xy) + 5000, max(y for _, y in xy) + 5000)
+        rep = gar.zone_report(xy, [n for n, _ in pts], box)
+        out[f.Label] = rep
+        if not draw:
+            continue
+        z = float(f.Cota) + 20.0
+        wires = []
+        for cell in gar.voronoi_cells(xy, box):
+            if len(cell) >= 3:
+                wires.append(Part.makePolygon([App.Vector(x, y, z) for x, y in cell + [cell[0]]]))
+        if not wires:
+            continue
+        o = doc.addObject("Part::Feature", "Voronoi_" + f.Name)
+        o.Label = f"Zonas de extracción {f.Label}"
+        o.addProperty("App::PropertyBool", "RedAirePlantilla", "RedAire", "Dibujo auxiliar (no es eje)")
+        o.RedAirePlantilla = True
+        o.Shape = Part.makeCompound(wires)
+        try:
+            bad = any(a > gar.CELL_MAX_M2 or d >= gar.SEP_MAX / 1000 for _, a, d in rep)
+            o.ViewObject.LineColor = (0.85, 0.15, 0.1) if bad else (0.15, 0.65, 0.3)
+            o.ViewObject.LineWidth = 2.0
+        except Exception:
+            pass
+    doc.recompute()
+    return out
+
+
+def zones_text(out: dict) -> str:
+    """Resumen de las zonas por planta para el aviso."""
+    lines = ["Zona de cada rejilla de extracción = la parte de la planta más cercana a ella (Voronoi).",
+             "Criterio: ≤ 100 m² por rejilla (1 cada 100 m², HS 3 3.1.4.2-3 a) y ningún punto de la zona a 10 m "
+             "o más (orientativo; lo exigido es la separación < 10 m entre rejillas, 3.1.4.2-3 b).", ""]
+    for fl_name, rep in out.items():
+        bad = [(n, a, d) for n, a, d in rep if a > gar.CELL_MAX_M2 or d >= 10.0]
+        lines.append(f"{fl_name}: {len(rep)} rejillas, zona máx. {max(a for _, a, _ in rep):.0f} m², "
+                     f"punto más lejano {max(d for _, _, d in rep):.1f} m")
+        for n, a, d in bad[:8]:
+            lines.append(f"   ✗ {n}: {a:.0f} m², {d:.1f} m")
+    return "\n".join(lines)
+
+
 def applied_message(doc, key: str) -> str:
     """Aviso al aplicar el ambiente: qué ha cambiado y el siguiente paso."""
     from . import floors as fl

@@ -153,6 +153,11 @@ planta (o su Z en *Placement*); desde su boca, *Dibujar conducto* y **U** para e
 especial**: pincha el codo o el cambio de sección y elige codo de radio (R/D o R/W), de gajos, a inglete,
 transición (θ) o K del catálogo; su K sustituye a la automática en el cálculo.
 
+**Separación entre rejillas de extracción**: al colocarlas (imán o colocar y conectar) el recuadro amarillo dice
+la distancia a la más cercana de la planta (< 10 m, HS 3 3.1.4.2-3 b; la UNE 100166 dice lo mismo). Botón
+**Zonas de extracción (Voronoi)** (barra Garaje): dibuja la zona más cercana a cada rejilla; verde si ≤ 100 m²
+y ningún punto a 10 m o más, rojo si no (orientativo). Contorno: la plantilla DXF de la planta.
+
 **Montaje del ventilador** (*Montaje* en Propiedades): colgado del techo (por defecto: kit de suspensión con
 varillas y amortiguadores de muelle en el BC3; con ventilador de humos, anclajes metálicos), apoyado en el suelo
 (bancada con antivibratorios) o en pared/cubierta.

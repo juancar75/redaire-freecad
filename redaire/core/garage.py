@@ -582,3 +582,81 @@ def _une_fire_ok(text: str, sprinklers: bool) -> Optional[bool]:
     if sprinklers:
         return temp >= 300
     return temp >= 400 and minutes >= 90
+
+
+# ------------------------------------------------------------------ separación y zonas de extracción
+SRC_UNE_SEP = "UNE 100166:2025, apdo. 5.3 (misma regla: separación < 10 m)"
+CELL_MAX_M2 = 100.0        # zona de influencia de una abertura: 1 por cada 100 m² (3.1.4.2-3a) — criterio RedAire
+
+
+def nearest_spacing(p, others) -> Tuple[Optional[float], str]:
+    """(distancia en planta en mm, nombre) de la abertura de extracción más cercana a p; (None, "") si no hay.
+    ``others``: [(nombre, (x, y, z))]."""
+    best, who = None, ""
+    for name, q in others:
+        d = math.hypot(p[0] - q[0], p[1] - q[1])
+        if d < 1.0:
+            continue
+        if best is None or d < best:
+            best, who = d, name
+    return best, who
+
+
+def spacing_hint(p, others) -> str:
+    """Frase del modo guiado al colocar una rejilla de extracción de garaje (CTE HS 3 3.1.4.2-3 b)."""
+    d, who = nearest_spacing(p, others)
+    if d is None:
+        return "Garaje: primera rejilla de extracción de la planta (la siguiente, a menos de 10 m)."
+    ok = d < SEP_MAX
+    return (f"Garaje: a {d / 1000:.2f} m de {who} " + ("✓" if ok else "✗ ¡más de 10 m!")
+            + " (separación entre aberturas de extracción más próximas < 10 m, CTE DB-HS HS 3 3.1.4.2-3 b).")
+
+
+def _clip(poly, a, b, c):
+    """Recorta el polígono convexo ``poly`` con el semiplano a·x + b·y ≤ c (Sutherland-Hodgman)."""
+    out = []
+    n = len(poly)
+    for i in range(n):
+        p, q = poly[i], poly[(i + 1) % n]
+        fp, fq = a * p[0] + b * p[1] - c, a * q[0] + b * q[1] - c
+        if fp <= 0:
+            out.append(p)
+        if (fp < 0 < fq) or (fq < 0 < fp):
+            t = fp / (fp - fq)
+            out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+    return out
+
+
+def polygon_area(poly) -> float:
+    """Área (unidades²) del polígono."""
+    return abs(sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1]
+                   for i in range(len(poly)))) / 2.0
+
+
+def voronoi_cells(points, box):
+    """Celda de Voronoi de cada punto (x, y) dentro del rectángulo ``box`` = (xmin, ymin, xmax, ymax): la zona
+    de la planta más cercana a cada abertura de extracción. O(n²), suficiente para una planta de garaje."""
+    x0, y0, x1, y1 = box
+    cells = []
+    for i, p in enumerate(points):
+        poly = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        for j, q in enumerate(points):
+            if i == j or (abs(p[0] - q[0]) < 1e-9 and abs(p[1] - q[1]) < 1e-9):
+                continue
+            a, b = q[0] - p[0], q[1] - p[1]             # más cerca de p que de q: (q-p)·x ≤ (|q|²-|p|²)/2
+            c = (q[0] ** 2 + q[1] ** 2 - p[0] ** 2 - p[1] ** 2) / 2.0
+            poly = _clip(poly, a, b, c)
+            if not poly:
+                break
+        cells.append(poly)
+    return cells
+
+
+def zone_report(points, names, box) -> List[Tuple[str, float, float]]:
+    """[(nombre, área m², distancia máx. de su zona a la abertura en m)] con las celdas de Voronoi en mm."""
+    out = []
+    for name, p, cell in zip(names, points, voronoi_cells(points, box)):
+        area = polygon_area(cell) / 1e6 if cell else 0.0
+        far = max((math.hypot(v[0] - p[0], v[1] - p[1]) for v in cell), default=0.0) / 1000.0
+        out.append((name, area, far))
+    return out

@@ -1462,3 +1462,25 @@ def test_iman_en_extraccion_solo_modelos_de_extraccion():
     assert "KOOLAIR 20-DH" not in items and "KOOLAIR 21-DVC" not in items
     assert tool.panel.model.currentText() != "manual"
     tool.finish()
+
+
+def test_garaje_separacion_y_zonas_voronoi():
+    """Garaje: aviso de separación entre rejillas de extracción y zonas de Voronoi dibujadas por planta."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.gui import ambientes, commands, floors, objects
+    doc = App.newDocument("garaje_vor")
+    ambientes.set_current(doc, "garaje")
+    floors.make_floor(doc, "Sótano 1", -3000.0)
+    objects.make_terminal(Vector(0, 0, -500), 1000, doc)
+    objects.make_terminal(Vector(9000, 0, -500), 1000, doc)
+    assert "✓" in ambientes.spacing_hint(doc, (5000, 0, -500))
+    assert "más de 10 m" in ambientes.spacing_hint(doc, (25000, 0, -500))
+    out = ambientes.zones(doc)
+    assert len(out["Sótano 1"]) == 2
+    vor = [o for o in doc.Objects if o.Name.startswith("Voronoi_")]
+    assert len(vor) == 1 and vor[0].RedAirePlantilla
+    ambientes.zones(doc)                                 # se rehace, no se duplica
+    assert len([o for o in doc.Objects if o.Name.startswith("Voronoi_")]) == 1
+    assert "100 m²" in ambientes.zones_text(out)
+    assert "RedAire_GarageZones" in commands.COMMANDS

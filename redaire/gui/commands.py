@@ -1243,6 +1243,25 @@ class CmdGarageSetup(_CmdGarage):
         ambientes.setup_dialog(App.ActiveDocument)
 
 
+class CmdGarageZones(_CmdGarage):
+    """Garaje: zonas de influencia (Voronoi) de las rejillas de extracción de cada planta."""
+    ICON = "RedAire_GarageZones.svg"
+    MENU = "Zonas de extracción (Voronoi)"
+    TIP = ("Dibuja en cada planta la zona más cercana a cada rejilla de extracción (Voronoi): verde si todas "
+           "tienen ≤ 100 m² y ningún punto a 10 m o más; rojo si no. Separación < 10 m: CTE HS 3 3.1.4.2-3 b.")
+
+    def Activated(self):
+        from . import ambientes
+        doc = App.ActiveDocument
+        out = ambientes.zones(doc)
+        if not out:
+            _warn("No hay rejillas de extracción en las plantas.")
+            return
+        _mark("zonas")
+        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Zonas de extracción",
+                                          ambientes.zones_text(out))
+
+
 class CmdGarageDistribute(_CmdGarage):
     """Garaje: pone en cada abertura de extracción de cada planta el caudal exigido / n.º de aberturas."""
     ICON = "RedAire_GarageDistribute.svg"
@@ -2186,6 +2205,7 @@ COMMANDS = {
     "RedAire_FanAccessories": CmdFanAccessories(),
     "RedAire_FanPanel": CmdFanPanel(),
     "RedAire_GarageSetup": CmdGarageSetup(),
+    "RedAire_GarageZones": CmdGarageZones(),
     "RedAire_FirePanel": CmdFirePanel(),
     "RedAire_FittingChoice": CmdFittingChoice(),
     "RedAire_GarageCheck": CmdGarageCheck(),

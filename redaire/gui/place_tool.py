@@ -227,7 +227,13 @@ class PlaceTool:
                 u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L) if L > 1e-9 else (0.0, 0.0)
                 sc = max(0.0, min(L, s))
                 seg = (pt, (a[0] + u[0] * sc, a[1] + u[1] * sc, a[2]))
-        show_step(self.panel.step, guide.place_hint(len(self.placed), dist, bool(lines)))
+        txt = guide.place_hint(len(self.placed), dist, bool(lines))
+        try:
+            from . import ambientes
+            extra = ambientes.spacing_hint(App.ActiveDocument, pt)
+        except Exception:
+            extra = ""
+        show_step(self.panel.step, txt + ("\n" + extra if extra else ""))
         self._draw(seg)
 
     def _draw(self, seg):

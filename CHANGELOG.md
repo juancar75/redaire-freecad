@@ -1,5 +1,15 @@
 # Cambios de RedAire
 
+## 0.102.0 — 2026-12-05
+
+- Garaje: al colocar una rejilla de extracción (imán o colocar y conectar), el recuadro amarillo dice en vivo la
+  distancia a la rejilla de extracción más cercana de la planta y si cumple la separación < 10 m
+  (CTE DB-HS HS 3 3.1.4.2-3 b; igual en la UNE 100166:2025, 5.3).
+- Botón **Zonas de extracción (Voronoi)** (barra Garaje y panel Pasos): dibuja en cada planta la zona más
+  cercana a cada rejilla de extracción, recortada al rectángulo de la plantilla DXF; verde si todas tienen
+  ≤ 100 m² (1 cada 100 m², 3.1.4.2-3 a) y ningún punto a 10 m o más; rojo si no. Criterio orientativo: lo
+  exigido sigue siendo la separación, que ya comprueba *Comprobar CTE*.
+
 ## 0.101.1 — 2026-12-05
 
 - **Rejillas con imán**: la lista de modelos sigue al conducto. Junto a uno de extracción, retorno o admisión

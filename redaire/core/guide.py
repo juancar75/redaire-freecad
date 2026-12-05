@@ -84,6 +84,9 @@ STEPS_GARAJE: List[Step] = [
     Step("calcular", "Reparte el caudal y calcula",
          "Reparte el caudal exigido de cada planta en sus rejillas y en la admisión natural: calcula solo.",
          "RedAire_GarageDistribute"),
+    Step("zonas", "Zonas de extracción (Voronoi)",
+         "Dibuja la zona de cada rejilla de extracción: verde si ≤ 100 m² y ningún punto a 10 m o más.",
+         "RedAire_GarageZones", optional=True),
     Step("revisar", "Comprueba el CTE",
          "Informe por planta: CUMPLE / NO CUMPLE / PENDIENTE (HS 3 y SI 3), con su fuente.",
          "RedAire_GarageCheck"),
@@ -121,7 +124,8 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "datos": bool(state.get("garaje_datos")), "silenciador": n("silenciadores"),
             "accesorios": n("accesorios"), "co": n("co_detectores") and n("co_central"),
             "mando": n("cuadro_mando"), "bomberos": n("cuadro_bomberos"),
-            "informe": bool(state.get("informe")), "bc3": bool(state.get("bc3"))}
+            "informe": bool(state.get("informe")), "bc3": bool(state.get("bc3")),
+            "zonas": bool(state.get("zonas"))}
 
 
 def next_step(state: Dict, ambiente: str = "") -> Step:

@@ -138,3 +138,16 @@ def test_une100166_2025():
     une2 = {c.item: c for c in g.check_une100166(fd, ops, fans, ducts, nat, 3260.0, acoustic=True,
                                                  sprinklers=True)}
     assert une2["Velocidad en conductos R1 (UNE)"].ok is True and une2["Extractor EX-02 (UNE)"].ok is True
+
+
+def test_separacion_y_voronoi():
+    from redaire.core import garage as g
+    others = [("R1", (0, 0, 0)), ("R2", (12000, 0, 0))]
+    d, who = g.nearest_spacing((8000, 0), others)
+    assert who == "R2" and d == 4000
+    assert "✓" in g.spacing_hint((8000, 0), others)
+    assert "más de 10 m" in g.spacing_hint((30000, 0), others)
+    cells = g.voronoi_cells([(0, 0), (10000, 0)], (-5000, -5000, 15000, 5000))
+    assert [round(g.polygon_area(c) / 1e6) for c in cells] == [100, 100]
+    rep = g.zone_report([(0, 0), (10000, 0)], ["A", "B"], (-5000, -5000, 15000, 5000))
+    assert rep[0][0] == "A" and abs(rep[0][2] - 7.07) < 0.01
