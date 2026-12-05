@@ -15,7 +15,6 @@ Solo se citan apartados y valores de las normas (las UNE y el Libro Blanco tiene
 """
 from __future__ import annotations
 
-import re
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 
