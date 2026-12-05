@@ -98,8 +98,9 @@ STEPS_GARAJE: List[Step] = [
          "Dibuja la zona de cada rejilla de extracción: verde si ≤ 100 m² y ningún punto a 10 m o más.",
          "RedAire_GarageZones", optional=True),
     Step("cfd", "Barrido del aire (CFD, opcional)",
-         "Con CfdOF instalado: RedAire monta el caso de la planta (zona, vigas, rejillas con su alcance, admisión), "
-         "lo calcula con OpenFOAM y pinta en rojo el aire quieto a 1,7 m.", "RedAire_GarageCFD", optional=True),
+         "Sin salir de RedAire: el cuadro instala OpenFOAM si falta, monta el caso de la planta (zona, vigas, "
+         "rejillas con su alcance, admisión), lo calcula con su avance y dibuja velocidad, flechas, cortes y "
+         "líneas de corriente.", "RedAire_GarageCFD", optional=True),
     Step("revisar", "Comprueba el CTE",
          "Informe por planta: CUMPLE / NO CUMPLE / PENDIENTE (HS 3 y SI 3), con su fuente.",
          "RedAire_GarageCheck"),

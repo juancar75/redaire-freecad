@@ -1,5 +1,21 @@
 # Cambios de RedAire
 
+## 0.114.0 — 2026-12-05
+
+- **CFD sin salir de RedAire** (lo pidió el proyectista): el botón «Barrido del aire (CFD)» abre un cuadro guiado
+  de 4 pasos con recuadro amarillo.
+  - **OpenFOAM**: RedAire lo busca (carpeta guardada, OpenFOAM de ESI para Windows en AppData o Archivos de
+    programa, Linux en las carpetas habituales, o el de CfdOF) y, si falta, lo **descarga e instala** (Windows:
+    OpenFOAM v2212 MinGW de ESI, con barra de avance; detecta solo el final del instalador). Lo ejecuta con su bash
+    de msys64, sin ventana de consola. CfdOF ya no hace falta. Avisa si solo hay OpenFOAM de la Foundation
+    (blueCFD): el caso de RedAire es para el de ESI (gui/foam.py).
+  - **Avance**: fase (malla de fondo, snappyHexMesh, checkMesh, simpleFoam), iteración y residuos iniciales
+    leyendo los log.*, botón Cancelar (mata el árbol de procesos). Se puede cerrar el cuadro y seguir trabajando.
+  - **Resultado en la vista** (grupo «CFD <planta>», casillas por capa): velocidad a 1,7 m, **flechas** cada 2 m,
+    **cortes** verticales longitudinal y transversal por el centro de la zona, y **líneas de corriente** (RK2 sobre
+    cubos de 0,5 m, desde las rejillas de impulsión, los huecos de admisión y una malla cada 4 m), coloreadas
+    con los mismos tres colores. Ya no se manda a ParaView.
+
 ## 0.113.1 — 2026-12-05
 
 - **Citas revisadas con la normativa que subió el proyectista** (solo se citan apartados y valores):

@@ -1,19 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Barrido del aire de una planta de garaje con OpenFOAM (el que instala CfdOF): monta el caso con lo dibujado
-(core/cfd_case.py), lo lanza en segundo plano y, al terminar, dibuja en la planta las zonas de aire quieto.
-
-Cómo se lanza OpenFOAM, por orden:
-  1. ``simpleFoam`` en el PATH (Linux con OpenFOAM cargado): ``sh Allrun`` en la carpeta del caso.
-  2. CfdOF instalado (Gestor de complementos) con su OpenFOAM: el comando de CfdOF (``CfdTools.makeRunCommand``),
-     que en Windows abre el entorno de OpenFOAM que CfdOF instaló.
-  3. Nada de lo anterior: el caso queda escrito y RedAire dice cómo ejecutarlo (Allrun) y cómo verlo (ParaView).
+"""Barrido del aire de una planta de garaje con OpenFOAM, sin salir de RedAire: monta el caso con lo dibujado
+(core/cfd_case.py), busca o instala OpenFOAM (gui/foam.py), lo lanza en segundo plano con su avance y, al
+terminar, dibuja en la vista de FreeCAD la velocidad a 1,7 m, flechas, dos cortes verticales y líneas de
+corriente (grupo «CFD <planta>»). No hace falta ParaView ni la interfaz de CfdOF.
 """
 from __future__ import annotations
 
 import math
 import os
 import shutil
-import subprocess
 
 import FreeCAD as App
 
@@ -21,6 +16,7 @@ from ..core import cfd_case as cc
 from . import objects
 
 RUNS = {}            # planta (Name) -> (Popen, carpeta del caso)
+LAST = {}            # planta (Name) -> (carpeta, resumen del caso, alcance) del último caso escrito
 
 
 def case_dir(doc, floor) -> str:
@@ -100,23 +96,13 @@ def build_input(doc, floor) -> cc.CfdInput:
 
 
 def runner(case: str):
-    """Comando para ejecutar el Allrun del caso, o None si no hay OpenFOAM a mano. Devuelve (cmd, env, origen)."""
-    if shutil.which("simpleFoam") and shutil.which("snappyHexMesh"):
-        return ["sh", "Allrun"], None, "OpenFOAM del sistema"
-    for mod in ("CfdOF.CfdTools", "CfdTools"):
-        try:
-            tools = __import__(mod, fromlist=["makeRunCommand"])
-        except Exception:
-            continue
-        try:
-            cmd = tools.makeRunCommand("./Allrun", case, source_env=True)
-            env = tools.getRunEnvironment() if hasattr(tools, "getRunEnvironment") else None
-            if env is not None:
-                env = dict(os.environ, **env)
-            return cmd, env, "OpenFOAM de CfdOF"
-        except Exception as e:  # CfdOF sin OpenFOAM configurado
-            App.Console.PrintWarning(f"RedAire: CfdOF no da el comando de OpenFOAM ({e})\n")
-    return None
+    """(cmd, env, origen) para ejecutar el Allrun del caso, o None si no hay OpenFOAM."""
+    from . import foam
+    f = foam.find()
+    if f is None:
+        return None
+    cmd, env = foam.command(f, case)
+    return cmd, env, f.label
 
 
 def prepare(doc, floor):
@@ -127,22 +113,26 @@ def prepare(doc, floor):
         shutil.rmtree(case, ignore_errors=True)
     info = cc.write_case(inp, case)
     throws = cc.throw_check(inp.grilles, inp.zones, inp.obstacles)
+    LAST[floor.Name] = (case, info, throws)
     return case, info, throws
 
 
 def launch(doc, floor, case: str):
     """Lanza el cálculo en segundo plano. Devuelve el texto de lo que ha hecho."""
-    run = runner(case)
-    if run is None:
-        return ("No encuentro OpenFOAM. Instala CfdOF desde Herramientas → Gestor de complementos y, en sus "
-                "preferencias, deja que instale OpenFOAM; luego vuelve a pulsar el botón. El caso ya está escrito "
-                f"en {case}: también puedes ejecutar su Allrun en una terminal de OpenFOAM.")
-    cmd, env, src = run
-    log = open(os.path.join(case, "log.Allrun"), "w")
-    p = subprocess.Popen(cmd, cwd=case, env=env, stdout=log, stderr=subprocess.STDOUT)
-    RUNS[floor.Name] = (p, case)
-    return (f"Calculando con el {src} en segundo plano (malla y cálculo: de unos minutos a alguna hora en "
-            f"garajes grandes). Cuando termine, RedAire dibuja el resultado en la planta. Caso: {case}")
+    from . import foam
+    f = foam.find()
+    if f is None:
+        return ("No encuentro OpenFOAM: pulsa «Instalar OpenFOAM» en este mismo cuadro. El caso ya está escrito "
+                f"en {case}.")
+    RUNS[floor.Name] = (foam.start(f, case), case)
+    return (f"Calculando con {f.label} en segundo plano (malla y cálculo: de unos minutos a alguna hora en "
+            f"garajes grandes). Puedes seguir trabajando; cuando termine, RedAire dibuja el resultado.")
+
+
+def cancel(floor) -> None:
+    from . import foam
+    p, _case = RUNS.pop(floor.Name, (None, None))
+    foam.stop(p)
 
 
 def poll(doc, floor):
@@ -152,7 +142,9 @@ def poll(doc, floor):
         return None
     RUNS.pop(floor.Name, None)
     if p.returncode != 0:
-        return f"OpenFOAM se ha parado con error: mira los log.* de {case}"
+        pr = cc.progress(case)
+        why = f"\n{pr.error}" if pr.error else ""
+        return f"OpenFOAM se ha parado con error en «{pr.stage}».{why}\n(registros log.* en {case})"
     return finish(doc, floor, case)
 
 
@@ -162,6 +154,10 @@ def finish(doc, floor, case: str) -> str:
     if res is None:
         return f"El caso de {floor.Label} aún no tiene resultado ({case})"
     draw(doc, floor, res)
+    try:
+        draw_extras(doc, floor, case)
+    except Exception as e:  # el resumen vale aunque falle algún dibujo
+        App.Console.PrintWarning(f"RedAire CFD: no se pudieron dibujar flechas/cortes/líneas ({e})\n")
     return summary(floor.Label, res)
 
 
@@ -170,35 +166,152 @@ CLASSES = (("CFD_quieto_", "aire casi quieto (< 0,10 m/s)", (0.85, 0.15, 0.1), 0
            ("CFD_bien_", "barrido (> 0,25 m/s)", (0.15, 0.65, 0.3), 0.25, 1e9))
 
 
+def group(doc, floor):
+    """Grupo «CFD <planta>» donde van todas las capas del resultado (se encienden y apagan en el árbol)."""
+    name = "CFD_" + floor.Name
+    g = doc.getObject(name)
+    if g is None:
+        g = doc.addObject("App::DocumentObjectGroup", name)
+        g.Label = f"CFD {floor.Label}"
+    return g
+
+
+def _layer(doc, floor, pre, label, shape, col, transparency=0, width=None):
+    """Crea (o sustituye) una capa del resultado dentro del grupo de la planta."""
+    old = doc.getObject(pre + floor.Name)
+    if old is not None:
+        doc.removeObject(old.Name)
+    if shape is None:
+        return None
+    o = doc.addObject("Part::Feature", pre + floor.Name)
+    o.Label = f"CFD {floor.Label}: {label}"
+    o.addProperty("App::PropertyBool", "RedAirePlantilla", "RedAire", "Dibujo auxiliar (no es eje)")
+    o.RedAirePlantilla = True
+    o.Shape = shape
+    try:
+        group(doc, floor).addObject(o)
+    except Exception:
+        pass
+    try:
+        o.ViewObject.ShapeColor = col
+        o.ViewObject.LineColor = col
+        o.ViewObject.Transparency = transparency
+        if width:
+            o.ViewObject.LineWidth = width
+    except Exception:
+        pass
+    return o
+
+
+def _cls(v):
+    for i, (_pre, _label, _col, lo, hi) in enumerate(CLASSES):
+        if lo <= v < hi:
+            return i
+    return len(CLASSES) - 1
+
+
 def draw(doc, floor, res: cc.Result) -> None:
     """Cuadros de 1 m a 1,7 m del suelo coloreados por velocidad (rojo quieto, ámbar lento, verde barrido)."""
     import Part
     step = cc.SAMPLE_STEP
     z = float(floor.Cota) + 30.0
     for pre, label, col, lo, hi in CLASSES:
-        old = doc.getObject(pre + floor.Name)
-        if old is not None:
-            doc.removeObject(old.Name)
         faces = []
         for x, y, v in res.points:
             if lo <= v < hi:
                 pts = [App.Vector(x - step / 2, y - step / 2, z), App.Vector(x + step / 2, y - step / 2, z),
                        App.Vector(x + step / 2, y + step / 2, z), App.Vector(x - step / 2, y + step / 2, z)]
                 faces.append(Part.Face(Part.makePolygon(pts + [pts[0]])))
-        if not faces:
-            continue
-        o = doc.addObject("Part::Feature", pre + floor.Name)
-        o.Label = f"CFD {floor.Label}: {label}"
-        o.addProperty("App::PropertyBool", "RedAirePlantilla", "RedAire", "Dibujo auxiliar (no es eje)")
-        o.RedAirePlantilla = True
-        o.Shape = Part.makeCompound(faces)
-        try:
-            o.ViewObject.ShapeColor = col
-            o.ViewObject.LineColor = col
-            o.ViewObject.Transparency = 55
-        except Exception:
-            pass
+        _layer(doc, floor, pre, label, Part.makeCompound(faces) if faces else None, col, 55)
     doc.recompute()
+
+
+EXTRA = (("CFD_flechas_", "flechas a 1,7 m"), ("CFD_corteX_", "corte longitudinal"),
+         ("CFD_corteY_", "corte transversal"), ("CFD_lineas_", "líneas de corriente"))
+
+
+def _arrow_edges(x, y, z, ux, uy, sp):
+    """Flecha en planta (mm): largo 0,4-1,8 m según la velocidad (1 m/s o más: el máximo)."""
+    import Part
+    h = math.hypot(ux, uy)
+    if h < 1e-6:
+        return []
+    L = 400.0 + 1400.0 * min(sp, 1.0)
+    dx, dy = ux / h, uy / h
+    a = App.Vector(x - dx * L / 2, y - dy * L / 2, z)
+    b = App.Vector(x + dx * L / 2, y + dy * L / 2, z)
+    k = min(250.0, L * 0.35)
+    l1 = App.Vector(b.x - k * (dx * 0.87 - dy * 0.5), b.y - k * (dy * 0.87 + dx * 0.5), z)
+    l2 = App.Vector(b.x - k * (dx * 0.87 + dy * 0.5), b.y - k * (dy * 0.87 - dx * 0.5), z)
+    return [Part.makeLine(a, b), Part.makeLine(b, l1), Part.makeLine(b, l2)]
+
+
+def draw_extras(doc, floor, case: str, grid=None) -> dict:
+    """Flechas a 1,7 m, cortes verticales por el centro de la zona (en los dos sentidos) y líneas de corriente,
+    con los colores de la planta. Devuelve cuántos elementos ha dibujado de cada capa."""
+    import Part
+    if grid is None:
+        f = cc.read_field(case)
+        if f is None:
+            return {}
+        grid = cc.Grid(*f)
+    zs = (float(floor.Cota) + cc.SAMPLE_H) / 1000.0
+    n = {}
+    # flechas
+    by = [[] for _ in CLASSES]
+    arr = cc.arrows(grid, zs)
+    for x, y, ux, uy, sp in arr:
+        by[_cls(sp)] += _arrow_edges(x * 1000, y * 1000, zs * 1000 + 40, ux, uy, sp)
+    edges = [e for b in by for e in b]
+    _layer(doc, floor, "CFD_flechas_", "flechas a 1,7 m", Part.makeCompound(edges) if edges else None,
+               (0.1, 0.1, 0.5), 0, 2)
+    n["flechas"] = len(arr)
+    # cortes por el centro de la zona: cuadros de la celda de fondo coloreados por velocidad
+    s = grid.step
+    cx = (grid.lo[0] + grid.hi[0] + 1) * s / 2
+    cy = (grid.lo[1] + grid.hi[1] + 1) * s / 2
+    for pre, label, axis, val in (("CFD_corteX_", "corte longitudinal", 1, cy),
+                                  ("CFD_corteY_", "corte transversal", 0, cx)):
+        faces = [[] for _ in CLASSES]
+        for c, sp in grid.plane(axis, val):
+            h = s * 500.0
+            X, Y, Z = c[0] * 1000, c[1] * 1000, c[2] * 1000
+            if axis == 1:
+                pts = [App.Vector(X - h, Y, Z - h), App.Vector(X + h, Y, Z - h), App.Vector(X + h, Y, Z + h),
+                       App.Vector(X - h, Y, Z + h)]
+            else:
+                pts = [App.Vector(X, Y - h, Z - h), App.Vector(X, Y + h, Z - h), App.Vector(X, Y + h, Z + h),
+                       App.Vector(X, Y - h, Z + h)]
+            faces[_cls(sp)].append(Part.Face(Part.makePolygon(pts + [pts[0]])))
+        n[label] = sum(len(f) for f in faces)
+        for i, (_p, lab, col, _lo, _hi) in enumerate(CLASSES):
+            _layer(doc, floor, f"{pre}{i}_", f"{label}, {lab}",
+                   Part.makeCompound(faces[i]) if faces[i] else None, col, 30)
+    # líneas de corriente, coloreadas por tramos según la velocidad
+    lines = cc.streamlines(grid, cc.seeds(case, grid, zs))
+    segs = [[] for _ in CLASSES]
+    for line in lines:
+        run, cls = [], None
+        for p, sp in line:
+            k = _cls(sp)
+            v = App.Vector(p[0] * 1000, p[1] * 1000, p[2] * 1000)
+            if cls is None:
+                run = [v]
+            elif k != cls:
+                run.append(v)
+                segs[cls].append(Part.makePolygon(run))
+                run = [v]
+            else:
+                run.append(v)
+            cls = k
+        if cls is not None and len(run) >= 2:
+            segs[cls].append(Part.makePolygon(run))
+    n["líneas"] = len(lines)
+    for i, (_p, lab, col, _lo, _hi) in enumerate(CLASSES):
+        _layer(doc, floor, f"CFD_lineas_{i}_", f"líneas de corriente, {lab}",
+               Part.makeCompound(segs[i]) if segs[i] else None, col, 0, 2)
+    doc.recompute()
+    return n
 
 
 def summary(floor_label: str, res: cc.Result) -> str:

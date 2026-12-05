@@ -1292,14 +1292,16 @@ class CmdGarageZones(_CmdGarage):
 
 
 class CmdGarageCFD(_CmdGarage):
-    """Garaje: barrido del aire con OpenFOAM (CfdOF): monta el caso de la planta activa, lo calcula en segundo
-    plano y dibuja las zonas de aire quieto a 1,7 m del suelo."""
+    """Garaje: barrido del aire con OpenFOAM sin salir de RedAire: cuadro guiado (instalar OpenFOAM, caso,
+    cálculo con avance y resultado en la vista)."""
     ICON = "RedAire_GarageCFD.svg"
     MENU = "Barrido del aire (CFD)"
-    TIP = ("Simulación del aire de la planta activa con OpenFOAM (instala CfdOF desde el Gestor de complementos). "
+    TIP = ("Simulación del aire de la planta activa con OpenFOAM, sin salir de RedAire (si no lo tienes, el cuadro "
+           "lo instala). "
            "RedAire monta el caso solo: zona de garaje, vigas y pilares, rejillas con su caudal y su área efectiva "
-           "(el chorro sale a la vk de la ficha: su alcance cuenta) y la admisión natural. Al terminar pinta en "
-           "rojo el aire casi quieto. Orientativo: el CTE no lo pide con conductos y rejillas.")
+           "(el chorro sale a la vk de la ficha: su alcance cuenta) y la admisión natural. Avance en el cuadro; "
+           "al terminar dibuja velocidad a 1,7 m, flechas, cortes y líneas de corriente. Orientativo: el CTE no "
+           "lo pide con conductos y rejillas.")
     timer = None
 
     def Activated(self):
@@ -1311,37 +1313,18 @@ class CmdGarageCFD(_CmdGarage):
         if f is None:
             _warn("Crea antes las plantas del garaje (Datos del garaje).")
             return
-        auto_calculate(doc)
-        try:
-            case, info, throws = cfd.prepare(doc, f)
-        except ValueError as e:
-            _warn(str(e))
-            return
-        msg = (f"Caso de {f.Label}: {info['grilles']} rejillas ({info['q_ext']:.0f} m³/h de extracción, "
-               f"{info['q_imp']:.0f} de aportación), {info['openings']} aberturas de admisión natural, "
-               f"{info['cells']} celdas de fondo.")
-        for w in info["warnings"]:
-            msg += "\n⚠ " + w
-        tt = cfd.throws_text(throws)
-        if tt:
-            msg += "\n\n" + tt
-        msg += "\n\n" + cfd.launch(doc, f, case)
+        if f.Name in cfd.RUNS and f.Name in cfd.LAST:      # calculando: solo vuelve a abrir el cuadro
+            case, info, throws = cfd.LAST[f.Name]
+        else:
+            auto_calculate(doc)
+            try:
+                case, info, throws = cfd.prepare(doc, f)
+            except ValueError as e:
+                _warn(str(e))
+                return
         _mark("cfd")
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Barrido del aire (CFD)", msg)
-        if f.Name in cfd.RUNS:
-            from .qt import QtCore
-            t = QtCore.QTimer()
-
-            def tick():
-                out = cfd.poll(doc, f)
-                if out is None:
-                    return
-                t.stop()
-                App.Console.PrintMessage("RedAire CFD: " + out + "\n")
-                QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Barrido del aire (CFD)", out)
-            t.timeout.connect(tick)
-            t.start(5000)
-            CmdGarageCFD.timer = t
+        from . import cfd_panel
+        cfd_panel.open_panel(doc, f, case, info, throws)
 
 
 class CmdGarageDistribute(_CmdGarage):

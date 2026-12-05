@@ -173,13 +173,20 @@ Madrid (OCAS art. 18-19) y Alcobendas, detectores de **CO + NO₂** (NO₂ y cob
 peligrosa — No acceder» (entradas, cada 50 m, ≥ 1 por planta). Comprobar CTE revisa número, altura, NO₂,
 cobertura, central y paneles; el BC3 lleva cada aparato y el **cableado de bus** por planta (ml: árbol mínimo por
 techo + bajadas + 10 %, criterio RedAire). La **cobertura** se ve con Voronoi: verde cubierto, rojo con huecos (> 11 m).
-**Barrido del aire (CFD)** (barra Garaje, paso opcional): con **CfdOF** instalado (Herramientas → Gestor de
-complementos; en sus preferencias, que instale OpenFOAM) RedAire monta solo el caso de la planta activa: la zona de
+**Barrido del aire (CFD)** (barra Garaje, paso opcional), todo **sin salir de RedAire**, en un cuadro de 4 pasos
+con recuadro amarillo: 1) OpenFOAM: si no está, «Instalar OpenFOAM» lo descarga (OpenFOAM v2212 de ESI para
+Windows, unos 400 MB, con barra de avance) y abre su instalador (opciones por defecto, sin administrador); RedAire
+lo detecta solo al terminar. No hace falta CfdOF (si lo tienes con OpenFOAM, también vale). 2) Caso: RedAire monta
+solo el de la planta activa: la zona de
 garaje con su altura libre, vigas y pilares, cada rejilla con su caudal por su **área efectiva** y mirando hacia
 donde mira (el chorro sale a la vk de la ficha: su **alcance** sale del cálculo) y la admisión natural. Lo calcula
-en segundo plano (simpleFoam) y pinta a 1,7 m del suelo: rojo aire casi quieto (< 0,10 m/s), ámbar lento, verde
-barrido. Antes avisa si el alcance de una rejilla de impulsión choca con el muro o no llega a la mitad del
-recorrido. El caso queda junto al .FCStd (ábrelo en ParaView: redaire.foam). Orientativo: el CTE no lo pide.
+en segundo plano (simpleFoam); antes avisa si el alcance de una rejilla de impulsión choca con el muro o no llega a
+la mitad del recorrido. 3) Cálculo: barra de avance con la fase (malla, cálculo), la iteración y los residuos, y
+botón para cancelar; puedes cerrar el cuadro y seguir trabajando, RedAire avisa al terminar. 4) Resultado en la
+vista de FreeCAD, en el grupo «CFD <planta>» y con casillas para encender y apagar cada capa: velocidad a 1,7 m
+(rojo aire casi quieto < 0,10 m/s, ámbar lento, verde barrido), flechas, dos cortes verticales por el centro y
+líneas de corriente desde las rejillas de impulsión, los huecos de admisión y una malla cada 4 m. Criterios del
+Libro Blanco de AEDICI (tabla 7-1). El caso queda junto al .FCStd. Orientativo: el CTE no lo pide.
 **Cuadro de bomberos** (barra Garaje): clic junto al acceso; mando manual de la extracción de humos con prioridad
 sobre el cuadro de mando y la central de CO (SI 3-8). Va al BC3.
 

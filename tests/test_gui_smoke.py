@@ -1729,8 +1729,20 @@ def test_cfd_barrido_del_garaje(tmp_path, monkeypatch):
         assert os.path.exists(os.path.join(case, p)), p
     u = open(os.path.join(case, "0", "U")).read()
     assert "flowRateOutletVelocity" in u and "pressureInletOutletVelocity" in u
-    monkeypatch.setattr(cfd, "runner", lambda c: None)
-    assert "No encuentro OpenFOAM" in cfd.launch(doc, f, case)
+    from redaire.gui import cfd_panel, foam
+    monkeypatch.setattr(foam, "find", lambda: None)
+    assert cfd.runner(case) is None and "No encuentro OpenFOAM" in cfd.launch(doc, f, case)
+    assert cfd.LAST[f.Name][0] == case
+    dlg = cfd_panel.open_panel(doc, f, case, info, throws)            # cuadro guiado: paso 1, instalar
+    assert "Paso 1 de 4" in dlg.guide.text() and not dlg.btn_run.isEnabled()
+    assert "No hay OpenFOAM" in dlg.foam_lbl.text()
+    monkeypatch.setattr(foam, "find", lambda: foam.Foam("path", label="OpenFOAM del sistema"))
+    dlg.refresh()
+    assert "Paso 2 de 4" in dlg.guide.text() and dlg.btn_run.isEnabled() and not dlg.btn_install.isVisible()
+    dlg.tick_run(cc.Progress("Calculando el aire (simpleFoam)", 0.5, 700, {"p": 0.01}))
+    assert dlg.bar.value() == 500 and "iteración 700" in dlg.stage.text() and "p 1.0e-02" in dlg.stage.text()
+    dlg.finished("resumen", True)
+    dlg.close()
     res = cc.Result([(500, 500, 0.02), (1500, 500, 0.15), (2500, 500, 0.6)], 1.0, 3.0, 0.26, iterations=300, converged=True)
     cfd.draw(doc, f, res)
     for pre in ("CFD_quieto_", "CFD_lento_", "CFD_bien_"):
@@ -1739,3 +1751,15 @@ def test_cfd_barrido_del_garaje(tmp_path, monkeypatch):
     assert "Libro Blanco" in cfd.summary(f.Label, res) and "≤ 3 m/s" in cfd.summary(f.Label, res)
     fast = cc.Result(res.points, 1.0, 3.0, 0.26, fast_m2=4.0, v_max=4.2)
     assert "más de 3 m/s en 4 m²" in cfd.summary(f.Label, fast)
+    # flechas, cortes y líneas de corriente con un campo de prueba (aire a 1 m/s en x)
+    cells, vel = [], []
+    for i in range(20):
+        for j in range(8):
+            for k in range(6):
+                cells.append(((i + 0.5) * 0.5, (j + 0.5) * 0.5, -3.0 + (k + 0.5) * 0.5))
+                vel.append((1.0 if i < 10 else 0.05, 0.0, 0.0))
+    n = cfd.draw_extras(doc, f, case, cc.Grid(cells, vel))
+    assert n["flechas"] == 10 and n["líneas"] >= 1 and n["corte longitudinal"] == 120
+    g = doc.getObject("CFD_" + f.Name)
+    assert g is not None and doc.getObject("CFD_flechas_" + f.Name) in g.Group
+    assert doc.getObject("CFD_lineas_2_" + f.Name) is not None and doc.getObject("CFD_corteX_0_" + f.Name)

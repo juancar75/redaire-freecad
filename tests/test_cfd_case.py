@@ -68,3 +68,51 @@ def test_calculo_real_openfoam(tmp_path):
     assert "REDAIRE_FIN" in out.stdout
     r = c.read_result(str(tmp_path))
     assert r is not None and r.total_m2 > 500 and 0 < r.v_mean < 2 and r.iterations == 200
+
+
+def _box_field(ux=1.0):
+    """Celdas de 0,5 m en una caja de 10 × 4 × 3 m con el aire a ux m/s en x (y un pilar sin celdas)."""
+    cc_, vel = [], []
+    for i in range(20):
+        for j in range(8):
+            for k in range(6):
+                if i == 10 and j == 4:
+                    continue                                    # pilar: sin aire
+                cc_.append(((i + 0.5) * 0.5, (j + 0.5) * 0.5, (k + 0.5) * 0.5))
+                vel.append((ux, 0.0, 0.0))
+    return cc_, vel
+
+
+def test_rejilla_de_velocidad_flechas_cortes_y_lineas(tmp_path):
+    g = c.Grid(*_box_field())
+    assert g.at((3.0, 1.0, 1.7)) == pytest.approx((1.0, 0.0, 0.0))
+    assert g.at((5.2, 2.2, 1.7)) is None and g.at((12.0, 1.0, 1.0)) is None   # pilar y fuera de la caja
+    a = c.arrows(g, 1.7)
+    assert len(a) == 10 and all(abs(x[2] - 1.0) < 1e-9 for x in a)
+    assert len(g.plane(1, 1.2)) == 20 * 6 and len(g.plane(0, 5.2)) == 7 * 6   # el pilar no sale en el corte
+    lines = c.streamlines(g, [(0.3, 0.6, 1.7)])
+    assert len(lines) == 1 and lines[0][-1][0][0] > 9.0 and lines[0][0][0][0] < 0.6
+    (tmp_path / "redaire_semillas.txt").write_text("# x\nimpulsion 0.0 2.0 1.5 1 0 0\nnatural 10.0 2.0 1.0 1 0 0\n")
+    s = c.seeds(str(tmp_path), g, 1.7)
+    assert any(abs(p[0] - 0.6) < 1e-9 for p in s) and any(abs(p[0] - 9.4) < 1e-9 for p in s)
+
+
+def test_avance_del_calculo(tmp_path):
+    inp = _inp()
+    c.write_case(inp, str(tmp_path))
+    assert "redaire_semillas" in " ".join(os.listdir(tmp_path))
+    assert "impulsion 25.0000 3.0000 -0.9000 -1" in (tmp_path / "redaire_semillas.txt").read_text()
+    assert c.progress(str(tmp_path)).stage == "Arrancando OpenFOAM"
+    (tmp_path / "log.blockMesh").write_text("ok")
+    (tmp_path / "log.snappyHexMesh").write_text("Snapping\n")
+    assert c.progress(str(tmp_path)).fraction > 0.05
+    (tmp_path / "log.simpleFoam").write_text(
+        "Time = 1\nsmoothSolver:  Solving for Ux, Initial residual = 1, Final residual = 0.1\n"
+        "Time = 750\nsmoothSolver:  Solving for Ux, Initial residual = 0.002, Final residual = 1e-5\n"
+        "GAMG:  Solving for p, Initial residual = 0.01, Final residual = 1e-4\n")
+    pr = c.progress(str(tmp_path))
+    assert pr.iteration == 750 and pr.residuals == {"Ux": 0.002, "p": 0.01} and 0.5 < pr.fraction < 0.7
+    (tmp_path / "log.simpleFoam").write_text("Time = 3\n--> FOAM FATAL ERROR: \nmalla rota\n\n")
+    assert "malla rota" in c.progress(str(tmp_path)).error
+    (tmp_path / "log.Allrun").write_text("REDAIRE_FIN\n")
+    assert c.progress(str(tmp_path)).done

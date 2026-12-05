@@ -379,6 +379,13 @@ echo REDAIRE_FIN
     except OSError:
         pass
     _w(os.path.join(case_dir, "redaire.foam"), "")
+    seeds = ["# RedAire: origen de las líneas de corriente (m): tipo x y z nx ny nz"]
+    for g in inp.grilles:
+        if g.kind != "extraccion":
+            seeds.append("impulsion " + " ".join(f"{v:.4f}" for v in (*(c_ * m for c_ in g.center), *g.normal)))
+    for o in inp.openings:
+        seeds.append("natural " + " ".join(f"{v:.4f}" for v in (*(c_ * m for c_ in o.center), 1.0, 0.0, 0.0)))
+    _w(os.path.join(case_dir, "redaire_semillas.txt"), "\n".join(seeds) + "\n")
     q_ext = sum(g.q for g in inp.grilles if g.kind == "extraccion")
     q_imp = sum(g.q for g in inp.grilles if g.kind != "extraccion")
     if q_ext <= 0:
@@ -710,4 +717,226 @@ def throw_check(grilles: Sequence[Grille], zones: Sequence[Sequence[Pt]], obstac
         else:
             msg = "bien"
         out.append((g.name, g.throw, free, msg))
+    return out
+
+
+# ------------------------------------------------------------------ progreso del cálculo
+STAGES = (("log.blockMesh", "Malla de fondo (blockMesh)", 0.02),
+          ("log.snappyHexMesh", "Malla ajustada a la geometría (snappyHexMesh)", 0.15),
+          ("log.checkMesh", "Comprobando la malla (checkMesh)", 0.16),
+          ("log.simpleFoam", "Calculando el aire (simpleFoam)", 1.0))
+
+
+def _tail(path: str, n: int = 20000) -> str:
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - n))
+            return f.read().decode("utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def end_time(case_dir: str) -> int:
+    import re
+    m = re.search(r"\nendTime\s+(\d+)", _tail(os.path.join(case_dir, "system", "controlDict"), 100000))
+    return int(m.group(1)) if m else ITERATIONS
+
+
+@dataclass
+class Progress:
+    stage: str                     # texto de la fase
+    fraction: float                # 0-1
+    iteration: Optional[int] = None
+    residuals: Dict[str, float] = field(default_factory=dict)
+    done: bool = False
+    error: str = ""
+    total: Optional[int] = None    # iteraciones previstas
+
+
+def progress(case_dir: str) -> Progress:
+    """Fase, avance (0-1), iteración y residuos iniciales de la última iteración, leyendo los log.* del caso."""
+    import re
+    allrun = _tail(os.path.join(case_dir, "log.Allrun"))
+    if "REDAIRE_FIN" in allrun:
+        return Progress("Terminado", 1.0, done=True)
+    current = None
+    for i, (log, label, top) in enumerate(STAGES):
+        if os.path.exists(os.path.join(case_dir, log)):
+            current = i
+    if current is None:
+        return Progress("Arrancando OpenFOAM", 0.0)
+    log, label, top = STAGES[current]
+    lo = STAGES[current - 1][2] if current else 0.0
+    txt = _tail(os.path.join(case_dir, log))
+    err = re.search(r"--> FOAM FATAL (?:IO )?ERROR.*?(?:\n\n|$)", txt, re.S)
+    if err:
+        return Progress(label, lo, error=err.group(0).strip()[:600])
+    if log != "log.simpleFoam":
+        frac = lo + (top - lo) * (0.5 if log == "log.snappyHexMesh" and "Snapping" in txt else 0.2)
+        return Progress(label, frac)
+    its = re.findall(r"^Time = (\d+)", txt, re.M)
+    it = int(its[-1]) if its else 0
+    res: Dict[str, float] = {}
+    block = txt[txt.rfind("\nTime = "):] if its else ""
+    for name, v in re.findall(r"Solving for (\w+), Initial residual = ([-\d.eE+]+)", block):
+        res[name] = float(v)
+    n = end_time(case_dir) or 1
+    return Progress(label, lo + (top - lo) * min(it / n, 1.0), it, res, total=n)
+
+
+# ------------------------------------------------------------------ campo de velocidad para dibujar
+def read_field(case_dir: str):
+    """(centros de celda en m, velocidades en m/s) del último tiempo, o None."""
+    import re
+    t = latest_time(case_dir)
+    if t is None:
+        return None
+    U = _foam_list(os.path.join(case_dir, t, "U"))
+    cc = cell_centres(case_dir)
+    if isinstance(U, tuple) and U and U[0] == "uniform":
+        vel = [U[1]] * len(cc)
+    else:
+        n, body = U
+        vel = [(float(a), float(b), float(c)) for a, b, c in
+               re.findall(r"\(([-\d.eE+]+) ([-\d.eE+]+) ([-\d.eE+]+)\)", body)[:n]]
+    if len(vel) != len(cc):
+        return None
+    return cc, vel
+
+
+class Grid:
+    """Velocidad media por cubos de ``step`` m (la celda de fondo): sirve para cortes, flechas y líneas de
+    corriente. Un cubo sin celdas es muro u obstáculo."""
+
+    def __init__(self, cc, vel, step: float = CELL_MM / 1000.0):
+        self.step = step
+        acc: Dict[Tuple[int, int, int], List[float]] = {}
+        for c, u in zip(cc, vel):
+            key = (math.floor(c[0] / step), math.floor(c[1] / step), math.floor(c[2] / step))
+            a = acc.setdefault(key, [0.0, 0.0, 0.0, 0])
+            a[0] += u[0]
+            a[1] += u[1]
+            a[2] += u[2]
+            a[3] += 1
+        self.v = {k: (a[0] / a[3], a[1] / a[3], a[2] / a[3]) for k, a in acc.items()}
+        ks = list(self.v)
+        self.lo = tuple(min(k[i] for k in ks) for i in range(3)) if ks else (0, 0, 0)
+        self.hi = tuple(max(k[i] for k in ks) for i in range(3)) if ks else (0, 0, 0)
+
+    def at(self, p) -> Optional[V3]:
+        """Velocidad interpolada (trilineal entre centros de cubo) en p (m); None fuera del aire."""
+        s = self.step
+        fx, fy, fz = p[0] / s - 0.5, p[1] / s - 0.5, p[2] / s - 0.5
+        i, j, k = math.floor(fx), math.floor(fy), math.floor(fz)
+        if (i + (1 if fx - i >= 0.5 else 0), j + (1 if fy - j >= 0.5 else 0),
+                k + (1 if fz - k >= 0.5 else 0)) not in self.v:
+            return None                                   # el cubo del punto no tiene aire
+        tx, ty, tz = fx - i, fy - j, fz - k
+        sx = sy = sz = sw = 0.0
+        for di, wx in ((0, 1 - tx), (1, tx)):
+            for dj, wy in ((0, 1 - ty), (1, ty)):
+                for dk, wz in ((0, 1 - tz), (1, tz)):
+                    u = self.v.get((i + di, j + dj, k + dk))
+                    w = wx * wy * wz
+                    if u is None or w <= 0:
+                        continue
+                    sx += u[0] * w
+                    sy += u[1] * w
+                    sz += u[2] * w
+                    sw += w
+        if sw <= 1e-9:
+            return None
+        return (sx / sw, sy / sw, sz / sw)
+
+    def plane(self, axis: int, value: float):
+        """Cubos cortados por el plano axis = value (m): [(centro m, |U| m/s)]."""
+        kk = math.floor(value / self.step)
+        out = []
+        for key, u in self.v.items():
+            if key[axis] == kk:
+                c = tuple((key[i] + 0.5) * self.step for i in range(3))
+                out.append((c, math.sqrt(u[0] ** 2 + u[1] ** 2 + u[2] ** 2)))
+        return out
+
+
+def arrows(grid: Grid, z: float, every: float = 2.0):
+    """Flechas en planta a la altura z (m), cada ``every`` m: [(x, y, ux, uy, |U|)] (m, m/s)."""
+    out = []
+    n = max(1, round(every / grid.step))
+    for i in range(grid.lo[0], grid.hi[0] + 1, n):
+        for j in range(grid.lo[1], grid.hi[1] + 1, n):
+            p = ((i + 0.5) * grid.step, (j + 0.5) * grid.step, z)
+            u = grid.at(p)
+            if u is None:
+                continue
+            out.append((p[0], p[1], u[0], u[1], math.sqrt(u[0] ** 2 + u[1] ** 2 + u[2] ** 2)))
+    return out
+
+
+def _trace(grid: Grid, p, sign: float, h: float, max_len: float, v_stop: float):
+    pts = []
+    run = 0.0
+    while run < max_len:
+        u = grid.at(p)
+        if u is None:
+            break
+        sp = math.sqrt(u[0] ** 2 + u[1] ** 2 + u[2] ** 2)
+        if sp < v_stop:
+            break
+        pts.append((p, sp))
+        mid = tuple(p[i] + sign * 0.5 * h * u[i] / sp for i in range(3))
+        um = grid.at(mid)
+        if um is None:
+            break
+        spm = math.sqrt(um[0] ** 2 + um[1] ** 2 + um[2] ** 2)
+        if spm < v_stop:
+            break
+        p = tuple(p[i] + sign * h * um[i] / spm for i in range(3))
+        run += h
+    return pts
+
+
+def seeds(case_dir: str, grid: Grid, z: float, every: float = 4.0):
+    """Orígenes de las líneas de corriente (m): delante de cada rejilla de impulsión y hueco de admisión, y una
+    malla cada ``every`` m a la altura z."""
+    out = []
+    try:
+        for line in open(os.path.join(case_dir, "redaire_semillas.txt"), encoding="utf-8"):
+            parts = line.split()
+            if len(parts) != 7 or parts[0].startswith("#"):
+                continue
+            x, y, zz, nx, ny, nz = (float(v) for v in parts[1:])
+            d = 0.6 if parts[0] == "impulsion" else -0.6          # los huecos naturales: hacia dentro
+            for o in (-0.2, 0.0, 0.2):
+                q = (x + nx * d + (ny * o), y + ny * d - (nx * o), zz + nz * d)
+                if grid.at(q) is not None:
+                    out.append(q)
+                else:
+                    q = (x - nx * d + (ny * o), y - ny * d - (nx * o), zz - nz * d)
+                    if grid.at(q) is not None:
+                        out.append(q)
+    except OSError:
+        pass
+    n = max(1, round(every / grid.step))
+    for i in range(grid.lo[0], grid.hi[0] + 1, n):
+        for j in range(grid.lo[1], grid.hi[1] + 1, n):
+            p = ((i + 0.5) * grid.step, (j + 0.5) * grid.step, z)
+            if grid.at(p) is not None:
+                out.append(p)
+    return out
+
+
+def streamlines(grid: Grid, starts, h: float = 0.25, max_len: float = 80.0, v_stop: float = 0.02,
+                limit: int = 250):
+    """Líneas de corriente (RK2 sobre la malla de cubos) hacia delante y hacia atrás desde cada origen:
+    [[(punto m, |U| m/s), ...]]. Se descartan las de menos de 1 m."""
+    out = []
+    for p in starts[:limit]:
+        back = _trace(grid, p, -1.0, h, max_len, v_stop)
+        fwd = _trace(grid, p, 1.0, h, max_len, v_stop)
+        line = list(reversed(back[1:])) + fwd
+        if len(line) * h >= 1.0:
+            out.append(line)
     return out

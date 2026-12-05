@@ -95,6 +95,10 @@ def makeTorus(*a):
     return Shape("solid")
 
 
+def makeLine(*a):
+    return Shape("edge")
+
+
 def makePolygon(*a):
     return Shape("wire")
 

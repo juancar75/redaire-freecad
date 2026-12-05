@@ -4,4 +4,4 @@
 `core` es el motor (sin FreeCAD), `gui` la integración con FreeCAD. Ver docs/ARCHITECTURE.md.
 La versión debe coincidir con <version> de package.xml (lo comprueba un test).
 """
-__version__ = "0.113.1"
+__version__ = "0.114.0"
