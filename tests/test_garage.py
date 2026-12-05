@@ -113,6 +113,7 @@ def test_deteccion_co_ocas():
     fd.detectores_co = [1700.0] * 5 + [2500.0]
     st = {c.item: c for c in g.check_floor(fd, [], [], 2, None).checks}
     assert st["Detectores de CO por superficie"].ok is True and st["Altura de los detectores de CO"].ok is False
+    assert "GTREBT" in g.SRC_REBT and "0,60 m" in g.SRC_REBT    # origen del 15 m³/h·m² (acta CM 2004)
     assert "talleres" in g.SRC_OCAS                         # 7 ren/h: no es exigencia de la OCAS para garajes
 
 

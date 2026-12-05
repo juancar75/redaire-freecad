@@ -209,8 +209,12 @@ def summary(floor_label: str, res: cc.Result) -> str:
     return (f"{floor_label}: velocidad media a 1,7 m {res.v_mean:.2f} m/s; aire casi quieto (< {cc.SLOW_V:.2f} m/s) "
             f"en {res.slow_m2:.0f} m² de {res.total_m2:.0f} m² ({pct:.0f} %). {res.iterations or '?'} iteraciones"
             f"{conv}. En rojo las zonas quietas: acerca o añade rejillas, o una de impulsión que las barra. "
-            f"Ábrelo en ParaView (redaire.foam) para ver líneas de corriente. Criterio RedAire, no es exigencia "
-            f"del CTE. {cc.SRC}.")
+            + (f"Velocidad máxima {res.v_max:.1f} m/s: más de {cc.FAST_V:.0f} m/s en {res.fast_m2:.0f} m² "
+               f"(estorba la evacuación si es un vial con plazas). " if res.fast_m2 else
+               f"Velocidad máxima {res.v_max:.1f} m/s (≤ {cc.FAST_V:.0f} m/s). ")
+            + f"Ábrelo en ParaView (redaire.foam) para ver líneas de corriente. Criterios de aceptación del "
+            f"{cc.SRC_LB} (> 0,10 m/s a la altura de respiración; < 3 m/s en viales, < 5 m/s en rampas y rutas "
+            f"de escape); el CTE pide evitar estancamientos (HS 3, 3.1.4.2-3). {cc.SRC}.")
 
 
 def throws_text(throws) -> str:

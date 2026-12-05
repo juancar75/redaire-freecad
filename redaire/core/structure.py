@@ -20,7 +20,8 @@ Pt = Tuple[float, float]
 CLEARANCE = 50.0          # mm entre la cara superior del conducto y la inferior de la viga (criterio RedAire)
 MIN_CLEAR = 2200.0        # mm de altura libre de paso bajo el conducto (CTE DB-SUA 2, apdo. 1.1), editable por planta
 SRC_SUA = ("CTE DB-SUA 2, apdo. 1.1: altura libre de paso ≥ 2,20 m en zonas de circulación (2,10 m en uso "
-           "restringido); en garajes, la ordenanza municipal puede pedir más")
+           "restringido). Madrid, NN.UU. PGOUM art. 7.5.14 (compendio 2025): garajes 2,30 m, puntualmente 2,10 m "
+           "bajo conductos o equipos; manda la más exigente en zonas de circulación")
 MIN_DUCT_H = 100.0        # mm: alto mínimo de un conducto aplanado
 
 

@@ -16,8 +16,12 @@ Normativa (citas, sin copiar texto con derechos):
     acceder» en todas las entradas, 1 cada 50 m de circulación y al menos 1 por planta; central en sitio vigilado
     con baterías para 3 h + 30 min en alarma.
   - Madrid y Alcobendas: el proyectista (Juancar) indica que piden detectores de NO₂ además de CO. En los textos
-    de Madrid (OCAS, OGPMAU, NN.UU. 7.5.15) solo aparece el CO; el NO₂ se justifica con la UNE 100166. Las
-    ordenanzas de Alcobendas no se pudieron leer: mismos valores que Madrid hasta tener el artículo (VERIFICAR).
+    de Madrid revisados (OCAS 2021 art. 18-19, sus FAQ 2022, NN.UU. del PGOUM 7.5.15 tras la MPG 00/343 de
+    2023) solo aparece el CO; el NO₂ se justifica con la UNE 100166. El Libro Blanco de la Ventilación en
+    Aparcamientos (AEDICI, 2026, cap. 12) añade que, según el anexo B de la UNE, el caudal para diluir el CO
+    de un vehículo es muy superior al del NO₂, así que la ventilación por CO a 50 ppm ya diluye el NO₂: el
+    detector de NO₂ es una exigencia de UNE/ayuntamiento, no de caudal. Las ordenanzas de Alcobendas no se han
+    podido leer: mismos valores que Madrid hasta tener el artículo (VERIFICAR).
 """
 from __future__ import annotations
 

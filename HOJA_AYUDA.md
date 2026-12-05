@@ -198,7 +198,8 @@ Techo: suelo + altura libre de la planta o, sin ella, el suelo de la de encima.
 RedAire mete el salto solo: baja 300 mm antes, la pasa por debajo con 50 mm de holgura y sube 300 mm después
 (alto del conducto: el fijado en el panel o 300 mm). Los codos salen solos al calcular.
 **Altura libre de paso** (*AlturaLibrePaso* de cada planta, 2200 mm por defecto: CTE DB-SUA 2, 1.1; en garajes,
-la de la ordenanza): el recuadro amarillo avisa al dibujar si el conducto la rompe; el salto bajo viga aplana el
+la de la ordenanza; Madrid, NN.UU. del PGOUM art. 7.5.14: 2,30 m en el garaje y puntualmente 2,10 m bajo
+conductos o equipos de ventilación, sin bajar de los 2,20 m del CTE en zonas de circulación): el recuadro amarillo avisa al dibujar si el conducto la rompe; el salto bajo viga aplana el
 conducto para respetarla (o dice que no cabe); al calcular, el alto se limita para respetarla y *Comprobar CTE*
 del garaje la comprueba.
 **Pantalón**: si bajo la viga o por la altura libre ningún conducto de la serie (UNE-EN 1505 y relación de aspecto

@@ -1,5 +1,17 @@
 # Cambios de RedAire
 
+## 0.113.1 — 2026-12-05
+
+- **Citas revisadas con la normativa que subió el proyectista** (solo se citan apartados y valores):
+  - 15 m³/h·m² «REBT»: viene del Acta del GTREBT de la Comunidad de Madrid de 12-02-2004, punto 5 c)
+    (ventilación forzada «suficientemente asegurada», ≥ 2 tomas por planta; volumen peligroso hasta 0,60 m).
+  - Madrid: NN.UU. del PGOUM art. 7.5.14 (compendio 2025), altura libre de garaje 2,30 m y puntualmente 2,10 m
+    bajo conductos; art. 7.5.15 tras la MPG 00/343 (BOCM 27-11-2023): ventilación según CTE, sin 7 ren/h.
+  - CFD: criterios de aceptación del Libro Blanco de la Ventilación en Aparcamientos (AEDICI 2026, tabla 7-1):
+    > 0,10 m/s a la altura de respiración y < 3 m/s en viales (< 5 m/s en rampas y rutas de escape). El resumen
+    da ahora la velocidad máxima y los m² que pasan de 3 m/s.
+  - NO₂: ningún texto de Madrid lo pide (solo CO); se mantiene por la UNE 100166 y el criterio del proyectista.
+
 ## 0.113.0 — 2026-12-05
 
 - **Barrido del aire del garaje con OpenFOAM** (botón «Barrido del aire (CFD)», barra Garaje, paso opcional en

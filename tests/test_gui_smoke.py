@@ -1731,8 +1731,11 @@ def test_cfd_barrido_del_garaje(tmp_path, monkeypatch):
     assert "flowRateOutletVelocity" in u and "pressureInletOutletVelocity" in u
     monkeypatch.setattr(cfd, "runner", lambda c: None)
     assert "No encuentro OpenFOAM" in cfd.launch(doc, f, case)
-    res = cc.Result([(500, 500, 0.02), (1500, 500, 0.15), (2500, 500, 0.6)], 1.0, 3.0, 0.26, 300, True)
+    res = cc.Result([(500, 500, 0.02), (1500, 500, 0.15), (2500, 500, 0.6)], 1.0, 3.0, 0.26, iterations=300, converged=True)
     cfd.draw(doc, f, res)
     for pre in ("CFD_quieto_", "CFD_lento_", "CFD_bien_"):
         assert doc.getObject(pre + f.Name) is not None
     assert "33 %" in cfd.summary(f.Label, res) and "RedAire_GarageCFD" in commands.COMMANDS
+    assert "Libro Blanco" in cfd.summary(f.Label, res) and "≤ 3 m/s" in cfd.summary(f.Label, res)
+    fast = cc.Result(res.points, 1.0, 3.0, 0.26, fast_m2=4.0, v_max=4.2)
+    assert "más de 3 m/s en 4 m²" in cfd.summary(f.Label, fast)

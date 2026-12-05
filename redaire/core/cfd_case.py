@@ -35,7 +35,10 @@ GRILLE_DEPTH = 300.0         # mm de fondo de la caja de la rejilla (el conducto
 MAX_LEVEL = 5                # refinado máximo junto a una rejilla (0,5 m / 32 = 16 mm)
 SAMPLE_H = 1700.0            # mm sobre el suelo: altura de muestreo (personas)
 SAMPLE_STEP = 1000.0         # mm entre puntos de muestreo
-SLOW_V = 0.10                # m/s: por debajo, aire casi quieto (criterio RedAire, VERIFICAR)
+SLOW_V = 0.10                # m/s: por debajo, aire casi quieto (Libro Blanco AEDICI 2026, 7.1, criterio A)
+FAST_V = 3.0                 # m/s: máx. en viales con plazas, garaje vacío (Libro Blanco 7.1, criterio D; 5 m/s
+                             # en rutas de escape y rampas, criterio B, BS 7346-7 9.1.9)
+SRC_LB = "Libro Blanco de la Ventilación en Aparcamientos (AEDICI, 2026), apdo. 7.1 y tabla 7-1"
 ITERATIONS = 1500
 SRC = "OpenFOAM (simpleFoam, k-ε, régimen permanente); caso montado por RedAire"
 
@@ -555,6 +558,8 @@ class Result:
     slow_m2: float
     total_m2: float
     v_mean: float
+    fast_m2: float = 0.0
+    v_max: float = 0.0
     iterations: Optional[int] = None
     converged: Optional[bool] = None
 
@@ -629,7 +634,7 @@ def latest_time(case_dir: str) -> Optional[str]:
     return best[1] if best else None
 
 
-def read_result(case_dir: str, slow: float = SLOW_V) -> Optional[Result]:
+def read_result(case_dir: str, slow: float = SLOW_V, fast: float = FAST_V) -> Optional[Result]:
     """Velocidad a 1,7 m del suelo del último tiempo: celdas cuyo centro está a esa altura (± media celda de la
     más fina que haya allí), agrupadas en cuadros de 1 m. None si el caso no ha terminado. Lee los ficheros de
     OpenFOAM directamente (sin function objects, que no van igual en todas las versiones)."""
@@ -662,7 +667,8 @@ def read_result(case_dir: str, slow: float = SLOW_V) -> Optional[Result]:
     pts = [((i + 0.5) * step * 1000, (j + 0.5) * step * 1000, sum(v) / len(v)) for (i, j), v in bins.items()]
     cell = step * step
     slow_n = sum(1 for p in pts if p[2] < slow)
-    res = Result(pts, slow_n * cell, len(pts) * cell, sum(p[2] for p in pts) / len(pts))
+    res = Result(pts, slow_n * cell, len(pts) * cell, sum(p[2] for p in pts) / len(pts),
+                 sum(1 for p in pts if p[2] > fast) * cell, max(p[2] for p in pts))
     log = os.path.join(case_dir, "log.simpleFoam")
     if os.path.exists(log):
         import re

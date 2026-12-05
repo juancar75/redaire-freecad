@@ -30,8 +30,11 @@ garajes): se calculan y se muestran; el que manda es el «criterio elegido» de 
   - OCAS 2021 para garajes: art. 18.2 CO < 50 ppm en todo punto; art. 19.4 detectores de CO «al menos uno por
     cada 200 m² de superficie del local o fracción», a 1,5-2 m de altura; art. 20 salidas de aire a zona
     pública transitable a ≥ 2,5 m de altura y 15 m de huecos, o por rejilla a la calzada con v ≤ 4 m/s.
-  - REBT: 15 m³/h por m² de superficie (garaje con ventilación forzada que no se clasifica como local con
-    riesgo de incendio o explosión, ITC-BT-29). Apartado y página VERIFICAR.
+  - REBT: 15 m³/h por m² de superficie. Viene del Acta del GTREBT de la Comunidad de Madrid de 12-02-2004,
+    punto 5 c) (continúa el punto 11 del acta de 28-11-2003): con ventilación forzada «suficientemente asegurada»
+    (≥ 15 m³/h·m², repartida en al menos dos tomas o ventiladores por planta que actúan sobre los mismos
+    conductos) el volumen peligroso (Clase I, Zona 2, ITC-BT-29) se reduce a 0,60 m sobre el suelo. Natural:
+    solo garajes a nivel de calle o semisótano con ≥ 2 aberturas opuestas de ≥ 0,5 % de la superficie.
 Admisión natural: área efectiva mínima de las aberturas de admisión = la mayor de 4·qv y 4·qva cm², con
 caudales en l/s (CTE DB-HS, HS 3, tabla 4.1 «Área efectiva de las aberturas de ventilación de un local»;
 edición y página VERIFICAR). Sin admisión mecánica entra por ellas todo lo extraído (qva por equilibrado),
@@ -61,11 +64,13 @@ PLAZAS_DOS_REDES = 15      # 3.1.4.2-6
 CO_PLAZAS, CO_AREA = 5, 100.0   # 3.1.4.2-7: más de 5 plazas o de 100 m²
 ALTURA_COMPUERTAS = 4000.0      # mm, SI 3-8 a: plantas de más de 4 m
 SRC_OCAS = ("7 ren/h de planos de garajes de Madrid; la OCAS 2021 no lo exige a garajes (art. 21.2.a: "
-            "talleres; art. 18.3: garajes según CTE). Solo comparativo")
+            "talleres; art. 18.3: garajes según CTE) ni las NN.UU. del PGOUM tras la MPG 00/343 (BOCM "
+            "27-11-2023, art. 7.5.15: ventilación según CTE). Solo comparativo")
 SRC_OCAS_CO = "Ordenanza de Calidad del Aire y Sostenibilidad de Madrid (BOCM 16-04-2021), art. 19.4 y 18.2"
 CO_AREA_DETECTOR = 200.0   # m² por detector de CO o fracción (OCAS art. 19.4; UNE 100166 según CYPE, VERIFICAR)
 CO_H_MIN, CO_H_MAX = 1500.0, 2000.0    # mm sobre el suelo (OCAS art. 19.4)
-SRC_REBT = "REBT ITC-BT-29, 15 m³/h·m² (apartado y página VERIFICAR)"
+SRC_REBT = ("Acta GTREBT Comunidad de Madrid 12-02-2004, punto 5 c) (REBT ITC-BT-29): ventilación forzada "
+            "«suficientemente asegurada» ≥ 15 m³/h·m², en ≥ 2 tomas por planta; volumen peligroso hasta 0,60 m")
 SRC_T41 = ("CTE DB-HS, HS 3, apdo. 4.1 y tabla 4.1 (págs. 70-71): área efectiva de las aberturas de cada "
            "local, la mayor de 4·qv y 4·qve (extracción) o 4·qva (admisión)")
 SRC_ADM_NAT = ("CTE DB-HS, HS 3, apdo. 4.1 y tabla 4.1 (págs. 70-71): aberturas de admisión, área efectiva "

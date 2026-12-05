@@ -77,7 +77,8 @@ def ensure_props(g) -> None:
     if not hasattr(g, "AlturaLibrePaso"):
         g.addProperty("App::PropertyFloat", "AlturaLibrePaso", GROUP,
                       "Altura libre mínima bajo conductos y vigas (mm): 2200 en zonas de circulación (CTE DB-SUA 2, "
-                      "1.1; 2100 en uso restringido). En garajes, la que pida la ordenanza municipal")
+                      "1.1; 2100 en uso restringido). En garajes, la que pida la ordenanza municipal (Madrid, NN.UU. "
+                      "7.5.14: 2300, puntualmente 2100 bajo conductos)")
         g.AlturaLibrePaso = 2200.0
     if not hasattr(g, "Escala"):
         g.addProperty("App::PropertyFloat", "Escala", GROUP, "Escala extra de la plantilla (1 = la de sus unidades)")
