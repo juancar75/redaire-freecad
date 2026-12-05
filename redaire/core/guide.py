@@ -31,6 +31,9 @@ class Step:
 STEPS: List[Step] = [
     Step("equipo", "Coloca el ventilador o la UTA",
          "Clic en la planta donde va el equipo: es el origen de la red.", "RedAire_Source"),
+    Step("estructura", "Vigas y pilares",
+         "Dibuja sobre el DXF las vigas (eje, ancho y descuelgue) y los pilares: al trazar, RedAire avisa si el "
+         "conducto los choca.", "RedAire_Structure", optional=True),
     Step("conducto", "Dibuja el conducto principal",
          "Pincha en la boca del equipo y luego cada punto del recorrido. Codos y medidas salen solos.",
          "RedAire_Route"),
@@ -57,6 +60,9 @@ STEPS_GARAJE: List[Step] = [
     Step("zona", "Marca la zona de garaje",
          "Pincha las esquinas del garaje sobre el DXF (Enter termina), o selecciona una polilínea cerrada. Su "
          "área pasa a la superficie útil de la planta.", "RedAire_GarageArea"),
+    Step("estructura", "Vigas y pilares",
+         "Dibuja sobre el DXF las vigas (eje, ancho y descuelgue) y los pilares (centro y sección): al trazar, "
+         "RedAire avisa si el conducto los choca.", "RedAire_Structure", optional=True),
     Step("equipo", "Coloca el extractor",
          "Clic en la planta donde va el extractor: es el origen de la red de extracción. Luego eliges su "
          "catálogo (S&P CHGT…), la clase de humos y si va colgado o en el suelo.", "RedAire_GarageExtractor"),
@@ -128,7 +134,8 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "accesorios": n("accesorios"), "co": n("co_detectores") and n("co_central"),
             "mando": n("cuadro_mando"), "bomberos": n("cuadro_bomberos"),
             "informe": bool(state.get("informe")), "bc3": bool(state.get("bc3")),
-            "zonas": bool(state.get("zonas")), "zona": n("zonas_garaje")}
+            "zonas": bool(state.get("zonas")), "zona": n("zonas_garaje"),
+            "estructura": n("estructura")}
 
 
 def next_step(state: Dict, ambiente: str = "") -> Step:

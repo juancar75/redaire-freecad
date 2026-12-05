@@ -305,11 +305,12 @@ class RoutePanel:
         except ValueError as e:
             self.tool.message(str(e) if str(e) else "Longitud no válida")
 
-    def update(self, extra: str = ""):
-        """Frase del paso (panel y barra de estado), resumen del trazado y cota."""
+    def update(self, extra: str = "", warn: str = ""):
+        """Frase del paso (panel y barra de estado), resumen del trazado y cota. ``warn``: vigas y pilares que
+        cruza el tramo bajo el ratón."""
         r = self.tool.route
         hint = guide.route_hint(self.tool.mode, len(r.points), self.tool.hover)
-        show_step(self.step, hint)
+        show_step(self.step, hint + ("\n" + warn if warn else ""))
         self.status.setText(f"{len(r.lines())} tramos · {r.total_length() / 1000:.2f} m · cota {r.z:.0f} mm"
                             + (f"\n{extra}" if extra else ""))
         if abs(self.height.value() - r.z) > 0.5:
@@ -418,6 +419,24 @@ class RouteTool:
         else:
             self.message("")
 
+    def structure_hint(self, q) -> str:
+        """Vigas y pilares dibujados que cruza el tramo del último punto a q (recuadro amarillo)."""
+        if not self.route.points:
+            return ""
+        try:
+            from ..core import structure as stc
+            from .structure_tool import elements
+            els = elements(self.doc)
+            if not els:
+                return ""
+            p = self.route.points[-1]
+            p = getattr(p, "point", p)
+            if abs(p[2] - q[2]) > 1.0:                    # montante: no cruza vigas en planta
+                return ""
+            return stc.route_hint(p, q, q[2], els)
+        except Exception:
+            return ""
+
     # ------------------------------------------------------------ eventos
     def on_event(self, info):
         """Eventos de la vista 3D (API de diccionario de FreeCAD)."""
@@ -429,7 +448,9 @@ class RouteTool:
             self.mouse = info["Position"]
             self.hover = snap.kind
             self._draw(snap.point)
-            self.panel.update(f"{snap.kind}: ({snap.point[0]:.0f}, {snap.point[1]:.0f}, {snap.point[2]:.0f})")
+            extra = f"{snap.kind}: ({snap.point[0]:.0f}, {snap.point[1]:.0f}, {snap.point[2]:.0f})"
+            warn = self.structure_hint(snap.point)
+            self.panel.update(extra, warn)
         elif t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "DOWN":
             snap = self._snap(info["Position"])
             if self.mode == "ramal" and not self.route.points and not guide.starts_branch(snap.kind):

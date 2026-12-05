@@ -173,6 +173,14 @@ sobre el cuadro de mando y la central de CO (SI 3-8). Va al BC3.
 suave, directo), *ControlHumo* (prioridad de incendio, SI 3-8) y *Ventiladores* (0 = todos los del garaje) en
 Propiedades; *Modelo* DEMARO por defecto (añade la referencia). Partida en el BC3 (RA5, ud, sin precio).
 
+## Vigas y pilares (barra Edificio)
+
+Con la planta activa: **viga** = clic en el inicio y el final de su eje (ancho y descuelgue bajo el techo en el
+panel); **pilar** = clic en su centro (lados a × b o Ø). También «Tomar del DXF» con sus contornos cerrados
+seleccionados. Al **Dibujar conducto**, el recuadro amarillo avisa si el tramo atraviesa un pilar o pasa bajo una
+viga, con el alto máximo de conducto que cabe (holgura 50 mm, criterio RedAire). Salen en *Interferencias*.
+Techo: suelo + altura libre de la planta o, sin ella, el suelo de la de encima.
+
 ## Copiar o mover zona (R, O)
 
 1. Selecciona con Ctrl+clic o recuadro (Mayús+B): conductos, terminales, compuertas, equipos.

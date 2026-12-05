@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.104.0 — 2026-12-05
+
+- **Vigas y pilares** (barra Edificio y panel Pasos, antes del trazado): el técnico los dibuja sobre el DXF con el
+  recuadro amarillo guiándole. Viga: inicio y final de su eje, ancho y descuelgue. Pilar: centro y sección
+  (a × b o Ø). O «Tomar del DXF» con sus contornos cerrados. Retroceso deshace.
+- **Dibujar conducto** los tiene en cuenta en vivo: avisa si el tramo atraviesa un pilar («desvía el conducto») o
+  pasa bajo una viga, con el alto máximo que cabe por debajo (holgura de 50 mm, criterio RedAire), o si el eje
+  choca con ella. También entran en *Interferencias y pasos de muro*.
+
 ## 0.103.1 — 2026-12-05
 
 - Pruebas al día con el nuevo orden del panel Pasos del garaje (datos → zona → extractor…).

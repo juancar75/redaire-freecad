@@ -1243,6 +1243,22 @@ class CmdGarageSetup(_CmdGarage):
         ambientes.setup_dialog(App.ActiveDocument)
 
 
+class CmdStructure(_Cmd):
+    """Vigas (descuelgues) y pilares dibujados sobre el DXF: el trazado y las interferencias los tienen en cuenta."""
+    ICON = "RedAire_Structure.svg"
+    MENU = "Vigas y pilares"
+    TIP = ("Dibuja sobre el DXF las vigas (inicio y final del eje, ancho y descuelgue) y los pilares (centro y "
+           "sección), o tómalos de sus contornos cerrados. Al trazar, el recuadro amarillo avisa si el conducto "
+           "cruza un pilar o pasa bajo una viga (y el alto que cabe); también salen en Interferencias.")
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        from . import structure_tool
+        structure_tool.start(App.ActiveDocument)
+
+
 class CmdGarageArea(_CmdGarage):
     """Garaje: dibujar la zona de garaje de la planta activa (contorno y área = superficie útil)."""
     ICON = "RedAire_GarageArea.svg"
@@ -2220,6 +2236,7 @@ COMMANDS = {
     "RedAire_GarageSetup": CmdGarageSetup(),
     "RedAire_GarageZones": CmdGarageZones(),
     "RedAire_GarageArea": CmdGarageArea(),
+    "RedAire_Structure": CmdStructure(),
     "RedAire_FirePanel": CmdFirePanel(),
     "RedAire_FittingChoice": CmdFittingChoice(),
     "RedAire_GarageCheck": CmdGarageCheck(),

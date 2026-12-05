@@ -1722,7 +1722,7 @@ def make_auto_network(doc=None, system: str = ""):
 
 
 _SKIP_TYPES = ("RedAire_Network", "RedAire_Terminal", "RedAire_Source", "RedAire_ExtraLoss", "RedAire_FittingChoice",
-               "RedAire_Recovery", "RedAire_GarageZone")
+               "RedAire_Recovery", "RedAire_GarageZone", "RedAire_Structure")
 
 
 def circuit_name(net_obj) -> str:

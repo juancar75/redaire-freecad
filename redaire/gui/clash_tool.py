@@ -139,6 +139,9 @@ def _architecture(doc):
         items += its
         walls += ws
         notes += [f"{f.Label}: {x}" for x in ns]
+    from .structure_tool import elements             # vigas y pilares dibujados por el técnico
+    for e in elements(doc):
+        items.append(cl.Item(e.kind, e.name, list(e.poly), e.z0, e.z1))
     return items, walls, notes
 
 

@@ -1190,7 +1190,7 @@ def test_route_tool_guided_branch_and_steps_panel():
     assert "TERMINAR" in tool.panel.step.text()
     tool.finish()
     panel.refresh(doc)
-    assert "✓" in panel.buttons[0].text() and "✓" in panel.buttons[1].text()
+    assert "✓" in panel.buttons[0].text() and "✓" in panel.buttons[2].text()
     assert "rejillas" in panel.help.text().lower()
 
     # ramal: un clic en vacío no pone punto; sobre el conducto, sí (te)
@@ -1286,7 +1286,7 @@ def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
     assert st["equipos"] == 1 and st["admision"] == 1
     from redaire.gui import commands
     cmds = [x.command for x in guide.steps_for("garaje")]
-    assert cmds[:3] == ["RedAire_GarageSetup", "RedAire_GarageArea", "RedAire_GarageExtractor"]
+    assert cmds[:4] == ["RedAire_GarageSetup", "RedAire_GarageArea", "RedAire_Structure", "RedAire_GarageExtractor"]
     for c in ("RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_Silencer",
               "RedAire_FanAccessories", "RedAire_GarageCheck", "RedAire_Report", "RedAire_ExportBC3"):
         assert c in cmds and c in commands.COMMANDS
@@ -1516,3 +1516,39 @@ def test_zona_de_garaje_por_clics():
     assert "RedAire_GarageArea" in commands.COMMANDS
     nets_lines = objects.auto_lines(doc)
     assert z not in nets_lines
+
+
+def test_vigas_y_pilares_y_aviso_al_trazar():
+    """Vigas y pilares dibujados por clics; el trazado avisa al cruzarlos e Interferencias los ve."""
+    import FreeCAD as App
+    from redaire.gui import floors, guide_panel, objects, route_tool, structure_tool
+    doc = App.newDocument("estructura")
+    f = floors.make_floor(doc, "Planta 1", 0.0)
+    floors.make_floor(doc, "Planta 2", 3500.0)
+    view = _FakeView()
+    tool = structure_tool.StructTool(doc, f, view, "viga")
+    assert "INICIO" in tool.panel.step.text()
+    tool.panel.width.setValue(400)
+    tool.panel.depth.setValue(600)
+
+    def click(x, y):
+        view.cbs[-1]({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN", "Position": (x, y)})
+    click(500, -500)
+    assert "FINAL" in tool.panel.step.text()
+    click(500, 500)                                         # viga en x = 5000, de y -5000 a 5000
+    tool.panel.mode.setCurrentText("pilar")
+    click(1000, 0)                                          # pilar en (10000, 0)
+    view.cbs[-1]({"Type": "SoKeyboardEvent", "State": "DOWN", "Key": "RETURN"})
+    els = structure_tool.elements(doc)
+    assert [e.kind for e in els] == ["viga", "pilar"] and els[0].z0 == 2900.0 and els[0].z1 == 3500.0
+    assert guide_panel.state(doc)["estructura"] == 2
+    assert not [o for o in objects.auto_lines(doc) if objects.proxy_type(o) == "RedAire_Structure"]
+    rt = route_tool.RouteTool(doc, view)
+    rt.route.z = 2600.0
+    rt.route.points.append((0.0, 0.0, 2600.0))
+    assert "cabe con alto ≤ 500" in rt.structure_hint((8000.0, 0.0, 2600.0))
+    assert "pilar" in rt.structure_hint((12000.0, 0.0, 2600.0))
+    rt.finish(close=False) if hasattr(rt, "finish") else None
+    from redaire.gui import clash_tool
+    items, _, _ = clash_tool._architecture(doc)
+    assert {i.kind for i in items} == {"viga", "pilar"}

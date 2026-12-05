@@ -57,6 +57,8 @@ def state(doc) -> dict:
             st["silenciadores"] += 1
         elif t == "RedAire_CODetector":
             st["co_central" if o.Central else "co_detectores"] += 1
+        elif t == "RedAire_Structure":
+            st["estructura"] = st.get("estructura", 0) + 1
         elif t == "RedAire_GarageZone":
             st["zonas_garaje"] = st.get("zonas_garaje", 0) + 1
         elif t == "RedAire_FanPanel":
