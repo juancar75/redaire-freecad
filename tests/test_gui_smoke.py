@@ -1809,3 +1809,40 @@ def test_boton_interrogacion_ayuda_sin_salir():
     from redaire.gui import route_tool
     assert route_tool.RoutePanel.getStandardButtons(None) & QtWidgets.QDialogButtonBox.Help
     d.close()
+
+
+def test_montante_entre_plantas_guiado(monkeypatch):
+    """Montante: cuadro (circuito, plantas y cotas), clic enganchado al conducto y red recalculada con él."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, floors, guide_panel, objects, riser_tool
+    monkeypatch.setattr(QtWidgets.QDialog, "exec", lambda self: 1, raising=False)
+    monkeypatch.setattr(QtWidgets.QDialog, "exec_", lambda self: 1, raising=False)
+    doc = App.newDocument("montante")
+    s1 = floors.make_floor(doc, "Sótano 1", -3000.0)
+    pb = floors.make_floor(doc, "Planta baja", 0.0)
+    z = s1.Cota + s1.AlturaInstalacion
+    o = doc.addObject("Part::Feature", "L")
+    o.Shape = Part.LineSegment(Vector(0, 0, z), Vector(10000, 0, z)).toShape()
+    objects.tag_line(o, "admision")
+    for x in (3000, 6000, 9000):
+        objects.make_terminal(Vector(x, 0, z), 500, doc)
+    objects.make_source(Vector(0, 0, z), doc, "impulsor")
+    net = objects.make_network([o], doc)
+    net.TipoRed = "admision"
+    opts = riser_tool.dialog(doc, floors.floors(doc), "Sótano 1", "admision")
+    assert opts["circuit"] == "admision" and opts["floor0"] is s1 and opts["floor1"] is pb
+    m, txt = riser_tool.make(doc, opts, (9800, 150))
+    assert m in net.Lineas and getattr(m, objects.CIRCUIT_PROP) == "admision"
+    assert "enganchado al final" in txt and "Planta baja" in txt
+    commands.auto_calculate(doc, show=False)
+    model, _res = objects.RESULTS[net.Name]
+    top = pb.Cota + pb.AlturaInstalacion
+    assert any(abs(n.xyz[2] - top) < 1 and abs(n.xyz[0] - 10000) < 1 for n in model.nodes.values())
+    st = guide_panel.state(doc)
+    assert st["montantes"] == 1
+    from redaire.core import guide
+    assert guide.done_steps(st)["montante"]
+    assert any(s.command == "RedAire_Riser" for s in guide.STEPS_GARAJE)
+    assert riser_tool.default_circuit(doc) in ("extraccion", "admision", "impulsion")

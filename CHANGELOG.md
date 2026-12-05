@@ -1,5 +1,15 @@
 # Cambios de RedAire
 
+## 0.116.0 — 2026-12-05
+
+- **Montante entre plantas** (botón en Trazado y Trazado garaje, paso opcional de Pasos, ficha «?»), pedido por
+  el proyectista como en EasyDuct y para extracción y admisión (vale para cualquier circuito): cuadro guiado con
+  circuito, planta y cota de origen, planta y cota de destino (por defecto, la altura de instalación de cada
+  planta) y sección opcional; luego un clic en planta. Se engancha al conducto de esa cota en cada planta (al
+  final a < 600 mm, o sobre el tramo a < 400 mm con te; criterios RedAire) y entra en su red; si no hay
+  conducto en destino, dice que se trace desde el extremo del montante. Codos, cálculo y BC3 salen solos
+  (core/riser.py, gui/riser_tool.py).
+
 ## 0.115.0 — 2026-12-05
 
 - **Botón «?» ¿Qué es esto?** (primero de la barra Perfil, menú RedAire, atajo R, 1), pedido por el proyectista:

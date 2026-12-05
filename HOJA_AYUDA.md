@@ -216,6 +216,13 @@ la de la ordenanza; Madrid, NN.UU. del PGOUM art. 7.5.14: 2,30 m en el garaje y 
 conductos o equipos de ventilación, sin bajar de los 2,20 m del CTE en zonas de circulación): el recuadro amarillo avisa al dibujar si el conducto la rompe; el salto bajo viga aplana el
 conducto para respetarla (o dice que no cabe); al calcular, el alto se limita para respetarla y *Comprobar CTE*
 del garaje la comprueba.
+**Montante entre plantas** (barras Trazado y Trazado garaje, junto a Sacar ramal; paso opcional de Pasos), como en
+EasyDuct y para cualquier circuito (extracción, admisión, impulsión…): en el cuadro eliges circuito, planta y cota
+de origen, planta y cota de destino (por defecto, la altura de instalación de cada planta) y, si quieres, la
+sección; luego un clic en la planta de origen. Si pinchas cerca de un conducto a esa cota se engancha a él (a su
+final o con una te), y en la planta de destino igual; si no hay conducto, el recuadro te dice que lo traces desde
+el extremo del montante (R, T). Codos, cálculo y medición en el BC3 salen solos. Dentro de *Dibujar conducto*
+siguen U / D y «Montante hasta esta planta» para hacerlo sin soltar el trazado.
 **Pantalón**: si bajo la viga o por la altura libre ningún conducto de la serie (UNE-EN 1505 y relación de aspecto
 de la red) lleva el caudal, el cálculo lo abre en **2 conductos en paralelo** («2×(800x200)», Q/2 cada uno,
 separados 100 mm) con su bifurcación y su unión en Y (K de SMACNA 14-14A / 14-13A por pierna: HIPÓTESIS, verificar

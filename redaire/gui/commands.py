@@ -2246,6 +2246,19 @@ class CmdHelp(_Cmd):
         show_help()
 
 
+class CmdRiser(_Cmd):
+    """Montante entre plantas, guiado como en EasyDuct (extracción, admisión o cualquier circuito)."""
+    ICON = "RedAire_Riser.svg"
+    MENU = "Montante entre plantas"
+    TIP = ("Vertical de una planta a otra: eliges circuito (extracción, admisión…), planta y cota de origen, "
+           "planta y cota de destino y, si quieres, la sección; luego un clic en planta. Cerca de un conducto a "
+           "esa cota se engancha a él (al final o con una te). Codos, cálculo y BC3 salen solos.")
+
+    def Activated(self):
+        from . import riser_tool
+        riser_tool.start(App.ActiveDocument)
+
+
 class CmdWhatsThis(_Cmd):
     """«?»: ayuda de cualquier herramienta sin salir de RedAire (señalar un botón, buscar o elegir en la lista)."""
     ICON = "RedAire_WhatsThis.svg"
@@ -2301,6 +2314,7 @@ class CmdUpdate(_Cmd):
 COMMANDS = {
     "RedAire_Network": CmdNetwork(),
     "RedAire_WhatsThis": CmdWhatsThis(),
+    "RedAire_Riser": CmdRiser(),
     "RedAire_Source": CmdSource(),
     "RedAire_Route": CmdRoute(),
     "RedAire_Branch": CmdBranch(),

@@ -79,7 +79,9 @@ def state(doc) -> dict:
                              if getattr(f, "kind", "") == "derivacion")
     try:
         from .route_tool import existing_lines
-        st["lineas"] = len(existing_lines(doc))
+        lns = existing_lines(doc)
+        st["lineas"] = len(lns)
+        st["montantes"] = sum(1 for (a, b), _o in lns if abs(a[2] - b[2]) > 1000.0)
     except Exception:
         pass
     return st

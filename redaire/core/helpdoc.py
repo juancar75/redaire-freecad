@@ -57,6 +57,8 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
         "RedAire_FirePanel": (_src("garage", "SRC_SI3"), []),
         "RedAire_Structure": (_src("structure", "SRC_SUA"),
                               ["Salto bajo viga: 300 mm antes y después, holgura 50 mm (criterio RedAire)."]),
+        "RedAire_Riser": ([], ["Se engancha a un conducto de la misma cota (±300 mm) a menos de 400 mm en planta, "
+                               "o a su final si está a menos de 600 mm."]),
         "RedAire_Silencer": ([], ["ΔP de la ficha del fabricante al caudal (S&P SIL-CZ / SIL-CZO)."]),
         "RedAire_Calculate": ([], ["Pérdidas de las piezas con las tablas SMACNA; pantalón: K de la Y como "
                                    "HIPÓTESIS."]),

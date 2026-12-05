@@ -40,6 +40,9 @@ STEPS: List[Step] = [
     Step("ramales", "Saca los ramales",
          "Pincha sobre un conducto: ahí sale la te. Luego los puntos del ramal.",
          "RedAire_Branch", optional=True),
+    Step("montante", "Montantes entre plantas",
+         "Planta y cota de origen y de destino, y un clic: la vertical queda enganchada a los conductos de las "
+         "dos plantas.", "RedAire_Riser", optional=True),
     Step("terminales", "Pon rejillas y difusores",
          "Pincha donde va cada rejilla o difusor: se conecta solo al conducto más cercano.",
          "RedAire_Place"),
@@ -72,6 +75,9 @@ STEPS_GARAJE: List[Step] = [
     Step("ramales", "Saca los ramales",
          "Pincha sobre un conducto: ahí sale la te. Luego los puntos del ramal.",
          "RedAire_Branch", optional=True),
+    Step("montante", "Montantes entre plantas",
+         "Planta y cota de origen y de destino, y un clic: la vertical queda enganchada a los conductos de las "
+         "dos plantas.", "RedAire_Riser", optional=True),
     Step("terminales", "Pon las rejillas de extracción",
          "Pincha donde va cada rejilla: se conecta sola al conducto más cercano.", "RedAire_Place"),
     Step("admision", "Pon la admisión: rejillas de aporte natural (o impulsor y su red)",
@@ -140,7 +146,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "mando": n("cuadro_mando"), "bomberos": n("cuadro_bomberos"),
             "informe": bool(state.get("informe")), "bc3": bool(state.get("bc3")),
             "zonas": bool(state.get("zonas")), "cfd": bool(state.get("cfd")), "zona": n("zonas_garaje"),
-            "estructura": n("estructura")}
+            "estructura": n("estructura"), "montante": n("montantes")}
 
 
 def next_step(state: Dict, ambiente: str = "") -> Step:

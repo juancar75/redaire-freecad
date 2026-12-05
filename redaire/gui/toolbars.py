@@ -22,7 +22,7 @@ COMMON_BOTTOM = [
 BY_PROFILE = {
     "aire": [
         # dibujo, en el orden de trabajo (el panel «Pasos» sigue este orden)
-        ("RedAire · Trazado", ["RedAire_Guide", "RedAire_Source", "RedAire_Route", "RedAire_Branch",
+        ("RedAire · Trazado", ["RedAire_Guide", "RedAire_Source", "RedAire_Route", "RedAire_Branch", "RedAire_Riser",
                                "RedAire_Place", "RedAire_Terminal"]),
         # retoques de una red ya dibujada
         ("RedAire · Editar red", ["RedAire_Network", "RedAire_Series", "RedAire_Connect", "RedAire_ExtraLoss",
@@ -42,7 +42,7 @@ BY_AMBIENTE = {
     # garaje: su propia barra de dibujo (extractor e impulsor en vez de ventilador/UTA, y rejillas de
     # admisión natural) y la de reparto y comprobación CTE
     "garaje": [("RedAire · Trazado garaje", ["RedAire_Guide", "RedAire_GarageExtractor", "RedAire_GarageImpulsor",
-                                            "RedAire_Route", "RedAire_Branch", "RedAire_Place",
+                                            "RedAire_Route", "RedAire_Branch", "RedAire_Riser", "RedAire_Place",
                                             "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_Silencer",
                                             "RedAire_FanAccessories", "RedAire_FittingChoice"]),
                ("RedAire · Garaje", ["RedAire_GarageSetup", "RedAire_GarageArea", "RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_GarageDistribute", "RedAire_GarageZones", "RedAire_GarageCFD", "RedAire_GarageCheck"])],
