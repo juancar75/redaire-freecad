@@ -243,6 +243,11 @@ class MagnetPanel:
         undo = QtWidgets.QPushButton("Deshacer la última")
         undo.clicked.connect(tool.undo)
         lay.addRow(undo)
+        end = QtWidgets.QPushButton("✔ Terminar y calcular la red")
+        end.setMinimumHeight(30)
+        end.setToolTip("Cierra la herramienta y recalcula la red con los terminales nuevos (igual que Enter o Esc).")
+        end.clicked.connect(lambda: tool.finish(force_calc=True))
+        lay.addRow(end)
         self.status = QtWidgets.QLabel("")
         self.status.setWordWrap(True)
         lay.addRow(self.status)
@@ -432,7 +437,8 @@ class MagnetTool:
             pass
 
     # ---------------- fin
-    def finish(self, close: bool = True):
+    def finish(self, close: bool = True, force_calc: bool = False):
+        """Cierra la herramienta y recalcula si se puso algo (``force_calc``: botón «Terminar y calcular»)."""
         if not self.active:
             return
         self.active = False
@@ -456,7 +462,7 @@ class MagnetTool:
             self.panel.form.deleteLater()
         except Exception:
             pass
-        if self.placed and calc:
+        if (self.placed and calc) or force_calc:
             from .commands import auto_calculate
             auto_calculate(self.doc)
 

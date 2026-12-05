@@ -162,6 +162,11 @@ class PlacePanel:
         undo = QtWidgets.QPushButton("Deshacer el último (Retroceso)")
         undo.clicked.connect(tool.undo)
         lay.addRow(undo)
+        end = QtWidgets.QPushButton("✔ Terminar y calcular la red")
+        end.setMinimumHeight(30)
+        end.setToolTip("Cierra la herramienta y recalcula la red con los terminales nuevos (igual que Enter o Esc).")
+        end.clicked.connect(lambda: tool.finish(force_calc=True))
+        lay.addRow(end)
         self.status = QtWidgets.QLabel("Pincha donde va cada difusor o rejilla.")
         self.status.setWordWrap(True)
         lay.addRow(self.status)
@@ -310,7 +315,8 @@ class PlaceTool:
         self.panel.status.setText(f"Deshecho. {len(self.placed)} terminal(es) colocados")
         self.hint()
 
-    def finish(self, close: bool = True):
+    def finish(self, close: bool = True, force_calc: bool = False):
+        """Cierra la herramienta y recalcula si se puso algo (``force_calc``: botón «Terminar y calcular»)."""
         if not self.active:
             return
         self.active = False
@@ -337,7 +343,7 @@ class PlaceTool:
             self.panel.form.deleteLater()
         except Exception:
             pass
-        if self.placed:
+        if self.placed or force_calc:
             from .commands import auto_calculate
             auto_calculate(self.doc)
 

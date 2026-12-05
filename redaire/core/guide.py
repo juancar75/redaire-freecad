@@ -146,8 +146,8 @@ def place_hint(n_placed: int, dist_mm: Optional[float] = None, has_ducts: bool =
         txt = ("1 · Elige arriba tipo, modelo y caudal.\n2 · Pincha en la planta donde va el difusor "
                "o la rejilla: se conecta solo al conducto más cercano.")
     else:
-        txt = ("Sigue pinchando donde va cada terminal. Para TERMINAR: Enter, Esc o Aceptar, "
-               "y se calcula.")
+        txt = ("Sigue pinchando donde va cada terminal. Para TERMINAR: botón «Terminar y calcular la "
+               "red», Enter o Esc.")
     if dist_mm is not None:
         txt += f"\nRatón: se conectará al conducto a {dist_mm / 1000:.2f} m (te, ramal y bajada)."
     return txt
@@ -165,8 +165,8 @@ def magnet_hint(n_placed: int, status: Optional[str] = None, face: str = "", rea
         if n_placed == 0:
             return ("1 · Elige arriba modelo y caudal.\n2 · Acerca el ratón a un conducto: la rejilla "
                     "se pega a la cara más cercana y se pinta verde, ámbar o roja.")
-        return ("Acerca el ratón a otro punto del conducto para la siguiente rejilla, o TERMINA con "
-                "Enter, Esc o Aceptar (se calcula).")
+        return ("Acerca el ratón a otro punto del conducto para la siguiente rejilla, o TERMINA con el "
+                "botón «Terminar y calcular la red», Enter o Esc.")
     if status == "ok":
         return f"VERDE · Clic para ponerla ({face}). Desliza por el conducto para moverla."
     if status == "aviso":

@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.92.1 — 2026-12-05
+
+- Botón **«✔ Terminar y calcular la red»** en *Rejillas con imán* y en *Colocar y conectar*: cierra la
+  herramienta y recalcula (lo mismo que Enter o Esc, pero a la vista). Recalcula aunque no se haya
+  puesto nada.
+
 ## 0.92.0 — 2026-12-05
 
 - **Modo guiado al colocar rejillas y difusores**, como al dibujar conductos: recuadro amarillo arriba

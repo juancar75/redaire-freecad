@@ -1237,3 +1237,8 @@ def test_place_and_magnet_guided():
     ev("SoMouseButtonEvent", 150, 20, Button="BUTTON1", State="DOWN")
     assert "No se ha puesto" in tool.panel.step.text() and len(tool.placed) == n
     tool.finish()
+    # botón «Terminar y calcular la red»: recalcula aunque no se haya puesto nada
+    objects.RESULTS.clear()
+    tool = place_tool.start(doc, view)
+    tool.finish(force_calc=True)
+    assert any(objects.proxy_type(x) == "RedAire_Network" and x.Name in objects.RESULTS for x in doc.Objects)
