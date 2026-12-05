@@ -1665,3 +1665,27 @@ def test_deteccion_co_no2_madrid():
     assert cable.unit == "ml" and abs(cable.qty - round(cab["Sótano 1"], 1)) < 1e-9
     parts = bc3.build_partidas([], equipment=equip)
     assert any(p.unit == "ml" and "Cableado" in p.summary for ps in parts.values() for p in ps)
+
+
+def test_cobertura_detectores_voronoi():
+    """Voronoi de los detectores recortado a la zona de garaje: rojo donde algún punto queda a más de 11 m."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.gui import ambientes, floors, objects
+    from redaire.gui.zone_tool import make_zone
+    doc = App.newDocument("garaje_cob")
+    ambientes.set_current(doc, "garaje")
+    f = floors.make_floor(doc, "Sótano 1", -3000.0)
+    ambientes.ensure_garage_props(f)
+    make_zone([(0, 0), (40000, 0), (40000, 20000), (0, 20000)], f, doc)
+    objects.make_co_detector(Vector(5000, 5000, -1300), doc)        # uno solo en una esquina: huecos
+    out = ambientes.detection_zones(doc)
+    (name, area, far), = out["Sótano 1"]
+    assert abs(area - 800) < 1 and far > 11 and doc.getObject("DeteccionHuecos_" + f.Name) is not None
+    assert "con huecos" in ambientes.detection_zones_text(out)
+    for o in [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_CODetector"]:
+        doc.removeObject(o.Name)
+    ambientes.auto_detectors(doc, f)
+    out = ambientes.detection_zones(doc)
+    assert all(d <= 11 for _, _, d in out["Sótano 1"]) and "todo cubierto" in ambientes.detection_zones_text(out)
+    assert doc.getObject("DeteccionHuecos_" + f.Name) is None and doc.getObject("DeteccionBien_" + f.Name)

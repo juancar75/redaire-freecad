@@ -883,7 +883,8 @@ def auto_detectors(doc, f) -> int:
 
 
 CO_CHOICES = ("Repartir detectores en la zona de garaje", "Poner detectores (clic a clic)",
-              "Central de detección (clic)", "Paneles de alarma (clic a clic)")
+              "Central de detección (clic)", "Paneles de alarma (clic a clic)",
+              "Ver la cobertura de los detectores (Voronoi)")
 
 
 def co_dialog(doc, f):
@@ -908,3 +909,77 @@ def co_dialog(doc, f):
     dlg.resize(560, 260)
     ok = dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()
     return chosen[0] if ok and chosen else None
+
+
+def detection_zones(doc, draw: bool = True) -> dict:
+    """Cobertura de los detectores por planta con Voronoi (como las zonas de extracción): la zona de cada detector
+    es la parte de la zona de garaje más cercana a él; un hueco es una zona con algún punto a más de 10 m + 10 %
+    (UNE 100166 4.23). {planta: [(detector, m², distancia máx. m)]}. Con ``draw`` dibuja en la planta las zonas
+    que cumplen en verde y las que no en rojo (relleno), y la marca de cada detector."""
+    import Part
+    from . import floors as fl
+    from . import zone_tool
+    from ..core import gas_detection as gd
+    lim = gd.COVER_M * gd.COVER_TOL
+    out = {}
+    for f in fl.floors(doc):
+        for pre in ("DeteccionBien_", "DeteccionHuecos_"):
+            old = doc.getObject(pre + f.Name)
+            if old is not None:
+                doc.removeObject(old.Name)
+        dets = _co_objs(f, "detector")
+        zpolys = [[(v.x, v.y) for v in z.Puntos] for z in zone_tool.zones_of(doc, f) if len(z.Puntos) >= 3]
+        if not dets or not zpolys:
+            continue
+        xy = [(o.Placement.Base.x, o.Placement.Base.y) for o in dets]
+        allp = [v for zp in zpolys for v in zp] + xy
+        box = (min(x for x, _ in allp) - 1000, min(y for _, y in allp) - 1000,
+               max(x for x, _ in allp) + 1000, max(y for _, y in allp) + 1000)
+        rep = gar.zone_report(xy, [o.Label for o in dets], box, zpolys)
+        out[f.Label] = rep
+        if not draw:
+            continue
+        z = float(f.Cota) + 25.0
+        good, bad = [], []
+        for (_, _, far), polys in zip(rep, gar.zone_cells(xy, box, zpolys)):
+            for cell in polys:
+                if len(cell) < 3:
+                    continue
+                w = Part.makePolygon([App.Vector(x, y, z) for x, y in cell + [cell[0]]])
+                (bad if far > lim + 1e-9 else good).append(Part.Face(w) if far > lim + 1e-9 else w)
+        for pre, shapes, col, label in (("DeteccionBien_", good, (0.15, 0.65, 0.3), "cubiertas"),
+                                         ("DeteccionHuecos_", bad, (0.85, 0.15, 0.1), "con huecos (> 11 m)")):
+            if not shapes:
+                continue
+            o = doc.addObject("Part::Feature", pre + f.Name)
+            o.Label = f"Cobertura detectores {f.Label}: {label}"
+            o.addProperty("App::PropertyBool", "RedAirePlantilla", "RedAire", "Dibujo auxiliar (no es eje)")
+            o.RedAirePlantilla = True
+            o.Shape = Part.makeCompound(shapes)
+            try:
+                o.ViewObject.LineColor = col
+                o.ViewObject.ShapeColor = col
+                o.ViewObject.Transparency = 60
+                o.ViewObject.LineWidth = 2.0
+            except Exception:
+                pass
+    doc.recompute()
+    return out
+
+
+def detection_zones_text(out: dict) -> str:
+    """Resumen de la cobertura de los detectores por planta."""
+    from ..core import gas_detection as gd
+    lim = gd.COVER_M * gd.COVER_TOL
+    lines = ["Zona de cada detector = la parte de la zona de garaje más cercana a él (Voronoi).",
+             "Criterio: ningún punto a más de 10 m de un detector, +10 % por arquitectura = 11 m (UNE 100166 4.23). "
+             "En rojo, las zonas con huecos: pon un detector dentro o acércalo.", ""]
+    if not out:
+        lines.append("No hay detectores o falta la zona de garaje en las plantas.")
+    for fl_name, rep in out.items():
+        bad = [(n, a, d) for n, a, d in rep if d > lim + 1e-9]
+        lines.append(f"{fl_name}: {len(rep)} detectores, punto más lejano {max(d for _, _, d in rep):.1f} m"
+                     + (f", {len(bad)} con huecos" if bad else ", todo cubierto"))
+        for n, a, d in bad[:8]:
+            lines.append(f"   ✗ {n}: zona de {a:.0f} m², punto a {d:.1f} m")
+    return "\n".join(lines)

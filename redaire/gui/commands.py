@@ -1718,6 +1718,11 @@ class CmdGarageCO(_Cmd):
         if choice is None:
             return
         rule = amb.floor_rule(f)
+        if choice == amb.CO_CHOICES[4]:
+            out = amb.detection_zones(doc)
+            QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Cobertura de los detectores",
+                                              amb.detection_zones_text(out))
+            return
         if choice == amb.CO_CHOICES[0]:
             doc.openTransaction("Repartir detectores")
             n = amb.auto_detectors(doc, f)
@@ -1725,6 +1730,7 @@ class CmdGarageCO(_Cmd):
             doc.recompute()
             App.Console.PrintMessage(f"RedAire: {n} detectores de {gd.gases_label(rule.no2)} repartidos en "
                                      f"{f.Label}. {amb.co_hint(doc, float(f.Cota))}\n")
+            amb.detection_zones(doc)                    # cobertura a la vista: verde cubierto, rojo huecos
             return
         element = {amb.CO_CHOICES[2]: "central", amb.CO_CHOICES[3]: "panel de alarma"}.get(choice, "detector")
         h = {"central": gd.CENTRAL_H, "panel de alarma": gd.PANEL_H}.get(element, gd.H_DEFAULT)
@@ -1745,6 +1751,7 @@ class CmdGarageCO(_Cmd):
             msg = f"{o.Label} en ({x:.0f}, {y:.0f}), a {h / 1000:.2f} m del suelo."
             if element == "detector":
                 msg += " " + amb.co_hint(doc, z)
+                amb.detection_zones(doc)                # la cobertura se actualiza con cada detector
             App.Console.PrintMessage("RedAire: " + msg + "\n")
             if again:
                 bar.showMessage(f"RedAire: {msg} Clic en el siguiente (Esc termina)")

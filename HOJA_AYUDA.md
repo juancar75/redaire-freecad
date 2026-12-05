@@ -172,7 +172,7 @@ Madrid (OCAS art. 18-19) y Alcobendas, detectores de **CO + NO₂** (NO₂ y cob
 200 m² y ningún punto a más de 10 m), detectores a clic, la **central** o los **paneles de alarma** «Atmósfera
 peligrosa — No acceder» (entradas, cada 50 m, ≥ 1 por planta). Comprobar CTE revisa número, altura, NO₂,
 cobertura, central y paneles; el BC3 lleva cada aparato y el **cableado de bus** por planta (ml: árbol mínimo por
-techo + bajadas + 10 %, criterio RedAire).
+techo + bajadas + 10 %, criterio RedAire). La **cobertura** se ve con Voronoi: verde cubierto, rojo con huecos (> 11 m).
 **Cuadro de bomberos** (barra Garaje): clic junto al acceso; mando manual de la extracción de humos con prioridad
 sobre el cuadro de mando y la central de CO (SI 3-8). Va al BC3.
 

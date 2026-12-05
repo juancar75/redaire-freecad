@@ -1,5 +1,12 @@
 # Cambios de RedAire
 
+## 0.112.0 — 2026-12-05
+
+- **Cobertura de los detectores con Voronoi** (idea de Juancar): la zona de cada detector es la parte de la zona de
+  garaje más cercana a él. En la planta, en verde las cubiertas y en rojo (relleno) las que tienen algún punto a
+  más de 10 m + 10 % = 11 m (UNE 100166 4.23). Se actualiza sola al repartir o al poner cada detector, y en el
+  cuadro de Detección de CO / NO₂ («Ver la cobertura») con la lista de detectores con huecos.
+
 ## 0.111.1 — 2026-12-05
 
 - Clase de humos por defecto del extractor de garaje: **300 ºC/2h (F300 60, CTE DB-SI 3-8)**; 400 ºC/2h (F400 90)
