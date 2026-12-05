@@ -55,6 +55,14 @@ class EquipItem:
         self.chapter = chapter            # capítulo del BC3 (RA5 equipos; RA3 rejillas de admisión natural)
 
 
+def silencer_item(label: str, attenuation: str = "") -> EquipItem:
+    """Partida de un silenciador circular de catálogo («S&P SIL-CZ 630 L=945»), en ud y sin precio."""
+    att = f", atenuación por inserción {attenuation} dB (125-8000 Hz)" if attenuation else ""
+    text = (f"Silenciador circular {label} mm, envolvente de chapa galvanizada y lana de roca con velo, según "
+            f"catálogo del fabricante{att}, incluso bridas, juntas y montaje.")
+    return EquipItem("silenciador", label, f"Silenciador {label}"[:60], text, 1.0)
+
+
 def co_item(central: bool, modelo: str = "") -> EquipItem:
     """Partida de detección de CO de garaje (detector o central), en ud y sin precio."""
     mod = (modelo or "").strip()

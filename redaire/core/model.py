@@ -113,6 +113,7 @@ class ExtraLoss:
     method: str = "catálogo"             # catálogo (dp del fabricante) o un método de la Tabla 14-18
     angle: float = 0.0                   # grados de cierre (0 = abierta)
     blades: Optional[int] = None         # nº de lamas (lamas paralelas/opuestas)
+    silencer: Optional[tuple] = None     # silenciador de catálogo: (familia, Ø o None = auto, L/D)
 
     @property
     def is_damper(self) -> bool:
@@ -231,7 +232,7 @@ class Network:
 
     def add_extra_loss(self, p: Point, dp: float, name: str = "", kind: str = "genérica",
                        length: Optional[float] = None, method: str = "catálogo", angle: float = 0.0,
-                       blades: Optional[int] = None) -> ExtraLoss:
+                       blades: Optional[int] = None, silencer: Optional[tuple] = None) -> ExtraLoss:
         """Coloca una pérdida fija (Pa) en el nudo de p: batería, filtro, compuerta..."""
         node = self.find_node(p)
         if node is None:
@@ -239,11 +240,13 @@ class Network:
         eid = f"P{len(self.extra_losses) + 1}"
         if kind not in EXTRA_KINDS:
             raise ValueError(f"Tipo de pérdida desconocido: {kind}")
-        if method != "catálogo" and kind not in REGULATING_DAMPERS:
+        if silencer is not None:
+            method = "silenciador"
+        elif method != "catálogo" and kind not in REGULATING_DAMPERS:
             raise ValueError(f"{name or eid}: la Tabla 14-18 solo vale para compuertas de regulación o "
                              f"motorizadas; para '{kind}' usa la ΔP del catálogo")
         e = ExtraLoss(eid, node.id, float(dp), name or eid, kind, float(length) if length else None,
-                      method, float(angle or 0.0), int(blades) if blades else None)
+                      method, float(angle or 0.0), int(blades) if blades else None, silencer)
         self.extra_losses[eid] = e
         return e
 

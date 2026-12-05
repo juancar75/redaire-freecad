@@ -309,12 +309,35 @@ class ExtraLoss(_Proxy):
             obj.addProperty("App::PropertyInteger", "Lamas", GROUP,
                             "Nº de lamas (lamas paralelas/opuestas; eje de las lamas según el ancho)")
 
+        if not hasattr(obj, "Silenciador"):
+            from ..core import silencers as sil
+            g = "Silenciador"
+            obj.addProperty("App::PropertyEnumeration", "Silenciador", g,
+                            "Silenciador circular de catálogo (S&P SIL-CZ / SIL-CZO): su ΔP sale de la ficha al "
+                            "caudal del tramo; «no» = pérdida fija (Perdida)")
+            obj.Silenciador = ["no"] + sil.families()
+            obj.addProperty("App::PropertyEnumeration", "SilDiametro", g,
+                            "Ø del silenciador; auto = el menor hasta el punto de 10 m/s de la ficha y no menor "
+                            "que el conducto")
+            obj.SilDiametro = ["auto"] + [str(d) for d in sil.sizes(sil.families()[0])]
+            obj.addProperty("App::PropertyEnumeration", "SilLongitud", g, "Longitud L = 1, 1,5 o 2 veces el Ø")
+            obj.SilLongitud = ["1,5·D", "1·D", "2·D"]
+
     def onDocumentRestored(self, obj):
         self.add_damper_props(obj)
 
     def execute(self, obj):
-        """Genérica: cubo de 250 mm. Compuerta: marcador pequeño (la dibuja la red en el conducto)."""
+        """Genérica: cubo de 250 mm. Compuerta: marcador pequeño (la dibuja la red en el conducto).
+        Silenciador: cilindro de su Ø exterior aproximado a lo largo del eje X (marcador)."""
         self.add_damper_props(obj)
+        if getattr(obj, "Silenciador", "no") != "no":
+            dn = 0.0 if obj.SilDiametro == "auto" else float(obj.SilDiametro)
+            r = (dn or 500.0) / 2 + 60.0
+            ld = {"1·D": 1.0, "1,5·D": 1.5, "2·D": 2.0}.get(obj.SilLongitud, 1.5)
+            length = (dn or 500.0) * ld
+            b = obj.Placement.Base
+            obj.Shape = Part.makeCylinder(r, length, App.Vector(b.x - length / 2, b.y, b.z), App.Vector(1, 0, 0))
+            return
         if getattr(obj, "Tipo", "genérica") == "genérica":
             s = Part.makeBox(250, 250, 250, App.Vector(-125, -125, -125))
         else:
@@ -554,10 +577,16 @@ class DuctNetwork(_Proxy):
                 continue  # pertenece a otra red
             if proxy_type(o) == "RedAire_ExtraLoss":
                 lng = float(getattr(o, "Longitud", 0) or 0)
+                silv = getattr(o, "Silenciador", "no") or "no"
+                sil_t = None
+                if silv != "no":
+                    dn = None if o.SilDiametro == "auto" else int(o.SilDiametro)
+                    sil_t = (silv, dn, {"1·D": 1.0, "1,5·D": 1.5, "2·D": 2.0}.get(o.SilLongitud, 1.5))
                 net.add_extra_loss(pt, o.Perdida, o.Descripcion or o.Label,
                                    getattr(o, "Tipo", "genérica") or "genérica", lng or None,
                                    getattr(o, "Metodo", "catálogo") or "catálogo",
-                                   float(getattr(o, "Angulo", 0) or 0), int(getattr(o, "Lamas", 0) or 0) or None)
+                                   float(getattr(o, "Angulo", 0) or 0), int(getattr(o, "Lamas", 0) or 0) or None,
+                                   sil_t)
             elif proxy_type(o) == "RedAire_Terminal":
                 tt = net.add_terminal(pt, o.Caudal, o.PerdidaPropia, o.Tipo, o.Label,
                                       getattr(o, "Modelo", "manual") or "manual",
@@ -1456,6 +1485,20 @@ class CODetector(_Proxy):
         b = obj.Placement.Base
         w, d, h = (400, 120, 300) if obj.Central else (120, 120, 60)
         obj.Shape = Part.makeBox(w, d, h, App.Vector(b.x - w / 2, b.y - d / 2, b.z - h / 2))
+
+
+def make_silencer(point, doc=None, family: str = "S&P SIL-CZ"):
+    """Silenciador circular de catálogo en point (una pérdida adicional con su ficha)."""
+    doc = doc or App.ActiveDocument
+    obj = doc.addObject("Part::FeaturePython", "Silenciador")
+    ExtraLoss(obj)
+    obj.Perdida = 0.0
+    obj.Descripcion = "Silenciador"
+    obj.Silenciador = family
+    obj.Label = "SIL"
+    obj.Placement = App.Placement(App.Vector(point), App.Rotation())
+    _view(obj, "RedAire_Silencer.svg", (0.55, 0.55, 0.6))
+    return obj
 
 
 def make_co_detector(point, doc=None, central: bool = False):

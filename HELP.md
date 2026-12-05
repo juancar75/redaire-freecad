@@ -122,7 +122,7 @@ Barras como la cinta de EasyDuct (y los mismos grupos en el menú RedAire):
 |---|---|
 | Edificio | Plantas y plantillas DXF (R, P) |
 | Trazado | Pasos (modo guiado) · Ventilador/UTA (R, Q) · Dibujar conducto (R, T) · Sacar ramal (te) · Colocar y conectar · Rejillas con imán (R, G) |
-| Editar red | Red (R, N) · Rejillas en conducto (R, R) · Conectar · Pérdida adicional · Copiar o mover zona (R, O) |
+| Editar red | Red (R, N) · Rejillas en conducto (R, R) · Conectar · Pérdida adicional · Silenciador S&P SIL · Copiar o mover zona (R, O) |
 | Climatización | Difusores (R, H) · Flexible (R, J) · Fancoil (R, K) · Recuperador |
 | Cálculo | Calcular (R, D) · Actualizar resultados (R, A) · Dimensionar de nuevo · Ver resultados (R, V) · Consultar (R, S) · Mostrar/ocultar avisos (R, W) |
 | Documentos | Calcular e informe (R, C) · Etiquetas y plano DXF (R, E) · Despiece (R, F) · BC3 (R, X) |
@@ -497,6 +497,10 @@ Cada elemento lleva sus **puertos IFC** (IfcDistributionPort) en sus bocas, con 
 Botón *Pérdida adicional / compuerta*: pincha un punto de la ruta, elige el **tipo** y da los Pa
 **de catálogo** (batería, filtro, silenciador… o una compuerta). Cuenta para todo lo que queda
 aguas abajo de ese punto y sale en la pestaña *Piezas* como "adicional".
+
+Botón *Silenciador circular*: silenciador de catálogo **S&P SIL-CZ / SIL-CZO** (Ø 400-1250, L = 1, 1,5 o 2·D).
+Su ΔP se interpola (log-log) en la ficha al caudal del tramo; por debajo del primer punto, ∝ Q²; por encima del
+último, fuera de catálogo (aviso). La ficha no da ΔP distinta por longitud (VERIFICAR con S&P).
 
 Si el tipo es una **compuerta** (regulación, motorizada, cortafuegos, cortahumos, antirretorno):
 

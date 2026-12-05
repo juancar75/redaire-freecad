@@ -1,5 +1,13 @@
 # Cambios de RedAire
 
+## 0.97.0 — 2026-12-05
+
+- **Silenciadores circulares S&P SIL-CZ / SIL-CZO** con botón propio (barras «Trazado garaje» y «Editar red»):
+  se pincha en la ruta junto al extractor o impulsor; Ø automático (el menor hasta 10 m/s de la ficha, nunca menor
+  que el conducto) o fijo, y longitud 1, 1,5 o 2·D. La ΔP sale de la ficha al caudal del tramo y entra en el
+  cálculo; partida en el BC3 (RA5, ud, sin precio) con la atenuación por bandas 125-8000 Hz.
+  Catálogo en `redaire/catalogs/silenciadores/sp_sil.json` (edición a VERIFICAR).
+
 ## 0.96.1 — 2026-12-05
 
 - UNE 100166:2025 **opcional**: su cuadro solo sale con *ComprobarUNE100166* activado en la planta (por

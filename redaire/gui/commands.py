@@ -1401,6 +1401,30 @@ class CmdGarageNatural(_Cmd):
                                              lambda t: bar.showMessage("RedAire: " + t))
 
 
+class CmdSilencer(_Cmd):
+    """Silenciador circular de catálogo (S&P SIL-CZ / SIL-CZO) en un punto de la ruta."""
+    ICON = "RedAire_Silencer.svg"
+    MENU = "Silenciador circular"
+    TIP = ("Pincha en la ruta, junto al extractor o impulsor: silenciador S&P SIL-CZ (o SIL-CZO). Ø automático "
+           "o fijo y longitud 1, 1,5 o 2·D en Propiedades; su ΔP sale de la ficha al caudal del tramo y va al BC3.")
+
+    def Activated(self):
+        pts = _picked_on_route()
+        if len(pts) != 1:
+            _warn("Pincha UN punto de la ruta (en el conducto, junto al ventilador) donde va el silenciador.")
+            return
+        mw = Gui.getMainWindow()
+        from ..core import silencers as sil
+        fam, ok = QtWidgets.QInputDialog.getItem(mw, "RedAire · Silenciador", "Serie:", sil.families(), 0, False)
+        if not ok:
+            return
+        doc = App.ActiveDocument
+        doc.openTransaction("Silenciador")
+        objects.make_silencer(pts[0], doc, fam)
+        doc.commitTransaction()
+        auto_calculate(doc)
+
+
 class CmdGarageCO(_Cmd):
     """Garaje: detectores de CO (y la central) a 1,7 m del suelo de la planta activa."""
     ICON = "RedAire_GarageCO.svg"
@@ -1921,6 +1945,7 @@ COMMANDS = {
     "RedAire_GarageImpulsor": CmdGarageImpulsor(),
     "RedAire_GarageNatural": CmdGarageNatural(),
     "RedAire_GarageCO": CmdGarageCO(),
+    "RedAire_Silencer": CmdSilencer(),
     "RedAire_GarageCheck": CmdGarageCheck(),
     "RedAire_Update": CmdUpdate(),
     "RedAire_Profile": CmdProfile(),

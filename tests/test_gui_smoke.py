@@ -1320,3 +1320,23 @@ def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
     parts = bc3.build_partidas([], equipment=[(it, "Admisión natural")])
     assert list(parts) == ["RA3"] and parts["RA3"][0].code == "RA3.001"
     assert gar.natural_area(1000, 500, 0) is None
+
+
+def test_silenciador_sp_sil(demo):
+    """Silenciador S&P SIL junto al ventilador: ΔP de la ficha al caudal del tramo y partida BC3."""
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects, panels
+    doc, net = demo
+    src = [o for o in doc.Objects if getattr(o, "Proxy", None) and o.Proxy.Type == "RedAire_Source"][0]
+    _, res0 = objects.RESULTS[net.Name]
+    seg = sorted(res0.segments.values(), key=lambda s: -s.q)[0]
+    p = Vector(*seg.mid) if hasattr(seg, "mid") else Vector(*src.Placement.Base) + Vector(500, 0, 0)
+    o = objects.make_silencer(p, doc, "S&P SIL-CZ")
+    assert o.Silenciador == "S&P SIL-CZ" and o.SilDiametro == "auto" and o.SilLongitud == "1,5·D"
+    commands.auto_calculate(doc, show=False)
+    _, res = objects.RESULTS[net.Name]
+    fits = [f for f in res.fittings.values() if f.kind == "adicional" and "SIL-CZ" in (f.detail or "")]
+    assert fits and fits[0].dp and fits[0].dp > 0
+    labels = [it.text for it, _ in panels.bc3_equipment([net])]
+    assert any("Silenciador circular S&P SIL-CZ" in t for t in labels)
+    assert "RedAire_Silencer" in commands.COMMANDS

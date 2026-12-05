@@ -133,6 +133,11 @@ nuevas ya lo traen), dibuja las redes de extracción con sus rejillas y usa los 
 *CriterioCaudal* de la planta: auto (SI con control de humo), máximo, CTE DB-HS, CTE DB-SI, OCAS (7 ren/h) o REBT
 (15 m³/h·m²). Detectores de CO: barra Garaje (1 cada 200 m², a 1,5-2 m; *OrdenanzaMadrid*: 50 ppm). Admisión natural: área ≥ 4·q cm² (HS 3 tabla 4.1); *AdmisionNatural* de la planta: q = aportación (120 l/s·plaza, por defecto) o extracción (150 con control de humo).
 
+**Silenciador circular** (botón SIL en «Trazado garaje» y en «Editar red»): pincha la ruta junto al extractor o
+impulsor y elige S&P SIL-CZ o SIL-CZO. En Propiedades: *SilDiametro* (auto = el menor hasta 10 m/s de la ficha y
+no menor que el conducto, o fijo) y *SilLongitud* (1, 1,5 o 2·D). Su ΔP sale de la ficha S&P al caudal del tramo,
+entra en el cálculo del ventilador y va al BC3 (RA5, ud, sin precio) con su atenuación por bandas.
+
 ## Copiar o mover zona (R, O)
 
 1. Selecciona con Ctrl+clic o recuadro (Mayús+B): conductos, terminales, compuertas, equipos.

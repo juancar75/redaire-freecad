@@ -477,7 +477,15 @@ def bc3_equipment(done):
         it = fancoil_item(getattr(src, "ModeloFancoil", "") or src.CatalogoFancoil, getattr(res, "fancoil", None))
         if it is not None:
             equip.append((it, src.Nombre or src.Label))
-    from ..core.bc3 import co_item, natural_grille_item
+    from ..core.bc3 import co_item, natural_grille_item, silencer_item
+    from ..core import silencers as sil_
+    for n in done:                                   # silenciadores de catálogo (RA5, ud, sin precio)
+        res = RESULTS[n.Name][1]
+        for fit in getattr(res, "fittings", {}).values():
+            if fit.kind == "adicional" and "SIL-CZ" in (fit.detail or "") \
+                    and (fit.source or "").startswith("S&P"):
+                lab = fit.detail.split(": ")[-1]
+                equip.append((silencer_item(lab, sil_.attenuation_text(lab)), n.Label))
     for o in doc.Objects:                            # garaje: detección de CO (RA5, ud, sin precio)
         if proxy_type(o) == "RedAire_CODetector":
             equip.append((co_item(bool(o.Central), getattr(o, "Modelo", "")), "Detección de CO"))

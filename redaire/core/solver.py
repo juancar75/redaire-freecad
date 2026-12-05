@@ -926,14 +926,26 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                 and (e.dp or 0.0) <= 0.0:
             dp, src = None, "ΔP de la ficha del fabricante de la compuerta: PENDIENTE"
             warnings.append(f"{e.name or e.id}: {e.kind} sin ΔP de catálogo (PENDIENTE): ponla en su Pérdida")
-        if method != "catálogo":
+        detail = e.name
+        if method == "silenciador" and getattr(e, "silencer", None):
+            from . import silencers as sil
+            fam, dn, ld = e.silencer
+            sec = sr.section
+            dd = sec.a if sec is not None and sec.shape == "circular" else (
+                math.sqrt(4 * sec.area_m2 / math.pi) * 1000 if sec is not None else None)
+            sel = sil.select(fam, sr.q, dn, ld, dd)
+            dp, src = sel.dp, sel.source
+            detail = f"{e.name}: {sel.label}" if e.name and sel.label not in e.name else sel.label
+            if dp is None:
+                warnings.append(f"{e.name or e.id}: {sel.label} fuera de catálogo a {sr.q:.0f} m³/h")
+        elif method != "catálogo":
             from .smacna_fittings import damper_k
             sec = sr.section
             k, src = damper_k(method, sec.shape if sec else "", e.angle,
                               w=sec.a if sec else 0.0, h=sec.b if sec else 0.0, blades=e.blades)
             dp = k * dynamic_pressure(sr.v, st.air_temp) if k is not None else None
         fits[fid] = Fitting(fid, "adicional", e.node, None, sid, sr.section.shape if sr.section else "",
-                            q_in=sr.q, q_out=sr.q, v_in=sr.v, v_out=sr.v, detail=e.name,
+                            q_in=sr.q, q_out=sr.q, v_in=sr.v, v_out=sr.v, detail=detail,
                             size_in=sr.section.label() if sr.section else "",
                             size_out=sr.section.label() if sr.section else "",
                             k=k, source=src, dp=dp,
