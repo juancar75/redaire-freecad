@@ -8,7 +8,7 @@ Cada **planta** es un grupo del documento con:
   * su **plantilla**: el DXF de arquitectura (``core/dxf.py``) como líneas grises a la cota de la
     planta, con las capas elegidas y un origen común (para que las plantas cuadren entre sí).
 
-*Activar* una planta fija la altura de trabajo de *Trazar conducto* (cota + instalación) y la de
+*Activar* una planta fija la altura de trabajo de *Dibujar conducto* (cota + instalación) y la de
 la cara de los terminales (cota + terminal), y deja visible solo su plantilla. Las líneas de la
 plantilla nunca se toman como eje de conducto (propiedad ``RedAirePlantilla``). Las redes
 automáticas cuyas líneas están todas en una planta toman su nombre en ``Planta`` (desglose del

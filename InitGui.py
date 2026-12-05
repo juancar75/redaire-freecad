@@ -55,6 +55,8 @@ class RedAireWorkbench(Gui.Workbench):
             QtCore.QTimer.singleShot(0, floors.show_if_wanted)
             from redaire.gui import organizer              # organizador (plantas, sistemas, etiquetas, escenas)
             QtCore.QTimer.singleShot(50, organizer.show_if_wanted)
+            from redaire.gui import guide_panel            # panel «Pasos» (modo guiado de dibujo)
+            QtCore.QTimer.singleShot(100, guide_panel.show_if_wanted)
             from redaire.gui import start                  # «¿Qué vas a hacer?» al empezar
             QtCore.QTimer.singleShot(300, start.show_if_wanted)
         except Exception:

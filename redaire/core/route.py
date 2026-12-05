@@ -68,10 +68,11 @@ class Route:
     MAGNET = 3.0                          # radio del imán de las bocas de equipo (veces la tolerancia)
 
     def __init__(self, z: float = 2800.0, existing: Sequence[Line] = (), axis_tol_deg: float = 10.0,
-                 ports: Sequence[Tuple[Point, Point]] = ()):
+                 ports: Sequence[Tuple[Point, Optional[Point]]] = ()):
         self.z = float(z)
-        # bocas de equipo (punta del cuello, sentido de salida): el imán engancha el conducto y lo alinea
-        self.ports: List[Tuple[Point, Point]] = [(tuple(p), tuple(d)) for p, d in ports]
+        # bocas de equipo (punta del cuello, sentido de salida): el imán engancha el conducto y lo alinea;
+        # sentido None = equipo sin caja (ventilador sin modelo: un punto), solo engancha
+        self.ports: List[Tuple[Point, Optional[Point]]] = [(tuple(p), tuple(d) if d else None) for p, d in ports]
         self.existing: List[Line] = [(tuple(a), tuple(b)) for a, b in existing]
         self.points: List[Point] = []
         self.starts: List[Snap] = []          # enganche de cada punto (para saber dónde hay tes)
@@ -104,7 +105,7 @@ class Route:
         for p, d in self.ports:                 # imán: las bocas de los equipos tiran más que nada
             dist = _plan_dist(p, raw)
             if dist <= best_d:
-                best, best_d = Snap(tuple(p), "boca", None, tuple(d)), dist
+                best, best_d = Snap(tuple(p), "boca", None, tuple(d) if d else None), dist
         if best is not None:
             return best
         best_d = tol

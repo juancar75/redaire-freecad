@@ -110,17 +110,47 @@ class _Cmd:
 
 
 class CmdRoute(_Cmd):
-    """Trazar conducto con el ratón (estilo 3skeng): altura de trabajo, ejes, montantes y tes."""
+    """Dibujar conducto con el ratón (estilo 3skeng): altura de trabajo, ejes, montantes y tes."""
     ICON = "RedAire_Route.svg"
-    MENU = "Trazar conducto"
+    MENU = "Dibujar conducto"
     ACCEL = "R, T"
-    TIP = ("Dibuja la red con el ratón a la altura de trabajo: se alinea con X/Y, U/D para montantes, "
-           "pinchar en un conducto crea una te, Esc o Aceptar termina y calcula.")
+    TIP = ("Dibuja el conducto pinchando puntos: 1) la boca del ventilador o el final de un conducto, "
+           "2) cada cambio de dirección. Se alinea solo con X/Y; U/D montante; Enter o Esc termina y "
+           "calcula. El panel te dice en cada momento qué hacer.")
 
     def Activated(self):
         """Arranca la herramienta de trazado."""
         from . import route_tool
         route_tool.start()
+
+
+class CmdBranch(_Cmd):
+    """Sacar un ramal: como Dibujar conducto, pero el primer clic tiene que caer sobre un conducto (te)."""
+    ICON = "RedAire_Branch.svg"
+    MENU = "Sacar ramal (te)"
+    TIP = ("Pincha SOBRE un conducto donde sale el ramal (ahí se pone la te) y luego los puntos del "
+           "ramal. Enter o Esc termina y calcula.")
+
+    def Activated(self):
+        """Arranca la herramienta de trazado en modo ramal."""
+        from . import route_tool
+        route_tool.start(mode="ramal")
+
+
+class CmdGuide(_Cmd):
+    """Panel «Pasos»: el modo guiado para dibujar una red (qué toca ahora y un botón para hacerlo)."""
+    ICON = "RedAire_Guide.svg"
+    MENU = "Pasos: dibujar la red guiado"
+    TIP = ("Abre el panel de pasos: equipo → conducto → ramales → rejillas → calcular → revisar. "
+           "Resalta el que toca y cada paso es un botón.")
+
+    def IsActive(self):
+        """Siempre activo (también sin documento: dice que abras uno)."""
+        return True
+
+    def Activated(self):
+        from . import guide_panel
+        guide_panel.start()
 
 
 class CmdPlace(_Cmd):
@@ -1747,6 +1777,8 @@ COMMANDS = {
     "RedAire_Network": CmdNetwork(),
     "RedAire_Source": CmdSource(),
     "RedAire_Route": CmdRoute(),
+    "RedAire_Branch": CmdBranch(),
+    "RedAire_Guide": CmdGuide(),
     "RedAire_Place": CmdPlace(),
     "RedAire_Connect": CmdConnect(),
     "RedAire_Series": CmdSeries(),

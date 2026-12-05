@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Herramienta *Trazar conducto*: dibujar la red con el ratón, al estilo de 3skeng.
+"""Herramienta *Dibujar conducto*: dibujar la red con el ratón, al estilo de 3skeng.
 
 Uso: pinchar el origen y los puntos siguientes en la vista 3D. Se traza a la **altura de
 trabajo** (los clics en planta caen a esa cota). El tramo se alinea solo con X o Y cerca de los
@@ -22,6 +22,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 import Part
 
+from ..core import guide
 from ..core.route import AXIS_MODES, Route, Snap
 from . import objects
 from .qt import QtWidgets
@@ -100,6 +101,14 @@ def adopt_lines(doc, new_objs, existing_obj) -> None:
             return
 
 
+def _status_bar(txt: str) -> None:
+    """Mensaje en la barra de estado de FreeCAD (abajo), para quien no mira el panel."""
+    try:
+        Gui.getMainWindow().statusBar().showMessage(txt)
+    except Exception:
+        pass
+
+
 def plane_point(view, pos, z: float):
     """Punto de la pantalla proyectado sobre el plano horizontal z (mm)."""
     p = view.getPoint(*pos)
@@ -125,13 +134,25 @@ def pixel_size(view, pos) -> float:
 
 
 class RoutePanel:
-    """Panel de tareas: altura, ejes, longitud, montantes y estado."""
+    """Panel de tareas: arriba, qué hacer ahora (modo guiado); debajo, lo básico y «Más opciones»."""
 
     def __init__(self, tool):
         self.tool = tool
         self.form = w = QtWidgets.QWidget()
-        w.setWindowTitle("RedAire · trazar conducto")
-        lay = QtWidgets.QFormLayout(w)
+        w.setWindowTitle("RedAire · " + ("sacar ramal" if tool.mode == "ramal" else "dibujar conducto"))
+        top = QtWidgets.QVBoxLayout(w)
+        # modo guiado: la frase grande cambia con cada clic y con lo que hay bajo el ratón
+        self.step = QtWidgets.QLabel()
+        self.step.setWordWrap(True)
+        self.step.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px;"
+                                " padding: 8px; font-size: 13pt; font-weight: bold; color: #3a2a00; }")
+        top.addWidget(self.step)
+        keys = QtWidgets.QLabel(guide.KEYS)
+        keys.setWordWrap(True)
+        keys.setStyleSheet("QLabel { color: #555; }")
+        top.addWidget(keys)
+        lay = QtWidgets.QFormLayout()
+        top.addLayout(lay)
         self.circuit = circuit_combo(tool.system)
         self.circuit.currentIndexChanged.connect(self._circuit)
         lay.addRow("Circuito", self.circuit)
@@ -141,21 +162,37 @@ class RoutePanel:
         self.height.setSuffix(" mm")
         self.height.setValue(tool.route.z)
         self.height.valueChanged.connect(self._height)
-        lay.addRow("Altura de trabajo", self.height)
-        self.axis = QtWidgets.QComboBox()
-        self.axis.addItems(list(AXIS_MODES))
-        self.axis.currentTextChanged.connect(self._axis)
-        lay.addRow("Ejes (X/Y/A/L)", self.axis)
+        self.height.setToolTip("Cota del eje del conducto. Al pinchar en un conducto o equipo se toma la suya.")
+        lay.addRow("Altura del eje", self.height)
         self.length = QtWidgets.QLineEdit()
         self.length.setPlaceholderText("mm y Enter: tramo hacia donde apunta el ratón")
         self.length.returnPressed.connect(self._length)
         lay.addRow("Longitud", self.length)
+        row = QtWidgets.QHBoxLayout()
+        for text, fn in (("Subir (U)", lambda: tool.riser(+1)), ("Bajar (D)", lambda: tool.riser(-1)),
+                         ("Deshacer", tool.undo)):
+            b = QtWidgets.QPushButton(text)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        top.addLayout(row)
+        end = QtWidgets.QPushButton("✔ Terminar y calcular")
+        end.setMinimumHeight(30)
+        end.clicked.connect(lambda: tool.finish())
+        top.addWidget(end)
+        # lo que casi nunca hace falta tocar
+        more = QtWidgets.QGroupBox("Más opciones (se pueden dejar así)")
+        lay = QtWidgets.QFormLayout(more)
+        top.addWidget(more)
+        self.axis = QtWidgets.QComboBox()
+        self.axis.addItems(list(AXIS_MODES))
+        self.axis.currentTextChanged.connect(self._axis)
+        lay.addRow("Ejes (X/Y/A/L)", self.axis)
         self.rise = QtWidgets.QDoubleSpinBox()
         self.rise.setRange(1, 100000)
         self.rise.setDecimals(0)
         self.rise.setSuffix(" mm")
         self.rise.setValue(500)
-        lay.addRow("Montante", self.rise)
+        lay.addRow("Montante (U/D)", self.rise)
         # montante hasta otra planta (cota de suelo + altura de instalación de esa planta)
         from . import floors as _floors
         self.floors = _floors.floors(tool.doc)
@@ -192,16 +229,10 @@ class RoutePanel:
         self._load_sizes()
         self.shape.currentTextChanged.connect(self._shape_rows)
         self._shape_rows(self.shape.currentText())
-        row = QtWidgets.QHBoxLayout()
-        for text, fn in (("Subir (U)", lambda: tool.riser(+1)), ("Bajar (D)", lambda: tool.riser(-1)),
-                         ("Deshacer", tool.undo)):
-            b = QtWidgets.QPushButton(text)
-            b.clicked.connect(fn)
-            row.addWidget(b)
-        lay.addRow(row)
         self.status = QtWidgets.QLabel()
         self.status.setWordWrap(True)
-        lay.addRow(self.status)
+        top.addWidget(self.status)
+        top.addStretch(1)
         self.update()
 
     def _shape_rows(self, shape):
@@ -258,7 +289,11 @@ class RoutePanel:
             self.tool.message(str(e) if str(e) else "Longitud no válida")
 
     def update(self, extra: str = ""):
+        """Frase del paso (panel y barra de estado), resumen del trazado y cota."""
         r = self.tool.route
+        hint = guide.route_hint(self.tool.mode, len(r.points), self.tool.hover)
+        self.step.setText(hint)
+        _status_bar("RedAire · " + hint.replace("\n", " · "))
         self.status.setText(f"{len(r.lines())} tramos · {r.total_length() / 1000:.2f} m · cota {r.z:.0f} mm"
                             + (f"\n{extra}" if extra else ""))
         if abs(self.height.value() - r.z) > 0.5:
@@ -293,7 +328,7 @@ def equipment_mouths(doc):
 
     Recuperadores: la punta del cuello de sus cuatro bocas; fancoils de catálogo ya calculados: la boca
     de impulsión y la toma de aire (cara trasera); ventiladores de catálogo con caja (CVHT, CHGT, TD)
-    ya calculados: la impulsión y la aspiración. Se omiten las bocas de las que ya sale un conducto
+    ya calculados: la impulsión y la aspiración; ventiladores sin modelo: su punto (sentido None). Se omiten las bocas de las que ya sale un conducto
     (se sigue desde su final)."""
     ends = []
     for ln, _ in existing_lines(doc):
@@ -329,6 +364,10 @@ def equipment_mouths(doc):
                     for _, p, d in mouths(box, c, air):
                         if free(p):
                             out.append((p, d))
+                else:                      # ventilador sin modelo (un punto): el conducto engancha a él
+                    b = o.Placement.Base
+                    if free((b.x, b.y, b.z)):
+                        out.append(((b.x, b.y, b.z), None))
         except Exception:
             continue
     return out
@@ -337,9 +376,11 @@ def equipment_mouths(doc):
 class RouteTool:
     """Estado de la herramienta activa: eventos de la vista + Route + dibujo provisional."""
 
-    def __init__(self, doc, view=None):
+    def __init__(self, doc, view=None, mode: str = "conducto"):
         self.doc = doc
         self.view = view or Gui.ActiveDocument.ActiveView
+        self.mode = mode if mode in guide.MODES else "conducto"   # ramal: el primer clic, sobre un conducto
+        self.hover = None                 # enganche bajo el ratón (para la frase del modo guiado)
         self.system = last_circuit()
         self.all_lines = existing_lines(doc)
         # solo se engancha a conductos del mismo circuito (y a los que no tienen circuito)
@@ -355,7 +396,11 @@ class RouteTool:
             Gui.Control.showDialog(self.panel)
         except Exception:
             pass
-        self.message("Pincha el origen (equipo, final de un conducto o punto libre).")
+        if self.mode == "ramal" and not self.lines_objs:
+            self.message("No hay conductos de este circuito: dibuja antes el conducto principal "
+                         "(o cambia el circuito).")
+        else:
+            self.message("")
 
     # ------------------------------------------------------------ eventos
     def on_event(self, info):
@@ -366,10 +411,14 @@ class RouteTool:
         if t == "SoLocation2Event":
             snap = self._snap(info["Position"])
             self.mouse = info["Position"]
+            self.hover = snap.kind
             self._draw(snap.point)
             self.panel.update(f"{snap.kind}: ({snap.point[0]:.0f}, {snap.point[1]:.0f}, {snap.point[2]:.0f})")
         elif t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "DOWN":
             snap = self._snap(info["Position"])
+            if self.mode == "ramal" and not self.route.points and not guide.starts_branch(snap.kind):
+                self.panel.update("El ramal tiene que salir de un conducto: pincha encima de uno.")
+                return
             self.route.add(snap)
             self.mouse = info["Position"]
             self._draw()
@@ -518,7 +567,7 @@ class RouteTool:
         made = []
         if not keep or not self.route.lines():
             return made
-        self.doc.openTransaction("Trazar conducto")
+        self.doc.openTransaction("Dibujar conducto")
         forma, w, h, d = size
         for a, b in self.route.lines():
             o = self.doc.addObject("Part::Feature", "Conducto")
@@ -535,17 +584,26 @@ class RouteTool:
         self.doc.commitTransaction()
         from .commands import auto_calculate
         auto_calculate(self.doc)
+        try:                                   # modo guiado: qué toca ahora
+            from . import guide_panel
+            _status_bar("RedAire · " + guide.after_route(guide_panel.state(self.doc)))
+            guide_panel.refresh()
+        except Exception:
+            pass
         return made
 
 
 ACTIVE = []
 
 
-def start(doc=None, view=None) -> RouteTool:
-    """Arranca la herramienta (termina la anterior si seguía abierta)."""
+def start(doc=None, view=None, mode: str = "conducto") -> RouteTool:
+    """Arranca la herramienta (termina la anterior si seguía abierta).
+
+    ``mode``: ``conducto`` (empieza donde sea) o ``ramal`` (el primer clic tiene que caer sobre un
+    conducto, donde saldrá la te)."""
     for t in ACTIVE:
         t.finish(keep=True)
     ACTIVE.clear()
-    tool = RouteTool(doc or App.ActiveDocument, view)
+    tool = RouteTool(doc or App.ActiveDocument, view, mode)
     ACTIVE.append(tool)
     return tool

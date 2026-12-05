@@ -21,9 +21,12 @@ COMMON_BOTTOM = [
 #: barras propias de cada perfil (agua y gas: en preparación)
 BY_PROFILE = {
     "aire": [
-        ("RedAire · Trazado", ["RedAire_Network", "RedAire_Route", "RedAire_Source", "RedAire_Terminal",
-                               "RedAire_Series",
-                               "RedAire_Place", "RedAire_Connect", "RedAire_ExtraLoss", "RedAire_CopyArea"]),
+        # dibujo, en el orden de trabajo (el panel «Pasos» sigue este orden)
+        ("RedAire · Trazado", ["RedAire_Guide", "RedAire_Source", "RedAire_Route", "RedAire_Branch",
+                               "RedAire_Place", "RedAire_Terminal"]),
+        # retoques de una red ya dibujada
+        ("RedAire · Editar red", ["RedAire_Network", "RedAire_Series", "RedAire_Connect", "RedAire_ExtraLoss",
+                                  "RedAire_CopyArea"]),
         # difusores, flexibles, fancoils y recuperadores: climatización (no salen en un garaje)
         ("RedAire · Climatización", ["RedAire_Diffuser", "RedAire_Flex", "RedAire_Fancoil", "RedAire_Recovery"]),
         ("RedAire · Cálculo", ["RedAire_Calculate", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Results",

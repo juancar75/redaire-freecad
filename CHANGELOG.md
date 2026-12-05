@@ -1,5 +1,24 @@
 # Cambios de RedAire
 
+## 0.91.0 — 2026-12-05
+
+- **Dibujar conductos, más fácil.** La barra **Trazado** queda solo con los botones de dibujo, en el orden
+  de trabajo: *Pasos* · *Ventilador/UTA* · *Dibujar conducto* (antes «Trazar conducto», R, T) · *Sacar
+  ramal (te)* (nuevo) · *Colocar y conectar* · *Rejillas con imán*. Crear red, Rejillas en conducto,
+  Conectar, Pérdida adicional y Copiar zona pasan a la barra nueva **«Editar red»**.
+- **Modo guiado al dibujar**: arriba del panel, un recuadro amarillo dice qué hacer ahora (1 · origen,
+  2 · siguiente punto, 3 · seguir o terminar) y qué pasará al pinchar donde está el ratón (boca del
+  equipo, final de un conducto, «aquí saldrá una te»…). Lo mismo en la barra de estado. Botón
+  **Terminar y calcular**; ejes, montante, planta y sección fija, aparte en *Más opciones*.
+  Al terminar, la barra de estado dice el siguiente paso.
+- **Sacar ramal (te)**: como Dibujar conducto, pero el primer clic tiene que caer sobre un conducto;
+  si cae en vacío avisa y no pone el punto.
+- **Panel «Pasos»** (a la derecha): equipo → conducto → ramales → rejillas → calcular → revisar, con
+  ✓ en lo hecho y el paso que toca resaltado; cada paso es un botón. Se actualiza solo.
+- **Corregido**: el conducto no se enganchaba al ventilador sin modelo (colocado con un clic en la
+  planta); ahora su punto atrae el primer clic como una boca.
+- Falta probarlo en FreeCAD real (probado con el FreeCAD simulado).
+
 ## 0.90.2 — 2026-12-04
 
 - Garaje: **sin difusores ni flexibles** en las barras. Pasan a la barra «Climatización» (con fancoil y

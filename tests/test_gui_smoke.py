@@ -1146,3 +1146,50 @@ def test_inicio_que_vas_a_hacer(monkeypatch):
     dlg = start.StartDialog()
     names = [b.text() for b in dlg.findChildren(QtWidgets.QPushButton)]
     assert any(n.startswith("Ventilación de garajes") for n in names)
+
+
+def test_route_tool_guided_branch_and_steps_panel():
+    """Modo guiado: frase del paso, ramal que solo empieza sobre un conducto, ventilador enganchable y panel Pasos."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.gui import commands, guide_panel, objects, route_tool
+    doc = App.newDocument("guiado")
+    App.ActiveDocument = doc
+    view = _FakeView()
+    assert guide_panel.state(doc)["equipos"] == 0
+    panel = guide_panel.start()
+    assert "➜" in panel.buttons[0].text() and "ventilador" in panel.help.text()
+    objects.make_source(Vector(0, 0, 2800), doc)
+    tool = route_tool.start(doc, view)
+    assert "ORIGEN" in tool.panel.step.text()
+
+    def click(x, y):
+        view.cbs[0]({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN", "Position": (x, y)})
+
+    def move(x, y):
+        view.cbs[0]({"Type": "SoLocation2Event", "Position": (x, y)})
+
+    move(2, 1)
+    assert "boca del equipo" in tool.panel.step.text()
+    click(2, 1)                                   # engancha al punto del ventilador
+    assert tool.route.points[0] == pytest.approx((0, 0, 2800))
+    assert "SIGUIENTE" in tool.panel.step.text()
+    click(800, 5)
+    assert "TERMINAR" in tool.panel.step.text()
+    tool.finish()
+    panel.refresh(doc)
+    assert "✓" in panel.buttons[0].text() and "✓" in panel.buttons[1].text()
+    assert "rejillas" in panel.help.text().lower()
+
+    # ramal: un clic en vacío no pone punto; sobre el conducto, sí (te)
+    commands.COMMANDS["RedAire_Branch"]                  # el botón existe
+    tool = route_tool.start(doc, view, mode="ramal")
+    click(400, 300)
+    assert tool.route.points == [] and "pincha encima" in tool.panel.status.text()
+    click(400, 2)
+    assert tool.route.starts[0].kind == "en tramo"
+    click(402, 300)
+    tool.finish()
+    lines = [o for o in doc.Objects if o.Name.startswith("Conducto")]
+    assert len(lines) == 2
+    App.ActiveDocument = None

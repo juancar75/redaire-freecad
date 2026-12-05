@@ -27,15 +27,17 @@ Preferencias → Draft → Cuadrícula.
 |---|---|---|
 | Edificio | Plantas y plantillas DXF | R, P |
 | Edificio | Organizador (plantas, sistemas, etiquetas, escenas) | R, Y |
-| Trazado | Crear red de conductos | R, N |
-| Trazado | Trazar conducto | R, T |
+| Trazado | Pasos: dibujar la red guiado | — |
 | Trazado | Colocar ventilador / UTA | R, Q |
+| Trazado | Dibujar conducto | R, T |
+| Trazado | Sacar ramal (te) | — |
+| Editar red | Crear red de conductos | R, N |
 | Trazado | Colocar fancoil | R, K |
 | Trazado | Colocar rejillas (imán) | R, G |
 | Trazado | Colocar difusores | R, H |
-| Trazado | Terminales en conducto | R, R |
+| Editar red | Terminales en conducto | R, R |
 | Trazado | Flexible a difusores | R, J |
-| Trazado | Copiar o mover zona | R, O |
+| Editar red | Copiar o mover zona | R, O |
 | Trazado | Eje de corte | R, L |
 | Cálculo | Calcular red | R, D |
 | Cálculo | Actualizar resultados (sin redimensionar) | R, A |

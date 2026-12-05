@@ -21,12 +21,13 @@ Requisitos que condicionan el diseño:
 ## 2. Vista de módulos
 
 ```
-  Ingeniero ──▶ FreeCAD (Trazar conducto o Draft: dibuja la ruta)
+  Ingeniero ──▶ FreeCAD (Dibujar conducto o Draft: dibuja la ruta)
                    │
         ┌──────────▼───────────────────────────────────────────┐
         │ redaire/gui  (depende de FreeCAD y Qt)                │
         │  commands.py   botones y menú → auto_calculate        │
         │  route_tool.py trazado con el ratón (eventos, panel)  │
+        │  guide_panel.py panel «Pasos» (modo guiado)           │
         │  objects.py    objetos paramétricos: Red, Terminal,   │
         │                Ventilador, Pérdida; build_network()   │
         │  panels.py     panel de criterios y dock de resultados│
@@ -36,6 +37,7 @@ Requisitos que condicionan el diseño:
         ┌──────────▼───────────────────────────────────────────┐
         │ redaire/core  (Python puro, determinista)             │
         │  model.py      Network, Node, Segment, Terminal...    │
+        │  guide.py      pasos y frases del modo guiado         │
         │  solver.py     solve(): árbol → caudales → medidas →  │
         │                piezas → presiones → crítico → UNE     │
         │  sizing / section / friction      dimensionado        │

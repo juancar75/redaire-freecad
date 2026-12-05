@@ -14,7 +14,11 @@ Resumen de bolsillo: **Hoja de ayuda** (R, U, barra Perfil).
    que debe quedar horizontal) y *Mover: 2 clics* (desde, hasta). También se pueden teclear.
    *Activar* la planta de trabajo: trazado y terminales salen a su altura y solo se ve
    su plantilla. DWG: guárdalo antes como DXF desde GstarCAD/AutoCAD.
-1. **Traza el conducto**: *Trazar conducto* (**R, T**).
+1. **Dibuja el conducto**: *Dibujar conducto* (**R, T**). Pincha la boca del ventilador y luego cada
+   cambio de dirección; el recuadro amarillo del panel te dice en cada momento qué hacer. Los ramales,
+   con *Sacar ramal (te)*: pincha encima del conducto y sigue. ¿Primera vez? Abre el panel **Pasos**
+   (primer botón de la barra Trazado): equipo → conducto → ramales → rejillas → calcular → revisar,
+   con el paso que toca resaltado; cada paso es un botón y se marca solo al hacerlo.
 2. **Selecciónalo y pon sus terminales**: *Terminales en conducto* (**R, R**). Eliges rejillas en el
    lateral o difusores en el falso techo, modelo, cuántos, caudal, lado (alterno, izquierda,
    derecha o ambos) y márgenes a los extremos. Salen repartidos y conectados: las rejillas con su
@@ -30,7 +34,7 @@ va a su red, con su color (impulsión azul, retorno verde, extracción naranja, 
 expulsión morado), y no se une con los demás aunque se toquen. Al colocar terminales solo salen
 los modelos de ese tipo.
 
-**Verticales y otras plantas**: en *Trazar conducto*, U/D hacen un montante de la longitud del
+**Verticales y otras plantas**: en *Dibujar conducto*, U/D hacen un montante de la longitud del
 panel, o «Montante hasta esta planta» sube/baja a la altura de instalación de otra planta. Para
 unir con un conducto de otra planta, pincha (en planta) su extremo o su montante: RedAire llega
 en horizontal y baja o sube en vertical hasta él. Un circuito que da servicio a varias plantas es
@@ -97,7 +101,7 @@ Atajos: R, P plantas · R, T trazar · R, F despiece · R, R terminales en condu
 
 ### Paso a paso clásico
 
-1. **Dibuja la ruta** con **Trazar conducto** (primer botón de RedAire) o con *Línea* / *Polilínea* (barra *Dibujo*). Mide en mm; las T se pueden dibujar sin cortar la línea principal.
+1. **Dibuja la ruta** con **Dibujar conducto** (primer botón de RedAire) o con *Línea* / *Polilínea* (barra *Dibujo*). Mide en mm; las T se pueden dibujar sin cortar la línea principal.
 2. **Coloca rejillas**: botón *Colocar rejillas*, pincha en la ruta (Ctrl+clic para varias), en un extremo o a mitad de tramo, y da el caudal. Calcula solo.
 3. **Listo**: se abre el panel de resultados y se dibujan los conductos en 3D.
 
@@ -112,12 +116,14 @@ herramientas están en preparación.
 
 ## Barras y atajos
 
-Cinco barras, como la cinta de EasyDuct (y los mismos grupos en el menú RedAire):
+Barras como la cinta de EasyDuct (y los mismos grupos en el menú RedAire):
 
 | Barra | Botones (atajo) |
 |---|---|
 | Edificio | Plantas y plantillas DXF (R, P) |
-| Trazado | Red (R, N) · Trazar conducto (R, T) · Ventilador/UTA (R, Q) · Fancoil (R, K) · Recuperador · Difusores (R, H) · Rejillas (R, G) · Rejillas en conducto (R, R) · Colocar y conectar · Conectar · Pérdida adicional |
+| Trazado | Pasos (modo guiado) · Ventilador/UTA (R, Q) · Dibujar conducto (R, T) · Sacar ramal (te) · Colocar y conectar · Rejillas con imán (R, G) |
+| Editar red | Red (R, N) · Rejillas en conducto (R, R) · Conectar · Pérdida adicional · Copiar o mover zona (R, O) |
+| Climatización | Difusores (R, H) · Flexible (R, J) · Fancoil (R, K) · Recuperador |
 | Cálculo | Calcular (R, D) · Actualizar resultados (R, A) · Dimensionar de nuevo · Ver resultados (R, V) · Consultar (R, S) · Mostrar/ocultar avisos (R, W) |
 | Documentos | Calcular e informe (R, C) · Etiquetas y plano DXF (R, E) · Despiece (R, F) · BC3 (R, X) |
 | BIM | Modelo BIM (R, B) · Exportar IFC (R, I) |
@@ -168,10 +174,22 @@ deshace la última, **Esc** termina y calcula. En el panel: modelo, caudal, LwA 
 una medida provisional (400×300 o Ø315) hasta calcular. Con puntos ya pinchados en la ruta,
 pone una rejilla en cada uno, como antes.
 
-## Trazar conducto (con el ratón)
+## Dibujar conducto (con el ratón)
 
-Botón **Trazar conducto**: se dibuja como una línea de SketchUp/3skeng, a la **altura de trabajo**
+Botón **Dibujar conducto**: se dibuja como una línea de SketchUp/3skeng, a la **altura de trabajo**
 del panel (2800 mm por defecto, se recuerda): pinchas en planta y el punto cae a esa cota.
+
+**Modo guiado**: arriba del panel, un recuadro amarillo dice qué toca ahora (1 · origen, 2 · siguiente
+punto, 3 · seguir o terminar) y qué pasará al pinchar donde está el ratón («boca del equipo», «final
+de un conducto», «aquí saldrá una te»…). Lo mismo sale en la barra de estado, abajo. Lo que casi
+nunca se toca (ejes, montante, planta, sección fija) va aparte, en *Más opciones*. Al terminar, la
+barra de estado dice el siguiente paso.
+
+**Sacar ramal (te)**: igual, pero el primer clic tiene que caer sobre un conducto (ahí sale la te);
+si pinchas en vacío, avisa y no pone el punto.
+
+**Ventilador sin modelo**: el conducto se engancha a su punto al pinchar cerca (antes había que
+acertar a mano).
 
 - **Origen**: pincha en el equipo, en el final de un conducto (se engancha, también si está a
   otra altura: adopta su cota) o en un punto libre.

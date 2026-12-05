@@ -236,6 +236,18 @@ ICONS["RedAire_Network"] = svg(
     + arrow(18, 19, 28, 19, "#fff", 2.6) + badge("plus"))
 ICONS["RedAire_Route"] = svg(
     duct_h(4, 44, 30) + duct_v(20, 16, 34) + duct_h(20, 12, 18, 12) + pencil(45, 38, 0.85))
+ICONS["RedAire_Branch"] = svg(            # ramal: conducto principal y derivación en te desde su mitad
+    duct_h(2, 40, 60) + duct_v(22, 10, 32) + arrow(29, 30, 29, 12, AIR, 3) + pencil(50, 18, 0.7))
+ICONS["RedAire_Guide"] = svg(             # pasos: lista numerada con el primero hecho y el siguiente marcado
+    paper(8, 4, 40, 54)
+    + f'<circle cx="17" cy="20" r="4.5" fill="url(#gr)" stroke="{INK}" stroke-width="1.5"/>'
+    + '<path d="M15 20l1.6 1.6 3-3.2" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/>'
+    + f'<path d="M25 20h15" stroke="{INK}" stroke-width="2.5" stroke-linecap="round" stroke-opacity=".5"/>'
+    + f'<circle cx="17" cy="32" r="4.5" fill="url(#or)" stroke="{INK}" stroke-width="1.5"/>'
+    + f'<path d="M25 32h15" stroke="{INK}" stroke-width="3" stroke-linecap="round"/>'
+    + f'<circle cx="17" cy="44" r="4.5" fill="#fff" stroke="{INK}" stroke-width="1.5"/>'
+    + f'<path d="M25 44h11" stroke="{INK}" stroke-width="2.5" stroke-linecap="round" stroke-opacity=".5"/>'
+    + badge("info", 50, 50, 11))
 ICONS["RedAire_Source"] = svg(
     f'<rect x="4" y="8" width="44" height="40" rx="4" fill="url(#st)" stroke="{INK}" stroke-width="2"/>'
     + f'<rect x="8" y="12" width="36" height="32" rx="3" fill="#f6f9fb" stroke="{INK}" stroke-opacity=".4"/>'
@@ -404,10 +416,10 @@ ICONS["RedAire_Demo"] = svg(
 #: grupos de la barra (para la hoja de muestra)
 GROUPS = [
     ("Edificio", ["RedAire_Start", "RedAire_Ambiente", "RedAire_Floors", "RedAire_Organizer", "RedAire_Components"]),
-    ("Trazado", ["RedAire_Network", "RedAire_Route", "RedAire_Source", "RedAire_Fancoil", "RedAire_Recovery",
-                 "RedAire_Diffuser", "RedAire_Flex",
-                 "RedAire_Terminal",
-                 "RedAire_Series", "RedAire_Place", "RedAire_Connect", "RedAire_ExtraLoss", "RedAire_CopyArea"]),
+    ("Trazado", ["RedAire_Guide", "RedAire_Source", "RedAire_Route", "RedAire_Branch", "RedAire_Place",
+                 "RedAire_Terminal"]),
+    ("Editar red", ["RedAire_Network", "RedAire_Series", "RedAire_Connect", "RedAire_ExtraLoss", "RedAire_CopyArea"]),
+    ("Climatización", ["RedAire_Diffuser", "RedAire_Flex", "RedAire_Fancoil", "RedAire_Recovery"]),
     ("Cálculo", ["RedAire_Calculate", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Results",
                  "RedAire_Query", "RedAire_Warnings", "RedAire_Balance", "RedAire_Clash", "RedAire_FireDampers"]),
     ("Documentos", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet", "RedAire_CutLine", "RedAire_ExportView", "RedAire_Workshop",
