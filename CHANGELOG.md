@@ -1,5 +1,17 @@
 # Cambios de RedAire
 
+## 0.108.0 — 2026-12-05
+
+- **Altura libre de paso bajo conductos** (CTE DB-SUA 2, apdo. 1.1: 2,20 m en zonas de circulación, 2,10 m en uso
+  restringido). Nueva propiedad *AlturaLibrePaso* en cada planta (2200 mm por defecto; en garajes, la de la
+  ordenanza municipal, p. ej. Madrid).
+  - Dibujar conducto: el recuadro amarillo avisa en vivo si el conducto deja menos altura libre.
+  - Salto bajo viga: si rompe la altura libre, el conducto se aplana (menos alto, más ancho) para respetarla; si ni
+    así cabe, no salta y lo dice.
+  - Cálculo: el alto de cada tramo se limita para respetarla (sale más ancho, dentro de la relación de aspecto
+    de la red); si el eje está demasiado bajo, aviso.
+  - Comprobar CTE del garaje: nueva fila «Altura libre bajo conductos».
+
 ## 0.107.0 — 2026-12-05
 
 - **Salto automático de vigas al dibujar**: con la casilla «Saltar vigas por debajo» de *Dibujar conducto*

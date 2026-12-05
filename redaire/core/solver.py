@@ -68,6 +68,7 @@ class SegmentResult:
     fittings: List[str] = field(default_factory=list)
     locked: bool = False                    # medida fijada por el usuario
     size_src: str = ""                      # por qué tiene esa medida si no es el dimensionado
+    clear_height: Optional[float] = None    # mm libres del suelo a la cara inferior (tramos horizontales)
 
     @property
     def dp_total(self) -> Optional[float]:
@@ -649,6 +650,21 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                                     f"{e.z0:.0f} mm); baja el conducto")
                 elif sid0 not in limits or room < limits[sid0][0]:
                     limits[sid0] = (room, e.name)
+    fclear = getattr(net, "floors_clear", None) or []     # [(cota del suelo, altura libre mínima)]
+    if fclear:
+        from . import structure as stc
+        for sid0, seg0 in net.segments.items():
+            p1, p2 = net.nodes[seg0.n1].xyz, net.nodes[seg0.n2].xyz
+            if abs(p1[2] - p2[2]) > 1.0:
+                continue
+            fl_ = stc.floor_for(fclear, p1[2])
+            if fl_ is None:
+                continue
+            room = 2 * (p1[2] - fl_[0] - fl_[1])
+            if room < stc.MIN_DUCT_H:
+                continue                                  # eje por debajo: lo dice el aviso tras dimensionar
+            if sid0 not in limits or room < limits[sid0][0]:
+                limits[sid0] = (room, f"altura libre {fl_[1] / 1000:.2f} m")
     for sid, (a, b) in oriented.items():
         seg: Segment = net.segments[sid]
         sr = SegmentResult(sid, a, b, q=node_q[b], n_terminals=node_nt[b], length=net.length_m(seg))
@@ -722,11 +738,11 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                     cand_cache[hk] = flat
                 if cand_cache[hk]:
                     key = hk
-                    sr.size_src = (sr.size_src + "; " if sr.size_src else "") + \
-                        f"alto ≤ {lim[0]:.0f} mm bajo la viga {lim[1]}"
+                    where = lim[1] if lim[1].startswith("altura libre") else f"bajo la viga {lim[1]}"
+                    sr.size_src = (sr.size_src + "; " if sr.size_src else "") + f"alto ≤ {lim[0]:.0f} mm ({where})"
                 else:
-                    warnings.append(f"Tramo {sid}: no cabe ninguna medida bajo la viga {lim[1]} "
-                                    f"(alto ≤ {lim[0]:.0f} mm)")
+                    warnings.append(f"Tramo {sid}: no cabe ninguna medida con alto ≤ {lim[0]:.0f} mm "
+                                    f"({lim[1]})")
             if seg.fixed_h or fw:
                 sr.locked = True                      # una cota fijada por el usuario: la otra la calcula
             if lining:
@@ -751,6 +767,17 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             # UNE-EN 13180 tabla 1: flexibles circulares de Ø63 a Ø630 (la norma no da pérdidas de carga)
             if sec.shape != "circular" or not 63 <= sec.a <= 630:
                 warnings.append(f"Tramo {sid}: flexible {sec.label()} fuera de la UNE-EN 13180 (circular Ø63–Ø630)")
+        if fclear and sec is not None:                    # altura libre de paso bajo el conducto (DB-SUA 2)
+            from . import structure as stc
+            pa, pb = net.nodes[seg.n1].xyz, net.nodes[seg.n2].xyz
+            fl_ = stc.floor_for(fclear, min(pa[2], pb[2]))
+            vert = sec.a if sec.shape == "circular" else sec.b
+            if fl_ is not None and abs(pa[2] - pb[2]) <= 1.0:
+                free = pa[2] - vert / 2 - fl_[0]
+                sr.clear_height = free
+                if free + 1e-6 < fl_[1]:
+                    warnings.append(f"Tramo {sid}: bajo el conducto quedan {free / 1000:.2f} m libres; mínimo "
+                                    f"{fl_[1] / 1000:.2f} m (CTE DB-SUA 2, 1.1)")
         fs = sr.flow_section
         sr.v = fs.velocity(sr.q)
         sr.r, sr.v_eq, _, _ = pressure_gradient(sr.q, fs.de_mm, rough, st.air_temp)

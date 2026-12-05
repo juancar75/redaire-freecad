@@ -574,6 +574,11 @@ class DuctNetwork(_Proxy):
             net.structure = _struct(doc)
         except Exception:
             net.structure = []
+        try:                                         # altura libre de paso bajo los conductos (DB-SUA 2)
+            from .floors import clear_table
+            net.floors_clear = clear_table(doc)
+        except Exception:
+            net.floors_clear = []
         if size_rules:                               # forma y cotas fijadas al dibujar (o en la línea)
             net.apply_line_sizes(size_rules)
         user_locks = get_locks(obj)                  # «Fijar medidas» del panel de resultados: manda

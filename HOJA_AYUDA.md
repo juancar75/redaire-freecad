@@ -183,6 +183,10 @@ Techo: suelo + altura libre de la planta o, sin ella, el suelo de la de encima.
 **Saltar vigas** (casilla de *Dibujar conducto*, marcada por defecto): si el tramo que pinchas choca con una viga,
 RedAire mete el salto solo: baja 300 mm antes, la pasa por debajo con 50 mm de holgura y sube 300 mm después
 (alto del conducto: el fijado en el panel o 300 mm). Los codos salen solos al calcular.
+**Altura libre de paso** (*AlturaLibrePaso* de cada planta, 2200 mm por defecto: CTE DB-SUA 2, 1.1; en garajes,
+la de la ordenanza): el recuadro amarillo avisa al dibujar si el conducto la rompe; el salto bajo viga aplana el
+conducto para respetarla (o dice que no cabe); al calcular, el alto se limita para respetarla y *Comprobar CTE*
+del garaje la comprueba.
 Al **calcular**, los tramos que pasan bajo una viga se dimensionan con alto ≤ el que cabe (más planos; si un
 circular no cabe, rectangular); si no cabe ninguna medida, o el eje choca con la viga o atraviesa un pilar, aviso.
 Con un **IFC de estructura** abierto en FreeCAD (objetos con IfcType Beam / Column): botón «Tomar del modelo BIM»

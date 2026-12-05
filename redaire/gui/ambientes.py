@@ -203,11 +203,38 @@ def check_garage(doc):
         if not ops and not nat and fd.plazas is None and fd.area_m2 is None:
             continue
         rep = gar.check_floor(fd, ops, fans, nets, ceiling, nat)
+        clear = _clear_by_floor(doc).get(name)
+        if clear is not None:                         # altura libre bajo conductos (DB-SUA 2, 1.1)
+            from ..core import structure as stc
+            fmin = float(getattr(f, "AlturaLibrePaso", 2200.0) or 2200.0)
+            rep.checks.append(gar.Check("Altura libre bajo conductos", f"≥ {fmin / 1000:.2f} m",
+                                        f"mín. {clear[0] / 1000:.2f} m ({clear[1]})", clear[0] + 1e-6 >= fmin,
+                                        stc.SRC_SUA))
         if getattr(f, "ComprobarUNE100166", False):    # opcional: el CTE manda
             rep.une = gar.check_une100166(fd, ops, fans, ducts.get(name, []), nat, ceiling, fd.acustico,
                                           fd.rociadores)
         reps.append(rep)
     return reps
+
+
+def _clear_by_floor(doc) -> dict:
+    """{planta: (mm libres mínimos bajo los conductos, «red · tramo»)} de los tramos horizontales calculados."""
+    from . import floors as fl
+    out: dict = {}
+    for n in doc.Objects:
+        if objects.proxy_type(n) != "RedAire_Network" or n.Name not in objects.RESULTS:
+            continue
+        net, res = objects.RESULTS[n.Name]
+        for sg in getattr(res, "segments", {}).values():
+            ch = getattr(sg, "clear_height", None)
+            if ch is None:
+                continue
+            ff = fl.floor_for_z(doc, net.nodes[sg.n_from].xyz[2])
+            if ff is None:
+                continue
+            if ff.Label not in out or ch < out[ff.Label][0]:
+                out[ff.Label] = (ch, f"{n.Label} · {sg.id}")
+    return out
 
 
 def _ducts_by_floor(doc) -> dict:

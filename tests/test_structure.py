@@ -61,3 +61,31 @@ def test_salto_bajo_viga():
     assert pts[0] == (4500, 0, 2700) and pts[1] == (4500, 0, zl) and pts[2] == (5500, 0, zl) and pts[3] == (5500, 0, 2700)
     assert s.jump_points((0, 0, 2400), (10000, 0, 2400), [viga], 300) == []     # ya cabe por debajo
     assert s.jump_points((0, 0, 2700), (5100, 0, 2700), [viga], 300) == []      # acaba en la viga: no hay sitio
+
+
+def test_salto_respeta_altura_libre():
+    # techo 3000, viga de 600 (cara inferior 2400), conducto de 300: bajaría a 2050 libres -> se aplana a 150
+    viga = s.Element("viga", "V-1", s.beam_footprint((5000, -3000), (5000, 3000), 400), 2400, 3000)
+    pts, h, note = s.jump_plan((0, 0, 2700), (10000, 0, 2700), [viga], 300, floor=(0.0, 2200.0))
+    assert h == 150 and "aplana" in note and pts[1][2] - h / 2 == 2200
+    pts, h, note = s.jump_plan((0, 0, 2700), (10000, 0, 2700), [viga], 300, floor=(0.0, 2300.0))
+    assert pts == [] and "No cabe el salto" in note
+    assert "1.80 m libres" in s.clearance_hint(2000, 400, (0.0, 2200.0))
+    assert s.clearance_hint(2600, 400, (0.0, 2200.0)) == ""
+    assert s.floor_for([(0, 2200), (3500, 2500)], 4000) == (3500, 2500)
+
+
+def test_calculo_respeta_altura_libre():
+    from redaire.core import Network, solve
+    from redaire.core.model import Settings
+    st_ = Settings(shape="rectangular", circuit_name="EXT")
+    net = Network.from_lines([((0, 0, 2450), (12000, 0, 2450))], st_)
+    net.set_source((0, 0, 2450))
+    net.add_terminal((12000, 0, 2450), 3000, 20)
+    net.floors_clear = [(0.0, 2200.0)]
+    res = solve(net)
+    seg = list(res.segments.values())[0]
+    assert seg.section.b <= 500 and seg.clear_height >= 2200 and "altura libre" in seg.size_src
+    net.floors_clear = [(0.0, 2500.0)]                        # eje por debajo de la altura exigida
+    res = solve(net)
+    assert any("libres; mínimo 2.50 m" in w for w in res.warnings)

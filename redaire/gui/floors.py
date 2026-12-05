@@ -74,6 +74,11 @@ def make_floor(doc, name: str, cota: float = 0.0, instalacion: float = 2800.0, t
 
 def ensure_props(g) -> None:
     """Propiedades de colocación de la plantilla (también en plantas de versiones anteriores)."""
+    if not hasattr(g, "AlturaLibrePaso"):
+        g.addProperty("App::PropertyFloat", "AlturaLibrePaso", GROUP,
+                      "Altura libre mínima bajo conductos y vigas (mm): 2200 en zonas de circulación (CTE DB-SUA 2, "
+                      "1.1; 2100 en uso restringido). En garajes, la que pida la ordenanza municipal")
+        g.AlturaLibrePaso = 2200.0
     if not hasattr(g, "Escala"):
         g.addProperty("App::PropertyFloat", "Escala", GROUP, "Escala extra de la plantilla (1 = la de sus unidades)")
         g.Escala = 1.0
@@ -219,6 +224,15 @@ def activate(floor):
             except Exception:
                 pass
     return work, face
+
+
+def clear_table(doc) -> list:
+    """[(cota del suelo, altura libre mínima)] de las plantas (core.structure.floor_for)."""
+    out = []
+    for f in floors(doc):
+        ensure_props(f)
+        out.append((float(f.Cota), float(f.AlturaLibrePaso or 0) or 2200.0))
+    return out
 
 
 def floor_for_z(doc, z: float, tol: float = 1.0):

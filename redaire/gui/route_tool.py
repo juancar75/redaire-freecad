@@ -437,14 +437,33 @@ class RouteTool:
             sp, ck = self.panel.sizes["alto"]
             spd, ckd = self.panel.sizes["diametro"]
             h = sp.value() if ck.isChecked() else (spd.value() if ckd.isChecked() else stc.DEFAULT_H)
-            pts = stc.jump_points(self.route.points[-2], self.route.points[-1], els, h)
+            from .floors import clear_table
+            fl_ = stc.floor_for(clear_table(self.doc), self.route.points[-1][2])
+            pts, _, note = stc.jump_plan(self.route.points[-2], self.route.points[-1], els, h, floor=fl_)
         except Exception:
             return 0
+        self.jump_note = note
         self.route.insert_before_last(pts)
         return len(pts) // 4
 
     def structure_hint(self, q) -> str:
-        """Vigas y pilares dibujados que cruza el tramo del último punto a q (recuadro amarillo)."""
+        """Altura libre bajo el conducto y vigas y pilares que cruza el tramo del último punto a q."""
+        txt = self._clear_hint(q)
+        more = self._beam_hint(q)
+        return "\n".join(x for x in (txt, more) if x)
+
+    def _clear_hint(self, q) -> str:
+        try:
+            from ..core import structure as stc
+            from .floors import clear_table
+            sp, ck = self.panel.sizes["alto"]
+            spd, ckd = self.panel.sizes["diametro"]
+            h = sp.value() if ck.isChecked() else (spd.value() if ckd.isChecked() else stc.DEFAULT_H)
+            return stc.clearance_hint(q[2], h, stc.floor_for(clear_table(self.doc), q[2]))
+        except Exception:
+            return ""
+
+    def _beam_hint(self, q) -> str:
         if not self.route.points:
             return ""
         try:
@@ -485,7 +504,9 @@ class RouteTool:
             self.mouse = info["Position"]
             self._draw()
             self.panel.update(f"Punto añadido ({snap.kind})" + (" · aquí saldrá una te" if snap.kind == "en tramo" else "")
-                              + (f" · salta {jumped} viga(s) por debajo" if jumped else ""))
+                              + (f" · salta {jumped} viga(s) por debajo" if jumped else ""),
+                              getattr(self, "jump_note", ""))
+            self.jump_note = ""
         elif t == "SoKeyboardEvent" and info.get("State") == "DOWN":
             self.on_key(str(info.get("Key", "")).upper())
 

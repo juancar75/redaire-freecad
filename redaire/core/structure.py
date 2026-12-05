@@ -18,6 +18,10 @@ from .clash import point_in_poly, seg_intersection
 
 Pt = Tuple[float, float]
 CLEARANCE = 50.0          # mm entre la cara superior del conducto y la inferior de la viga (criterio RedAire)
+MIN_CLEAR = 2200.0        # mm de altura libre de paso bajo el conducto (CTE DB-SUA 2, apdo. 1.1), editable por planta
+SRC_SUA = ("CTE DB-SUA 2, apdo. 1.1: altura libre de paso ≥ 2,20 m en zonas de circulación (2,10 m en uso "
+           "restringido); en garajes, la ordenanza municipal puede pedir más")
+MIN_DUCT_H = 100.0        # mm: alto mínimo de un conducto aplanado
 
 
 @dataclass
@@ -142,16 +146,33 @@ def _t_range(p, q, poly) -> Optional[Tuple[float, float]]:
     return (min(ts), max(ts)) if ts else None
 
 
+def floor_for(floors, z: float):
+    """(cota del suelo, altura libre mínima) de la planta de la cota z; ``floors`` = [(cota, mínimo)]."""
+    best = None
+    for c, m in sorted(floors or []):
+        if c <= z + 1.0:
+            best = (c, m)
+    return best
+
+
 def jump_points(p, q, elements: Sequence[Element], h: float = DEFAULT_H, margin: float = JUMP_MARGIN):
-    """Puntos que hay que meter entre p y q (tramo horizontal de eje a cota p[2]) para pasar BAJO las vigas que
-    choca un conducto de alto ``h``: baja ``margin`` mm antes de la viga hasta (cara inferior − holgura − h/2),
-    la pasa y vuelve a subir ``margin`` mm después. [] si no choca con ninguna o si el salto no cabe en el tramo."""
+    """Puntos del salto bajo las vigas (ver jump_plan), sin altura libre mínima."""
+    return jump_plan(p, q, elements, h, margin)[0]
+
+
+def jump_plan(p, q, elements: Sequence[Element], h: float = DEFAULT_H, margin: float = JUMP_MARGIN,
+              floor=None):
+    """(puntos, alto del conducto, nota) para pasar BAJO las vigas que choca el tramo horizontal p→q (eje a
+    cota p[2]) con un conducto de alto ``h``: baja ``margin`` mm antes de la viga hasta (cara inferior − holgura −
+    h/2), la pasa y vuelve a subir ``margin`` mm después. Con ``floor`` = (cota del suelo, altura libre mínima):
+    si el conducto quedaría por debajo de la altura libre, se aplana (alto = hueco entre viga y altura libre);
+    si ni así cabe, no hay salto y la nota lo dice. Sin vigas que salvar: ([], h, "")."""
     z = p[2]
     if abs(q[2] - z) > 1.0:
-        return []
+        return [], h, ""
     L = math.hypot(q[0] - p[0], q[1] - p[1])
     if L < 1e-6:
-        return []
+        return [], h, ""
     spans = []
     for e in elements:
         if e.kind != "viga" or not (e.z0 <= z + h / 2 + CLEARANCE and z - h / 2 < e.z1):
@@ -159,13 +180,27 @@ def jump_points(p, q, elements: Sequence[Element], h: float = DEFAULT_H, margin:
         tr = _t_range(p, q, e.poly)
         if tr is None:
             continue
-        z_low = e.z0 - CLEARANCE - h / 2
-        spans.append([tr[0] - margin / L, tr[1] + margin / L, z_low])
+        spans.append([tr[0] - margin / L, tr[1] + margin / L, e.z0 - CLEARANCE - h / 2, e.z0])
     if not spans:
-        return []
+        return [], h, ""
+    note = ""
+    if floor is not None:
+        fz, fmin = floor
+        lowest = min(sp[3] for sp in spans)
+        room = lowest - CLEARANCE - (fz + fmin)
+        if room < MIN_DUCT_H:
+            return [], h, (f"✗ No cabe el salto: entre la viga (cara inferior a {lowest - fz:.0f} mm del suelo) y la "
+                           f"altura libre de {fmin / 1000:.2f} m quedan {max(room, 0):.0f} mm. Pasa el conducto "
+                           "por otro sitio o revisa la altura libre exigida.")
+        if room < h:
+            note = (f"⚠ Bajo la viga el conducto se aplana a alto ≤ {room:.0f} mm para dejar {fmin / 1000:.2f} m "
+                    "libres (CTE DB-SUA 2, 1.1).")
+            for sp in spans:
+                sp[2] += (h - room) / 2
+            h = room
     spans.sort()
-    merged = [spans[0]]
-    for a, b, zl in spans[1:]:
+    merged = [spans[0][:3]]
+    for a, b, zl, _ in spans[1:]:
         if a <= merged[-1][1]:
             merged[-1][1] = max(merged[-1][1], b)
             merged[-1][2] = min(merged[-1][2], zl)
@@ -174,8 +209,20 @@ def jump_points(p, q, elements: Sequence[Element], h: float = DEFAULT_H, margin:
     out = []
     for a, b, zl in merged:
         if a <= 1e-6 or b >= 1 - 1e-6:
-            return []                                  # la viga está en un extremo: no hay sitio para el salto
+            return [], h, ""                           # la viga está en un extremo: no hay sitio para el salto
         pa = (p[0] + a * (q[0] - p[0]), p[1] + a * (q[1] - p[1]))
         pb = (p[0] + b * (q[0] - p[0]), p[1] + b * (q[1] - p[1]))
         out += [(pa[0], pa[1], z), (pa[0], pa[1], zl), (pb[0], pb[1], zl), (pb[0], pb[1], z)]
-    return out
+    return out, h, note
+
+
+def clearance_hint(z: float, h: float, floor) -> str:
+    """Frase si un conducto de eje z y alto h deja menos altura libre de la exigida ("" si cumple o no se sabe)."""
+    if floor is None:
+        return ""
+    fz, fmin = floor
+    free = z - h / 2 - fz
+    if free + 1e-6 >= fmin:
+        return ""
+    return (f"✗ Bajo el conducto quedan {free / 1000:.2f} m libres (alto supuesto {h:.0f} mm); mínimo "
+            f"{fmin / 1000:.2f} m (CTE DB-SUA 2, 1.1): sube el eje o aplánalo.")
