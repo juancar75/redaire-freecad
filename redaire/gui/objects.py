@@ -153,6 +153,9 @@ def proxy_type(obj) -> str:
 
 
 # ----------------------------------------------------------------- Ventilador
+MOUNTINGS = ["colgado del techo", "apoyado en el suelo", "en pared o cubierta"]
+
+
 class Source(_Proxy):
     """Ventilador/UTA: origen de la red, con curva y pérdidas internas."""
     TYPE = "RedAire_Source"
@@ -173,6 +176,11 @@ class Source(_Proxy):
             obj.addProperty("App::PropertyFloat", "PotenciaAbsorbida", GROUP,
                             "W eléctricos absorbidos en el punto de diseño (catálogo): da la SFP de la "
                             "UNE-EN 16798-3. 0 = sin dato")
+        if not hasattr(obj, "Montaje"):
+            obj.addProperty("App::PropertyEnumeration", "Montaje", GROUP,
+                            "Cómo va el ventilador: colgado del techo (kit de suspensión en el BC3), apoyado en "
+                            "el suelo (bancada con antivibratorios) o en pared/cubierta")
+            obj.Montaje = list(MOUNTINGS)
         if hasattr(obj, "Catalogo"):
             return
         from ..core import equipment as eq
@@ -1536,9 +1544,16 @@ class FanPanel(_Proxy):
     TYPE = "RedAire_FanPanel"
     STARTS = ["variador de frecuencia", "estrella-triángulo", "arrancador suave", "directo"]
 
-    def __init__(self, obj):
+    KINDS = ["mando", "bomberos"]
+
+    def __init__(self, obj, kind: str = "mando"):
         super().__init__(obj)
         g = "Cuadro de mando"
+        obj.addProperty("App::PropertyEnumeration", "TipoCuadro", g,
+                        "mando = cuadro de mando y protección de los ventiladores; bomberos = cuadro de mando "
+                        "manual para bomberos junto al acceso, que manda sobre el de mando")
+        obj.TipoCuadro = self.KINDS
+        obj.TipoCuadro = kind
         obj.addProperty("App::PropertyString", "Modelo", g,
                         "Marca y referencia (para el BC3); por defecto DEMARO, el que usa el proyectista: "
                         "añade la referencia de su catálogo")
@@ -1553,20 +1568,23 @@ class FanPanel(_Proxy):
                         "Extractores e impulsores que manda; 0 = todos los del garaje")
 
     def execute(self, obj):
-        """Armario 600x250x800 en su posición (marcador)."""
+        """Armario 600x250x800 (bomberos: caja 400x150x500) en su posición (marcador)."""
         b = obj.Placement.Base
-        w, d, h = 600, 250, 800
+        w, d, h = (400, 150, 500) if getattr(obj, "TipoCuadro", "mando") == "bomberos" else (600, 250, 800)
         obj.Shape = Part.makeBox(w, d, h, App.Vector(b.x - w / 2, b.y - d / 2, b.z - h / 2))
 
 
-def make_fan_panel(point, doc=None):
-    """Cuadro eléctrico de mando de los ventiladores del garaje en point."""
+def make_fan_panel(point, doc=None, kind: str = "mando"):
+    """Cuadro eléctrico de mando de los ventiladores del garaje (o el de bomberos) en point."""
     doc = doc or App.ActiveDocument
-    obj = doc.addObject("Part::FeaturePython", "CuadroMando")
-    FanPanel(obj)
-    obj.Label = "CM"
+    obj = doc.addObject("Part::FeaturePython", "CuadroBomberos" if kind == "bomberos" else "CuadroMando")
+    FanPanel(obj, kind)
+    obj.Label = "CB" if kind == "bomberos" else "CM"
+    if kind == "bomberos":
+        obj.Arranque = "directo"            # no aplica: el arranque lo hace el cuadro de mando
     obj.Placement = App.Placement(App.Vector(point), App.Rotation())
-    _view(obj, "RedAire_FanPanel.svg", (0.95, 0.75, 0.2))
+    _view(obj, "RedAire_FirePanel.svg" if kind == "bomberos" else "RedAire_FanPanel.svg",
+          (0.9, 0.15, 0.1) if kind == "bomberos" else (0.95, 0.75, 0.2))
     return obj
 
 

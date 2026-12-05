@@ -148,6 +148,13 @@ planta (o su Z en *Placement*); desde su boca, *Dibujar conducto* y **U** para e
 especial**: pincha el codo o el cambio de sección y elige codo de radio (R/D o R/W), de gajos, a inglete,
 transición (θ) o K del catálogo; su K sustituye a la automática en el cálculo.
 
+**Montaje del ventilador** (*Montaje* en Propiedades): colgado del techo (por defecto: kit de suspensión con
+varillas y amortiguadores de muelle en el BC3; con ventilador de humos, anclajes metálicos), apoyado en el suelo
+(bancada con antivibratorios) o en pared/cubierta.
+
+**Cuadro de bomberos** (barra Garaje): clic junto al acceso; mando manual de la extracción de humos con prioridad
+sobre el cuadro de mando y la central de CO (SI 3-8). Va al BC3.
+
 **Cuadro eléctrico de mando** (barra Garaje): clic donde va. *Arranque* (variador, estrella-triángulo, arrancador
 suave, directo), *ControlHumo* (prioridad de incendio, SI 3-8) y *Ventiladores* (0 = todos los del garaje) en
 Propiedades; *Modelo* DEMARO por defecto (añade la referencia). Partida en el BC3 (RA5, ud, sin precio).

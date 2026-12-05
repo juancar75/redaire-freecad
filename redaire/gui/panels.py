@@ -463,6 +463,11 @@ def bc3_equipment(done):
         _, chosen = fa.fan_set(src.Catalogo, fs.model, data, positive, flags,
                                fg.fan_box(src.Catalogo, fs.model, data), sg0.section if sg0 is not None else None,
                                getattr(src, "BocaLibre", "libre"))
+        from ..core.bc3 import fan_mount_item
+        mit = fan_mount_item(f"{fs.family} {fs.model}", getattr(src, "Montaje", ""),
+                             "ºC" in str(getattr(src, "TemperaturaHumos", "-")) or "CHGT" in fs.family)
+        if mit is not None:
+            equip.append((mit, src.Nombre or src.Label))
         side = fa.connected_side(positive)
         for a in chosen:
             if a.role in fa.FREE_ONLY and a.side == side:
@@ -486,11 +491,14 @@ def bc3_equipment(done):
                     and (fit.source or "").startswith("S&P"):
                 lab = fit.detail.split(": ")[-1]
                 equip.append((silencer_item(lab, sil_.attenuation_text(lab)), n.Label))
-    from ..core.bc3 import fan_panel_item
+    from ..core.bc3 import fan_panel_item, fire_panel_item
     gfans = [o for o in doc.Objects if proxy_type(o) == "RedAire_Source" and getattr(o, "FuncionGaraje", "")]
     for o in doc.Objects:                            # garaje: cuadro de mando de ventiladores (RA5, ud, sin precio)
         if proxy_type(o) == "RedAire_FanPanel":
             n = int(getattr(o, "Ventiladores", 0) or 0) or len(gfans)
+            if getattr(o, "TipoCuadro", "mando") == "bomberos":
+                equip.append((fire_panel_item(n, getattr(o, "Modelo", "")), "Cuadro de bomberos"))
+                continue
             equip.append((fan_panel_item(n, getattr(o, "Arranque", ""), bool(getattr(o, "ControlHumo", True)),
                                          getattr(o, "Modelo", "")), "Cuadro de mando"))
     for o in doc.Objects:                            # garaje: detección de CO (RA5, ud, sin precio)

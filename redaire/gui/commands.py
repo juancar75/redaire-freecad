@@ -1578,6 +1578,8 @@ class CmdFanPanel(_Cmd):
     MENU = "Cuadro eléctrico de mando"
     TIP = ("Clic donde va el cuadro de mando y protección de los extractores e impulsores (maniobra por la central "
            "de CO y, con control de humo, prioridad de incendio). Arranque y modelo en Propiedades; sale en el BC3.")
+    KIND = "mando"
+    WHERE = "el cuadro eléctrico de mando"
 
     def Activated(self):
         from . import floors as fl
@@ -1590,14 +1592,24 @@ class CmdFanPanel(_Cmd):
 
         def done(pts):
             x, y = pts[0][:2]
-            doc.openTransaction("Cuadro de mando")
-            o = objects.make_fan_panel(App.Vector(x, y, z), doc)
+            doc.openTransaction("Cuadro " + self.KIND)
+            o = objects.make_fan_panel(App.Vector(x, y, z), doc, self.KIND)
             doc.commitTransaction()
             doc.recompute()
             App.Console.PrintMessage(f"RedAire: {o.Label} en ({x:.0f}, {y:.0f}).\n")
-        bar.showMessage("RedAire: clic donde va el cuadro eléctrico de mando (Esc cancela)")
+        bar.showMessage(f"RedAire: clic donde va {self.WHERE} (Esc cancela)")
         CmdFanPanel.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
                                         lambda t: bar.showMessage("RedAire: " + t))
+
+
+class CmdFirePanel(CmdFanPanel):
+    """Garaje: cuadro de mando para bomberos de la extracción de humos, junto al acceso."""
+    ICON = "RedAire_FirePanel.svg"
+    MENU = "Cuadro de bomberos"
+    TIP = ("Clic junto al acceso de bomberos: cuadro de mando manual de la extracción de humos (marcha/paro/"
+           "automático por ventilador, con prioridad sobre el cuadro de mando y la central de CO). Va al BC3.")
+    KIND = "bomberos"
+    WHERE = "el cuadro de bomberos (junto al acceso)"
 
 
 class CmdFancoil(_Cmd):
@@ -2086,6 +2098,7 @@ COMMANDS = {
     "RedAire_Silencer": CmdSilencer(),
     "RedAire_FanAccessories": CmdFanAccessories(),
     "RedAire_FanPanel": CmdFanPanel(),
+    "RedAire_FirePanel": CmdFirePanel(),
     "RedAire_FittingChoice": CmdFittingChoice(),
     "RedAire_GarageCheck": CmdGarageCheck(),
     "RedAire_Update": CmdUpdate(),

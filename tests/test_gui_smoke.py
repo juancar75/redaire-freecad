@@ -1371,6 +1371,15 @@ def test_accesorios_extractor_y_cuadro_de_mando(tmp_path):
     texts = [getattr(it, "text", "") for it, _ in eq]
     assert any(t.startswith("Cuadro eléctrico de mando y protección DEMARO") and "1 ventilador" in t and "SI 3-8" in t for t in texts)
     assert any("PER-CR" in str(getattr(it, "code", "")) + str(getattr(it, "text", "")) for it, _ in eq)
+    assert src.Montaje == "colgado del techo"
+    assert any(t.startswith("Kit de suspensión a forjado del ventilador S&P CHGT") and "sin tacos" in t
+               for t in texts)
+    objects.make_fan_panel(Vector(0, 5000, 1500), doc, "bomberos")
+    src.Montaje = "apoyado en el suelo"
+    texts = [getattr(it, "text", "") for it, _ in panels.bc3_equipment([net])]
+    assert any(t.startswith("Cuadro de mando para bomberos") and "SI 3-8" in t for t in texts)
+    assert sum(t.startswith("Cuadro eléctrico de mando") for t in texts) == 1
+    assert any(t.startswith("Bancada para el ventilador") for t in texts)
 
 
 def test_pieza_especial_a_mano():

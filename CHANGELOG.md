@@ -1,5 +1,13 @@
 # Cambios de RedAire
 
+## 0.100.0 — 2026-12-05
+
+- *Montaje* del ventilador: colgado del techo (por defecto), apoyado en el suelo o en pared/cubierta. En el BC3,
+  kit de suspensión (4 varillas, anclajes metálicos y amortiguadores de muelle a tracción) o bancada con
+  antivibratorios; en ventiladores de humos, anclajes aptos para su clasificación.
+- **Cuadro de bomberos** (barra Garaje): mando manual de la extracción de humos junto al acceso, con prioridad
+  sobre el cuadro de mando y la central de CO (SI 3-8); partida en el BC3.
+
 ## 0.99.0 — 2026-12-05
 
 - **Pieza especial a mano** (botón en «Trazado garaje» y «Editar red»): en un codo o cambio de sección eliges la

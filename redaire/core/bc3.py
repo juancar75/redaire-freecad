@@ -92,6 +92,35 @@ def fan_panel_item(n_fans: int, start: str = "", smoke: bool = True, modelo: str
     return EquipItem("cuadro mando", mod or "cuadro", "Cuadro de mando de ventiladores", text, 1.0)
 
 
+def fire_panel_item(n_fans: int, modelo: str = "") -> EquipItem:
+    """Partida del cuadro de mando para bomberos de la extracción de humos del garaje, en ud y sin precio."""
+    mod = (modelo or "").strip()
+    text = (f"Cuadro de mando para bomberos {mod + ' ' if mod else ''}de la ventilación y extracción de humos del "
+            f"garaje, junto al acceso, para {n_fans} ventilador(es): selector manual automático/marcha/paro por "
+            "ventilador con prioridad sobre el cuadro de mando y la central de CO (CTE DB-SI SI 3-8), "
+            "señalización de marcha y fallo, cerradura y rótulo «BOMBEROS». Incluso montaje y conexionado al "
+            "cuadro de mando.")
+    return EquipItem("cuadro bomberos", mod or "bomberos", "Cuadro de bomberos (extracción de humos)", text, 1.0)
+
+
+def fan_mount_item(fan: str, mounting: str, smoke: bool = False) -> Optional[EquipItem]:
+    """Partida del montaje del ventilador ``fan`` (ud, sin precio): kit de suspensión si va colgado del techo,
+    bancada si va en el suelo; None en pared o cubierta (va con sus accesorios)."""
+    f400 = (" Varillas, anclajes y amortiguadores aptos para la clasificación de temperatura del ventilador "
+            "de humos (anclaje metálico, sin tacos plásticos).") if smoke else ""
+    if mounting == "colgado del techo":
+        text = (f"Kit de suspensión a forjado del ventilador {fan}: 4 varillas roscadas de acero galvanizado con "
+                "anclajes metálicos al forjado, 4 amortiguadores de muelle a tracción elegidos por el peso del "
+                f"equipo (VERIFICAR con el peso real), tuercas y arandelas.{f400} Incluso montaje y nivelación.")
+        return EquipItem("suspensión", fan, f"Kit de suspensión {fan}"[:60], text, 1.0)
+    if mounting == "apoyado en el suelo":
+        text = (f"Bancada para el ventilador {fan} apoyado en el suelo: perfiles de acero galvanizado o dado de "
+                "hormigón y 4 soportes antivibratorios elegidos por el peso del equipo (VERIFICAR con el peso "
+                f"real).{f400} Incluso anclajes, montaje y nivelación.")
+        return EquipItem("bancada", fan, f"Bancada {fan}"[:60], text, 1.0)
+    return None
+
+
 def natural_grille_item(ancho: float, alto: float, modelo: str = "", libre_pct: float = 0.0,
                         medida: str = "") -> EquipItem:
     """Partida de una rejilla de admisión natural de garaje (sin conducto), en ud y sin precio.
