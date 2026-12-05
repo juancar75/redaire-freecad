@@ -210,6 +210,27 @@ def fit_size(model: str, q: float, lwa_max: float = 35.0, face=None, max_h: Opti
     return cands[0][1]
 
 
+def effective_area_cm2(model: str, size: str) -> Optional[float]:
+    """Área efectiva Ak (cm²) de una rejilla de catálogo: media de q / vk de las filas de su tabla de
+    selección (la ficha da vk = velocidad en el área efectiva). None si el catálogo no da vk o no
+    tiene esa medida. Persianas 210-TA: su área frontal Af."""
+    cat = catalogs().get(model)
+    if not cat or not size:
+        return None
+    if cat.get("kind") == "louver":
+        try:
+            return louver_area(size) * 1e4
+        except (ValueError, IndexError):
+            return None
+    key = size.replace(" ", "").lower()
+    for g in cat.get("groups", []):
+        if key in [x.lower() for x in g["sizes"]] and g.get("vk"):
+            # q (m³/h) / 3,6 = l/s; l/s ÷ m/s = 10⁻³ m² = 10 cm²
+            vals = [q / 3.6 / v * 10.0 for q, v in zip(g["q"], g["vk"]) if v]
+            return sum(vals) / len(vals) if vals else None
+    return None
+
+
 def parse_size(size: str):
     """'LxH' en mm. Para tamaños por nº (difusores) busca la placa en los catálogos."""
     t = size.lower().replace(" ", "")

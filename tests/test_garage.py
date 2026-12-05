@@ -71,3 +71,29 @@ def test_criterios_como_en_los_planos():
     # Garaje de referencia B, sótano -2: 56 plazas → 2,69 m² (aportación) o 3,36 m² (extracción con humo)
     assert round(g.min_natural_area(g.FloorData("S-2", plazas=56)), 2) == 2.69
     assert round(g.min_natural_area(g.FloorData("S-2", plazas=56, adm_natural="extracción")), 2) == 3.36
+
+
+def test_tabla41_rejillas_extraccion():
+    """HS 3 tabla 4.1: cada rejilla de extracción ≥ 4·qve cm² y el total ≥ 4·qv.
+
+    Ejemplo a mano (garaje de referencia): 30 plazas, control de humo → 18 rejillas de 900 m³/h (250 l/s).
+    Funcionamiento HS 3: qv = 3.600 l/s; factor 3.600 / 4.500 = 0,8 → qve = 200 l/s → 800 cm².
+    KOOLAIR 20-45-H 1000x200: Ak = media de q/vk de su ficha ≈ 915 cm² ≥ 800 → CUMPLE; total 18 × 915 =
+    16.467 ≥ 14.400 cm². Con caudales reales (250 l/s → 1.000 cm²) NO CUMPLE."""
+    from redaire.core.terminals import effective_area_cm2
+    ak = effective_area_cm2("KOOLAIR 20-45-H", "1000x200")
+    assert 900 < ak < 930
+    fd = g.FloorData("S-1", plazas=30, area_m2=1020.65)
+    ops = [g.Opening(f"R{i}", i * 4500.0, 0, 0, "extraccion", 900.0, "R1", ak) for i in range(18)]
+    rep = g.check_floor(fd, ops, [], 2, None)
+    st = {c.item: c for c in rep.checks}
+    assert st["Área efectiva de cada rejilla de extracción"].ok is True
+    assert "0.80" in st["Área efectiva de cada rejilla de extracción"].required
+    assert st["Área efectiva total de extracción"].ok is True
+    fd.adm_natural = "extracción"
+    rep = g.check_floor(fd, ops, [], 2, None)
+    assert {c.item: c.ok for c in rep.checks}["Área efectiva de cada rejilla de extracción"] is False
+    ops[0].ak_cm2 = None                                   # rejilla manual: PENDIENTE, nunca supuesta
+    fd.adm_natural = "aportación"
+    rep = g.check_floor(fd, ops, [], 2, None)
+    assert {c.item: c.ok for c in rep.checks}["Área efectiva de cada rejilla de extracción"] is None

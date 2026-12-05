@@ -57,8 +57,9 @@ def ensure_garage_props(f) -> None:
                       "Superficie útil total de los huecos de admisión natural (m²); 0 = sin dato")
     if not hasattr(f, "AdmisionNatural"):          # también en ficheros anteriores a la 0.93.2
         f.addProperty("App::PropertyEnumeration", "AdmisionNatural", G,
-                      "Caudal q de la admisión natural (área ≥ 4·q cm², HS 3 tabla 4.1): aportación = 120 l/s·plaza "
-                      "(qv HS 3, aportación máxima SI 3-8); extracción = todo lo extraído (150 con control de humo)")
+                      "Caudales de la tabla 4.1 del HS 3 (áreas 4·q cm² de admisión natural y de rejillas de "
+                      "extracción): aportación = funcionamiento HS 3, 120 l/s·plaza (por defecto); extracción = "
+                      "caudales reales (150 l/s·plaza con control de humo)")
         f.AdmisionNatural = list(gar.ADM_NATURAL)
         f.AdmisionNatural = "aportación"
     if hasattr(f, "Plazas"):
@@ -109,6 +110,13 @@ def _floor_data(f) -> gar.FloorData:
                          adm_natural=str(getattr(f, "AdmisionNatural", "aportación") or "aportación"))
 
 
+def _ak(t):
+    """Área efectiva (cm²) de un terminal calculado (``solver.TerminalResult``): su modelo y medida de
+    catálogo. None si es manual o el catálogo no da vk."""
+    from ..core import terminals as tcat
+    return tcat.effective_area_cm2(t.model, t.size) if t.model and t.size else None
+
+
 def _per_floor(doc):
     """{planta: (objeto planta, [Opening], [Fan], redes de extracción, [terminales])}."""
     from . import floors as fl
@@ -142,7 +150,7 @@ def _per_floor(doc):
             if nd is None:
                 continue
             x, y, z = nd.xyz
-            ops.append(gar.Opening(t.name, x, y, z, sysk, t.q, n.Label))
+            ops.append(gar.Opening(t.name, x, y, z, sysk, t.q, n.Label, _ak(t)))
         terms += [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"
                   and o.Label in {t.name for t in res.terminals.values()}]
         out[floor] = (f, ops, fans, nets, terms)

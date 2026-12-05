@@ -57,8 +57,10 @@ CO_PLAZAS, CO_AREA = 5, 100.0   # 3.1.4.2-7: más de 5 plazas o de 100 m²
 ALTURA_COMPUERTAS = 4000.0      # mm, SI 3-8 a: plantas de más de 4 m
 SRC_OCAS = "OCAS / PGOUM Madrid, 7 renovaciones/h (artículo y página VERIFICAR)"
 SRC_REBT = "REBT ITC-BT-29, 15 m³/h·m² (apartado y página VERIFICAR)"
-SRC_ADM_NAT = ("CTE DB-HS, HS 3, tabla 4.1: aberturas de admisión, área efectiva 4·qv cm² (qv en l/s; "
-               "= 2,5 m/s). Edición y página VERIFICAR")
+SRC_T41 = ("CTE DB-HS, HS 3, apdo. 4.1 y tabla 4.1 (págs. 70-71): área efectiva de las aberturas de cada "
+           "local, la mayor de 4·qv y 4·qve (extracción) o 4·qva (admisión)")
+SRC_ADM_NAT = ("CTE DB-HS, HS 3, apdo. 4.1 y tabla 4.1 (págs. 70-71): aberturas de admisión, área efectiva "
+               "4·qv o 4·qva cm² (q en l/s; = 2,5 m/s)")
 REN_OCAS = 7.0             # renovaciones por hora
 Q_REBT = 15.0              # m³/h por m²
 CM2_POR_LS = 4.0           # cm² de área efectiva por l/s (HS 3 tabla 4.1: 4·qv)
@@ -150,6 +152,19 @@ def natural_admission_flow(fd: FloorData) -> Optional[float]:
     return max(vals) if vals else None
 
 
+def table41_factor(fd: FloorData, q_ext_ls: float) -> float:
+    """Factor que pasa los caudales reales de las rejillas de extracción a los de la tabla 4.1 del HS 3.
+
+    La tabla 4.1 es del HS 3: qv sale de la tabla 2.2 (120 l/s·plaza) y qve, por equilibrado, es la parte
+    de qv de cada abertura. Si las rejillas están repartidas con 150 l/s·plaza (control de humo, SI 3-8,
+    que no fija áreas), en funcionamiento HS 3 cada una lleva su caudal × qv / extracción total.
+    Con ``adm_natural`` = «extracción» se usan los caudales reales (factor 1)."""
+    qv = admission_flow(fd)
+    if fd.adm_natural == "extracción" or qv is None or q_ext_ls <= 0:
+        return 1.0
+    return min(1.0, qv / q_ext_ls)
+
+
 def min_natural_area(fd: FloorData) -> Optional[float]:
     """Área efectiva mínima de las aberturas de admisión natural (m²): 4·q cm² con q en l/s (HS 3 tabla 4.1),
     q = ``natural_admission_flow`` (= 2,5 m/s de paso)."""
@@ -167,6 +182,7 @@ class Opening:
     system: str                                # extraccion | admision | impulsion...
     q: float = 0.0
     network: str = ""
+    ak_cm2: Optional[float] = None             # área efectiva de la rejilla (catálogo); None = sin dato
 
 
 @dataclass
@@ -329,6 +345,22 @@ def check_floor(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
                         f"{have:.2f} m²" if have else "sin dato", None if not have else have >= smin - 1e-6,
                         SRC_ADM_NAT, "" if have else "dibuja las rejillas de admisión natural o pon la "
                         "superficie útil total de los huecos en la planta"))
+
+    if ext:                                    # HS 3 tabla 4.1: aberturas de extracción 4·qv y 4·qve cm²
+        k = table41_factor(fd, q_ext)
+        modo = "caudales reales" if k == 1.0 else f"funcionamiento HS 3: caudal × {k:.2f}"
+        sin = [o.name for o in ext if o.ak_cm2 is None]
+        malas = [f"{o.name} {o.ak_cm2:.0f} < {4 * o.q / 3.6 * k:.0f}" for o in ext
+                 if o.ak_cm2 is not None and o.ak_cm2 < 4 * o.q / 3.6 * k - 1e-6]
+        C(Check("Área efectiva de cada rejilla de extracción", f"≥ 4·qve cm² ({modo})",
+                "todas cumplen" if not malas and not sin else "; ".join(malas) or "—",
+                False if malas else (None if sin else True), SRC_T41,
+                ("sin área efectiva de catálogo: " + ", ".join(sin)) if sin else ""))
+        qv = admission_flow(fd) if fd.adm_natural != "extracción" else q_ext
+        if qv is not None and not sin:
+            tot = sum(o.ak_cm2 for o in ext)
+            C(Check("Área efectiva total de extracción", f"≥ 4·qv = 4 × {qv:.0f} l/s = {4 * qv:.0f} cm²",
+                    f"{tot:.0f} cm²", tot >= 4 * qv - 1e-6, SRC_T41))
 
     if len(ext) >= 2:
         worst, who = 0.0, ""

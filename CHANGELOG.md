@@ -1,5 +1,18 @@
 # Cambios de RedAire
 
+## 0.94.0 — 2026-12-05
+
+- **Garaje, tabla 4.1 del HS 3 también en la extracción** (apdo. 4.1, págs. 70-71: el área efectiva de las
+  aberturas de cada local es la mayor de 4·qv y 4·qve cm²; el HS 3 incluye aparcamientos en su ámbito, 1.1):
+  - cada rejilla de extracción ≥ 4·qve cm²; total ≥ 4·qv.
+  - Área efectiva Ak de catálogo = media de q / vk de la ficha (vk = velocidad en el área efectiva);
+    210-TA: su Af. Rejilla manual o sin vk: PENDIENTE.
+  - Caudales: los del HS 3 (qv = 120 l/s·plaza de la tabla 2.2; qve por equilibrado = su parte de qv). Si las
+    rejillas van repartidas a 150 l/s·plaza (control de humo, SI 3-8, que no fija áreas), se escala su caudal
+    por qv / extracción. *AdmisionNatural* = «extracción» usa los caudales reales.
+  - Ejemplo: 18 rejillas 20-45-H 1000x200 a 900 m³/h (30 plazas): qve = 200 l/s → 800 cm² ≤ 915 → CUMPLE.
+- Cambia/añade resultado de cálculo: revisión de ingeniería pendiente (needs-engineering-review).
+
 ## 0.93.3 — 2026-12-05
 
 - **Admisión natural de garaje con la regla del CTE DB-HS HS 3 tabla 4.1**: área efectiva ≥ 4·q cm² (q en
