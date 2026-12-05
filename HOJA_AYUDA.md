@@ -10,7 +10,13 @@ paneles de RedAire llevan su propio botón «?» o «Ayuda» con la ficha de esa
 
 ## Flujo de trabajo
 
-1. **Plantas** (R, P): cada planta con su cota de suelo, altura del eje de conductos y cara de terminales.
+1. **Plantas** (R, P): sin plantas se abre el **Asistente de plantas**, que pregunta en orden cuántos sótanos (y
+   plantas) hay, la cota del suelo y la altura libre de cada uno y el plano DXF de cada uno. Si no sabes la altura
+   libre, marca «No la sé»: se estima con las cotas (suelo de encima − forjado de 300 mm), queda marcada como
+   estimada y *Comprobar CTE* la deja PENDIENTE (mínimo 2,20 m; garajes de Madrid 2,30, puntualmente 2,10 bajo
+   conductos). Cada DXF se carga a la cota de su planta y, si cambias la cota, el plano va con ella. El eje de los
+   conductos se pone dentro de la altura libre de cada planta. *Añadir planta* e *Importar DXF* también preguntan
+   dónde (sótano), la cota y la altura libre.
    Importa el DXF de arquitectura y colócalo (*Origen*, *Escala*, *Alinear*, *Mover*). *Activar* o doble clic =
    planta de trabajo (marcada ▶). El panel queda fijo a la izquierda, como en EasyDuct.
 2. **Traza el conducto** (R, T): eliges circuito (impulsión, retorno, extracción, admisión, expulsión).

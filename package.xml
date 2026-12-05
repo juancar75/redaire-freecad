@@ -2,7 +2,7 @@
 <package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
   <name>RedAire</name>
   <description>Trazado, dimensionado y cálculo de pérdida de carga de redes de conductos de aire</description>
-  <version>0.123.0</version>
+  <version>0.124.0</version>
   <date>2026-11-25</date>
   <maintainer email="">RedAire</maintainer>
   <license file="LICENSE">GPL-3.0-or-later</license>

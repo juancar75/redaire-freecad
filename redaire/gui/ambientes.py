@@ -106,7 +106,8 @@ def ensure_garage_props(f) -> None:
     f.addProperty("App::PropertyInteger", "Plazas", G, "Plazas de aparcamiento de la planta (coches y motos)")
     f.addProperty("App::PropertyFloat", "SuperficieUtil", G, "Superficie útil de la planta (m²)")
     f.addProperty("App::PropertyFloat", "TrasterosM2", G, "m² útiles de trasteros ventilados por el garaje")
-    f.addProperty("App::PropertyLength", "AlturaLibre", G, "Altura libre suelo-techo (mm) de la planta")
+    if not hasattr(f, "AlturaLibre"):
+        f.addProperty("App::PropertyLength", "AlturaLibre", G, "Altura libre suelo-techo (mm) de la planta")
     f.addProperty("App::PropertyBool", "Trabajadores", G, "Hay trabajadores (CO a 50 ppm; si no, 100 ppm)")
     f.addProperty("App::PropertyBool", "ControlHumo", G,
                   "La ventilación hace también de control de humo (SI 3-8: 150 l/s·plaza, F300 60)")
@@ -332,6 +333,7 @@ def check_garage(doc):
         if not ops and not nat and fd.plazas is None and fd.area_m2 is None:
             continue
         rep = gar.check_floor(fd, ops, fans, nets, ceiling, nat)
+        rep.checks.append(_floor_height_check(f, fd.altura_libre))
         clear = _clear_by_floor(doc).get(name)
         if clear is not None:                         # altura libre bajo conductos (DB-SUA 2, 1.1)
             from ..core import structure as stc
@@ -344,6 +346,22 @@ def check_garage(doc):
                                           fd.rociadores)
         reps.append(rep)
     return reps
+
+
+def _floor_height_check(f, libre):
+    """Altura libre suelo-techo de la planta frente a la mínima (CTE DB-SUA 2, 1.1: 2,20 m; la ordenanza puede
+    pedir más: Madrid NN.UU. 7.5.14, 2,30 m). Si se estimó con las cotas («no la sé»), queda PENDIENTE."""
+    from ..core import structure as stc
+    from .floor_wizard import is_estimated
+    fmin = float(getattr(f, "AlturaLibrePaso", 2200.0) or 2200.0)
+    req = f"≥ {fmin / 1000:.2f} m (Madrid: 2,30 m)"
+    if not libre:
+        return gar.Check("Altura libre de la planta", req, "sin dato", None, stc.SRC_SUA,
+                         "Ponla en «Datos del garaje» o en el asistente de plantas.")
+    if is_estimated(f):
+        return gar.Check("Altura libre de la planta", req, f"{libre / 1000:.2f} m (estimada)", None, stc.SRC_SUA,
+                         "Estimada con las cotas (suelo de encima − forjado): compruébala en la sección.")
+    return gar.Check("Altura libre de la planta", req, f"{libre / 1000:.2f} m", libre + 1e-6 >= fmin, stc.SRC_SUA)
 
 
 def _clear_by_floor(doc) -> dict:
@@ -634,8 +652,13 @@ def apply_garage_rows(doc, rows: dict) -> int:
         if f.Label not in rows:
             continue
         ensure_garage_props(f)
+        before = fl.altura_libre(f)
         for prop, val in rows[f.Label].items():
             setattr(f, prop, val)
+        if abs(fl.altura_libre(f) - before) > 0.5:      # la ha dado el técnico: deja de ser estimada
+            if hasattr(f, "AlturaLibreEstimada"):
+                f.AlturaLibreEstimada = False
+            fl.fit_heights(f)
         n += 1
     return n
 
@@ -646,14 +669,10 @@ def setup_dialog(doc):
     from .qt import QtWidgets
     from . import floors as fl
     mw = Gui.getMainWindow()
-    if not fl.floors(doc):
-        r = QtWidgets.QMessageBox.question(
-            mw, "RedAire · Datos del garaje",
-            "Primero crea las plantas del garaje (sótano 1, sótano 2…) y carga el DXF de arquitectura de cada "
-            "una. ¿Abrir «Plantas y plantillas DXF»? Al terminar, vuelve a pulsar «Datos del garaje».")
-        if r == QtWidgets.QMessageBox.Yes:
-            Gui.runCommand("RedAire_Floors")
-        return None
+    if not fl.floors(doc):                          # sin plantas: primero el asistente (sótanos, cotas, DXF)
+        from . import floor_wizard
+        if floor_wizard.run(doc, mw) is None or not fl.floors(doc):
+            return None
     rows = garage_rows(doc)
     dlg = QtWidgets.QDialog(mw)
     dlg.setWindowTitle("RedAire · Datos del garaje")

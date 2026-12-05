@@ -30,8 +30,8 @@ class Step:
 #: pasos en orden de trabajo
 STEPS: List[Step] = [
     Step("plantas", "Plantas y plantilla DXF",
-         "Crea las plantas (cota y altura de instalación) y carga el DXF de arquitectura de cada una: el BC3 y "
-         "las láminas salen por planta.", "RedAire_Floors", optional=True),
+         "El asistente pregunta cuántos sótanos hay, la cota y la altura libre de cada uno (o la estima) y su "
+         "DXF, que queda a la cota de su planta: el BC3 y las láminas salen por planta.", "RedAire_Floors", optional=True),
     Step("equipo", "Coloca el ventilador o la UTA",
          "Clic en la planta donde va el equipo: es el origen de la red.", "RedAire_Source"),
     Step("estructura", "Vigas y pilares",
@@ -82,7 +82,8 @@ STEPS: List[Step] = [
 #: natural o por impulsor, y la comprobación CTE al final
 STEPS_GARAJE: List[Step] = [
     Step("datos", "Datos del garaje",
-         "Plantas (y su DXF de arquitectura), plazas, superficie útil, altura libre y si hay control de humo, "
+         "Sin plantas, primero el asistente (sótanos, cota, altura libre y DXF de cada uno); luego plazas, "
+         "superficie útil, altura libre y si hay control de humo, "
          "en un solo cuadro.", "RedAire_GarageSetup"),
     Step("zona", "Marca la zona de garaje",
          "Pincha las esquinas del garaje sobre el DXF (Enter termina), o selecciona una polilínea cerrada. Su "

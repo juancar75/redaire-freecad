@@ -605,9 +605,16 @@ def test_floors_dxf_templates_and_network_floor(tmp_path):
     # panel
     panel = floors.FloorsPanel(doc)
     assert panel.table.rowCount() == 2 and panel.table.item(0, 0).text() == "Sótano 1"
-    panel.add()
-    assert len(floors.floors(doc)) == 3 and floors.floors(doc)[-1].Cota == 3000
-    assert panel.do_import(floors.floors(doc)[-1], str(path)) is not None
+    from redaire.gui.qt import QtWidgets as QW
+    old_exec = getattr(QW.QDialog, "exec", None)
+    QW.QDialog.exec = lambda self: 1                      # «Nueva planta»: se acepta lo propuesto
+    try:
+        nf = panel.add()
+    finally:
+        QW.QDialog.exec = old_exec
+    assert len(floors.floors(doc)) == 3 and nf.Label == "Sótano 2"
+    assert nf.Cota == -3500 - floors.FORJADO - floors.LIBRE_DEFECTO      # debajo del sótano 1
+    assert panel.do_import(nf, str(path)) is not None
     assert "líneas" in panel.status.text()
     # panel fijo (como EasyDuct): aplicar no lo cierra; doble clic activa la planta y la marca
     from redaire.gui.qt import QtWidgets
@@ -616,14 +623,14 @@ def test_floors_dxf_templates_and_network_floor(tmp_path):
     dock = floors._DOCK[0]
     assert isinstance(dock, QtWidgets.QDockWidget) and dock.windowTitle() == "RedAire · Plantas"
     assert dk.accept() and floors._DOCK[0] is dock
-    dk.table.setCurrentCell(0, 0)
+    dk.table.setCurrentCell(1, 0)                   # (fila 0: el sótano 2 recién añadido)
     dk.activate_selected()
     old_active = floors._active_label
     floors._active_label = lambda: "Sótano 1"       # (FreeCAD falso: sin parámetros de usuario)
     dk.refresh()
-    assert dk.table.item(0, 0).text().startswith("▶ ") and dk.table.item(0, 0).font().bold()
+    assert dk.table.item(1, 0).text().startswith("▶ ") and dk.table.item(1, 0).font().bold()
     dk._apply_table()
-    assert floors.floors(doc)[0].Label == "Sótano 1"            # la marca no entra en el nombre
+    assert floors.floors(doc)[1].Label == "Sótano 1"            # la marca no entra en el nombre
     floors._active_label = old_active
     assert floors.start(doc) is dk                              # se reutiliza, no se duplica
     dk.set_doc(None)
@@ -2057,3 +2064,79 @@ def test_avisos_con_ayuda_y_pasos_nuevos():
     assert {"equilibrar", "sectorizacion", "interferencias", "planos", "ifc"} <= set(keys)
     assert {"sectorizacion", "planos", "ifc"} <= {s.key for s in guide.STEPS_GARAJE}
     assert guide.done_steps({"ifc": True})["ifc"]
+
+
+def test_asistente_de_plantas_cotas_altura_libre_y_dxf(monkeypatch, tmp_path):
+    """Asistente: nº de sótanos → cotas y alturas libres (o «no la sé», estimada) → DXF de cada uno a su cota."""
+    import FreeCAD as App
+    from redaire.core import plantas as pc
+    from PySide6 import QtCore
+    from redaire.gui import ambientes, floor_wizard, floors
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    from test_dxf import ent, make
+    path = tmp_path / "s2.dxf"
+    path.write_text(make(ent("LINE", (8, "MUROS"), (10, 0), (20, 0), (11, 20), (21, 0)), units=6))
+    # núcleo: propuestas y estimación
+    rows = pc.plan(2)
+    assert [(r.nombre, r.cota) for r in rows] == [("Sótano 2", -5600), ("Sótano 1", -2800)]
+    est = pc.estimate([pc.Planta("S2", -6200, 0, "", True), pc.Planta("S1", -3000, 0, "", True)], 300, above=0)
+    assert [r.libre for r in est] == [2900, 2700]
+    assert any("estimada" in w for w in pc.check(est))
+    assert any("2200" in w for w in pc.check([pc.Planta("S1", -3000, 2100)]))
+    # cuadro de 3 pasos
+    doc = App.newDocument("asistente")
+    ambientes.set_current(doc, "garaje")
+    w = floor_wizard.FloorWizard(doc)
+    w.n_sot.setValue(2)
+    w.unknown.setChecked(False)
+    w.go_next()
+    assert w.page == 1 and w.table.rowCount() == 2 and w.table.item(0, 0).text() == "Sótano 1"
+    w.table.item(0, 1).setText("-3000")              # cota real de la sección
+    w.table.item(1, 1).setText("-6200")
+    w.table.item(1, 3).setCheckState(QtCore.Qt.Checked)   # sótano 2: «no la sé»
+    w.go_next()
+    assert w.page == 2
+    s2 = next(r for r in w.rows if r.nombre == "Sótano 2")
+    assert s2.estimada and s2.libre == 2900         # −3000 − (−6200) − 300
+    w.choose(s2, 1, str(path))
+    zs = []
+    real_poly = floors.Part.makePolygon
+    monkeypatch.setattr(floors.Part, "makePolygon", lambda pts: (zs.extend(p.z for p in pts), real_poly(pts))[1])
+    msgs = floor_wizard.apply_plan(doc, w.rows, "auto")
+    fl = floors.floors(doc)
+    assert [f.Label for f in fl] == ["Sótano 2", "Sótano 1"] and fl[0].Cota == -6200
+    assert floor_wizard.is_estimated(fl[0]) and not floor_wizard.is_estimated(fl[1])
+    tpl = floors.template_of(fl[0])
+    assert tpl is not None and any("cota -6200" in m for m in msgs)
+    assert zs and all(abs(z + 6200) < 1e-6 for z in zs)                     # plano a la cota de su planta
+    # el eje de conductos se ajusta a la altura libre (2,50 m < 2,80 por defecto)
+    assert fl[1].AlturaInstalacion <= 2500 - floors.MARGEN_TECHO
+    # Comprobar CTE: altura libre estimada → PENDIENTE
+    chk = ambientes._floor_height_check(fl[0], 2900)
+    assert chk.ok is None and "estimada" in chk.actual
+    assert ambientes._floor_height_check(fl[1], 2500).ok is True
+    # cambiar la cota en la tabla del panel mueve el plano con ella
+    panel = floors.FloorsPanel(doc)
+    assert panel.table.horizontalHeaderItem(2).text() == "Altura libre (mm)"
+    zs.clear()
+    panel.table.item(0, 1).setText("-6500")
+    panel._apply_table()
+    assert fl[0].Cota == -6500 and floors.template_of(fl[0]) is not None
+    assert zs and all(abs(z + 6500) < 1e-6 for z in zs)                     # el plano se rehace a la nueva cota
+    # todo el asistente es un solo paso de deshacer
+    assert any("Asistente de plantas" in str(u) for u in getattr(doc, "undo", []))
+
+
+def test_anadir_planta_y_cargar_dxf_guiados(monkeypatch, tmp_path):
+    """Añadir planta pregunta dónde (sótano), cota y altura libre; cargar DXF pregunta la planta y su cota."""
+    import FreeCAD as App
+    from redaire.gui import floors
+    monkeypatch.setattr(QtWidgets.QDialog, "exec", lambda self: 1, raising=False)
+    monkeypatch.setattr(QtWidgets.QDialog, "exec_", lambda self: 1, raising=False)
+    doc = App.newDocument("guiado")
+    s1 = floors.make_floor(doc, "Sótano 1", -3000)
+    opts = floors.new_floor_dialog(doc)
+    assert opts["below"] and opts["name"] == "Sótano 2"
+    assert opts["cota"] == -3000 - floors.FORJADO - opts["libre"]
+    pick = floors.import_floor_dialog(floors.floors(doc), s1)
+    assert pick == (s1, -3000)

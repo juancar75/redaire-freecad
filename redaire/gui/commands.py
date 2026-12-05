@@ -1238,8 +1238,12 @@ class CmdFloors(_Cmd):
            "una (capas y origen común) y activa la planta de trabajo para trazar a su altura.")
 
     def Activated(self):
+        import FreeCAD as App
         from . import floors
-        floors.start()
+        doc = App.ActiveDocument
+        panel = floors.start()
+        if doc is not None and not floors.floors(doc):     # documento sin plantas: el asistente, primero
+            panel.wizard()
 
 
 class CmdOrganizer(_Cmd):

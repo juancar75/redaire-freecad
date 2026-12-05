@@ -210,14 +210,18 @@ def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
 
 
 def _space_shape(doc, o):
-    """IfcSpace de la zona de garaje: su contorno extruido hasta la planta de encima (3 m si no hay)."""
+    """IfcSpace de la zona de garaje: su contorno extruido la altura libre de su planta (sin ella, hasta la planta
+    de encima; 3 m si no hay)."""
     import FreeCAD as App
     import Part
     from . import floors as fl
     pts = list(o.Puntos)
     z0 = float(pts[0].z)
-    above = sorted(float(f.Cota) for f in fl.floors(doc) if float(f.Cota) > z0 + 1.0)
-    h = (above[0] - z0) if above else 3000.0
+    f = fl.floor_for_z(doc, z0 + 1.0)
+    h = fl.altura_libre(f) if f is not None else 0.0      # la altura libre de su planta, si se ha dado
+    if h <= 0:
+        above = sorted(float(g.Cota) for g in fl.floors(doc) if float(g.Cota) > z0 + 1.0)
+        h = (above[0] - z0) if above else 3000.0
     face = Part.Face(Part.makePolygon(pts + [pts[0]]))
     return face.extrude(App.Vector(0, 0, h))
 

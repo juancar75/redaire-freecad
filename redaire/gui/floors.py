@@ -88,6 +88,76 @@ def ensure_props(g) -> None:
         g.addProperty("App::PropertyFloat", "DesplazamientoY", GROUP, "Dónde queda el origen del DXF en el modelo (mm)")
 
 
+FORJADO = 300.0          # canto de forjado entre plantas al proponer cotas (criterio RedAire; la cota se edita)
+LIBRE_DEFECTO = 2700.0   # altura libre propuesta para una planta nueva (mm); en garajes, 2500
+MARGEN_TECHO = 100.0     # el eje de los conductos no se propone a menos de esto del techo (mm)
+
+
+def _num(v) -> float:
+    return float(getattr(v, "Value", v) or 0.0)
+
+
+def altura_libre(f) -> float:
+    """Altura libre suelo-techo de la planta (mm); 0 si no se ha dado."""
+    return _num(getattr(f, "AlturaLibre", 0.0))
+
+
+def ensure_libre(f) -> None:
+    """La planta tiene su altura libre suelo-techo (también fuera de garajes y en plantas antiguas)."""
+    if not hasattr(f, "AlturaLibre"):
+        f.addProperty("App::PropertyLength", "AlturaLibre", GROUP, "Altura libre suelo-techo (mm) de la planta")
+
+
+def suggest_floor(doc, below: bool, libre: float) -> tuple:
+    """(nombre, cota) propuestos para una planta nueva: debajo de la más baja (sótano) o encima de la más alta.
+    Debajo: suelo = suelo de la más baja − forjado − su altura libre. Encima: suelo = techo de la más alta + forjado."""
+    fl = floors(doc)
+    sot = sum(1 for f in fl if f.Cota < -1.0)
+    if not fl:
+        return ("Sótano 1", -(FORJADO + libre)) if below else ("Planta baja", 0.0)
+    if below:
+        return f"Sótano {sot + 1}", fl[0].Cota - FORJADO - libre
+    top = fl[-1]
+    return f"Planta {len(fl) - sot}", top.Cota + (altura_libre(top) or LIBRE_DEFECTO) + FORJADO
+
+
+def fit_heights(floor) -> str:
+    """Ajusta el eje de los conductos y la cara de los terminales a la altura libre de la planta, si se salen.
+    El eje se propone a media altura entre la altura libre de paso y el techo. Devuelve el aviso ("" si nada)."""
+    libre = altura_libre(floor)
+    if libre <= 0:
+        return ""
+    ensure_props(floor)
+    paso = float(getattr(floor, "AlturaLibrePaso", 2200.0) or 2200.0)
+    msg = []
+    if floor.AlturaInstalacion > libre - MARGEN_TECHO or floor.AlturaInstalacion <= 0:
+        new = (libre + paso) / 2.0 if libre > paso + 2 * MARGEN_TECHO else libre - 2 * MARGEN_TECHO
+        msg.append(f"eje de conductos de {floor.AlturaInstalacion:.0f} a {new:.0f} mm")
+        floor.AlturaInstalacion = new
+    if floor.AlturaTerminal > libre:
+        msg.append(f"cara de terminales de {floor.AlturaTerminal:.0f} a {libre:.0f} mm")
+        floor.AlturaTerminal = libre
+    if libre < paso:
+        msg.append(f"ojo: la altura libre ({libre:.0f}) es menor que la de paso exigida ({paso:.0f})")
+    return (f"{floor.Label}: " + "; ".join(msg) + ".") if msg else ""
+
+
+def set_cota(floor, cota: float) -> str:
+    """Cambia la cota del suelo de la planta y lleva su plantilla DXF a la nueva cota. Devuelve el aviso."""
+    cota = float(cota)
+    dz = cota - float(floor.Cota)
+    if abs(dz) < 0.5:
+        return ""
+    floor.Cota = cota
+    t = template_of(floor)
+    if t is not None:
+        if floor.ArchivoDXF and os.path.exists(floor.ArchivoDXF):
+            reload(floor)
+        else:
+            t.Placement.Base = t.Placement.Base + App.Vector(0, 0, dz)
+    return f"{floor.Label}: suelo a la cota {cota:.0f} mm" + (" y su plano DXF con él." if t is not None else ".")
+
+
 def placement_args(floor) -> dict:
     """Parámetros de dxf.place_point de la planta."""
     ensure_props(floor)
@@ -321,11 +391,129 @@ class PickPoints:
             pass
 
 
+# ---------------------------------------------------------------- cuadros guiados
+def _help_box(dlg, lay, key="RedAire_Floors"):
+    from .qt import QtWidgets
+    from .whatsthis import add_help
+    bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    add_help(bb, key)
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    lay.addWidget(bb)
+    return bb
+
+
+def _info(text):
+    from .qt import QtWidgets
+    lab = QtWidgets.QLabel(text)
+    lab.setWordWrap(True)
+    lab.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
+    return lab
+
+
+def _mm_box(lo, hi, val):
+    from .qt import QtWidgets
+    sp = QtWidgets.QDoubleSpinBox()
+    sp.setRange(lo, hi)
+    sp.setDecimals(0)
+    sp.setSingleStep(50)
+    sp.setSuffix(" mm")
+    sp.setValue(val)
+    return sp
+
+
+def _is_garage(doc) -> bool:
+    try:
+        from . import ambientes
+        return ambientes.current(doc) == "garaje"
+    except Exception:
+        return False
+
+
+def new_floor_dialog(doc, parent=None):
+    """Cuadro «Nueva planta»: debajo (sótano) o encima, nombre, cota del suelo y altura libre. La cota se propone
+    a partir de las plantas que ya hay (forjado de 300 mm) y se corrige con la de los planos. Devuelve
+    {name, cota, libre} o None."""
+    from .qt import QtWidgets
+    garage = _is_garage(doc)
+    dlg = QtWidgets.QDialog(parent)
+    dlg.setWindowTitle("RedAire · Nueva planta")
+    lay = QtWidgets.QVBoxLayout(dlg)
+    lay.addWidget(_info("Paso 1 de 2 · Di dónde está la planta. Cada planta lleva su cota de suelo y su altura "
+                        "libre: el plano DXF se carga a esa cota, y los conductos, montantes, la comprobación de "
+                        "altura libre, el CFD y el IFC usan las de cada planta. La cota propuesta supone un "
+                        "forjado de 300 mm: pon la real de la sección."))
+    form = QtWidgets.QFormLayout()
+    pos = QtWidgets.QComboBox()
+    pos.addItems(["Debajo de la más baja (sótano)", "Encima de la más alta"])
+    pos.setCurrentIndex(0 if garage or any(f.Cota < -1 for f in floors(doc)) else 1)
+    name = QtWidgets.QLineEdit()
+    libre = _mm_box(1000, 20000, 2500.0 if garage else LIBRE_DEFECTO)
+    cota = _mm_box(-100000, 500000, 0.0)
+    form.addRow("Dónde", pos)
+    form.addRow("Nombre", name)
+    form.addRow("Altura libre suelo-techo", libre)
+    form.addRow("Cota del suelo", cota)
+    lay.addLayout(form)
+    touched = {"name": False, "cota": False}
+
+    def update(*_):
+        nm, c = suggest_floor(doc, pos.currentIndex() == 0, libre.value())
+        if not touched["name"]:
+            name.blockSignals(True)
+            name.setText(nm)
+            name.blockSignals(False)
+        if not touched["cota"]:
+            cota.blockSignals(True)
+            cota.setValue(c)
+            cota.blockSignals(False)
+    pos.currentIndexChanged.connect(update)
+    libre.valueChanged.connect(update)
+    name.textEdited.connect(lambda *_: touched.__setitem__("name", True))
+    cota.valueChanged.connect(lambda *_: touched.__setitem__("cota", True))
+    update()
+    _help_box(dlg, lay)
+    ok = dlg.exec() if hasattr(dlg, "exec") else dlg.exec_()
+    if not ok:
+        return None
+    return {"name": name.text().strip() or suggest_floor(doc, pos.currentIndex() == 0, libre.value())[0],
+            "cota": cota.value(), "libre": libre.value(), "below": pos.currentIndex() == 0}
+
+
+def import_floor_dialog(fls, current=None, parent=None):
+    """Cuadro «¿En qué planta cargas el plano?»: lista de plantas con su cota y la cota del suelo para
+    confirmarla o corregirla antes de elegir el DXF. Devuelve (planta, cota) o None."""
+    from .qt import QtWidgets
+    if not fls:
+        return None
+    dlg = QtWidgets.QDialog(parent)
+    dlg.setWindowTitle("RedAire · Cargar plano DXF")
+    lay = QtWidgets.QVBoxLayout(dlg)
+    lay.addWidget(_info("Paso 2 de 2 · Elige la planta del plano y comprueba la cota de su suelo: el DXF se "
+                        "coloca a esa cota. Si es otra, cámbiala aquí (el plano ya cargado, si lo hay, se mueve con "
+                        "ella). Luego eliges el archivo."))
+    form = QtWidgets.QFormLayout()
+    cb = QtWidgets.QComboBox()
+    cb.addItems([f"{f.Label} (suelo {f.Cota:.0f} mm" + (", ya tiene plano)" if template_of(f) is not None else ")")
+                 for f in fls])
+    cb.setCurrentIndex(fls.index(current) if current in fls else 0)
+    cota = _mm_box(-100000, 500000, float(fls[cb.currentIndex()].Cota))
+    cb.currentIndexChanged.connect(lambda i: cota.setValue(float(fls[i].Cota)))
+    form.addRow("Planta", cb)
+    form.addRow("Cota del suelo", cota)
+    lay.addLayout(form)
+    _help_box(dlg, lay)
+    ok = dlg.exec() if hasattr(dlg, "exec") else dlg.exec_()
+    if not ok:
+        return None
+    return fls[cb.currentIndex()], cota.value()
+
+
 # ---------------------------------------------------------------- panel
 class FloorsPanel:
     """Panel de tarea: tabla de plantas (nombre, cotas) y botones de plantilla DXF."""
 
-    COLS = ("Planta", "Cota suelo (mm)", "Eje conductos (mm)", "Cara terminales (mm)", "Plantilla")
+    COLS = ("Planta", "Cota suelo (mm)", "Altura libre (mm)", "Eje conductos (mm)", "Cara terminales (mm)", "Plantilla")
 
     def getStandardButtons(self):
         """Aceptar, Cancelar y Ayuda («?»: ficha de la herramienta)."""
@@ -348,6 +536,11 @@ class FloorsPanel:
         self.table.setHorizontalHeaderLabels(list(self.COLS))
         lay.addWidget(self.table)
         row = QtWidgets.QHBoxLayout()
+        wiz = QtWidgets.QPushButton("Asistente de plantas: sótanos, cotas, altura libre y DXF…")
+        wiz.setToolTip("Te pregunta en orden cuántos sótanos hay, la cota y la altura libre de cada uno (o la "
+                       "estima si no la sabes) y el plano DXF de cada uno, y lo crea todo.")
+        wiz.clicked.connect(self.wizard)
+        lay.addWidget(wiz)
         for text, fn in (("Añadir planta", self.add), ("Quitar", self.remove),
                          ("Importar DXF…", self.import_dialog), ("Capas…", self.layers_dialog),
                          ("Activar", self.activate_selected)):
@@ -418,7 +611,8 @@ class FloorsPanel:
         bl.addLayout(vf)
         lay.addWidget(box)
         self.table.currentCellChanged.connect(lambda *a: self.show_values())
-        self.status = QtWidgets.QLabel("Crea las plantas, importa el DXF de cada una y activa la de trabajo.")
+        self.status = QtWidgets.QLabel("Empieza por el «Asistente de plantas»: te pregunta los sótanos, la cota y "
+                                       "la altura libre de cada uno y su plano DXF.")
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
         self.refresh()
@@ -429,7 +623,9 @@ class FloorsPanel:
         self.table.setRowCount(len(fl))
         for r, f in enumerate(fl):
             t = template_of(f)
-            vals = (f.Label, f"{f.Cota:.0f}", f"{f.AlturaInstalacion:.0f}", f"{f.AlturaTerminal:.0f}",
+            libre = altura_libre(f)
+            vals = (f.Label, f"{f.Cota:.0f}", f"{libre:.0f}" if libre else "—",
+                    f"{f.AlturaInstalacion:.0f}", f"{f.AlturaTerminal:.0f}",
                     os.path.basename(f.ArchivoDXF) if t is not None else "—")
             active = f.Label == _active_label()
             for c, v in enumerate(vals):
@@ -512,7 +708,9 @@ class FloorsPanel:
         return fl[r] if 0 <= r < len(fl) else (fl[0] if len(fl) == 1 else None)
 
     def _apply_table(self):
-        """Pasa a las plantas lo editado en la tabla (nombre y alturas)."""
+        """Pasa a las plantas lo editado en la tabla (nombre, cota, altura libre y alturas). Si cambia la cota, el
+        plano DXF de la planta va con ella; si cambia la altura libre, el eje de conductos se ajusta a ella."""
+        out = []
         for r, f in enumerate(floors(self.doc)):
             def num(c, cur):
                 it = self.table.item(r, c)
@@ -526,18 +724,56 @@ class FloorsPanel:
                 if f.Label == _active_label():
                     _set_active_label(name)
                 f.Label = name
-            f.Cota = num(1, f.Cota)
-            f.AlturaInstalacion = num(2, f.AlturaInstalacion)
-            f.AlturaTerminal = num(3, f.AlturaTerminal)
+            msgs = [set_cota(f, num(1, f.Cota))]
+            f.AlturaInstalacion = num(3, f.AlturaInstalacion)
+            f.AlturaTerminal = num(4, f.AlturaTerminal)
+            libre = num(2, altura_libre(f))
+            if abs(libre - altura_libre(f)) > 0.5:
+                ensure_libre(f)
+                f.AlturaLibre = libre
+                if hasattr(f, "AlturaLibreEstimada"):
+                    f.AlturaLibreEstimada = False
+                msgs.append(fit_heights(f))
+            out.extend(m for m in msgs if m)
+        if out:
+            self.status.setText(" ".join(out))
+        return out
 
-    def add(self):
+    def wizard(self):
+        """Asistente de plantas (sótanos, cotas, alturas libres y DXF de cada una)."""
+        from . import floor_wizard
         if self.doc is None:
             self.doc = App.newDocument()
         self._apply_table()
-        fl = floors(self.doc)
-        cota = (fl[-1].Cota + 3000.0) if fl else 0.0      # 3 m por planta: se cambia en la tabla
-        make_floor(self.doc, f"Planta {len(fl) + 1}", cota)
+        msgs = floor_wizard.run(self.doc, self.form)
         self.refresh()
+        if msgs is None:
+            self.status.setText("Asistente cancelado: no se ha cambiado nada.")
+            return None
+        self.status.setText(" ".join(msgs) + " Siguiente: activa la planta de trabajo (doble clic) y sigue los Pasos.")
+        return msgs
+
+    def add(self):
+        """Añadir planta, guiado: nombre, debajo (sótano) o encima, cota del suelo y altura libre."""
+        if self.doc is None:
+            self.doc = App.newDocument()
+        self._apply_table()
+        opts = new_floor_dialog(self.doc, self.form)
+        if not opts:
+            self.status.setText("No se ha añadido ninguna planta.")
+            return None
+        with objects.undo_step(self.doc, "Añadir planta"):
+            f = make_floor(self.doc, opts["name"], opts["cota"])
+            ensure_libre(f)
+            f.AlturaLibre = opts["libre"]
+            fit = fit_heights(f)
+        self.refresh()
+        fl = floors(self.doc)
+        self.table.setCurrentCell(fl.index(f), 0)
+        self.status.setText(f"{f.Label} creada: suelo a {f.Cota:.0f} mm, altura libre {opts['libre']:.0f} mm, "
+                            f"eje de conductos a {f.AlturaInstalacion:.0f} mm del suelo. {fit} "
+                            "Siguiente: «Importar DXF…» para cargar su plano a esa cota.")
+        return f
 
     def remove(self):
         f = self._selected()
@@ -552,14 +788,23 @@ class FloorsPanel:
     def import_dialog(self):
         from .qt import QtWidgets
         self._apply_table()
-        f = self._selected()
-        if f is None:
-            self.status.setText("Selecciona una planta (o crea una) antes de importar.")
-            return
-        path, _ = QtWidgets.QFileDialog.getOpenFileName(self.form, "Plantilla DXF", "", "DXF (*.dxf)")
+        if not floors(self.doc):
+            self.status.setText("Aún no hay plantas: primero crea la planta del plano (nombre, cota y altura libre).")
+            if self.add() is None:
+                return None
+        pick = import_floor_dialog(floors(self.doc), self._selected(), self.form)
+        if not pick:
+            self.status.setText("Importación cancelada.")
+            return None
+        f, cota = pick
+        moved = set_cota(f, cota)
+        self.refresh()
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(self.form, f"Plano DXF de {f.Label} (suelo a {f.Cota:.0f} mm)",
+                                                        "", "DXF (*.dxf)")
         if not path:
-            return
-        self.do_import(f, path)
+            self.status.setText((moved + " " if moved else "") + "No se ha elegido ningún DXF.")
+            return None
+        return self.do_import(f, path)
 
     def do_import(self, f, path, layers=None):
         f.OrigenX, f.OrigenY = self.ox.value(), self.oy.value()
@@ -569,7 +814,8 @@ class FloorsPanel:
             self.status.setText(f"No se pudo leer: {e}")
             return None
         self.last = d
-        msg = (f"{f.Label}: {d.count} líneas en {len(d.layers)} capas, unidades {d.units_src}.")
+        msg = (f"{f.Label}: {d.count} líneas en {len(d.layers)} capas, unidades {d.units_src}, cargado a la cota "
+               f"{f.Cota:.0f} mm.")
         if d.warnings:
             msg += " " + " ".join(d.warnings)
         self.status.setText(msg)

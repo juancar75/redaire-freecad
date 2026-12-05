@@ -1,5 +1,22 @@
 # Cambios de RedAire
 
+## 0.124.0 — 2026-12-05
+
+- **Asistente de plantas** (el proyectista: «la altura libre de cada sótano puede ser diferente; los planos se
+  deben cargar con su cota» y «asiste al técnico»): en 3 pasos pregunta cuántos sótanos (y plantas) hay, la cota
+  del suelo y la altura libre de cada uno (cotas propuestas con forjado de 300 mm, para corregir con la sección) y
+  el plano DXF de cada uno, y lo crea todo en un solo Ctrl+Z. Se abre solo con *Plantas* o *Datos del garaje* si no
+  hay plantas, y con su botón en el panel Plantas.
+- **«No sé la altura libre»**: se estima con las cotas (suelo de la planta de encima − forjado), queda marcada como
+  estimada y *Comprobar CTE* la muestra PENDIENTE hasta que se dé la real (mínimo 2,20 m, CTE DB-SUA 2; Madrid
+  2,30 m, NN.UU. 7.5.14). Nueva comprobación «Altura libre de la planta» en el informe.
+- **Cada plano a su cota**: al cambiar la cota de una planta, su DXF se mueve con ella. *Importar DXF* pregunta la
+  planta y confirma su cota (ya no «selecciona antes»); *Añadir planta* pregunta dónde (debajo = sótano), nombre,
+  cota y altura libre.
+- **Altura libre por planta en todo**: columna en la tabla de plantas; el eje de los conductos se coloca dentro de
+  la altura libre de cada planta (a media altura entre la de paso y el techo) y el IfcSpace de la zona usa la
+  altura libre de su planta.
+
 ## 0.123.0 — 2026-12-05
 
 - **Curvas S&P comprobadas con el selector EasyVent** (fichas que pasó el proyectista): CHGT/4-560-6 14°,
