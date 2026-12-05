@@ -125,6 +125,11 @@ Al activar RedAire pregunta **¿Qué vas a hacer?**: elige el tipo de proyecto y
 
 ## Ambiente garaje (barra Edificio → Ambiente del proyecto)
 
+**Modo guiado**: al elegir el garaje se abre el panel **Pasos** con el flujo completo (datos del garaje →
+extractor → conducto → ramales → rejillas → admisión → silenciador → accesorios → CO → cuadro DEMARO →
+cuadro de bomberos → repartir → comprobar CTE → informe → BC3) y el cuadro **Datos del garaje** (todas las
+plantas en una tabla). Al colocar un extractor o impulsor se pregunta catálogo, clase de humos y montaje.
+
 Aplica *Ventilación de garajes*: aparecen las barras **«Trazado garaje»** (extractor, impulsor, conductos,
 rejillas y **rejillas de admisión natural**) y **«RedAire · Garaje»**; se ocultan «Trazado» (Ventilador/UTA) y
 «Climatización». Pon en cada planta plazas, superficie útil y altura libre (grupo «Garaje» en Propiedades; las plantas

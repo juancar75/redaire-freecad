@@ -51,12 +51,15 @@ STEPS: List[Step] = [
 #: pasos de un garaje (ambiente «garaje»): extractor en vez de UTA, rejillas de extracción, admisión
 #: natural o por impulsor, y la comprobación CTE al final
 STEPS_GARAJE: List[Step] = [
+    Step("datos", "Datos del garaje",
+         "Plantas (y su DXF de arquitectura), plazas, superficie útil, altura libre y si hay control de humo, "
+         "en un solo cuadro.", "RedAire_GarageSetup"),
     Step("equipo", "Coloca el extractor",
-         "Clic en la planta donde va el extractor: es el origen de la red de extracción.",
-         "RedAire_GarageExtractor"),
+         "Clic en la planta donde va el extractor: es el origen de la red de extracción. Luego eliges su "
+         "catálogo (S&P CHGT…), la clase de humos y si va colgado o en el suelo.", "RedAire_GarageExtractor"),
     Step("conducto", "Dibuja el conducto de extracción",
-         "Pincha en la boca del extractor y luego cada punto del recorrido. Con 15 plazas o más, dos redes "
-         "por planta.", "RedAire_Route"),
+         "Pincha en la boca del extractor y luego cada punto del recorrido; U / D para montantes. Con 15 plazas "
+         "o más, dos redes por planta.", "RedAire_Route"),
     Step("ramales", "Saca los ramales",
          "Pincha sobre un conducto: ahí sale la te. Luego los puntos del ramal.",
          "RedAire_Branch", optional=True),
@@ -65,12 +68,30 @@ STEPS_GARAJE: List[Step] = [
     Step("admision", "Pon la admisión: rejillas de aporte natural (o impulsor y su red)",
          "Clic donde va cada persiana de admisión natural (KOOLAIR 210-TA): «Repartir caudal» le pone "
          "caudal y medida. Con admisión mecánica, coloca el impulsor y dibuja su red.", "RedAire_GarageNatural"),
+    Step("silenciador", "Silenciador junto al ventilador",
+         "Pincha el conducto junto al extractor o impulsor: silenciador S&P SIL; su ΔP entra en el cálculo.",
+         "RedAire_Silencer", optional=True),
+    Step("accesorios", "Accesorios del ventilador",
+         "Selecciona el extractor: acoplamientos F400, persiana de sobrepresión PER-CR, visera, antivibratorios…",
+         "RedAire_FanAccessories", optional=True),
+    Step("co", "Detectores de CO y su central",
+         "Clic donde va cada detector (1 por cada 200 m², a 1,5-2 m). Con Mayús pulsada al pulsar el botón: "
+         "la central.", "RedAire_GarageCO"),
+    Step("mando", "Cuadro eléctrico de mando (DEMARO)",
+         "Clic donde va el cuadro de mando y protección de los ventiladores.", "RedAire_FanPanel"),
+    Step("bomberos", "Cuadro de bomberos",
+         "Con control de humo: clic junto al acceso de bomberos.", "RedAire_FirePanel", optional=True),
     Step("calcular", "Reparte el caudal y calcula",
-         "Pon en cada planta plazas, superficie útil y altura libre (grupo «Garaje») y reparte el caudal "
-         "exigido en las rejillas: calcula solo.", "RedAire_GarageDistribute"),
+         "Reparte el caudal exigido de cada planta en sus rejillas y en la admisión natural: calcula solo.",
+         "RedAire_GarageDistribute"),
     Step("revisar", "Comprueba el CTE",
          "Informe por planta: CUMPLE / NO CUMPLE / PENDIENTE (HS 3 y SI 3), con su fuente.",
          "RedAire_GarageCheck"),
+    Step("informe", "Informe de cálculo",
+         "Calcula y abre el informe de la red (tramos, piezas, presiones, ventilador).", "RedAire_Report"),
+    Step("bc3", "Mediciones BC3",
+         "Mediciones para Presto por circuito y planta: conductos, rejillas, equipos, cuadros y CO.",
+         "RedAire_ExportBC3"),
 ]
 
 
@@ -84,7 +105,9 @@ def done_steps(state: Dict) -> Dict[str, bool]:
 
     ``state``: ``equipos`` (ventiladores, UTA, fancoils, recuperadores), ``lineas`` (tramos de eje),
     ``tes`` (ramales que salen de un tramo), ``terminales`` (rejillas y difusores) y ``calculada``
-    (hay resultados de cálculo al día).
+    (hay resultados de cálculo al día). Garaje, además: ``garaje_datos`` (plantas con plazas, superficie
+    y altura), ``silenciadores``, ``accesorios``, ``co_detectores``, ``co_central``, ``cuadro_mando``,
+    ``cuadro_bomberos`` y las marcas ``comprobado``, ``informe`` y ``bc3`` (botón ya pulsado).
     """
     eq = state.get("equipos", 0) > 0
     ln = state.get("lineas", 0) > 0
@@ -92,8 +115,13 @@ def done_steps(state: Dict) -> Dict[str, bool]:
     tm = state.get("terminales", 0) > 0
     calc = bool(state.get("calculada")) and ln
     adm = state.get("admision", 0) > 0          # garaje: rejillas naturales o impulsor
+    n = lambda k: state.get(k, 0) > 0  # noqa: E731
     return {"equipo": eq, "conducto": ln, "ramales": te, "terminales": tm, "admision": adm,
-            "calcular": calc, "revisar": False}
+            "calcular": calc, "revisar": bool(state.get("comprobado")),
+            "datos": bool(state.get("garaje_datos")), "silenciador": n("silenciadores"),
+            "accesorios": n("accesorios"), "co": n("co_detectores") and n("co_central"),
+            "mando": n("cuadro_mando"), "bomberos": n("cuadro_bomberos"),
+            "informe": bool(state.get("informe")), "bc3": bool(state.get("bc3"))}
 
 
 def next_step(state: Dict, ambiente: str = "") -> Step:

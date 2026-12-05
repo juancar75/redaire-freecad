@@ -1,5 +1,16 @@
 # Cambios de RedAire
 
+## 0.101.0 — 2026-12-05
+
+- **Garaje guiado de principio a fin**. El panel *Pasos* del garaje tiene ahora todo el flujo: datos del garaje,
+  extractor, conducto, ramales, rejillas, admisión, silenciador, accesorios, detectores y central de CO, cuadro
+  de mando, cuadro de bomberos, repartir caudal, comprobar CTE, informe y BC3. Cada paso se marca solo al hacerse.
+- Botón **Datos del garaje** (barra Garaje): una tabla con todas las plantas (plazas, superficie útil, altura
+  libre, trasteros, control de humo). Sin plantas, lleva a *Plantas y plantillas DXF*. Se abre solo al elegir el
+  ambiente garaje, junto con el panel *Pasos*.
+- Al colocar un **extractor o impulsor** se pregunta en un cuadro su catálogo (CHGT por defecto con control de
+  humo), la clase de humos (400 ºC/2 h con control de humo) y el montaje.
+
 ## 0.100.0 — 2026-12-05
 
 - *Montaje* del ventilador: colgado del techo (por defecto), apoyado en el suelo o en pared/cubierta. En el BC3,

@@ -1127,7 +1127,16 @@ def test_ambiente_garaje_barras_y_plantas(monkeypatch):
     f = floors.make_floor(doc, "Sótano 1", -3000.0)
     assert hasattr(f, "Plazas") and hasattr(f, "SuperficieUtil") and f.ControlHumo
     assert commands.COMMANDS["RedAire_GarageCheck"].IsActive()
-    assert "grupo «Garaje»" in ambientes.applied_message(doc, "garaje")
+    assert "Siguiente: datos del garaje" in ambientes.applied_message(doc, "garaje")
+    f.Plazas = 0
+    assert ambientes.apply_garage_rows(doc, {"Sótano 1": {"Plazas": 40, "SuperficieUtil": 1200.0,
+                                                          "AlturaLibre": 2400.0}}) == 1
+    assert ambientes.garage_rows(doc)["Sótano 1"]["Plazas"] == 40
+    from redaire.gui import guide_panel
+    st = guide_panel.state(doc)
+    assert st["garaje_datos"]
+    from redaire.core import guide
+    assert guide.next_step(st, "garaje").key == "equipo"
 
 
 def test_inicio_que_vas_a_hacer(monkeypatch):
@@ -1275,7 +1284,14 @@ def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
     assert im.Label.startswith("Impulsor") and params["Circuito"] == "admision"
     st = guide_panel.state(doc)
     assert st["equipos"] == 1 and st["admision"] == 1
-    assert guide.steps_for("garaje")[0].command == "RedAire_GarageExtractor"
+    from redaire.gui import commands
+    cmds = [x.command for x in guide.steps_for("garaje")]
+    assert cmds[0] == "RedAire_GarageSetup" and cmds[1] == "RedAire_GarageExtractor"
+    for c in ("RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_Silencer",
+              "RedAire_FanAccessories", "RedAire_GarageCheck", "RedAire_Report", "RedAire_ExportBC3"):
+        assert c in cmds and c in commands.COMMANDS
+    commands.apply_fan_setup(ex, "S&P CHGT", "400ºC/2h", "apoyado en el suelo")
+    assert ex.Catalogo == "S&P CHGT" and ex.Montaje == "apoyado en el suelo"
     assert all("UTA" not in s.title for s in guide.steps_for("garaje"))
     rn = objects.make_natural_opening(Vector(1000, 1000, -500), doc)
     assert rn.ModeloRejilla == "KOOLAIR 210-TA" and rn.Proxy.area(rn) is None      # sin medida: PENDIENTE
@@ -1405,3 +1421,21 @@ def test_pieza_especial_a_mano():
     codo = [f for f in res.fittings.values() if f.kind == "codo"][0]
     assert codo.k == pytest.approx(0.9) and "Codo con directrices" in codo.detail
     assert "RedAire_FittingChoice" in commands.COMMANDS
+
+
+def test_dialogos_guiados_de_garaje(monkeypatch):
+    """Cuadro de datos del garaje y cuadro del extractor: se construyen y aplican lo elegido."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.gui import ambientes, commands, floors, objects
+    monkeypatch.setattr(QtWidgets.QDialog, "exec", lambda self: 1, raising=False)
+    monkeypatch.setattr(QtWidgets.QDialog, "exec_", lambda self: 1, raising=False)
+    doc = App.newDocument("garaje_dlg")
+    floors.make_floor(doc, "Sótano 1", -3000.0)
+    out = ambientes.setup_dialog(doc)
+    assert "Sótano 1" in out and out["Sótano 1"]["ControlHumo"] is True
+    ex = objects.make_source(Vector(0, 0, -500), doc, "extractor")
+    monkeypatch.setattr(commands.App, "GuiUp", True, raising=False)
+    monkeypatch.setattr(doc, "recompute", lambda: None, raising=False)
+    assert commands.fan_setup_dialog(ex)
+    assert "CHGT" in ex.Catalogo and ex.TemperaturaHumos == "400ºC/2h" and ex.Montaje == "colgado del techo"

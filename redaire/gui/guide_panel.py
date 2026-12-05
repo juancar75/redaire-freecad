@@ -23,13 +23,44 @@ _DOCK = None            # (QDockWidget, GuidePanel, QTimer)
 _EQUIPOS = ("RedAire_Source", "RedAire_Recovery")
 
 
+_MARKS = {}            # documento → pasos hechos al pulsar su botón (comprobado, informe, bc3)
+
+
+def mark(doc, key: str) -> None:
+    """Marca como hecho un paso que no deja rastro en el modelo (Comprobar CTE, informe, BC3)."""
+    if doc is not None:
+        _MARKS.setdefault(doc.Name, set()).add(key)
+        refresh()
+
+
 def state(doc) -> dict:
     """Lo que ``core.guide`` necesita saber del documento (sin calcular nada)."""
-    st = {"equipos": 0, "lineas": 0, "tes": 0, "terminales": 0, "admision": 0, "calculada": False}
+    st = {"equipos": 0, "lineas": 0, "tes": 0, "terminales": 0, "admision": 0, "calculada": False,
+          "silenciadores": 0, "accesorios": 0, "co_detectores": 0, "co_central": 0, "cuadro_mando": 0,
+          "cuadro_bomberos": 0, "garaje_datos": False}
     if doc is None:
         return st
+    for k in _MARKS.get(doc.Name, ()):
+        st[k] = True
+    try:
+        from . import floors as fl
+        fls = fl.floors(doc)
+        st["garaje_datos"] = bool(fls) and all(
+            int(getattr(f, "Plazas", 0) or 0) > 0 and float(getattr(f, "SuperficieUtil", 0) or 0) > 0
+            and float(getattr(getattr(f, "AlturaLibre", 0), "Value", getattr(f, "AlturaLibre", 0)) or 0) > 0
+            for f in fls)
+    except Exception:
+        pass
     for o in doc.Objects:
         t = objects.proxy_type(o)
+        if t == "RedAire_ExtraLoss" and getattr(o, "Silenciador", "no") not in ("no", ""):
+            st["silenciadores"] += 1
+        elif t == "RedAire_CODetector":
+            st["co_central" if o.Central else "co_detectores"] += 1
+        elif t == "RedAire_FanPanel":
+            st["cuadro_bomberos" if getattr(o, "TipoCuadro", "") == "bomberos" else "cuadro_mando"] += 1
+        if t == "RedAire_Source" and list(getattr(o, "AccesoriosMontaje", []) or []):
+            st["accesorios"] += 1
         if t == "RedAire_NaturalOpening" or getattr(o, "FuncionGaraje", "") == "impulsor":
             st["admision"] += 1                 # garaje: admisión natural o impulsor
         if t in _EQUIPOS and getattr(o, "FuncionGaraje", "") != "impulsor":

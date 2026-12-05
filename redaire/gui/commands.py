@@ -39,6 +39,15 @@ def _picked_on_route(end_tol=300.0):
     return pts
 
 
+def _mark(key: str) -> None:
+    """Paso del panel Pasos hecho (los que no dejan rastro en el modelo)."""
+    try:
+        from . import guide_panel
+        guide_panel.mark(App.ActiveDocument, key)
+    except Exception:
+        pass
+
+
 def auto_calculate(doc, show=True):
     """Crea la red si hace falta, enlaza elementos, recalcula y muestra resultados.
 
@@ -193,6 +202,8 @@ class CmdReport(_Cmd):
         path = calculate_and_report(App.ActiveDocument)
         if path is None:
             _warn("No hay ninguna red calculada: dibuja la ruta y coloca los terminales.")
+        else:
+            _mark("informe")
 
 
 class CmdWorkshop(_Cmd):
@@ -1220,6 +1231,18 @@ class _CmdGarage(_Cmd):
         return doc is not None and ambientes.current(doc) == "garaje"
 
 
+class CmdGarageSetup(_CmdGarage):
+    """Garaje: cuadro con los datos de todas las plantas (plazas, superficie, altura, control de humo)."""
+    ICON = "RedAire_GarageSetup.svg"
+    MENU = "Datos del garaje"
+    TIP = ("Primer paso del garaje: plantas (con su DXF) y, en un solo cuadro, plazas, superficie útil, altura "
+           "libre, trasteros y control de humo de cada planta.")
+
+    def Activated(self):
+        from . import ambientes
+        ambientes.setup_dialog(App.ActiveDocument)
+
+
 class CmdGarageDistribute(_CmdGarage):
     """Garaje: pone en cada abertura de extracción de cada planta el caudal exigido / n.º de aberturas."""
     ICON = "RedAire_GarageDistribute.svg"
@@ -1293,6 +1316,66 @@ def _work_point_z(doc) -> float:
     return float(f.Cota) + float(getattr(f, "AlturaInstalacion", 0.0) or 0.0)
 
 
+def apply_fan_setup(src, catalogo: str, humos: str, montaje: str) -> None:
+    """Catálogo, clase de humos y montaje del extractor o impulsor recién colocado."""
+    if catalogo in (src.getEnumerationsOfProperty("Catalogo") or []):
+        src.Catalogo = catalogo
+    if humos in (src.getEnumerationsOfProperty("TemperaturaHumos") or []):
+        src.TemperaturaHumos = humos
+    if montaje in (src.getEnumerationsOfProperty("Montaje") or []):
+        src.Montaje = montaje
+
+
+def fan_setup_dialog(src):
+    """Al colocar un extractor o impulsor de garaje: un cuadro con su catálogo, humos y montaje (modo guiado).
+    El modelo lo elige el cálculo (el más pequeño que cumple); se puede fijar después en Propiedades."""
+    if not App.GuiUp:
+        return None
+    from ..core import equipment as eq
+    cats = ["ninguno"] + eq.fan_families("ventilador")
+    smoke = any(bool(getattr(f, "ControlHumo", False)) for f in _floors_of(src.Document))
+    dlg = QtWidgets.QDialog(Gui.getMainWindow())
+    dlg.setWindowTitle(f"RedAire · {src.Label}")
+    lay = QtWidgets.QFormLayout(dlg)
+    info = QtWidgets.QLabel("Elige el ventilador. El modelo y su ajuste los elige el cálculo (el más pequeño que "
+                            "cumple). Todo se puede cambiar luego en Propiedades.")
+    info.setWordWrap(True)
+    info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
+    lay.addRow(info)
+    c_cat = QtWidgets.QComboBox()
+    c_cat.addItems(cats)
+    pref = next((c for c in cats if "CHGT" in c), "ninguno") if smoke else next(
+        (c for c in cats if "CVHT" in c), "ninguno")
+    c_cat.setCurrentIndex(cats.index(pref))
+    lay.addRow("Catálogo:", c_cat)
+    c_hum = QtWidgets.QComboBox()
+    hum = list(src.getEnumerationsOfProperty("TemperaturaHumos") or ["-"])
+    c_hum.addItems(hum)
+    if smoke and "400ºC/2h" in hum:
+        c_hum.setCurrentIndex(hum.index("400ºC/2h"))
+    lay.addRow("Clase de humos:", c_hum)
+    c_mon = QtWidgets.QComboBox()
+    c_mon.addItems(objects.MOUNTINGS)
+    lay.addRow("Montaje:", c_mon)
+    bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    lay.addRow(bb)
+    ok = dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()
+    if ok:
+        apply_fan_setup(src, c_cat.currentText(), c_hum.currentText(), c_mon.currentText())
+        src.Document.recompute()
+    return ok
+
+
+def _floors_of(doc):
+    try:
+        from . import floors as fl
+        return fl.floors(doc)
+    except Exception:
+        return []
+
+
 def _pick_source_point(role: str = ""):
     """Sin líneas: clic en la vista y el ventilador queda ahí, a la cota de conductos de la planta activa.
     Luego se traza el conducto desde él (R, T). ``role``: garaje, «extractor» o «impulsor»."""
@@ -1307,6 +1390,8 @@ def _pick_source_point(role: str = ""):
         s = objects.make_source(App.Vector(x, y, z), doc, role)
         doc.commitTransaction()
         doc.recompute()
+        if role:
+            fan_setup_dialog(s)
         App.Console.PrintMessage(f"RedAire: {s.Label} en ({x:.0f}, {y:.0f}, {z:.0f}). Ahora traza el conducto "
                                  "desde él (R, T).\n")
     bar = Gui.getMainWindow().statusBar()
@@ -1351,8 +1436,9 @@ class _CmdGarageFan(_Cmd):
                   "o no selecciones nada y haz clic en la planta.")
             return
         App.ActiveDocument.openTransaction(self.ROLE.capitalize())
-        objects.make_source(pts[0], role=self.ROLE)
+        src = objects.make_source(pts[0], role=self.ROLE)
         App.ActiveDocument.commitTransaction()
+        fan_setup_dialog(src)
         auto_calculate(App.ActiveDocument)
 
 
@@ -1908,7 +1994,8 @@ class CmdExportBC3(_Cmd):
             _warn("Primero calcula la red.")
             return
         from .panels import export_bc3_dialog
-        export_bc3_dialog(nets)
+        if export_bc3_dialog(nets):
+            _mark("bc3")
 
 
 class CmdRecovery(_Cmd):
@@ -2098,6 +2185,7 @@ COMMANDS = {
     "RedAire_Silencer": CmdSilencer(),
     "RedAire_FanAccessories": CmdFanAccessories(),
     "RedAire_FanPanel": CmdFanPanel(),
+    "RedAire_GarageSetup": CmdGarageSetup(),
     "RedAire_FirePanel": CmdFirePanel(),
     "RedAire_FittingChoice": CmdFittingChoice(),
     "RedAire_GarageCheck": CmdGarageCheck(),

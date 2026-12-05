@@ -440,7 +440,111 @@ def dialog(doc):
         return None
     name = apply(doc, k)
     QtWidgets.QMessageBox.information(mw, "RedAire · Ambiente", applied_message(doc, k))
+    if k == "garaje":                                # modo guiado: datos del garaje y panel de pasos
+        try:
+            from . import guide_panel
+            guide_panel.start()
+        except Exception:
+            pass
+        setup_dialog(doc)
     return name
+
+
+SETUP_COLS = [("Plazas", "Plazas", int), ("SuperficieUtil", "Superficie útil (m²)", float),
+              ("AlturaLibre", "Altura libre (mm)", float), ("TrasterosM2", "Trasteros (m²)", float),
+              ("ControlHumo", "Control de humo", bool)]
+
+
+def garage_rows(doc) -> dict:
+    """{planta: {propiedad: valor}} con los datos de garaje de cada planta (para el cuadro de datos)."""
+    from . import floors as fl
+    out = {}
+    for f in fl.floors(doc):
+        ensure_garage_props(f)
+        row = {}
+        for prop, _, typ in SETUP_COLS:
+            v = getattr(f, prop)
+            row[prop] = typ(getattr(v, "Value", v) or 0)
+        out[f.Label] = row
+    return out
+
+
+def apply_garage_rows(doc, rows: dict) -> int:
+    """Escribe los datos del cuadro en cada planta. Devuelve cuántas plantas ha tocado."""
+    from . import floors as fl
+    n = 0
+    for f in fl.floors(doc):
+        if f.Label not in rows:
+            continue
+        ensure_garage_props(f)
+        for prop, val in rows[f.Label].items():
+            setattr(f, prop, val)
+        n += 1
+    return n
+
+
+def setup_dialog(doc):
+    """Datos del garaje en un cuadro: si no hay plantas, primero se crean (Plantas y plantillas DXF)."""
+    import FreeCADGui as Gui
+    from .qt import QtWidgets
+    from . import floors as fl
+    mw = Gui.getMainWindow()
+    if not fl.floors(doc):
+        r = QtWidgets.QMessageBox.question(
+            mw, "RedAire · Datos del garaje",
+            "Primero crea las plantas del garaje (sótano 1, sótano 2…) y carga el DXF de arquitectura de cada "
+            "una. ¿Abrir «Plantas y plantillas DXF»? Al terminar, vuelve a pulsar «Datos del garaje».")
+        if r == QtWidgets.QMessageBox.Yes:
+            Gui.runCommand("RedAire_Floors")
+        return None
+    rows = garage_rows(doc)
+    dlg = QtWidgets.QDialog(mw)
+    dlg.setWindowTitle("RedAire · Datos del garaje")
+    lay = QtWidgets.QVBoxLayout(dlg)
+    info = QtWidgets.QLabel("Rellena cada planta. Con esto se calcula el caudal exigido (HS 3 / SI 3-8), el "
+                            "reparto en las rejillas y la comprobación del CTE.")
+    info.setWordWrap(True)
+    info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
+    lay.addWidget(info)
+    t = QtWidgets.QTableWidget(len(rows), len(SETUP_COLS))
+    t.setHorizontalHeaderLabels([c[1] for c in SETUP_COLS])
+    t.setVerticalHeaderLabels(list(rows))
+    for i, row in enumerate(rows.values()):
+        for j, (prop, _, typ) in enumerate(SETUP_COLS):
+            it = QtWidgets.QTableWidgetItem("" if typ is bool else f"{row[prop]:g}")
+            if typ is bool:
+                it.setCheckState(QtCore_checked(row[prop]))
+            t.setItem(i, j, it)
+    lay.addWidget(t)
+    bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    lay.addWidget(bb)
+    dlg.resize(720, 140 + 30 * len(rows))
+    ok = dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()
+    if not ok:
+        return None
+    out = {}
+    for i, name in enumerate(rows):
+        out[name] = {}
+        for j, (prop, _, typ) in enumerate(SETUP_COLS):
+            it = t.item(i, j)
+            if typ is bool:
+                out[name][prop] = it.checkState() == QtCore_checked(True)
+            else:
+                try:
+                    out[name][prop] = typ(float(it.text().replace(",", ".")))
+                except ValueError:
+                    out[name][prop] = rows[name][prop]
+    apply_garage_rows(doc, out)
+    doc.recompute()
+    return out
+
+
+def QtCore_checked(v: bool):
+    """Qt.Checked / Qt.Unchecked."""
+    from .qt import QtCore
+    return QtCore.Qt.Checked if v else QtCore.Qt.Unchecked
 
 
 def applied_message(doc, key: str) -> str:
@@ -453,12 +557,12 @@ def applied_message(doc, key: str) -> str:
                 "\n· Barra «Trazado garaje»: extractor, impulsor, conductos, rejillas y rejillas de "
                 "admisión natural (sin UTA, fancoil ni recuperador)."
                 "\n· Barra «RedAire · Garaje»: Repartir caudal y Comprobar CTE.")
+        msg += "\n\nTe acompaña el panel «Pasos» de la derecha: pulsa el paso resaltado."
         if fl.floors(doc):
-            msg += ("\n\nSiguiente: selecciona cada planta y rellena en Propiedades el grupo «Garaje» "
-                    "(plazas, superficie útil, altura libre…).")
+            msg += "\nSiguiente: datos del garaje (plazas, superficie útil, altura libre…) en un solo cuadro."
         else:
-            msg += ("\n\nSiguiente: crea las plantas (R, P); cada una trae el grupo «Garaje» "
-                    "(plazas, superficie útil, altura libre…) para rellenar en Propiedades.")
+            msg += ("\nSiguiente: crea las plantas (R, P) con su DXF; luego, los datos del garaje (plazas, "
+                    "superficie útil, altura libre…) en un solo cuadro.")
     return msg
 
 
@@ -478,5 +582,10 @@ def run_check(doc):
     from .qt import QtCore, QtGui
     reps = check_garage(doc)
     path = report_html(doc, reps)
+    try:
+        from . import guide_panel
+        guide_panel.mark(doc, "comprobado")
+    except Exception:
+        pass
     QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path))
     return reps
