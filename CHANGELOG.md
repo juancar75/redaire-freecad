@@ -1,5 +1,12 @@
 # Cambios de RedAire
 
+## 0.99.0 — 2026-12-05
+
+- **Pieza especial a mano** (botón en «Trazado garaje» y «Editar red»): en un codo o cambio de sección eliges la
+  pieza (codo de radio con R/D o R/W, codo de gajos, codo a inglete, transición con su θ, o K del catálogo del
+  fabricante) y su K sustituye a la automática de ese nudo (SMACNA 14-10A/B/D/F, 14-11/14-12). Aviso si en ese
+  nudo no hay codo ni cambio de sección. Pensado para la sala de ventiladores (extractor en el suelo y montante).
+
 ## 0.98.1 — 2026-12-05
 
 - El cuadro eléctrico de mando sale por defecto como **DEMARO** (marca que usa el proyectista); la referencia

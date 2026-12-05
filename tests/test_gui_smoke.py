@@ -1371,3 +1371,28 @@ def test_accesorios_extractor_y_cuadro_de_mando(tmp_path):
     texts = [getattr(it, "text", "") for it, _ in eq]
     assert any(t.startswith("Cuadro eléctrico de mando y protección DEMARO") and "1 ventilador" in t and "SI 3-8" in t for t in texts)
     assert any("PER-CR" in str(getattr(it, "code", "")) + str(getattr(it, "text", "")) for it, _ in eq)
+
+
+def test_pieza_especial_a_mano():
+    """Extractor en el suelo, montante y pieza especial elegida a mano en el codo de arriba."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects
+    doc = App.newDocument("sala")
+    o1 = doc.addObject("Part::Feature", "L1")
+    o1.Shape = Part.LineSegment(Vector(0, 0, 300), Vector(0, 0, 3000)).toShape()
+    o2 = doc.addObject("Part::Feature", "L2")
+    o2.Shape = Part.LineSegment(Vector(0, 0, 3000), Vector(8000, 0, 3000)).toShape()
+    objects.make_terminal(Vector(8000, 0, 3000), 3000, doc)
+    objects.make_source(Vector(0, 0, 300), doc, "extractor")
+    net = objects.make_network([o1, o2], doc)
+    net.TipoRed = "extraccion"
+    pe = objects.make_fitting_choice(Vector(120, 0, 2900), doc, "K manual")
+    pe.K = 0.9
+    pe.Descripcion = "Codo con directrices"
+    commands.auto_calculate(doc, show=False)
+    _, res = objects.RESULTS[net.Name]
+    codo = [f for f in res.fittings.values() if f.kind == "codo"][0]
+    assert codo.k == pytest.approx(0.9) and "Codo con directrices" in codo.detail
+    assert "RedAire_FittingChoice" in commands.COMMANDS

@@ -346,7 +346,7 @@ class ExtraLoss(_Proxy):
         obj.Shape = s
 
 
-ITEM_TYPES = ("RedAire_Terminal", "RedAire_Source", "RedAire_ExtraLoss")
+ITEM_TYPES = ("RedAire_Terminal", "RedAire_Source", "RedAire_ExtraLoss", "RedAire_FittingChoice")
 
 
 # ----------------------------------------------------------------- Red
@@ -556,7 +556,7 @@ class DuctNetwork(_Proxy):
             raise NetworkError("No hay líneas de eje: dibuja la ruta con Línea o Polilínea (Draft)")
 
         items = [o for o in doc.Objects if proxy_type(o) in ITEM_TYPES]
-        pts = [tuple(o.Placement.Base) for o in items]
+        pts = [tuple(o.Placement.Base) for o in items if proxy_type(o) != "RedAire_FittingChoice"]  # pieza: en un nudo
         collar_locks, collar_pts = equipment_collars(obj, lines)   # cuello del equipo: la transformación sale sola
         net = Network.from_lines(lines, self.settings(obj), split_points=pts + collar_pts)
         if collar_locks:
@@ -570,7 +570,7 @@ class DuctNetwork(_Proxy):
         sources = []
         for o in items:
             pt = tuple(o.Placement.Base)
-            if net.find_node(pt) is None:
+            if net.find_node(pt, 500.0 if proxy_type(o) == "RedAire_FittingChoice" else None) is None:
                 others = [n for n in doc.Objects if proxy_type(n) == "RedAire_Network" and n is not obj]
                 if auto and not others:
                     warnings.append(f"{o.Label} no está sobre la ruta: se ignora")
@@ -587,6 +587,10 @@ class DuctNetwork(_Proxy):
                                    getattr(o, "Metodo", "catálogo") or "catálogo",
                                    float(getattr(o, "Angulo", 0) or 0), int(getattr(o, "Lamas", 0) or 0) or None,
                                    sil_t)
+            elif proxy_type(o) == "RedAire_FittingChoice":
+                v = lambda p: float(getattr(o, p, 0) or 0) or None  # noqa: E731
+                net.add_fitting_choice(pt, o.Pieza, v("RD"), int(getattr(o, "Gajos", 0) or 0) or None,
+                                       v("AnguloTransicion"), v("K"), o.Descripcion or o.Label)
             elif proxy_type(o) == "RedAire_Terminal":
                 tt = net.add_terminal(pt, o.Caudal, o.PerdidaPropia, o.Tipo, o.Label,
                                       getattr(o, "Modelo", "manual") or "manual",
@@ -1487,6 +1491,45 @@ class CODetector(_Proxy):
         obj.Shape = Part.makeBox(w, d, h, App.Vector(b.x - w / 2, b.y - d / 2, b.z - h / 2))
 
 
+class FittingChoice(_Proxy):
+    """Pieza especial elegida a mano en un codo o cambio de sección de la ruta (core FittingChoice): su K
+    sustituye a la de la pieza automática de ese nudo en el cálculo."""
+    TYPE = "RedAire_FittingChoice"
+
+    def __init__(self, obj, piece: str = "codo de radio"):
+        super().__init__(obj)
+        from ..core.model import FITTING_PIECES
+        g = "Pieza especial"
+        obj.addProperty("App::PropertyEnumeration", "Pieza", g,
+                        "codo de radio (R/D o R/W), codo de gajos (circular), codo a inglete, transición (θ) o "
+                        "K manual del fabricante")
+        obj.Pieza = list(FITTING_PIECES)
+        obj.Pieza = piece
+        obj.addProperty("App::PropertyFloat", "RD", g, "R/D (circular) o R/W (rectangular) del codo")
+        obj.RD = 1.5
+        obj.addProperty("App::PropertyInteger", "Gajos", g, "Nº de gajos del codo de gajos (3, 4 o 5)")
+        obj.Gajos = 5
+        obj.addProperty("App::PropertyFloat", "AnguloTransicion", g, "Ángulo total θ (°) de la transición")
+        obj.AnguloTransicion = 30.0
+        obj.addProperty("App::PropertyFloat", "K", g, "K del catálogo (sobre la velocidad de salida)")
+        obj.addProperty("App::PropertyString", "Descripcion", g, "Nombre de la pieza en el informe")
+
+    def execute(self, obj):
+        """Marcador: esfera de 150 mm en el nudo."""
+        obj.Shape = Part.makeSphere(150.0, App.Vector(obj.Placement.Base))
+
+
+def make_fitting_choice(point, doc=None, piece: str = "codo de radio"):
+    """Pieza especial elegida a mano en el nudo de point."""
+    doc = doc or App.ActiveDocument
+    obj = doc.addObject("Part::FeaturePython", "PiezaEspecial")
+    FittingChoice(obj, piece)
+    obj.Label = "PE"
+    obj.Placement = App.Placement(App.Vector(point), App.Rotation())
+    _view(obj, "RedAire_FittingChoice.svg", (0.2, 0.6, 0.9))
+    return obj
+
+
 class FanPanel(_Proxy):
     """Cuadro eléctrico de mando y protección de los extractores e impulsores de un garaje. Manda la central
     de CO (HS 3 3.1.4.2-7) y, con control de humo, la detección de incendios (SI 3-8). Va al BC3 (ud, sin precio)."""
@@ -1660,7 +1703,7 @@ def make_auto_network(doc=None, system: str = ""):
     return obj
 
 
-_SKIP_TYPES = ("RedAire_Network", "RedAire_Terminal", "RedAire_Source", "RedAire_ExtraLoss",
+_SKIP_TYPES = ("RedAire_Network", "RedAire_Terminal", "RedAire_Source", "RedAire_ExtraLoss", "RedAire_FittingChoice",
                "RedAire_Recovery")
 
 

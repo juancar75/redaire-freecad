@@ -143,6 +143,11 @@ catálogo (S&P CHGT, CVHT o TD-SILENT) y marca sus accesorios: acoplamientos el�
 antivibratorios, tapa… y qué lleva la boca libre (conducto, **persiana de sobrepresión PER-CR**, visera o rejilla).
 Se dibujan y van al BC3; su ΔP no la da el catálogo (aviso).
 
+**Sala de ventiladores / piezas especiales a mano**: extractor en el suelo con *AlturaInstalacion* 0 en la
+planta (o su Z en *Placement*); desde su boca, *Dibujar conducto* y **U** para el montante. Botón **Pieza
+especial**: pincha el codo o el cambio de sección y elige codo de radio (R/D o R/W), de gajos, a inglete,
+transición (θ) o K del catálogo; su K sustituye a la automática en el cálculo.
+
 **Cuadro eléctrico de mando** (barra Garaje): clic donde va. *Arranque* (variador, estrella-triángulo, arrancador
 suave, directo), *ControlHumo* (prioridad de incendio, SI 3-8) y *Ventiladores* (0 = todos los del garaje) en
 Propiedades; *Modelo* DEMARO por defecto (añade la referencia). Partida en el BC3 (RA5, ud, sin precio).

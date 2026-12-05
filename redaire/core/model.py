@@ -120,6 +120,31 @@ class ExtraLoss:
         return self.kind in DAMPER_TYPES
 
 
+#: piezas especiales que el proyectista elige a mano en un nudo (sustituyen a la automática del cálculo)
+FITTING_PIECES = ["codo de radio", "codo de gajos", "codo a inglete", "transición", "K manual"]
+
+
+@dataclass
+class FittingChoice:
+    """Pieza especial elegida por el proyectista en un nudo de la ruta (p. ej. en la sala de ventiladores).
+
+    Sustituye en el cálculo al codo o a la reducción/transición automática de ese nudo:
+      - «codo de radio»: R/D (circular, SMACNA 14-10A) o R/W (rectangular, 14-10F);
+      - «codo de gajos»: circular, nº de gajos y R/D (14-10B);
+      - «codo a inglete»: sin radio (rectangular 14-10D; circular como codo de 2 gajos);
+      - «transición»: ángulo total θ de la reducción/ampliación (14-11 / 14-12);
+      - «K manual»: K del catálogo del fabricante sobre la velocidad de salida.
+    """
+    id: str
+    node: str
+    piece: str
+    rd: Optional[float] = None          # R/D (circular) o R/W (rectangular)
+    gores: Optional[int] = None
+    theta: Optional[float] = None       # grados
+    k: Optional[float] = None
+    name: str = ""
+
+
 @dataclass
 class Settings:
     """Criterios de cálculo de una red (equivalen a las propiedades de RedConductos en FreeCAD)."""
@@ -181,6 +206,7 @@ class Network:
         self.terminals: Dict[str, Terminal] = {}
         self.source: Optional[Source] = None
         self.extra_losses: Dict[str, ExtraLoss] = {}
+        self.fitting_choices: Dict[str, FittingChoice] = {}
 
     # ------------------------------------------------------------ construcción
     def add_node(self, x: float, y: float, z: float = 0.0, nid: Optional[str] = None) -> Node:
@@ -249,6 +275,20 @@ class Network:
                       method, float(angle or 0.0), int(blades) if blades else None, silencer)
         self.extra_losses[eid] = e
         return e
+
+    def add_fitting_choice(self, p: Point, piece: str, rd: Optional[float] = None, gores: Optional[int] = None,
+                           theta: Optional[float] = None, k: Optional[float] = None, name: str = "",
+                           tol: float = 500.0) -> FittingChoice:
+        """Pieza especial elegida a mano en el nudo más cercano a p (hasta ``tol`` mm): ver FittingChoice."""
+        if piece not in FITTING_PIECES:
+            raise ValueError(f"Pieza especial desconocida: {piece}")
+        node = self.find_node(p, max(tol, self.settings.snap_tol))
+        if node is None:
+            raise ValueError(f"La pieza especial {name or p} no está en un nudo de la ruta (codo o cambio de sección)")
+        cid = f"E{len(self.fitting_choices) + 1}"
+        c = FittingChoice(cid, node.id, piece, rd, gores, theta, k, name or cid)
+        self.fitting_choices[cid] = c
+        return c
 
     def lock_sizes(self, locks: Dict[tuple, str]) -> int:
         """Fija la sección de los tramos cuyo par de extremos está en ``locks`` (ver seg_key)."""

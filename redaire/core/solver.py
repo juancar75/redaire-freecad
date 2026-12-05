@@ -443,6 +443,58 @@ def solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
     return res
 
 
+def _chosen_k(ch, f, lib):
+    """(K, fuente, aplica) de la pieza especial ``ch`` elegida a mano para la pieza automática ``f``."""
+    from . import smacna_fittings as sm
+    if ch.piece == "K manual":
+        if ch.k is None:
+            return None, "Pieza especial con K manual sin valor: PENDIENTE", True
+        return float(ch.k), f"K del catálogo del fabricante (dato del proyectista: {ch.k:g})", True
+    if ch.piece.startswith("codo") != (f.kind == "codo"):
+        return None, "", False
+    if not isinstance(lib, sm.SmacnaLibrary):
+        return None, "Pieza especial: solo con la librería SMACNA (PENDIENTE con la genérica)", True
+    if ch.piece == "transición":
+        old = lib.contraction_angle
+        lib.contraction_angle = float(ch.theta or old)
+        try:
+            k, src = lib.k(f)
+        finally:
+            lib.contraction_angle = old
+        return k, src, True
+    kth, _ = sm.interp1(sm.ANGLE_THETA, sm.ANGLE_K, f.angle)
+    if ch.piece == "codo de radio":
+        if f.shape == "rectangular":
+            old = lib.rect_rw
+            lib.rect_rw = float(ch.rd or old)
+            sub, f.subtype = f.subtype, ""
+            try:
+                k, src = lib.k(f)
+            finally:
+                lib.rect_rw, f.subtype = old, sub
+            return k, src, True
+        c, cl = sm.interp1(sm.SMOOTH_RD, sm.SMOOTH_C, ch.rd or 1.5)
+        return c * kth, sm._src("14-10A", cl, f" (codo de radio liso, R/D {ch.rd or 1.5:g})"), True
+    if ch.piece == "codo de gajos":
+        if f.shape == "rectangular":
+            return None, "Codo de gajos: solo en circular (en rectangular, elige codo de radio o a inglete)", True
+        f.gores, f.rd = int(ch.gores or 5), float(ch.rd or 1.5)
+        k, src = lib.k(f)
+        return k, src, True
+    # codo a inglete
+    if f.shape == "rectangular":
+        sub, f.subtype = f.subtype, "tacón"
+        try:
+            k, src = lib.k(f)
+        finally:
+            f.subtype = sub
+        return k, src.replace("codo de tacón como codo a inglete, lado seguro: el talón achaflanado pierde menos; ",
+                              "codo a inglete; "), True
+    f.gores, f.rd = 2, 0.5
+    k, src = lib.k(f)
+    return k, src + " — codo a inglete circular como codo de 2 gajos (HIPÓTESIS)", True
+
+
 def _embocadura(tr, t, feed, lib, st):
     """Embocadura entre la cara del conducto y la rejilla de frente (core/embocadura.py): medida,
     largo y ΔP con la tabla de transiciones de la librería (como una reducción de la cara a la
@@ -827,6 +879,8 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
     # 4) Accesorios ----------------------------------------------------------
     fits: Dict[str, Fitting] = {}
     min_ang = cfg["fittings"]["min_angle_deg"]
+    chosen = {c.node: c for c in getattr(net, "fitting_choices", {}).values()}   # piezas especiales a mano
+    used: set = set()
 
     def add_fit(**kw):
         """Crea la pieza, añade datos de fabricación (gajos C-7), pide K a la librería y calcula su ΔP."""
@@ -851,6 +905,20 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             f.subtype = "tacón"                                # no cabe el codo de radio (core/geom3d.py)
             f.detail = "codo de tacón: garganta en escuadra y talón achaflanado (no cabe el de radio)"
         k, src = lib.k(f)
+        ch = chosen.get(f.node)
+        if ch is not None and f.kind in ("codo", "reduccion"):
+            k2, src2, ok = _chosen_k(ch, f, lib)
+            if ok:
+                used.add(ch.id)
+                f.subtype = ch.piece
+                f.detail = f"PIEZA ESPECIAL elegida: {ch.name} — {f.detail}".rstrip(" —") if f.detail else \
+                    f"PIEZA ESPECIAL elegida: {ch.name}"
+                f.k, f.source = k2, src2
+                if k2 is not None:
+                    f.dp = k2 * dynamic_pressure(f.v_out, st.air_temp)
+                fits[fid] = f
+                segs[f.seg_out].fittings.append(fid)
+                return
         if f.kind == "codo" and f.subtype == "tacón" and not isinstance(lib, SmacnaLibrary):
             k, src = None, "codo de tacón: sin K en la librería genérica (PENDIENTE)"
         if f.kind == "codo" and st.duct_type == "climaver" and f.shape == "rectangular" and f.seg_out not in flex_of \
@@ -909,6 +977,11 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                 add_fit(kind="derivacion", seg_out=s, shape=o.section.shape, angle=round(angs[s], 1),
                         path="recto" if s == straight else "ramal", q_out=o.q, v_out=o.v,
                         size_out=o.section.label(), a_out=o.flow_section.area_m2, **base, **extra)
+
+    for c in chosen.values():
+        if c.id not in used:
+            warnings.append(f"Pieza especial {c.name} ({c.piece}): en ese nudo no hay {c.piece.split()[0]} "
+                            "en el cálculo (no cambia de dirección o de sección): no se aplica")
 
     # pérdidas fijas del usuario: las carga el tramo que llega al punto
     for e in getattr(net, "extra_losses", {}).values():

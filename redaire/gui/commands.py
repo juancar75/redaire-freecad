@@ -1486,6 +1486,31 @@ class CmdFanAccessories(_Cmd):
         doc.commitTransaction()
 
 
+class CmdFittingChoice(_Cmd):
+    """Pieza especial a mano (codo de radio, de gajos, a inglete, transición o K de catálogo) en un nudo."""
+    ICON = "RedAire_FittingChoice.svg"
+    MENU = "Pieza especial (a mano)"
+    TIP = ("Pincha el codo o el cambio de sección (p. ej. en la sala de ventiladores) y elige la pieza: codo de "
+           "radio, de gajos, a inglete, transición o K del catálogo. Su K sustituye a la automática en el cálculo; "
+           "R/D, gajos, θ o K en Propiedades.")
+
+    def Activated(self):
+        pts = _picked_on_route(end_tol=500.0)
+        if len(pts) != 1:
+            _warn("Pincha UN codo o cambio de sección de la ruta (cerca del vértice) para la pieza especial.")
+            return
+        from ..core.model import FITTING_PIECES
+        piece, ok = QtWidgets.QInputDialog.getItem(Gui.getMainWindow(), "RedAire · Pieza especial", "Pieza:",
+                                                   FITTING_PIECES, 0, False)
+        if not ok:
+            return
+        doc = App.ActiveDocument
+        doc.openTransaction("Pieza especial")
+        objects.make_fitting_choice(pts[0], doc, piece)
+        doc.commitTransaction()
+        auto_calculate(doc)
+
+
 class CmdSilencer(_Cmd):
     """Silenciador circular de catálogo (S&P SIL-CZ / SIL-CZO) en un punto de la ruta."""
     ICON = "RedAire_Silencer.svg"
@@ -2061,6 +2086,7 @@ COMMANDS = {
     "RedAire_Silencer": CmdSilencer(),
     "RedAire_FanAccessories": CmdFanAccessories(),
     "RedAire_FanPanel": CmdFanPanel(),
+    "RedAire_FittingChoice": CmdFittingChoice(),
     "RedAire_GarageCheck": CmdGarageCheck(),
     "RedAire_Update": CmdUpdate(),
     "RedAire_Profile": CmdProfile(),
