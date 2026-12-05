@@ -1136,7 +1136,7 @@ def test_ambiente_garaje_barras_y_plantas(monkeypatch):
     st = guide_panel.state(doc)
     assert st["garaje_datos"]
     from redaire.core import guide
-    assert guide.next_step(st, "garaje").key == "equipo"
+    assert guide.next_step(st, "garaje").key == "zona"
 
 
 def test_inicio_que_vas_a_hacer(monkeypatch):
@@ -1286,7 +1286,7 @@ def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
     assert st["equipos"] == 1 and st["admision"] == 1
     from redaire.gui import commands
     cmds = [x.command for x in guide.steps_for("garaje")]
-    assert cmds[0] == "RedAire_GarageSetup" and cmds[1] == "RedAire_GarageExtractor"
+    assert cmds[:3] == ["RedAire_GarageSetup", "RedAire_GarageArea", "RedAire_GarageExtractor"]
     for c in ("RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_Silencer",
               "RedAire_FanAccessories", "RedAire_GarageCheck", "RedAire_Report", "RedAire_ExportBC3"):
         assert c in cmds and c in commands.COMMANDS

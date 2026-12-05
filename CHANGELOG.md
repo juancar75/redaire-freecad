@@ -1,5 +1,9 @@
 # Cambios de RedAire
 
+## 0.103.1 — 2026-12-05
+
+- Pruebas al día con el nuevo orden del panel Pasos del garaje (datos → zona → extractor…).
+
 ## 0.103.0 — 2026-12-05
 
 - **Zona de garaje** (barra Garaje y 2º paso del panel Pasos): el técnico marca el contorno real del garaje en la
