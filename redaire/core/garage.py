@@ -78,7 +78,7 @@ V_ADM_NAT = 1e-3 / (CM2_POR_LS * 1e-4)  # = 2,5 m/s: 0,001 m³/s por cada 0,0004
 #: aportación máxima del SI 3-8 a; criterio de los planos de referencia); «extracción» = todo lo extraído
 #: (150 l/s·plaza con control de humo), por equilibrado (qva de la tabla 4.1)
 ADM_NATURAL = ("aportación", "extracción")
-CRITERIOS = ("auto", "máximo", "CTE DB-HS", "CTE DB-SI", "OCAS", "REBT")
+CRITERIOS = ("auto", "máximo", "CTE DB-HS", "CTE DB-SI", "OCAS", "REBT", "UNE 100166")
 
 
 def ls_to_m3h(q: float) -> float:
@@ -100,6 +100,8 @@ class FloorData:
     huecos_adm_m2: Optional[float] = None      # superficie útil de huecos de admisión natural (m²)
     detectores_co: Optional[List[float]] = None   # alturas (mm sobre el suelo) de los detectores de CO dibujados
     madrid: bool = False                       # aplicar la OCAS de Madrid (CO a 50 ppm siempre)
+    acustico: bool = False                     # UNE 100166 6.2/6.5: aislamiento acústico garantizado
+    rociadores: bool = False                   # UNE 100166 6.8: con rociadores, extractores F300
     adm_natural: str = "aportación"            # ADM_NATURAL: caudal con el que se dimensiona la admisión natural
 
 
@@ -127,11 +129,18 @@ def criteria(fd: FloorData) -> List[Criterion]:
                          f"7 ren/h × {fd.area_m2 or '?'} m² × {(fd.altura_libre or 0) / 1000:.2f} m", SRC_OCAS))
     out.append(Criterion("REBT", None if fd.area_m2 is None else Q_REBT * fd.area_m2 / 3.6,
                          f"15 m³/h·m² × {fd.area_m2 or '?'} m²", SRC_REBT))
+    # UNE 100166:2025 (voluntaria): el mayor de 175 l/s·plaza (4.2.2) y 10 ren/h (4.1.2); fuera de «máximo»
+    cand = [q for q in ((UNE_Q_SALUBRIDAD * pl) if pl is not None else None,
+                        (UNE_RPH_INCENDIO * vol / 3.6) if vol else None) if q is not None]
+    out.append(Criterion("UNE 100166", max(cand) if cand else None,
+                         f"máx. de 175 l/s·plaza × {pl if pl is not None else '?'} y 10 ren/h del volumen",
+                         SRC_UNE + " 4.1.2, 4.2.2 y 4.3.2"))
     crit = fd.criterio if fd.criterio in CRITERIOS else "auto"
     if crit == "auto":
         crit = "CTE DB-SI" if fd.control_humo else "CTE DB-HS"
     if crit == "máximo":
-        ok = [c for c in out if c.q_ls is not None and (fd.control_humo or c.key != "CTE DB-SI")]
+        ok = [c for c in out if c.q_ls is not None and c.key != "UNE 100166"
+              and (fd.control_humo or c.key != "CTE DB-SI")]
         pick = max(ok, key=lambda c: c.q_ls) if ok else None
     else:
         pick = next(c for c in out if c.key == crit)
@@ -245,6 +254,7 @@ class FloorReport:
     q_ext_req_ls: Optional[float]
     q_adm_max_ls: Optional[float]
     checks: List[Check] = field(default_factory=list)
+    une: List[Check] = field(default_factory=list)      # UNE 100166:2025 (voluntaria, aparte del CTE)
 
     @property
     def ok(self) -> Optional[bool]:
@@ -434,3 +444,141 @@ def check_floor(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
 def distribute(q_total_ls: float, n: int) -> float:
     """Caudal por abertura (m³/h) repartiendo por igual el caudal exigido."""
     return ls_to_m3h(q_total_ls) / n if n else 0.0
+
+
+# ------------------------------------------------------------------ UNE 100166:2025 (norma voluntaria)
+# Criterios de la UNE 100166:2025 «Climatización. Ventilación de aparcamientos» (CTN-UNE 100, sept. 2025).
+# Solo se citan apartados y valores; el texto de la norma no se copia (derechos de UNE). No es obligatoria:
+# sus comprobaciones van aparte de las del CTE y no cambian su CUMPLE / NO CUMPLE.
+SRC_UNE = "UNE 100166:2025"
+UNE_Q_SALUBRIDAD = 175.0      # l/s·plaza (apdo. 4.2.2)
+UNE_RPH_INCENDIO = 10.0       # renovaciones/h del volumen de la planta o sector (apdo. 4.1.2)
+UNE_APORTE_MAX = 0.80         # aportación mecánica ≤ 80 % de la extracción (apdo. 5.3, punto 8)
+UNE_FALLO_FAN = 0.50          # con un extractor parado, ≥ 50 % del caudal (apdo. 5.3, punto 9)
+UNE_EXT_CM2 = 4.0             # aberturas de extracción en conductos: área efectiva ≥ 4·q cm² (6.3; 2,5 m/s)
+UNE_APORTE_CM2 = 4.0          # aberturas de aportación mecánica ≥ 4·q cm² (6.6; 2,5 m/s)
+UNE_NATURAL_CM2 = 8.0         # aberturas de admisión natural ≥ 8·q cm² (6.7; 1,25 m/s)
+UNE_V_DUCTO = 4.0             # m/s en conductos de extracción y aportación (6.2 y 6.5)
+UNE_V_EXT_ACUST = 10.0        # m/s en extracción si se garantiza el aislamiento acústico (6.2)
+UNE_V_APO_ACUST = 8.0         # m/s en aportación si se garantiza el aislamiento acústico (6.5)
+UNE_ASPECT = 4.0              # proporción máxima de la sección (6.2 y 6.5)
+UNE_DET_AREA = 200.0          # m² por detector de CO y NO2 (4.2.3)
+
+
+@dataclass
+class DuctInfo:
+    """Datos de una red calculada para la UNE: circuito, velocidad y proporción máximas de sus tramos."""
+    network: str
+    system: str
+    v_max: float
+    aspect_max: float
+
+
+def check_une100166(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
+                    ducts: Sequence[DuctInfo] = (), naturals: Sequence[NaturalOpening] = (),
+                    ceiling_z: Optional[float] = None, acoustic: bool = False,
+                    sprinklers: bool = False) -> List[Check]:
+    """Comprobaciones de la UNE 100166:2025 de una planta de garaje con ventilación mecánica por conductos."""
+    out: List[Check] = []
+    C = out.append
+    ext = [o for o in openings if o.system == "extraccion"]
+    adm = [o for o in openings if o.system == "admision"]
+    q_ext = sum(o.q for o in ext) / 3.6
+    q_adm = sum(o.q for o in adm) / 3.6
+    S = SRC_UNE
+
+    # caudal máximo de diseño: el mayor de salubridad (4.2.2) e incendio (4.1.2); mínimo = la mitad (5.3)
+    q_sal = UNE_Q_SALUBRIDAD * fd.plazas if fd.plazas is not None else None
+    vol = fd.area_m2 * fd.altura_libre / 1000.0 if fd.area_m2 and fd.altura_libre else None
+    q_inc = UNE_RPH_INCENDIO * vol / 3.6 if vol else None
+    if q_sal is None and q_inc is None:
+        C(Check("Caudal de extracción (UNE)", "máx. de 175 l/s·plaza y 10 ren/h", f"{q_ext:.0f} l/s", None,
+                S + " 4.1.2, 4.2.2 y 4.3.2", "pon plazas, superficie útil y altura libre"))
+    else:
+        cand = [(q, t) for q, t in ((q_sal, "175 l/s·plaza"), (q_inc, "10 ren/h")) if q is not None]
+        q_req, why = max(cand)
+        C(Check("Caudal de extracción, nivel máximo (UNE)", f"≥ {q_req:.0f} l/s ({ls_to_m3h(q_req):.0f} m³/h): {why}",
+                f"{q_ext:.0f} l/s", q_ext >= q_req - 1e-6 if ext else None, S + " 4.1.2, 4.2.2 y 4.3.2",
+                "nivel mínimo = la mitad (5.3); en la evacuación ≤ 10 ren/h y ≤ 0,5 m/s en sección (4.1.2)"))
+    if adm:
+        C(Check("Aportación mecánica (UNE)", f"≤ 80 % de la extracción ({0.8 * q_ext:.0f} l/s)", f"{q_adm:.0f} l/s",
+                q_adm <= UNE_APORTE_MAX * q_ext + 1e-6, S + " 5.3 punto 8"))
+    ext_fans = [f for f in fans if f.system == "extraccion"]
+    if ext_fans:
+        tot = sum(f.q for f in ext_fans)
+        worst = min(tot - f.q for f in ext_fans) if len(ext_fans) > 1 else 0.0
+        C(Check("Extractores (UNE)", "≥ 2; con uno parado, ≥ 50 % del caudal", f"{len(ext_fans)} extractores",
+                len(ext_fans) >= 2 and worst >= UNE_FALLO_FAN * tot - 1e-6, S + " 5.3 punto 9",
+                "en paralelo, con compuertas antirretorno"))
+        cls = "F300" if sprinklers else "F400 90"
+        for f in ext_fans:
+            ok = _une_fire_ok(f.fire or f.model, sprinklers)
+            C(Check(f"Extractor {f.name} (UNE)", cls + (" (hay rociadores)" if sprinklers else ""),
+                    f.fire or f.model or "sin modelo", ok, S + " 6.8"))
+    if ext and ceiling_z is not None:
+        far = [o.name for o in ext if ceiling_z - o.z > TECHO_MAX + 1e-6]
+        C(Check("Aberturas de extracción a ≤ 0,5 m del techo (todas) (UNE)", "todas", 
+                "todas" if not far else "lejos: " + ", ".join(far[:6]), not far, S + " 5.3.1"))
+    if (adm or naturals) and ceiling_z is not None and fd.altura_libre:
+        mid = ceiling_z - fd.altura_libre / 2.0
+        high = [o.name for o in adm if o.z > mid + 1e-6]
+        C(Check("Aberturas de admisión en la mitad inferior (UNE)", f"z ≤ {mid / 1000:.2f} m",
+                "todas" if not high else ", ".join(high[:6]), not high if adm else None, S + " 5.3.1",
+                "" if adm else "comprueba la altura de las rejillas de admisión natural en el plano"))
+    if ext:
+        sin = [o.name for o in ext if o.ak_cm2 is None]
+        tot = sum(o.ak_cm2 for o in ext if o.ak_cm2 is not None)
+        C(Check("Área efectiva de aberturas de extracción (UNE)", f"≥ 4·q = {UNE_EXT_CM2 * q_ext:.0f} cm² (2,5 m/s)",
+                f"{tot:.0f} cm²", None if sin else tot >= UNE_EXT_CM2 * q_ext - 1e-6, S + " 6.3",
+                ("sin área efectiva de catálogo: " + ", ".join(sin[:6])) if sin else "rejillas UNE-EN 12101-7"))
+    if adm:
+        sin = [o.name for o in adm if o.ak_cm2 is None]
+        tot = sum(o.ak_cm2 for o in adm if o.ak_cm2 is not None)
+        C(Check("Área efectiva de aberturas de aportación (UNE)", f"≥ 4·q = {UNE_APORTE_CM2 * q_adm:.0f} cm²",
+                f"{tot:.0f} cm²", None if sin else tot >= UNE_APORTE_CM2 * q_adm - 1e-6, S + " 6.6"))
+    if naturals and ext:
+        q_nat = max(q_ext - q_adm, 0.0)            # por equilibrado entra lo que no aporta la red mecánica
+        miss = [n.name for n in naturals if n.area_m2 is None]
+        have = sum(n.area_m2 for n in naturals if n.area_m2 is not None) * 1e4
+        C(Check("Área efectiva de admisión natural (UNE)", f"≥ 8·q = 8 × {q_nat:.0f} l/s = {UNE_NATURAL_CM2 * q_nat:.0f} cm² "
+                "(1,25 m/s)", f"{have:.0f} cm²", None if miss else have >= UNE_NATURAL_CM2 * q_nat - 1e-6, S + " 6.7",
+                "rampa como admisión: abierta o puerta calada con 8·q (6.7)"))
+    for d in ducts:
+        if d.system not in ("extraccion", "admision"):
+            continue
+        hi = UNE_V_EXT_ACUST if d.system == "extraccion" else UNE_V_APO_ACUST
+        lim = hi if acoustic else UNE_V_DUCTO
+        C(Check(f"Velocidad en conductos {d.network} (UNE)", f"≤ {lim:g} m/s"
+                + (" (aislamiento acústico garantizado)" if acoustic else f" ({hi:g} m/s si se garantiza el aislamiento "
+                   "acústico con los locales colindantes)"), f"{d.v_max:.1f} m/s", d.v_max <= lim + 1e-6,
+                S + (" 6.2" if d.system == "extraccion" else " 6.5")))
+        if d.aspect_max > 0:
+            C(Check(f"Proporción de sección {d.network} (UNE)", "≤ 4:1", f"{d.aspect_max:.1f}:1",
+                    d.aspect_max <= UNE_ASPECT + 1e-6, S + (" 6.2" if d.system == "extraccion" else " 6.5")))
+    if fd.area_m2:
+        need = math.ceil(fd.area_m2 / UNE_DET_AREA - 1e-9)
+        dets = fd.detectores_co or []
+        C(Check("Detectores de CO y NO2 (UNE)", f"≥ {need} (1 cada 200 m²), a 1,5-2 m; ningún punto a más de 10 m "
+                "de un detector", f"{len(dets)} dibujados", (len(dets) >= need) if dets else None, S + " 4.2.3",
+                "la cobertura de 10 m (+10 %) se comprueba en el plano; alarma CO 100 / NO2 5 ppm con paneles en "
+                "accesos y 1 cada 50 m de circulación (4.2.4)"))
+    C(Check("Bocas de expulsión (UNE)", "en cubierta, a ≥ 3 m de tomas, aberturas de admisión, puertas, ventanas "
+            "y zonas con personas", "a revisar en el plano", None, S + " 6.12"))
+    return out
+
+
+def _une_fire_ok(text: str, sprinklers: bool) -> Optional[bool]:
+    """F400 90 (o F300 con rociadores) por la clasificación de la ficha; None si no hay dato."""
+    import re
+    t = (text or "").upper().replace("º", "°")
+    m = re.search(r"F\s?(\d{3})\s?[-/ ]?\s?(\d{2,3})", t)
+    if m:
+        temp, minutes = int(m.group(1)), int(m.group(2))
+    else:
+        m = re.search(r"(\d{3})\s?°?C\s?/\s?(\d(?:[.,]\d)?)\s?H", t)
+        if not m:
+            return None
+        temp, minutes = int(m.group(1)), float(m.group(2).replace(",", ".")) * 60
+    if sprinklers:
+        return temp >= 300
+    return temp >= 400 and minutes >= 90

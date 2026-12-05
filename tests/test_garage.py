@@ -114,3 +114,27 @@ def test_deteccion_co_ocas():
     st = {c.item: c for c in g.check_floor(fd, [], [], 2, None).checks}
     assert st["Detectores de CO por superficie"].ok is True and st["Altura de los detectores de CO"].ok is False
     assert "talleres" in g.SRC_OCAS                         # 7 ren/h: no es exigencia de la OCAS para garajes
+
+
+def test_une100166_2025():
+    """UNE 100166:2025 (voluntaria): ejemplo a mano, 30 plazas, Su 1.020,65 m², H 3,26 m.
+    Salubridad 175 × 30 = 5.250 l/s; incendio 10 ren/h × 3.327 m³ = 9.243 l/s → manda 9.243 l/s (33.274 m³/h).
+    18 rejillas de 900 m³/h = 4.500 l/s → NO CUMPLE; área de extracción 4 × 4.500 = 18.000 cm².
+    Admisión natural (sin aportación mecánica): 8 × 4.500 = 36.000 cm² = 3,6 m²."""
+    fd = g.FloorData("S-1", plazas=30, area_m2=1020.65, altura_libre=3260.0)
+    ops = [g.Opening(f"R{i}", i * 4500.0, 0, 3000.0, "extraccion", 900.0, "R1", 915.0) for i in range(18)]
+    fans = [g.Fan("EX-01", "R1", "extraccion", 8100.0, "", "F400 120"),
+            g.Fan("EX-02", "R2", "extraccion", 8100.0, "", "F300 60")]
+    nat = [g.NaturalOpening("AN1", 0, 0, 1.53)]
+    ducts = [g.DuctInfo("R1", "extraccion", 7.5, 3.0)]
+    une = {c.item: c for c in g.check_une100166(fd, ops, fans, ducts, nat, 3260.0)}
+    q = une["Caudal de extracción, nivel máximo (UNE)"]
+    assert "9243" in q.required and q.ok is False
+    assert une["Extractores (UNE)"].ok is True                       # 2 iguales: con uno parado, 50 %
+    assert une["Extractor EX-01 (UNE)"].ok is True and une["Extractor EX-02 (UNE)"].ok is False   # F400 90
+    assert une["Área efectiva de aberturas de extracción (UNE)"].ok is False    # 16.470 < 18.000 cm²
+    assert "36000" in une["Área efectiva de admisión natural (UNE)"].required
+    assert une["Velocidad en conductos R1 (UNE)"].ok is False                   # 7,5 > 4 m/s
+    une2 = {c.item: c for c in g.check_une100166(fd, ops, fans, ducts, nat, 3260.0, acoustic=True,
+                                                 sprinklers=True)}
+    assert une2["Velocidad en conductos R1 (UNE)"].ok is True and une2["Extractor EX-02 (UNE)"].ok is True

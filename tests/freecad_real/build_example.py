@@ -1316,7 +1316,7 @@ def build_garage_plano():
         mid = [t.name for t in res_.terminals.values() if t.emb_size and not t.name.endswith("-9")]
         check(not mid, f"garaje_plano: rejillas en línea sin embocadura {mid}")
     from redaire.core import garage as gar
-    cs = {c.key: round(c.q_ls * 3.6) for c in gar.criteria(ambientes._floor_data(f))}
+    cs = {c.key: round(c.q_ls * 3.6) for c in gar.criteria(ambientes._floor_data(f)) if c.key != "UNE 100166"}
     LOG.append(f"  garaje_plano: criterios {cs}")
     check(cs == {"CTE DB-HS": 12960, "CTE DB-SI": 16200, "OCAS": 23291, "REBT": 15310},
           "garaje_plano: caudales HS, SI, OCAS y REBT del plano")

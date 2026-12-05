@@ -55,6 +55,16 @@ def ensure_garage_props(f) -> None:
         f.CriterioCaudal = "auto"
         f.addProperty("App::PropertyFloat", "HuecosAdmisionM2", G,
                       "Superficie útil total de los huecos de admisión natural (m²); 0 = sin dato")
+    if list(f.getEnumerationsOfProperty("CriterioCaudal") or []) != list(gar.CRITERIOS):   # nuevos criterios
+        cur = f.CriterioCaudal
+        f.CriterioCaudal = list(gar.CRITERIOS)
+        f.CriterioCaudal = cur if cur in gar.CRITERIOS else "auto"
+    if not hasattr(f, "Rociadores"):                # UNE 100166:2025 (también en ficheros anteriores)
+        f.addProperty("App::PropertyBool", "Rociadores", G,
+                      "Hay rociadores: la UNE 100166 (6.8) admite extractores F300 en vez de F400 90")
+        f.addProperty("App::PropertyBool", "AislamientoAcustico", G,
+                      "Aislamiento acústico con los locales colindantes garantizado: la UNE 100166 (6.2, 6.5) "
+                      "admite 10 m/s en extracción y 8 m/s en aportación (si no, 4 m/s)")
     if not hasattr(f, "OrdenanzaMadrid"):          # también en ficheros anteriores a la 0.95
         f.addProperty("App::PropertyBool", "OrdenanzaMadrid", G,
                       "Aplicar la OCAS de Madrid (2021): CO < 50 ppm siempre (art. 18.2), detectores a 1,5-2 m "
@@ -112,7 +122,9 @@ def _floor_data(f) -> gar.FloorData:
                          criterio=str(getattr(f, "CriterioCaudal", "auto") or "auto"),
                          huecos_adm_m2=pos(getattr(f, "HuecosAdmisionM2", 0)),
                          adm_natural=str(getattr(f, "AdmisionNatural", "aportación") or "aportación"),
-                         detectores_co=_detectors(f), madrid=bool(getattr(f, "OrdenanzaMadrid", False)))
+                         detectores_co=_detectors(f), madrid=bool(getattr(f, "OrdenanzaMadrid", False)),
+                         acustico=bool(getattr(f, "AislamientoAcustico", False)),
+                         rociadores=bool(getattr(f, "Rociadores", False)))
 
 
 def _detectors(f):
@@ -179,6 +191,7 @@ def check_garage(doc):
     """[core.garage.FloorReport] de las plantas con plazas o superficie (o todas si ninguna tiene datos)."""
     reps = []
     naturals = natural_openings(doc)
+    ducts = _ducts_by_floor(doc)
     for name, (f, ops, fans, nets, _) in _per_floor(doc).items():
         ensure_garage_props(f)
         fd = _floor_data(f)
@@ -186,8 +199,38 @@ def check_garage(doc):
         nat = naturals.get(name, [])
         if not ops and not nat and fd.plazas is None and fd.area_m2 is None:
             continue
-        reps.append(gar.check_floor(fd, ops, fans, nets, ceiling, nat))
+        rep = gar.check_floor(fd, ops, fans, nets, ceiling, nat)
+        rep.une = gar.check_une100166(fd, ops, fans, ducts.get(name, []), nat, ceiling, fd.acustico, fd.rociadores)
+        reps.append(rep)
     return reps
+
+
+def _ducts_by_floor(doc) -> dict:
+    """{planta: [core.garage.DuctInfo]}: velocidad y proporción máximas de los tramos de cada red calculada."""
+    from . import floors as fl
+    out: dict = {}
+    for n in doc.Objects:
+        if objects.proxy_type(n) != "RedAire_Network" or n.Name not in objects.RESULTS:
+            continue
+        net, res = objects.RESULTS[n.Name]
+        sysk = getattr(n, "TipoRed", "") or net.settings.system
+        floor = getattr(n, "Planta", "")
+        if floor not in [f.Label for f in fl.floors(doc)]:
+            zs = [net.nodes[t.node].xyz[2] for t in res.terminals.values() if t.node in net.nodes]
+            ff = fl.floor_for_z(doc, min(zs)) if zs else None
+            floor = ff.Label if ff is not None else ""
+        segs = list(getattr(res, "segments", {}).values())
+        if not segs:
+            continue
+        vmax = max((s.v for s in segs), default=0.0)
+        asp = 0.0
+        for s in segs:
+            sec = getattr(s, "section", None)
+            w, h = getattr(sec, "a", None), getattr(sec, "b", None)
+            if getattr(sec, "shape", "") == "rectangular" and w and h:
+                asp = max(asp, max(w, h) / min(w, h))
+        out.setdefault(floor, []).append(gar.DuctInfo(n.Label, sysk, vmax, asp))
+    return out
 
 
 def _natural_objects(doc) -> dict:
@@ -333,6 +376,15 @@ def report_html(doc, reps, path=None) -> str:
                          f"<td style='color:{color[c.state]};font-weight:bold'>{c.state}</td>"
                          f"<td>{e(c.source)}</td><td>{e(c.note)}</td></tr>")
         parts.append("</table>")
+        if r.une:
+            parts.append("<h3>UNE 100166:2025 (norma voluntaria: no cambia el cumplimiento del CTE)</h3>")
+            parts.append("<table><tr><th>Comprobación</th><th>Exigido</th><th>Proyecto</th><th>Estado</th>"
+                         "<th>Apartado</th><th>Nota</th></tr>")
+            for c in r.une:
+                parts.append(f"<tr><td>{e(c.item)}</td><td>{e(c.required)}</td><td>{e(c.actual)}</td>"
+                             f"<td style='color:{color[c.state]};font-weight:bold'>{c.state}</td>"
+                             f"<td>{e(c.source)}</td><td>{e(c.note)}</td></tr>")
+            parts.append("</table>")
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(parts))
     return path

@@ -1,5 +1,21 @@
 # Cambios de RedAire
 
+## 0.96.0 — 2026-12-05
+
+- **UNE 100166:2025 «Ventilación de aparcamientos»** (voluntaria; va en un cuadro aparte del informe y no
+  cambia el CUMPLE / NO CUMPLE del CTE). Por planta:
+  - caudal máximo = el mayor de 175 l/s·plaza (4.2.2) y 10 ren/h del volumen (4.1.2); nivel mínimo, la mitad;
+  - aportación mecánica ≤ 80 % de la extracción; ≥ 2 extractores y, con uno parado, ≥ 50 % (5.3);
+  - todas las aberturas de extracción a ≤ 0,5 m del techo; admisión en la mitad inferior (5.3.1);
+  - área efectiva: extracción ≥ 4·q, aportación ≥ 4·q, **admisión natural ≥ 8·q** cm² (6.3, 6.6, 6.7);
+  - velocidad en conductos ≤ 4 m/s, o 10 (extracción) / 8 (aportación) con aislamiento acústico garantizado
+    (*AislamientoAcustico*); proporción ≤ 4:1 (6.2, 6.5);
+  - extractores F400 90, o F300 con rociadores (*Rociadores*) (6.8);
+  - detectores de CO **y NO2**: 1 cada 200 m², a 1,5-2 m, ningún punto a más de 10 m (4.2.3);
+  - bocas de expulsión en cubierta a ≥ 3 m de tomas, ventanas y zonas con personas (6.12), a revisar.
+- Nuevo criterio de caudal **«UNE 100166»** en *CriterioCaudal* (no entra en «máximo»).
+- Solo se citan apartados y valores; el texto de la norma no está en el repositorio (derechos de UNE).
+
 ## 0.95.0 — 2026-12-05
 
 - **Detección de CO en el modelo** (barra Garaje → *Detector de CO*; con Mayús, la central): detectores a 1,70 m
