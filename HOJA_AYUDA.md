@@ -153,10 +153,14 @@ planta (o su Z en *Placement*); desde su boca, *Dibujar conducto* y **U** para e
 especial**: pincha el codo o el cambio de sección y elige codo de radio (R/D o R/W), de gajos, a inglete,
 transición (θ) o K del catálogo; su K sustituye a la automática en el cálculo.
 
+**Zona de garaje** (barra Garaje, 2º paso de Pasos): con la planta activa, pincha las esquinas del garaje sobre
+el DXF (Retroceso deshace, Enter o clic en la primera termina) o selecciona antes una polilínea cerrada. Su área
+pasa a la superficie útil de la planta (suma de sus zonas) y su contorno recorta las zonas de extracción.
+
 **Separación entre rejillas de extracción**: al colocarlas (imán o colocar y conectar) el recuadro amarillo dice
 la distancia a la más cercana de la planta (< 10 m, HS 3 3.1.4.2-3 b; la UNE 100166 dice lo mismo). Botón
 **Zonas de extracción (Voronoi)** (barra Garaje): dibuja la zona más cercana a cada rejilla; verde si ≤ 100 m²
-y ningún punto a 10 m o más, rojo si no (orientativo). Contorno: la plantilla DXF de la planta.
+y ningún punto a 10 m o más, rojo si no (orientativo). Contorno: la zona de garaje (o, sin ella, el rectángulo de la plantilla DXF).
 
 **Montaje del ventilador** (*Montaje* en Propiedades): colgado del techo (por defecto: kit de suspensión con
 varillas y amortiguadores de muelle en el BC3; con ventilador de humos, anclajes metálicos), apoyado en el suelo

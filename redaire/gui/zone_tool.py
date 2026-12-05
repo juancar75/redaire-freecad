@@ -1,0 +1,221 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Zona de garaje: el contorno real del garaje en cada planta, dibujado por clics (modo guiado) o tomado de
+una polilínea cerrada del DXF. Su área es la superficie útil de la planta y su contorno el de las zonas de
+extracción (Voronoi)."""
+from __future__ import annotations
+
+import FreeCAD as App
+import FreeCADGui as Gui
+import Part
+
+from ..core import garage as gar
+from . import objects
+from .qt import QtWidgets
+from .route_tool import keys_label, plane_point, show_step, step_label
+
+TYPE = "RedAire_GarageZone"
+CLOSE_PX = 12          # clic a menos de estos píxeles de la primera esquina: cierra
+
+
+class GarageZone(objects._Proxy):
+    """Contorno cerrado de la zona de garaje de una planta (Puntos en planta, a la cota del suelo)."""
+    TYPE = TYPE
+
+    def __init__(self, obj):
+        super().__init__(obj)
+        g = "Zona de garaje"
+        obj.addProperty("App::PropertyVectorList", "Puntos", g, "Esquinas del contorno (cerrado)")
+        obj.addProperty("App::PropertyString", "Planta", g, "Planta a la que pertenece")
+        obj.addProperty("App::PropertyFloat", "Area", g, "Área de la zona (m²)")
+        obj.setEditorMode("Area", 1)
+        obj.addProperty("App::PropertyBool", "RedAirePlantilla", "RedAire", "Dibujo auxiliar (no es eje)")
+        obj.RedAirePlantilla = True
+
+    def execute(self, obj):
+        pts = list(obj.Puntos)
+        if len(pts) < 3:
+            return
+        obj.Area = gar.polygon_area([(p.x, p.y) for p in pts]) / 1e6
+        w = Part.makePolygon(pts + [pts[0]])
+        try:
+            obj.Shape = Part.Face(w)
+        except Exception:
+            obj.Shape = w
+
+
+def make_zone(points, floor=None, doc=None):
+    """Crea la zona con sus esquinas [(x, y)] a la cota del suelo de ``floor`` y pone su área (sumada a las
+    otras zonas de la planta) como superficie útil de la planta."""
+    doc = doc or App.ActiveDocument
+    z = float(floor.Cota) + 5.0 if floor is not None else 0.0
+    obj = doc.addObject("Part::FeaturePython", "ZonaGaraje")
+    GarageZone(obj)
+    obj.Puntos = [App.Vector(x, y, z) for x, y in points]
+    obj.Planta = floor.Label if floor is not None else ""
+    obj.Label = f"Zona garaje {obj.Planta}".strip()
+    try:
+        obj.ViewObject.ShapeColor = (0.95, 0.85, 0.35)
+        obj.ViewObject.Transparency = 75
+        obj.ViewObject.LineColor = (0.85, 0.55, 0.0)
+        obj.ViewObject.LineWidth = 3.0
+    except Exception:
+        pass
+    obj.Proxy.execute(obj)
+    if floor is not None and hasattr(floor, "SuperficieUtil"):
+        floor.SuperficieUtil = round(floor_area(doc, floor), 1)
+    doc.recompute()
+    return obj
+
+
+def zones_of(doc, floor):
+    """Zonas de garaje de la planta."""
+    return [o for o in doc.Objects if objects.proxy_type(o) == TYPE and getattr(o, "Planta", "") == floor.Label]
+
+
+def floor_area(doc, floor) -> float:
+    """Suma de las áreas (m²) de las zonas de garaje de la planta."""
+    return sum(gar.polygon_area([(p.x, p.y) for p in o.Puntos]) / 1e6 for o in zones_of(doc, floor))
+
+
+def selected_closed_wire():
+    """Esquinas [(x, y)] de la polilínea cerrada seleccionada (objeto propio o la del DXF que contiene la arista
+    pinchada); None si no hay."""
+    try:
+        sels = Gui.Selection.getSelectionEx()
+    except Exception:
+        return None
+    for sel in sels:
+        shape = getattr(sel.Object, "Shape", None)
+        if shape is None:
+            continue
+        picked = [s for s in getattr(sel, "SubObjects", []) if getattr(s, "ShapeType", "") == "Edge"]
+        for w in getattr(shape, "Wires", []) or []:
+            if not w.isClosed():
+                continue
+            if picked:
+                mids = {tuple(round(c) for c in e.CenterOfMass) for e in w.Edges}
+                if not any(tuple(round(c) for c in e.CenterOfMass) in mids for e in picked):
+                    continue
+            pts = [(v.Point.x, v.Point.y) for v in w.OrderedVertexes]
+            if len(pts) >= 3:
+                return pts
+    return None
+
+
+class ZonePanel:
+    """Panel de tarea: recuadro amarillo, teclas y botones."""
+
+    def __init__(self, tool):
+        self.tool = tool
+        self.form = w = QtWidgets.QWidget()
+        w.setWindowTitle("RedAire · zona de garaje")
+        lay = QtWidgets.QVBoxLayout(w)
+        self.step = step_label()
+        lay.addWidget(self.step)
+        lay.addWidget(keys_label("Teclas: Retroceso deshace la última esquina · Enter termina · Esc cancela"))
+        b = QtWidgets.QPushButton("✔ Terminar la zona")
+        b.setMinimumHeight(30)
+        b.clicked.connect(tool.finish)
+        lay.addWidget(b)
+
+    def accept(self):
+        self.tool.finish()
+        return True
+
+    def reject(self):
+        self.tool.cancel()
+        return True
+
+
+class ZoneTool:
+    """Dibujar el contorno de la zona de garaje por clics en la planta activa."""
+
+    def __init__(self, doc, floor, view=None):
+        self.doc, self.floor = doc, floor
+        self.view = view or Gui.ActiveDocument.ActiveView
+        self.z = float(floor.Cota) if floor is not None else 0.0
+        self.pts = []
+        self.result = None
+        self.panel = ZonePanel(self)
+        self.cb = self.view.addEventCallback("SoEvent", self.on_event)
+        try:
+            Gui.Control.showDialog(self.panel)
+        except Exception:
+            pass
+        self.hint()
+
+    def hint(self):
+        area = gar.polygon_area(self.pts) / 1e6 if len(self.pts) >= 3 else 0.0
+        show_step(self.panel.step, gar.zone_hint(len(self.pts), area))
+
+    def on_event(self, info):
+        t = info.get("Type")
+        if t == "SoKeyboardEvent" and info.get("State") == "DOWN":
+            k = str(info.get("Key", "")).upper()
+            if k in ("RETURN", "ENTER"):
+                self.finish()
+            elif k == "ESCAPE":
+                self.cancel()
+            elif k in ("BACKSPACE", "DELETE") and self.pts:
+                self.pts.pop()
+                self.hint()
+            return
+        if not (t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "DOWN"):
+            return
+        pos = info["Position"]
+        x, y, _ = plane_point(self.view, pos, self.z)
+        try:
+            sp = Gui.Snapper.snap(pos, active=True)
+            if sp is not None and getattr(Gui.Snapper, "snapInfo", None):
+                x, y = sp.x, sp.y
+        except Exception:
+            pass
+        if len(self.pts) >= 3:
+            a = self.view.getPoint(*pos)
+            b = self.view.getPoint(pos[0] + CLOSE_PX, pos[1])
+            tol = max((b - a).Length, 1.0)
+            if ((x - self.pts[0][0]) ** 2 + (y - self.pts[0][1]) ** 2) ** 0.5 <= tol:
+                self.finish()
+                return
+        self.pts.append((x, y))
+        self.hint()
+
+    def _stop(self):
+        try:
+            self.view.removeEventCallback("SoEvent", self.cb)
+        except Exception:
+            pass
+        try:
+            Gui.Control.closeDialog()
+        except Exception:
+            pass
+
+    def finish(self):
+        if len(self.pts) < 3:
+            show_step(self.panel.step, "Faltan esquinas: pincha al menos 3 (o Esc para salir).")
+            return None
+        self._stop()
+        self.doc.openTransaction("Zona de garaje")
+        self.result = make_zone(self.pts, self.floor, self.doc)
+        self.doc.commitTransaction()
+        App.Console.PrintMessage(f"RedAire: {self.result.Label}: {self.result.Area:.1f} m² "
+                                 "(superficie útil de la planta).\n")
+        return self.result
+
+    def cancel(self):
+        self._stop()
+
+
+def start(doc=None, view=None):
+    """Zona de garaje de la planta activa: de la polilínea cerrada seleccionada o por clics."""
+    from . import floors as fl
+    doc = doc or App.ActiveDocument
+    fls = fl.floors(doc)
+    floor = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+    pts = selected_closed_wire()
+    if pts:
+        doc.openTransaction("Zona de garaje")
+        z = make_zone(pts, floor, doc)
+        doc.commitTransaction()
+        return z
+    return ZoneTool(doc, floor, view)

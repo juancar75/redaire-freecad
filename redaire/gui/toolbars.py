@@ -45,7 +45,7 @@ BY_AMBIENTE = {
                                             "RedAire_Route", "RedAire_Branch", "RedAire_Place",
                                             "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_Silencer",
                                             "RedAire_FanAccessories", "RedAire_FittingChoice"]),
-               ("RedAire · Garaje", ["RedAire_GarageSetup", "RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_GarageDistribute", "RedAire_GarageZones", "RedAire_GarageCheck"])],
+               ("RedAire · Garaje", ["RedAire_GarageSetup", "RedAire_GarageArea", "RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_GarageDistribute", "RedAire_GarageZones", "RedAire_GarageCheck"])],
 }
 #: barras que sobran en un ambiente (garaje: sin UTA, fancoils ni recuperadores)
 HIDE_IN_AMBIENTE = {

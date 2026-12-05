@@ -1484,3 +1484,35 @@ def test_garaje_separacion_y_zonas_voronoi():
     assert len([o for o in doc.Objects if o.Name.startswith("Voronoi_")]) == 1
     assert "100 m²" in ambientes.zones_text(out)
     assert "RedAire_GarageZones" in commands.COMMANDS
+
+
+def test_zona_de_garaje_por_clics():
+    """Zona de garaje: 4 esquinas y Enter; su área va a la superficie útil y recorta las zonas de extracción."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.gui import ambientes, commands, floors, guide_panel, objects, zone_tool
+    doc = App.newDocument("garaje_zona")
+    ambientes.set_current(doc, "garaje")
+    f = floors.make_floor(doc, "Sótano 1", -3000.0)
+    ambientes.ensure_garage_props(f)
+    view = _FakeView()
+    tool = zone_tool.ZoneTool(doc, f, view)
+    assert "esquinas" in tool.panel.step.text()
+
+    def click(x, y):
+        view.cbs[0]({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN", "Position": (x, y)})
+    for x, y in ((0, 0), (2000, 0), (2000, 1000), (0, 1000)):     # 20 x 10 m
+        click(x, y)
+    assert "200.0 m²" in tool.panel.step.text()
+    view.cbs[0]({"Type": "SoKeyboardEvent", "State": "DOWN", "Key": "RETURN"})
+    z = tool.result
+    assert z is not None and abs(z.Area - 200.0) < 0.01 and abs(f.SuperficieUtil - 200.0) < 0.01
+    assert view.cbs == []
+    assert guide_panel.state(doc)["zonas_garaje"] == 1
+    objects.make_terminal(Vector(5000, 5000, -500), 1000, doc)
+    objects.make_terminal(Vector(15000, 5000, -500), 1000, doc)
+    out = ambientes.zones(doc)
+    assert [round(a) for _, a, _ in out["Sótano 1"]] == [100, 100]
+    assert "RedAire_GarageArea" in commands.COMMANDS
+    nets_lines = objects.auto_lines(doc)
+    assert z not in nets_lines

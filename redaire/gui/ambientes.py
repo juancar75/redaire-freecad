@@ -573,8 +573,8 @@ def spacing_hint(doc, p) -> str:
 
 def zones(doc, draw: bool = True) -> dict:
     """Zonas de influencia (Voronoi) de las rejillas de extracción de cada planta: {planta: [(nombre, m², m)]}.
-    El contorno es el de la plantilla DXF de la planta (rectángulo que la envuelve) o, sin plantilla, el de las
-    rejillas más 5 m. Con ``draw``, dibuja las celdas en la planta (verde ≤ 100 m², rojo más)."""
+    El contorno es el de la zona de garaje de la planta (botón Zona de garaje); sin ella, el rectángulo de la
+    plantilla DXF o, sin plantilla, el de las rejillas más 5 m. Con ``draw``, dibuja las celdas en la planta (verde ≤ 100 m², rojo más)."""
     import Part
     from . import floors as fl
     out = {}
@@ -586,22 +586,29 @@ def zones(doc, draw: bool = True) -> dict:
         if len(pts) < 1:
             continue
         xy = [(p[0], p[1]) for _, p in pts]
+        from . import zone_tool
+        zpolys = [[(v.x, v.y) for v in z.Puntos] for z in zone_tool.zones_of(doc, f) if len(z.Puntos) >= 3]
         tpl = fl.template_of(f)
         bb = getattr(getattr(tpl, "Shape", None), "BoundBox", None) if tpl is not None else None
-        if bb is not None and getattr(bb, "XLength", 0) > 0:
+        if zpolys:
+            allp = [v for zp in zpolys for v in zp] + xy
+            box = (min(x for x, _ in allp) - 1000, min(y for _, y in allp) - 1000,
+                   max(x for x, _ in allp) + 1000, max(y for _, y in allp) + 1000)
+        elif bb is not None and getattr(bb, "XLength", 0) > 0:
             box = (bb.XMin, bb.YMin, bb.XMax, bb.YMax)
         else:
             box = (min(x for x, _ in xy) - 5000, min(y for _, y in xy) - 5000,
                    max(x for x, _ in xy) + 5000, max(y for _, y in xy) + 5000)
-        rep = gar.zone_report(xy, [n for n, _ in pts], box)
+        rep = gar.zone_report(xy, [n for n, _ in pts], box, zpolys)
         out[f.Label] = rep
         if not draw:
             continue
         z = float(f.Cota) + 20.0
         wires = []
-        for cell in gar.voronoi_cells(xy, box):
-            if len(cell) >= 3:
-                wires.append(Part.makePolygon([App.Vector(x, y, z) for x, y in cell + [cell[0]]]))
+        for polys in gar.zone_cells(xy, box, zpolys):
+            for cell in polys:
+                if len(cell) >= 3:
+                    wires.append(Part.makePolygon([App.Vector(x, y, z) for x, y in cell + [cell[0]]]))
         if not wires:
             continue
         o = doc.addObject("Part::Feature", "Voronoi_" + f.Name)
@@ -623,7 +630,8 @@ def zones_text(out: dict) -> str:
     """Resumen de las zonas por planta para el aviso."""
     lines = ["Zona de cada rejilla de extracción = la parte de la planta más cercana a ella (Voronoi).",
              "Criterio: ≤ 100 m² por rejilla (1 cada 100 m², HS 3 3.1.4.2-3 a) y ningún punto de la zona a 10 m "
-             "o más (orientativo; lo exigido es la separación < 10 m entre rejillas, 3.1.4.2-3 b).", ""]
+             "o más (orientativo; lo exigido es la separación < 10 m entre rejillas, 3.1.4.2-3 b).",
+             "Contorno: la zona de garaje de cada planta (o, sin ella, el rectángulo de la plantilla DXF).", ""]
     for fl_name, rep in out.items():
         bad = [(n, a, d) for n, a, d in rep if a > gar.CELL_MAX_M2 or d >= 10.0]
         lines.append(f"{fl_name}: {len(rep)} rejillas, zona máx. {max(a for _, a, _ in rep):.0f} m², "

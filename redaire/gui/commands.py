@@ -1243,6 +1243,19 @@ class CmdGarageSetup(_CmdGarage):
         ambientes.setup_dialog(App.ActiveDocument)
 
 
+class CmdGarageArea(_CmdGarage):
+    """Garaje: dibujar la zona de garaje de la planta activa (contorno y área = superficie útil)."""
+    ICON = "RedAire_GarageArea.svg"
+    MENU = "Zona de garaje"
+    TIP = ("Marca el contorno del garaje en la planta activa: pincha sus esquinas sobre el DXF (Enter termina) o "
+           "selecciona antes una polilínea cerrada. Su área es la superficie útil de la planta y su contorno el "
+           "de las zonas de extracción.")
+
+    def Activated(self):
+        from . import zone_tool
+        zone_tool.start(App.ActiveDocument)
+
+
 class CmdGarageZones(_CmdGarage):
     """Garaje: zonas de influencia (Voronoi) de las rejillas de extracción de cada planta."""
     ICON = "RedAire_GarageZones.svg"
@@ -2206,6 +2219,7 @@ COMMANDS = {
     "RedAire_FanPanel": CmdFanPanel(),
     "RedAire_GarageSetup": CmdGarageSetup(),
     "RedAire_GarageZones": CmdGarageZones(),
+    "RedAire_GarageArea": CmdGarageArea(),
     "RedAire_FirePanel": CmdFirePanel(),
     "RedAire_FittingChoice": CmdFittingChoice(),
     "RedAire_GarageCheck": CmdGarageCheck(),

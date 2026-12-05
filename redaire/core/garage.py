@@ -652,11 +652,53 @@ def voronoi_cells(points, box):
     return cells
 
 
-def zone_report(points, names, box) -> List[Tuple[str, float, float]]:
-    """[(nombre, área m², distancia máx. de su zona a la abertura en m)] con las celdas de Voronoi en mm."""
+def clip_by_convex(subject, convex):
+    """Parte del polígono ``subject`` (puede ser cóncavo) dentro del polígono convexo ``convex``
+    (Sutherland-Hodgman con el convexo de recortador: el área sale bien aunque queden aristas degeneradas)."""
+    if len(convex) < 3 or len(subject) < 3:
+        return []
+    sign = 1.0 if sum(convex[i][0] * convex[(i + 1) % len(convex)][1] - convex[(i + 1) % len(convex)][0]
+                      * convex[i][1] for i in range(len(convex))) > 0 else -1.0
+    out = list(subject)
+    for i in range(len(convex)):
+        p, q = convex[i], convex[(i + 1) % len(convex)]
+        # dentro = a la izquierda de p→q (antihorario): -(q-p)×(x-p) ≤ 0
+        a, b = sign * (q[1] - p[1]), -sign * (q[0] - p[0])
+        out = _clip(out, a, b, a * p[0] + b * p[1])
+        if not out:
+            return []
+    return out
+
+
+def zone_cells(points, box, zones=()):
+    """Zona de cada abertura: su celda de Voronoi en ``box`` y, con ``zones`` (contornos de la zona de garaje),
+    recortada a ellos. Devuelve por abertura la lista de polígonos."""
     out = []
-    for name, p, cell in zip(names, points, voronoi_cells(points, box)):
-        area = polygon_area(cell) / 1e6 if cell else 0.0
-        far = max((math.hypot(v[0] - p[0], v[1] - p[1]) for v in cell), default=0.0) / 1000.0
+    for cell in voronoi_cells(points, box):
+        if not zones:
+            out.append([cell] if cell else [])
+            continue
+        out.append([c for c in (clip_by_convex(z, cell) for z in zones) if len(c) >= 3])
+    return out
+
+
+def zone_report(points, names, box, zones=()) -> List[Tuple[str, float, float]]:
+    """[(nombre, área m², distancia máx. de su zona a la abertura en m)] con las celdas de Voronoi en mm
+    (recortadas a las zonas de garaje si se dan)."""
+    out = []
+    for name, p, polys in zip(names, points, zone_cells(points, box, zones)):
+        area = sum(polygon_area(c) for c in polys) / 1e6
+        far = max((math.hypot(v[0] - p[0], v[1] - p[1]) for c in polys for v in c), default=0.0) / 1000.0
         out.append((name, area, far))
     return out
+
+
+def zone_hint(n_points: int, area_m2: float = 0.0) -> str:
+    """Frase del recuadro amarillo de *Zona de garaje* según los puntos pinchados."""
+    if n_points == 0:
+        return ("1 · Pincha las esquinas del garaje (la zona de aparcamiento y circulación), siguiendo el contorno "
+                "del DXF.\nO cierra y selecciona antes una polilínea cerrada del DXF y vuelve a pulsar el botón.")
+    if n_points < 3:
+        return f"2 · Sigue por el contorno: llevas {n_points} esquina(s); hacen falta al menos 3."
+    return (f"3 · {n_points} esquinas, {area_m2:.1f} m². Sigue pinchando o TERMINA: Enter, o clic en la "
+            "primera esquina. El área pasa a la superficie útil de la planta.")

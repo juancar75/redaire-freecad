@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.103.0 — 2026-12-05
+
+- **Zona de garaje** (barra Garaje y 2º paso del panel Pasos): el técnico marca el contorno real del garaje en la
+  planta activa, pinchando sus esquinas sobre el DXF con el recuadro amarillo guiándole (área en vivo; Retroceso
+  deshace; Enter o clic en la primera esquina termina), o seleccionando una polilínea cerrada del DXF. Su área
+  pasa a la *SuperficieUtil* de la planta (suma de sus zonas) y es la base de Repartir caudal y Comprobar CTE.
+- Las **zonas de extracción (Voronoi)** se recortan al contorno de la zona de garaje (también si es en L o
+  cóncava): el área de cada rejilla es ya la real.
+
 ## 0.102.0 — 2026-12-05
 
 - Garaje: al colocar una rejilla de extracción (imán o colocar y conectar), el recuadro amarillo dice en vivo la

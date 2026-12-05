@@ -151,3 +151,13 @@ def test_separacion_y_voronoi():
     assert [round(g.polygon_area(c) / 1e6) for c in cells] == [100, 100]
     rep = g.zone_report([(0, 0), (10000, 0)], ["A", "B"], (-5000, -5000, 15000, 5000))
     assert rep[0][0] == "A" and abs(rep[0][2] - 7.07) < 0.01
+
+
+def test_voronoi_recortado_a_zona_concava():
+    from redaire.core import garage as g
+    L = [(0, 0), (20000, 0), (20000, 10000), (10000, 10000), (10000, 20000), (0, 20000)]   # 300 m² en L
+    rep = g.zone_report([(5000, 5000), (15000, 5000), (5000, 15000)], ["A", "B", "C"],
+                        (-1000, -1000, 21000, 21000), [L])
+    assert abs(sum(a for _, a, _ in rep) - 300) < 0.5
+    assert all(abs(a - 100) < 0.5 for _, a, _ in rep)
+    assert "esquinas" in g.zone_hint(0) and "m²" in g.zone_hint(4, 120.0)
