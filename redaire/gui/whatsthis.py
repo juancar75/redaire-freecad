@@ -84,8 +84,14 @@ class AskDialog(QtWidgets.QDialog):
     def fill(self, only=None):
         self.tree.clear()
         cmds = commands()
+        try:                                        # solo lo del perfil y ambiente actuales
+            from . import profiles
+            vis = set(toolbars.visible(profiles.current(), profiles.current_ambiente()))
+        except Exception:
+            vis = None
         seen = set()
-        for title, names in toolbars.GROUPS + [("Menú RedAire", [c for c in toolbars.EXTRA_MENU
+        groups = [g for g in toolbars.GROUPS if vis is None or g[0] in vis]
+        for title, names in groups + [("Menú RedAire", [c for c in toolbars.EXTRA_MENU
                                                                  if c != "Separator"])]:
             names = [n for n in names if n in cmds and (only is None or n in only)]
             if not names:

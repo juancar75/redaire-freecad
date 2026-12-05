@@ -61,6 +61,17 @@ def apply(key: str = None, ambiente: str = None):
             elif name in show and not tb.isVisible():
                 tb.setVisible(True)
                 n += 1
+        # menú RedAire: lo que no aplica a este perfil/ambiente tampoco sale ahí (garaje: sin fancoil, UTA...)
+        from .commands import COMMANDS
+        from .qt import QtGui
+        off = set(toolbars.hidden_commands(key, amb))
+        off_text = {COMMANDS[c].MENU for c in off if c in COMMANDS}
+        on_text = {getattr(c, "MENU", "") for n, c in COMMANDS.items() if n not in off}
+        qaction = getattr(QtWidgets, "QAction", None) or QtGui.QAction
+        for act in mw.findChildren(qaction):
+            nm, tx = act.objectName(), act.text().replace("&", "")
+            if nm in COMMANDS or tx in off_text or tx in on_text:
+                act.setVisible(not (nm in off or (nm not in COMMANDS and tx in off_text)))
         name, desc = toolbars.PROFILES[key]
         msg = f"RedAire: perfil «{name}»"
         if amb:

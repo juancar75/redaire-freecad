@@ -1866,3 +1866,24 @@ def test_guia_sin_seleccion_previa_y_siguiente_paso():
     objects.make_source(Vector(0, 0, 2800), doc)
     commands.auto_calculate(doc, show=False)
     assert commands.next_hint(doc).startswith("Siguiente paso: Pon rejillas")
+
+
+def test_garaje_sin_fancoil_ni_climatizacion():
+    """En un garaje no sale nada de climatización: ni barra, ni menú, ni «?», ni se puede pulsar."""
+    import FreeCAD as App
+    from redaire.gui import ambientes, commands, toolbars, whatsthis
+    off = toolbars.hidden_commands("aire", "garaje")
+    assert {"RedAire_Fancoil", "RedAire_Diffuser", "RedAire_Recovery", "RedAire_Flex"} <= set(off)
+    assert "RedAire_Fancoil" not in toolbars.hidden_commands("aire", "")
+    doc = App.newDocument("garaje_sin_fancoil")
+    App.ActiveDocument = doc
+    assert commands.COMMANDS["RedAire_Fancoil"].IsActive()
+    ambientes.set_current(doc, "garaje")
+    for c in ("RedAire_Fancoil", "RedAire_Diffuser", "RedAire_Recovery", "RedAire_Flex"):
+        assert not commands.COMMANDS[c].IsActive(), c
+    d = whatsthis.AskDialog()
+    names = [d.tree.topLevelItem(i).child(j).data(0, 256)
+             for i in range(d.tree.topLevelItemCount()) for j in range(d.tree.topLevelItem(i).childCount())]
+    assert "RedAire_Fancoil" not in names and "RedAire_GarageCO" in names
+    d.close()
+    App.ActiveDocument = None

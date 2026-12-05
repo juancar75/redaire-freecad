@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.117.1 — 2026-12-05
+
+- **Garaje sin climatización en ningún sitio** (el proyectista: «el fancoil en este perfil no está»): además de la
+  barra, en un garaje se ocultan del menú RedAire y de la lista «?» el fancoil, los difusores, el flexible, el
+  recuperador y «Colocar ventilador / UTA», y los botones de climatización quedan desactivados.
+
 ## 0.117.0 — 2026-12-05
 
 Auditoría del modo guiado («el programa tiene que guiar al técnico»):

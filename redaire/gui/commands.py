@@ -150,6 +150,17 @@ class _Cmd:
         return App.ActiveDocument is not None
 
 
+def _not_in_garage(doc) -> bool:
+    """Herramientas de climatización (fancoil, difusor, flexible, recuperador): no se usan en un garaje."""
+    if doc is None:
+        return False
+    try:
+        from . import ambientes
+        return ambientes.current(doc) != "garaje"
+    except Exception:
+        return True
+
+
 class CmdRoute(_Cmd):
     """Dibujar conducto con el ratón (estilo 3skeng): altura de trabajo, ejes, montantes y tes."""
     ICON = "RedAire_Route.svg"
@@ -344,6 +355,10 @@ class CmdFlex(_Cmd):
                 App.Console.PrintWarning(f"RedAire: {w}\n")
         App.Console.PrintMessage(f"RedAire: {msg}\n")
         Gui.getMainWindow().statusBar().showMessage("RedAire: " + msg, 10000)
+
+    def IsActive(self):
+        """No en un garaje (allí no hay fancoils, difusores ni recuperadores)."""
+        return _not_in_garage(App.ActiveDocument)
 
 
 class CmdCutLine(_Cmd):
@@ -1922,6 +1937,10 @@ class CmdFancoil(_Cmd):
         except Exception:
             pass
 
+    def IsActive(self):
+        """No en un garaje (allí no hay fancoils, difusores ni recuperadores)."""
+        return _not_in_garage(App.ActiveDocument)
+
 
 class CmdTerminal(_Cmd):
     """Colocar rejillas pinchando en la ruta (extremo o mitad de tramo); pide caudal y calcula."""
@@ -1965,6 +1984,10 @@ class CmdDiffuser(CmdTerminal):
     TIP = ("Pincha en la ruta donde va cada difusor de techo (Ctrl+clic para varios): en un extremo o "
            "a mitad de tramo. Pide el caudal y calcula. Para elegir modelo de catálogo y conectarlo "
            "con su plenum, usa «Colocar y conectar».")
+
+    def IsActive(self):
+        """No en un garaje (allí no hay fancoils, difusores ni recuperadores)."""
+        return _not_in_garage(App.ActiveDocument)
 
 
 class CmdCalculate(_Cmd):
@@ -2231,6 +2254,10 @@ class CmdRecovery(_Cmd):
             _warn("Recuperador creado. He dejado un arranque de 600 mm en cada boca sin red (" +
                   ", ".join(p for p, _ in missing) + "): sigue trazando desde su punta y pon las rejillas.\n"
                   "Las bocas están en la propiedad «Bocas» del recuperador.")
+
+    def IsActive(self):
+        """No en un garaje (allí no hay fancoils, difusores ni recuperadores)."""
+        return _not_in_garage(App.ActiveDocument)
 
 
 class CmdBIM(_Cmd):

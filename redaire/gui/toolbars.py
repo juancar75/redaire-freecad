@@ -79,3 +79,19 @@ def hidden(profile: str, ambiente: str = ""):
     """Barras de los otros perfiles y ambientes, y las que sobran en el ambiente (se ocultan)."""
     keep = set(visible(profile, ambiente))
     return [n for n, _ in GROUPS if n not in keep]
+
+
+def visible_commands(profile: str, ambiente: str = ""):
+    """Comandos de las barras que se ven (y del menú): los demás no salen en ese perfil/ambiente."""
+    vis = set(visible(profile, ambiente))
+    out = []
+    for n, cs in GROUPS:
+        if n in vis:
+            out += [c for c in cs if c not in out]
+    return out + [c for c in EXTRA_MENU if c != "Separator" and c not in out]
+
+
+def hidden_commands(profile: str, ambiente: str = ""):
+    """Comandos que solo están en barras ocultas (p. ej. fancoil, UTA y recuperador en un garaje)."""
+    keep = set(visible_commands(profile, ambiente))
+    return [c for c in all_commands() if c not in keep]
