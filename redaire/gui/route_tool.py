@@ -192,6 +192,22 @@ class RoutePanel:
             b.clicked.connect(fn)
             row.addWidget(b)
         top.addLayout(row)
+        # montante hasta otra planta, a la vista (antes estaba en «Más opciones»)
+        from . import floors as _floors
+        self.floors = _floors.floors(tool.doc)
+        if self.floors:
+            frow = QtWidgets.QHBoxLayout()
+            frow.addWidget(QtWidgets.QLabel("Montante a:"))
+            self.floor = QtWidgets.QComboBox()
+            for f in self.floors:
+                self.floor.addItem(f"{f.Label} ({f.Cota + f.AlturaInstalacion:.0f} mm)")
+            self.floor.setToolTip("Sube o baja desde el último punto hasta la altura de instalación de esa planta "
+                                  "y sigues trazando allí. Para un montante suelto: botón «Montante entre plantas».")
+            go = QtWidgets.QPushButton("Subir / bajar hasta esta planta")
+            go.clicked.connect(lambda: tool.to_floor(self.floors[self.floor.currentIndex()]))
+            frow.addWidget(self.floor, 1)
+            frow.addWidget(go)
+            top.addLayout(frow)
         end = QtWidgets.QPushButton("✔ Terminar y calcular")
         end.setMinimumHeight(30)
         end.clicked.connect(lambda: tool.finish())
@@ -210,19 +226,6 @@ class RoutePanel:
         self.rise.setSuffix(" mm")
         self.rise.setValue(500)
         lay.addRow("Montante (U/D)", self.rise)
-        # montante hasta otra planta (cota de suelo + altura de instalación de esa planta)
-        from . import floors as _floors
-        self.floors = _floors.floors(tool.doc)
-        if self.floors:
-            frow = QtWidgets.QHBoxLayout()
-            self.floor = QtWidgets.QComboBox()
-            for f in self.floors:
-                self.floor.addItem(f"{f.Label} ({f.Cota + f.AlturaInstalacion:.0f} mm)")
-            go = QtWidgets.QPushButton("Montante hasta esta planta")
-            go.clicked.connect(lambda: tool.to_floor(self.floors[self.floor.currentIndex()]))
-            frow.addWidget(self.floor)
-            frow.addWidget(go)
-            lay.addRow("Planta", frow)
         # sección del conducto, como en EasyDuct: forma y cotas con candado (sin candado, la calcula RedAire)
         self.shape = QtWidgets.QComboBox()
         self.shape.addItems(objects.LINE_SHAPES)

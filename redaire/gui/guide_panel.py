@@ -45,6 +45,7 @@ def state(doc) -> dict:
     try:
         from . import floors as fl
         fls = fl.floors(doc)
+        st["plantas"] = len(fls)
         st["garaje_datos"] = bool(fls) and all(
             int(getattr(f, "Plazas", 0) or 0) > 0 and float(getattr(f, "SuperficieUtil", 0) or 0) > 0
             and float(getattr(getattr(f, "AlturaLibre", 0), "Value", getattr(f, "AlturaLibre", 0)) or 0) > 0

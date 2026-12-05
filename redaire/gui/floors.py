@@ -327,6 +327,15 @@ class FloorsPanel:
 
     COLS = ("Planta", "Cota suelo (mm)", "Eje conductos (mm)", "Cara terminales (mm)", "Plantilla")
 
+    def getStandardButtons(self):
+        """Aceptar, Cancelar y Ayuda («?»: ficha de la herramienta)."""
+        from .qt import QtWidgets
+        return QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel | QtWidgets.QDialogButtonBox.Help
+
+    def helpRequested(self):
+        from .whatsthis import show
+        show("RedAire_Floors")
+
     def __init__(self, doc, view=None):
         from .qt import QtWidgets
         self.doc = doc

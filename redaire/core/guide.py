@@ -29,6 +29,9 @@ class Step:
 
 #: pasos en orden de trabajo
 STEPS: List[Step] = [
+    Step("plantas", "Plantas y plantilla DXF",
+         "Crea las plantas (cota y altura de instalación) y carga el DXF de arquitectura de cada una: el BC3 y "
+         "las láminas salen por planta.", "RedAire_Floors", optional=True),
     Step("equipo", "Coloca el ventilador o la UTA",
          "Clic en la planta donde va el equipo: es el origen de la red.", "RedAire_Source"),
     Step("estructura", "Vigas y pilares",
@@ -49,8 +52,14 @@ STEPS: List[Step] = [
     Step("calcular", "Calcula la red",
          "Dimensiona, pone piezas y saca presiones. Se repite solo al terminar cada trazado.",
          "RedAire_Calculate"),
-    Step("revisar", "Revisa avisos y saca el informe",
-         "Marca en rojo lo que no cumple; después, el informe y el BC3.", "RedAire_Warnings"),
+    Step("revisar", "Revisa los avisos",
+         "Marca en rojo lo que no cumple; «Consultar» dice qué le pasa a cada elemento y cómo arreglarlo.",
+         "RedAire_Warnings"),
+    Step("informe", "Informe de cálculo",
+         "Memoria con caudales, secciones, velocidades, presiones y piezas, con la fuente de cada dato.",
+         "RedAire_Report"),
+    Step("bc3", "Mediciones BC3",
+         "Mediciones para Presto por circuito y por planta.", "RedAire_ExportBC3"),
 ]
 
 
@@ -146,7 +155,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "mando": n("cuadro_mando"), "bomberos": n("cuadro_bomberos"),
             "informe": bool(state.get("informe")), "bc3": bool(state.get("bc3")),
             "zonas": bool(state.get("zonas")), "cfd": bool(state.get("cfd")), "zona": n("zonas_garaje"),
-            "estructura": n("estructura"), "montante": n("montantes")}
+            "estructura": n("estructura"), "montante": n("montantes"), "plantas": n("plantas")}
 
 
 def next_step(state: Dict, ambiente: str = "") -> Step:

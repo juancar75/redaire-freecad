@@ -298,6 +298,15 @@ _DOCK = None
 class OrganizerPanel:
     """Pestañas Plantas / Sistemas / Etiquetas / Escenas con buscador, estilo y rayos X."""
 
+    def getStandardButtons(self):
+        """Aceptar, Cancelar y Ayuda («?»: ficha de la herramienta)."""
+        from .qt import QtWidgets
+        return QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel | QtWidgets.QDialogButtonBox.Help
+
+    def helpRequested(self):
+        from .whatsthis import show
+        show("RedAire_Organizer")
+
     def __init__(self, doc):
         from .qt import QtWidgets
         self.doc = doc

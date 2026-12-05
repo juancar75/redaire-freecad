@@ -105,6 +105,15 @@ def selected_closed_wire():
 class ZonePanel:
     """Panel de tarea: recuadro amarillo, teclas y botones."""
 
+    def getStandardButtons(self):
+        """Aceptar, Cancelar y Ayuda («?»: ficha de la herramienta)."""
+        from .qt import QtWidgets
+        return QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel | QtWidgets.QDialogButtonBox.Help
+
+    def helpRequested(self):
+        from .whatsthis import show
+        show("RedAire_GarageArea")
+
     def __init__(self, tool):
         self.tool = tool
         self.form = w = QtWidgets.QWidget()

@@ -192,6 +192,15 @@ def _set_param(name, v):
 
 
 class StructPanel:
+    def getStandardButtons(self):
+        """Aceptar, Cancelar y Ayuda («?»: ficha de la herramienta)."""
+        from .qt import QtWidgets
+        return QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel | QtWidgets.QDialogButtonBox.Help
+
+    def helpRequested(self):
+        from .whatsthis import show
+        show("RedAire_Structure")
+
     def __init__(self, tool):
         self.tool = tool
         self.form = w = QtWidgets.QWidget()

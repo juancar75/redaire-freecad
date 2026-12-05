@@ -1,5 +1,20 @@
 # Cambios de RedAire
 
+## 0.117.0 — 2026-12-05
+
+Auditoría del modo guiado («el programa tiene que guiar al técnico»):
+- **Siguiente paso a la vista**: tras cada cálculo (al terminar de trazar, colocar, conectar…) la barra de estado
+  dice el siguiente paso del panel Pasos y el panel se refresca.
+- **Sin «selecciona antes»**: Silenciador, Pieza especial y Fancoil, sin nada seleccionado, piden el clic en el
+  conducto (se enganchan al tramo o al vértice; Esc cancela). «Conectar terminales sueltos» sin selección
+  conecta todas las rejillas y difusores sueltos.
+- **Pasos de la red general** completos: Plantas y plantilla DXF (opcional, primero), … Revisa los avisos (se marca
+  al pulsarlo), Informe y BC3.
+- **Avisos y resultados**: sin red, dicen qué hacer en vez de no hacer nada; Avisos dice en la barra cuántos hay
+  y cómo verlos; Redimensionar confirma lo hecho.
+- **Montante a otra planta** dentro de Dibujar conducto, a la vista (antes en «Más opciones»).
+- Botón **Ayuda** («?») también en los paneles de Zona de garaje, Vigas y pilares, Organizador y Plantas.
+
 ## 0.116.0 — 2026-12-05
 
 - **Montante entre plantas** (botón en Trazado y Trazado garaje, paso opcional de Pasos, ficha «?»), pedido por

@@ -107,6 +107,8 @@ def connect_selected(doc=None):
     """Conecta los terminales seleccionados que no estén ya sobre la ruta. Devuelve nº conectados."""
     doc = doc or App.ActiveDocument
     terms = [s.Object for s in Gui.Selection.getSelectionEx() if objects.proxy_type(s.Object) == "RedAire_Terminal"]
+    if not terms:                      # sin selección: todas las rejillas y difusores sueltos del documento
+        terms = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]
     lines_objs = existing_lines(doc)
     n = 0
     doc.openTransaction("Conectar terminales")

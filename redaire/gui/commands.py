@@ -85,7 +85,39 @@ def auto_calculate(doc, show=True):
         show_results(nets[0])
     for n in nets:
         App.Console.PrintMessage(f"RedAire {n.Label}: {n.Estado}\n")
+    if App.GuiUp:                                    # qué toca ahora, a la vista
+        try:
+            from . import guide_panel
+            guide_panel.refresh()
+        except Exception:
+            pass
+        hint = next_hint(doc)
+        if hint:
+            _status(hint)
     return nets[0]
+
+
+def _status(msg: str, ms: int = 15000) -> None:
+    """Frase para el técnico en la barra de estado (se ve sin abrir nada)."""
+    try:
+        Gui.getMainWindow().statusBar().showMessage("RedAire · " + msg, ms)
+    except Exception:
+        pass
+
+
+def next_hint(doc) -> str:
+    """«Siguiente: …» del panel Pasos, para la barra de estado tras cada cálculo."""
+    try:
+        from . import guide_panel
+        from ..core import guide
+        st = guide_panel.state(doc)
+        amb = guide_panel._ambiente(doc)
+        nxt = guide.next_step(st, amb)
+        if all(guide.done_steps(st)[s.key] for s in guide.steps_for(amb) if not s.optional):
+            return "Todos los pasos hechos: revisa los avisos y saca el informe y el BC3."
+        return f"Siguiente paso: {nxt.title}. {nxt.help}"
+    except Exception:
+        return ""
 
 
 def _networks(doc):
@@ -1355,8 +1387,9 @@ class CmdGarageCheck(_CmdGarage):
 class CmdConnect(_Cmd):
     """Conectar al conducto los terminales seleccionados que estén fuera de la ruta."""
     ICON = "RedAire_Connect.svg"
-    MENU = "Conectar terminales seleccionados"
-    TIP = "Selecciona rejillas o difusores colocados fuera de la ruta: se conectan al conducto más cercano."
+    MENU = "Conectar terminales sueltos"
+    TIP = ("Conecta al conducto más cercano las rejillas y difusores que estén fuera de la ruta: los "
+           "seleccionados o, sin selección, todos los sueltos.")
 
     def Activated(self):
         """Conecta y recalcula."""
@@ -1365,7 +1398,8 @@ class CmdConnect(_Cmd):
         if n:
             auto_calculate(App.ActiveDocument)
         else:
-            _warn("Selecciona rejillas o difusores que estén fuera de la ruta.")
+            _warn("No hay rejillas ni difusores sueltos: todos están ya sobre un conducto. (Con algo "
+                  "seleccionado, solo conecta lo seleccionado.)")
 
 
 class CmdNetwork(_Cmd):
@@ -1694,9 +1728,17 @@ class CmdFittingChoice(_Cmd):
 
     def Activated(self):
         pts = _picked_on_route(end_tol=500.0)
+        if not pts and not Gui.Selection.getSelectionEx():
+            from .route_pick import pick
+            pick("pincha el codo o cambio de sección de la ruta donde va la pieza especial", self.place,
+                 endpoint=True)
+            return
         if len(pts) != 1:
             _warn("Pincha UN codo o cambio de sección de la ruta (cerca del vértice) para la pieza especial.")
             return
+        self.place(pts[0])
+
+    def place(self, pt):
         from ..core.model import FITTING_PIECES
         piece, ok = QtWidgets.QInputDialog.getItem(Gui.getMainWindow(), "RedAire · Pieza especial", "Pieza:",
                                                    FITTING_PIECES, 0, False)
@@ -1704,7 +1746,7 @@ class CmdFittingChoice(_Cmd):
             return
         doc = App.ActiveDocument
         doc.openTransaction("Pieza especial")
-        objects.make_fitting_choice(pts[0], doc, piece)
+        objects.make_fitting_choice(pt, doc, piece)
         doc.commitTransaction()
         auto_calculate(doc)
 
@@ -1718,9 +1760,16 @@ class CmdSilencer(_Cmd):
 
     def Activated(self):
         pts = _picked_on_route()
+        if not pts and not Gui.Selection.getSelectionEx():
+            from .route_pick import pick
+            pick("pincha en el conducto, junto al ventilador, donde va el silenciador", self.place)
+            return
         if len(pts) != 1:
             _warn("Pincha UN punto de la ruta (en el conducto, junto al ventilador) donde va el silenciador.")
             return
+        self.place(pts[0])
+
+    def place(self, pt):
         mw = Gui.getMainWindow()
         from ..core import silencers as sil
         fam, ok = QtWidgets.QInputDialog.getItem(mw, "RedAire · Silenciador", "Serie:", sil.families(), 0, False)
@@ -1728,7 +1777,7 @@ class CmdSilencer(_Cmd):
             return
         doc = App.ActiveDocument
         doc.openTransaction("Silenciador")
-        objects.make_silencer(pts[0], doc, fam)
+        objects.make_silencer(pt, doc, fam)
         doc.commitTransaction()
         auto_calculate(doc)
 
@@ -1853,11 +1902,18 @@ class CmdFancoil(_Cmd):
 
     def Activated(self):
         pts = _picked_endpoints()
+        if not pts and not Gui.Selection.getSelectionEx():
+            from .route_pick import pick
+            pick("pincha el extremo del conducto donde va el fancoil", self.place, endpoint=True)
+            return
         if len(pts) != 1:
             _warn("Pincha UNA línea cerca de su extremo (o un vértice) para colocar el fancoil.")
             return
+        self.place(pts[0])
+
+    def place(self, pt):
         App.ActiveDocument.openTransaction("Fancoil")
-        fc = objects.make_fancoil(pts[0])
+        fc = objects.make_fancoil(pt)
         App.ActiveDocument.commitTransaction()
         auto_calculate(App.ActiveDocument)
         try:
@@ -1936,9 +1992,11 @@ class CmdResults(_Cmd):
         sel = [s.Object for s in Gui.Selection.getSelectionEx()
                if objects.proxy_type(s.Object) == "RedAire_Network"]
         nets = sel or _networks(App.ActiveDocument)
-        if nets:
-            from .panels import show_results
-            show_results(nets[0])
+        if not nets:
+            _warn("Aún no hay ninguna red calculada: dibuja el conducto (Pasos o R, T) y se calcula sola.")
+            return
+        from .panels import show_results
+        show_results(nets[0])
 
 
 class CmdQuery(_Cmd):
@@ -1969,8 +2027,12 @@ class CmdWarnings(_Cmd):
             return
         auto_calculate(doc, show=False)
         n = inspect_tool.show_marks(doc, True)
-        App.Console.PrintMessage(f"RedAire: {n} elementos con avisos marcados\n" if n else
-                                 "RedAire: sin avisos, todo cumple\n")
+        _mark("comprobado")
+        msg = (f"{n} elementos con avisos marcados en rojo: haz clic en uno con «Consultar» para ver qué "
+               "le pasa y cómo arreglarlo. Pulsa de nuevo este botón para quitar las marcas."
+               if n else "Sin avisos: todo cumple. Siguiente: el informe y el BC3.")
+        App.Console.PrintMessage("RedAire: " + msg + "\n")
+        _status(msg)
 
 
 class CmdProfile:
@@ -2116,9 +2178,14 @@ class CmdResize(_Cmd):
     def Activated(self):
         """Libera medidas de todas las redes y recalcula."""
         doc = App.ActiveDocument
-        for n in _networks(doc):
+        nets = _networks(doc)
+        if not nets:
+            _warn("Aún no hay ninguna red: dibuja el conducto (Pasos o R, T) y se calcula sola.")
+            return
+        for n in nets:
             objects.clear_locks(n)
         auto_calculate(doc)
+        _status("Medidas liberadas: RedAire ha vuelto a dimensionar todas las redes.")
 
 
 class CmdExportBC3(_Cmd):

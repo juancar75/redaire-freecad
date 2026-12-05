@@ -1170,7 +1170,8 @@ def test_route_tool_guided_branch_and_steps_panel():
     view = _FakeView()
     assert guide_panel.state(doc)["equipos"] == 0
     panel = guide_panel.start()
-    assert "➜" in panel.buttons[0].text() and "ventilador" in panel.help.text()
+    assert "Plantas" in panel.buttons[0].text() and "(si hay)" in panel.buttons[0].text()   # opcional, el 1.º
+    assert "➜" in panel.buttons[1].text() and "ventilador" in panel.help.text()
     objects.make_source(Vector(0, 0, 2800), doc)
     tool = route_tool.start(doc, view)
     assert "ORIGEN" in tool.panel.step.text()
@@ -1190,7 +1191,7 @@ def test_route_tool_guided_branch_and_steps_panel():
     assert "TERMINAR" in tool.panel.step.text()
     tool.finish()
     panel.refresh(doc)
-    assert "✓" in panel.buttons[0].text() and "✓" in panel.buttons[2].text()
+    assert "✓" in panel.buttons[1].text() and "✓" in panel.buttons[3].text()
     assert "rejillas" in panel.help.text().lower()
 
     # ramal: un clic en vacío no pone punto; sobre el conducto, sí (te)
@@ -1846,3 +1847,22 @@ def test_montante_entre_plantas_guiado(monkeypatch):
     assert guide.done_steps(st)["montante"]
     assert any(s.command == "RedAire_Riser" for s in guide.STEPS_GARAJE)
     assert riser_tool.default_circuit(doc) in ("extraccion", "admision", "impulsion")
+
+
+def test_guia_sin_seleccion_previa_y_siguiente_paso():
+    """Herramientas que pedían seleccionar antes: ahora piden el clic; tras calcular, la barra dice qué toca."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects, route_pick
+    L = [((0, 0, 2800), (10000, 0, 2800)), ((10000, 0, 2800), (10000, 6000, 2800))]
+    assert route_pick.snap_click((5000, 200, 0), L) == (5000, 0, 2800)
+    assert route_pick.snap_click((9850, 150, 0), L) == (10000, 0, 2800)            # cerca del codo: el vértice
+    assert route_pick.snap_click((3000, 150, 0), L, endpoint=True) == (0, 0, 2800)
+    assert route_pick.snap_click((5000, 3000, 0), L) is None
+    doc = App.newDocument("guia_hint")
+    o = doc.addObject("Part::Feature", "L")
+    o.Shape = Part.LineSegment(Vector(0, 0, 2800), Vector(10000, 0, 2800)).toShape()
+    objects.make_source(Vector(0, 0, 2800), doc)
+    commands.auto_calculate(doc, show=False)
+    assert commands.next_hint(doc).startswith("Siguiente paso: Pon rejillas")
