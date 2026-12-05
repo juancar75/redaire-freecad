@@ -1496,7 +1496,10 @@ class FanPanel(_Proxy):
     def __init__(self, obj):
         super().__init__(obj)
         g = "Cuadro de mando"
-        obj.addProperty("App::PropertyString", "Modelo", g, "Marca y modelo (para el BC3)")
+        obj.addProperty("App::PropertyString", "Modelo", g,
+                        "Marca y referencia (para el BC3); por defecto DEMARO, el que usa el proyectista: "
+                        "añade la referencia de su catálogo")
+        obj.Modelo = "DEMARO"
         obj.addProperty("App::PropertyEnumeration", "Arranque", g, "Arranque de los motores")
         obj.Arranque = self.STARTS
         obj.addProperty("App::PropertyBool", "ControlHumo", g,

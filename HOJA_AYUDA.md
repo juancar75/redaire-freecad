@@ -145,7 +145,7 @@ Se dibujan y van al BC3; su ΔP no la da el catálogo (aviso).
 
 **Cuadro eléctrico de mando** (barra Garaje): clic donde va. *Arranque* (variador, estrella-triángulo, arrancador
 suave, directo), *ControlHumo* (prioridad de incendio, SI 3-8) y *Ventiladores* (0 = todos los del garaje) en
-Propiedades. Partida en el BC3 (RA5, ud, sin precio).
+Propiedades; *Modelo* DEMARO por defecto (añade la referencia). Partida en el BC3 (RA5, ud, sin precio).
 
 ## Copiar o mover zona (R, O)
 

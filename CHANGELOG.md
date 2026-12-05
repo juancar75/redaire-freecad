@@ -1,5 +1,10 @@
 # Cambios de RedAire
 
+## 0.98.1 — 2026-12-05
+
+- El cuadro eléctrico de mando sale por defecto como **DEMARO** (marca que usa el proyectista); la referencia
+  del catálogo se añade en *Modelo*.
+
 ## 0.98.0 — 2026-12-05
 
 - Botón **Accesorios del ventilador**: diálogo con las casillas de los accesorios de montaje del catálogo S&P del

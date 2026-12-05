@@ -1366,8 +1366,8 @@ def test_accesorios_extractor_y_cuadro_de_mando(tmp_path):
     assert all("PER-CR" not in r[1] for r in rows)         # la persiana va por la boca libre
     commands.apply_fan_accessories(src, {}, "persiana")
     assert any(a.startswith("PER-CR") for a in src.AccesoriosMontaje)
-    objects.make_fan_panel(Vector(1000, 1000, 1500), doc)
+    assert objects.make_fan_panel(Vector(1000, 1000, 1500), doc).Modelo == "DEMARO"
     eq = panels.bc3_equipment([net])
     texts = [getattr(it, "text", "") for it, _ in eq]
-    assert any(t.startswith("Cuadro eléctrico de mando") and "1 ventilador" in t and "SI 3-8" in t for t in texts)
+    assert any(t.startswith("Cuadro eléctrico de mando y protección DEMARO") and "1 ventilador" in t and "SI 3-8" in t for t in texts)
     assert any("PER-CR" in str(getattr(it, "code", "")) + str(getattr(it, "text", "")) for it, _ in eq)
