@@ -131,7 +131,7 @@ rejillas y **rejillas de admisión natural**) y **«RedAire · Garaje»**; se oc
 nuevas ya lo traen), dibuja las redes de extracción con sus rejillas y usa los botones de la barra Garaje:
 *Repartir caudal* y *Comprobar CTE* (HS 3 3.1.4.2 y SI 3-8).
 *CriterioCaudal* de la planta: auto (SI con control de humo), máximo, CTE DB-HS, CTE DB-SI, OCAS (7 ren/h) o REBT
-(15 m³/h·m²). Admisión natural: área ≥ 4·q cm² (HS 3 tabla 4.1), q = caudal extraído (150 l/s·plaza con control de humo).
+(15 m³/h·m²). Admisión natural: área ≥ 4·q cm² (HS 3 tabla 4.1); *AdmisionNatural* de la planta: q = aportación (120 l/s·plaza, por defecto) o extracción (150 con control de humo).
 
 ## Copiar o mover zona (R, O)
 

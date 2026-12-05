@@ -1290,16 +1290,16 @@ def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
     assert len(nat["Sótano 1"]) == 3
     out = ambientes.distribute_garage(doc)
     n, each, qa = out["Sótano 1 · admisión natural"]
-    assert n == 3 and qa == 1500.0 and each == 1800.0      # entra lo extraído: 10 × 150 l/s = 5400 m³/h / 3
+    assert n == 3 and qa == 1200.0 and each == 1440.0      # aportación: 10 × 120 l/s = 4320 m³/h / 3
     for o in [rn] + others:
-        assert o.Medida and o.Caudal == 1800.0
+        assert o.Medida and o.Caudal == 1440.0
         doc.recompute()
     from redaire.core.terminals import louver_area, select
-    sel = select("KOOLAIR 210-TA", 1800.0)
-    assert rn.Medida == sel.size and 1800 / 3600 / louver_area(sel.size) <= 2.5
+    sel = select("KOOLAIR 210-TA", 1440.0)
+    assert rn.Medida == sel.size and 1440 / 3600 / louver_area(sel.size) <= 2.5
     rep = ambientes.check_garage(doc)[0]
     huecos = next(c for c in rep.checks if c.item.startswith("Huecos de admisión natural"))
-    assert "3 rejillas" in huecos.actual and huecos.ok is True      # 3 × Af ≥ 4 × 1.500 cm²
+    assert "3 rejillas" in huecos.actual and huecos.ok is True      # 3 × Af ≥ 4 × 1.200 cm²
     ab = next(c for c in rep.checks if c.item == "Aberturas de admisión (natural)")
     assert ab.ok is True and ab.actual == "3"                        # 300 m² → 3 aberturas
     it210 = bc3.natural_grille_item(0, 0, "KOOLAIR 210-TA", 0, rn.Medida)

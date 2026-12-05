@@ -63,6 +63,10 @@ REN_OCAS = 7.0             # renovaciones por hora
 Q_REBT = 15.0              # m³/h por m²
 CM2_POR_LS = 4.0           # cm² de área efectiva por l/s (HS 3 tabla 4.1: 4·qv)
 V_ADM_NAT = 1e-3 / (CM2_POR_LS * 1e-4)  # = 2,5 m/s: 0,001 m³/s por cada 0,0004 m² (4 cm²)
+#: caudal q de la admisión natural (4·q cm²): «aportación» = qv del HS 3 (120 l/s·plaza, que es también la
+#: aportación máxima del SI 3-8 a; criterio de los planos de referencia); «extracción» = todo lo extraído
+#: (150 l/s·plaza con control de humo), por equilibrado (qva de la tabla 4.1)
+ADM_NATURAL = ("aportación", "extracción")
 CRITERIOS = ("auto", "máximo", "CTE DB-HS", "CTE DB-SI", "OCAS", "REBT")
 
 
@@ -83,6 +87,7 @@ class FloorData:
     compartimentos: int = 1
     criterio: str = "auto"                     # CRITERIOS: auto = CTE DB-SI con control de humo, si no CTE DB-HS
     huecos_adm_m2: Optional[float] = None      # superficie útil de huecos de admisión natural (m²)
+    adm_natural: str = "aportación"            # ADM_NATURAL: caudal con el que se dimensiona la admisión natural
 
 
 @dataclass
@@ -128,14 +133,18 @@ def admission_flow(fd: FloorData) -> Optional[float]:
 
 
 def natural_admission_flow(fd: FloorData) -> Optional[float]:
-    """Caudal (l/s) que entra por las aberturas de admisión natural: el mayor de qv (HS 3 tabla 2.2:
-    120 l/s·plaza + 0,7 l/s·m² de trasteros) y el que se extrae (con control de humo, 150 l/s·plaza, SI 3-8 a).
+    """Caudal q (l/s) con el que se dimensionan las aberturas de admisión natural (4·q cm², HS 3 tabla 4.1).
 
-    HS 3 tabla 4.1: el área de las aberturas de admisión es la mayor de 4·qv y 4·qva, con qva el caudal de
-    cada abertura «obtenido por equilibrado»; sin admisión mecánica, todo el aire extraído entra por ellas,
-    así que su suma es el caudal de extracción. Ejemplo: 10 plazas con control de humo → 1.500 l/s →
-    4 × 1.500 = 6.000 cm² = 0,60 m² (con 120 l/s·plaza serían 0,48 m²)."""
+    ``fd.adm_natural``:
+      - «aportación» (por defecto): qv del HS 3 tabla 2.2 (120 l/s·plaza + 0,7 l/s·m² de trasteros), que
+        coincide con la aportación máxima del SI 3-8 a). Es el criterio de los planos de referencia.
+      - «extracción»: el mayor de qv y la extracción exigida (150 l/s·plaza con control de humo): todo lo
+        extraído entra por las aberturas (qva por equilibrado, tabla 4.1).
+    Ejemplo: 10 plazas con control de humo → aportación 1.200 l/s → 4 × 1.200 = 4.800 cm² = 0,48 m²;
+    extracción 1.500 l/s → 6.000 cm² = 0,60 m²."""
     qv = admission_flow(fd)
+    if fd.adm_natural != "extracción":
+        return qv
     q_ext, _, _ = required_flow(fd)
     vals = [q for q in (qv, q_ext) if q is not None]
     return max(vals) if vals else None
@@ -306,7 +315,8 @@ def check_floor(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
         smin = min_natural_area(fd)
         if smin is not None:
             qa = natural_admission_flow(fd)
-            req = f"≥ 4·q = 4 × {qa:.0f} l/s = {smin * 1e4:.0f} cm² ({smin:.2f} m²), q = caudal extraído"
+            req = (f"≥ 4·q = 4 × {qa:.0f} l/s = {smin * 1e4:.0f} cm² ({smin:.2f} m²), q = "
+                   + ("caudal extraído" if fd.adm_natural == "extracción" else "qv HS 3 (aportación 120 l/s·plaza)"))
             if naturals:                       # rejillas dibujadas: suma de sus superficies útiles
                 missing = [n.name for n in naturals if n.area_m2 is None]
                 have = sum(n.area_m2 for n in naturals if n.area_m2 is not None)

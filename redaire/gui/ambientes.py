@@ -55,6 +55,12 @@ def ensure_garage_props(f) -> None:
         f.CriterioCaudal = "auto"
         f.addProperty("App::PropertyFloat", "HuecosAdmisionM2", G,
                       "Superficie útil total de los huecos de admisión natural (m²); 0 = sin dato")
+    if not hasattr(f, "AdmisionNatural"):          # también en ficheros anteriores a la 0.93.2
+        f.addProperty("App::PropertyEnumeration", "AdmisionNatural", G,
+                      "Caudal q de la admisión natural (área ≥ 4·q cm², HS 3 tabla 4.1): aportación = 120 l/s·plaza "
+                      "(qv HS 3, aportación máxima SI 3-8); extracción = todo lo extraído (150 con control de humo)")
+        f.AdmisionNatural = list(gar.ADM_NATURAL)
+        f.AdmisionNatural = "aportación"
     if hasattr(f, "Plazas"):
         return
     f.addProperty("App::PropertyInteger", "Plazas", G, "Plazas de aparcamiento de la planta (coches y motos)")
@@ -99,7 +105,8 @@ def _floor_data(f) -> gar.FloorData:
                          float(getattr(f, "TrasterosM2", 0) or 0), pos(getattr(f, "AlturaLibre", 0)),
                          bool(getattr(f, "Trabajadores", False)), bool(getattr(f, "ControlHumo", True)),
                          criterio=str(getattr(f, "CriterioCaudal", "auto") or "auto"),
-                         huecos_adm_m2=pos(getattr(f, "HuecosAdmisionM2", 0)))
+                         huecos_adm_m2=pos(getattr(f, "HuecosAdmisionM2", 0)),
+                         adm_natural=str(getattr(f, "AdmisionNatural", "aportación") or "aportación"))
 
 
 def _per_floor(doc):
@@ -221,7 +228,7 @@ def _same_size(terms, q) -> None:
 
 def distribute_garage(doc) -> dict:
     """Pone en cada terminal de extracción de cada planta el caudal exigido repartido por igual, y en las
-    rejillas de admisión natural el que entra por ellas (el extraído) con su medida 210-TA."""
+    rejillas de admisión natural su caudal (``natural_admission_flow``) con su medida 210-TA."""
     out = {}
     nat_objs = _natural_objects(doc)
     for name, (f, ops, fans, nets, terms) in _per_floor(doc).items():
@@ -280,7 +287,7 @@ def report_html(doc, reps, path=None) -> str:
                          f"{qa * 3.6:,.0f} m³/h".replace(",", ".") + f"</td><td>{e(gar.SRC_T22)}</td></tr>")
         qn = gar.natural_admission_flow(r.floor)
         if qn is not None:
-            parts.append(f"<tr><td>Admisión natural (entra lo extraído)</td><td>4·q cm²</td><td>"
+            parts.append(f"<tr><td>Admisión natural (q: {e(r.floor.adm_natural)})</td><td>4·q cm²</td><td>"
                          f"{qn * 3.6:,.0f} m³/h".replace(",", ".") + f"</td><td>{e(gar.SRC_ADM_NAT)}</td></tr>")
         parts.append("</table><h3>Comprobaciones</h3>")
         parts.append("<table><tr><th>Comprobación</th><th>Exigido</th><th>Proyecto</th><th>Estado</th>"

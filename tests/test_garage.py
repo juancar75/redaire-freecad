@@ -57,17 +57,17 @@ def test_criterios_como_en_los_planos():
     assert round(g.required_flow(fd)[0] * 3.6) == 12960
     fd.criterio, fd.control_humo = "CTE DB-HS", True               # con control de humo no baja del SI
     assert round(g.required_flow(fd)[0] * 3.6) == 16200
-    # huecos de admisión natural (HS 3 tabla 4.1, 4·q cm² con q en l/s = lo extraído, por equilibrado):
-    # con control de humo entra lo extraído, 16.200 m³/h = 4.500 l/s → 4 × 4.500 = 18.000 cm² = 1,80 m².
-    # El plano de referencia (1,53 m²) se hizo con 120 l/s·plaza (12.960 m³/h → 1,44 m²): ahora NO CUMPLE.
-    assert abs(g.min_natural_area(fd) - 1.80) < 1e-9
+    # huecos de admisión natural, 4·q cm² (HS 3 tabla 4.1). Por defecto q = qv = 120 l/s·plaza (aportación):
+    # 3.600 l/s → 14.400 cm² = 1,44 m²; el plano tiene 1,53 m² → CUMPLE
+    assert abs(g.min_natural_area(fd) - 1.44) < 1e-9
     fd.huecos_adm_m2 = 1.53
     rep = g.check_floor(fd, [], [], 2, None)
-    assert {c.item: c.state for c in rep.checks}["Huecos de admisión natural (superficie útil)"] == "NO CUMPLE"
-    fd.control_humo = False                                         # sin control de humo: qv = 120 l/s·plaza
-    assert abs(g.min_natural_area(fd) - 1.44) < 1e-9
-    rep = g.check_floor(fd, [], [], 2, None)
     assert {c.item: c.state for c in rep.checks}["Huecos de admisión natural (superficie útil)"] == "CUMPLE"
-    # Garaje de referencia B, sótano -2: 56 plazas, control de humo → 8.400 l/s → 3,36 m² (con 120: 2,69)
-    assert round(g.min_natural_area(g.FloorData("S-2", plazas=56)), 2) == 3.36
-    assert round(g.min_natural_area(g.FloorData("S-2", plazas=56, control_humo=False)), 2) == 2.69
+    # q = lo extraído (16.200 m³/h = 4.500 l/s) → 18.000 cm² = 1,80 m² → NO CUMPLE
+    fd.adm_natural = "extracción"
+    assert abs(g.min_natural_area(fd) - 1.80) < 1e-9
+    rep = g.check_floor(fd, [], [], 2, None)
+    assert {c.item: c.state for c in rep.checks}["Huecos de admisión natural (superficie útil)"] == "NO CUMPLE"
+    # Garaje de referencia B, sótano -2: 56 plazas → 2,69 m² (aportación) o 3,36 m² (extracción con humo)
+    assert round(g.min_natural_area(g.FloorData("S-2", plazas=56)), 2) == 2.69
+    assert round(g.min_natural_area(g.FloorData("S-2", plazas=56, adm_natural="extracción")), 2) == 3.36

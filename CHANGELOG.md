@@ -1,14 +1,14 @@
 # Cambios de RedAire
 
-## 0.93.2 — 2026-12-05
+## 0.93.3 — 2026-12-05
 
-- **Admisión natural de garaje según CTE DB-HS HS 3 tabla 4.1**: área efectiva ≥ 4·q cm² (q en l/s), la
-  mayor de 4·qv y 4·qva. Sin admisión mecánica entra por las aberturas todo lo extraído (qva por
-  equilibrado): con control de humo, **150 l/s·plaza** (SI 3-8 a); sin él, 120 (HS 3 tabla 2.2).
-  Antes se usaba siempre 120 l/s·plaza a 2,5 m/s (4·qv equivale a 2,5 m/s). **Cambia el resultado**:
-  10 plazas con control de humo → 0,60 m² (antes 0,48). Revisión de ingeniería pendiente (needs-engineering-review).
-- *Repartir caudal* da a las rejillas naturales (210-TA) ese caudal y elige la medida con él.
-- Informe y lámina: «mínimo 4·q = … cm²» con la tabla 4.1 como fuente.
+- **Admisión natural de garaje con la regla del CTE DB-HS HS 3 tabla 4.1**: área efectiva ≥ 4·q cm² (q en
+  l/s); equivale a los 2,5 m/s de antes, ahora con su fuente. Informe y lámina: «mínimo 4·q = … cm²».
+- Propiedad de planta **AdmisionNatural**: *aportación* (por defecto, q = 120 l/s·plaza: qv del HS 3 y
+  aportación máxima del SI 3-8 a; criterio de los planos de referencia) o *extracción* (q = todo lo extraído,
+  150 l/s·plaza con control de humo, por equilibrado). *Repartir caudal* dimensiona las 210-TA con ese q.
+- La 0.93.2 pasó a usar siempre lo extraído: se deja como opción, no por defecto (el garaje de referencia
+  real, 1,53 m², volvía a NO CUMPLE).
 
 ## 0.93.1 — 2026-12-05
 
