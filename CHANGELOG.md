@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.98.0 — 2026-12-05
+
+- Botón **Accesorios del ventilador**: diálogo con las casillas de los accesorios de montaje del catálogo S&P del
+  extractor o impulsor (acoplamientos F400, antirretorno, antivibratorios, tapa…) y la boca libre (conducto,
+  persiana de sobrepresión PER-CR, visera, rejilla). Antes solo estaban en Propiedades.
+- **Cuadro eléctrico de mando** de extractores e impulsores de garaje (barra Garaje): se coloca en planta y va al
+  BC3 (RA5, ud, sin precio) con arranque, maniobra por la central de CO (HS 3 3.1.4.2-7) y, con *ControlHumo*,
+  prioridad de evacuación de humo (SI 3-8).
+
 ## 0.97.0 — 2026-12-05
 
 - **Silenciadores circulares S&P SIL-CZ / SIL-CZO** con botón propio (barras «Trazado garaje» y «Editar red»):

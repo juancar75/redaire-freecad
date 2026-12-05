@@ -76,6 +76,22 @@ def co_item(central: bool, modelo: str = "") -> EquipItem:
     return EquipItem("detector CO", mod or "detector", "Detector de CO", text, 1.0)
 
 
+def fan_panel_item(n_fans: int, start: str = "", smoke: bool = True, modelo: str = "",
+                   kw: float = 0.0) -> EquipItem:
+    """Partida del cuadro eléctrico de mando y protección de los ventiladores del garaje, en ud y sin precio."""
+    mod = (modelo or "").strip()
+    pot = f", {kw:.1f} kW instalados" if kw > 0 else ""
+    arr = f" con arranque por {start}" if start and start != "directo" else (" con arranque directo" if start else "")
+    humo = (" Mando de emergencia para evacuación de humo (CTE DB-SI SI 3-8) con prioridad sobre la detección de "
+            "CO, sin protecciones térmicas que paren los motores y alimentado desde la fuente de emergencia."
+            if smoke else "")
+    text = (f"Cuadro eléctrico de mando y protección {mod + ' ' if mod else ''}de {n_fans} ventilador(es) de "
+            f"garaje{pot}{arr}, con maniobra automática desde la central de detección de CO (CTE DB-HS HS 3 "
+            f"3.1.4.2-7), mando manual marcha/paro por ventilador y señalización de marcha y fallo.{humo} "
+            "Incluso envolvente, aparamenta, cableado interior, montaje, conexionado y puesta en marcha.")
+    return EquipItem("cuadro mando", mod or "cuadro", "Cuadro de mando de ventiladores", text, 1.0)
+
+
 def natural_grille_item(ancho: float, alto: float, modelo: str = "", libre_pct: float = 0.0,
                         medida: str = "") -> EquipItem:
     """Partida de una rejilla de admisión natural de garaje (sin conducto), en ud y sin precio.

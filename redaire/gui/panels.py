@@ -486,6 +486,13 @@ def bc3_equipment(done):
                     and (fit.source or "").startswith("S&P"):
                 lab = fit.detail.split(": ")[-1]
                 equip.append((silencer_item(lab, sil_.attenuation_text(lab)), n.Label))
+    from ..core.bc3 import fan_panel_item
+    gfans = [o for o in doc.Objects if proxy_type(o) == "RedAire_Source" and getattr(o, "FuncionGaraje", "")]
+    for o in doc.Objects:                            # garaje: cuadro de mando de ventiladores (RA5, ud, sin precio)
+        if proxy_type(o) == "RedAire_FanPanel":
+            n = int(getattr(o, "Ventiladores", 0) or 0) or len(gfans)
+            equip.append((fan_panel_item(n, getattr(o, "Arranque", ""), bool(getattr(o, "ControlHumo", True)),
+                                         getattr(o, "Modelo", "")), "Cuadro de mando"))
     for o in doc.Objects:                            # garaje: detección de CO (RA5, ud, sin precio)
         if proxy_type(o) == "RedAire_CODetector":
             equip.append((co_item(bool(o.Central), getattr(o, "Modelo", "")), "Detección de CO"))

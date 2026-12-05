@@ -1401,6 +1401,91 @@ class CmdGarageNatural(_Cmd):
                                              lambda t: bar.showMessage("RedAire: " + t))
 
 
+def fan_accessory_rows(src):
+    """(filas, opciones de boca libre, boca actual) del ventilador de catálogo ``src`` para el diálogo de
+    accesorios: filas = [(propiedad, texto, marcado)] sin las que manda la boca libre. None si no es de catálogo."""
+    from ..core import fan_accessories as fa
+    fr = fan_frame(src)
+    if fr is None:
+        return None
+    box, _, _, positive = fr
+    accs, chosen = objects.fan_accessories(src, positive, box)
+    hidden = set(fa.controlled_props(positive))
+    on = {a.prop for a in chosen}
+    rows, seen = [], set()
+    for a in accs:
+        if a.prop in hidden or a.prop in seen:
+            continue
+        seen.add(a.prop)
+        qty = f"{a.qty} x " if a.qty > 1 else ""
+        rows.append((a.prop, f"{fa.ROLES[a.role][1]}: {qty}{a.code}", a.prop in on))
+    return rows, list(src.getEnumerationsOfProperty("BocaLibre") or ["libre"]), getattr(src, "BocaLibre", "libre")
+
+
+def apply_fan_accessories(src, flags, boca=None):
+    """Marca/desmarca los accesorios (propiedad → bool), fija la boca libre, redibuja y recalcula."""
+    for k, v in flags.items():
+        if hasattr(src, k):
+            setattr(src, k, bool(v))
+    if boca and hasattr(src, "BocaLibre") and boca in (src.getEnumerationsOfProperty("BocaLibre") or []):
+        src.BocaLibre = boca
+    src.Document.recompute()
+    auto_calculate(src.Document, show=False)
+
+
+class CmdFanAccessories(_Cmd):
+    """Accesorios de montaje del extractor / impulsor / ventilador de catálogo S&P en un diálogo."""
+    ICON = "RedAire_FanAccessories.svg"
+    MENU = "Accesorios del ventilador"
+    TIP = ("Selecciona el extractor, impulsor o ventilador (de catálogo S&P CHGT, CVHT o TD-SILENT): marca sus "
+           "accesorios (acoplamientos elásticos F400, persiana de sobrepresión PER-CR, visera, rejilla, "
+           "antirretorno, antivibratorios, tapa) y qué lleva la boca libre. Se dibujan y van al BC3.")
+
+    def Activated(self):
+        doc = App.ActiveDocument
+        fans = [o for o in Gui.Selection.getSelection() if objects.proxy_type(o) == "RedAire_Source"]
+        if not fans:
+            allf = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Source"] if doc else []
+            fans = allf if len(allf) == 1 else []
+        if len(fans) != 1:
+            _warn("Selecciona UN extractor, impulsor o ventilador.")
+            return
+        src = fans[0]
+        got = fan_accessory_rows(src)
+        if not got or (not got[0] and len(got[1]) <= 1):
+            _warn(f"{src.Label}: elige antes su modelo de catálogo (S&P CHGT, CVHT o TD-SILENT) en Propiedades; "
+                  "las otras series no traen tabla de accesorios por modelo.")
+            return
+        rows, opts, cur = got
+        dlg = QtWidgets.QDialog(Gui.getMainWindow())
+        dlg.setWindowTitle(f"RedAire · Accesorios de {src.Label}")
+        lay = QtWidgets.QVBoxLayout(dlg)
+        boxes = {}
+        for prop, text, on in rows:
+            cb = QtWidgets.QCheckBox(text)
+            cb.setChecked(on)
+            lay.addWidget(cb)
+            boxes[prop] = cb
+        lay.addWidget(QtWidgets.QLabel("Boca libre (la que no lleva la red):"))
+        combo = QtWidgets.QComboBox()
+        combo.addItems(opts)
+        if cur in opts:
+            combo.setCurrentIndex(opts.index(cur))
+        lay.addWidget(combo)
+        lay.addWidget(QtWidgets.QLabel("Los catálogos no dan su ΔP: no se suma al cálculo (aviso). "
+                                       "Se miden en el BC3 (RA5, ud, sin precio)."))
+        bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        lay.addWidget(bb)
+        ok = dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()
+        if not ok:
+            return
+        doc.openTransaction("Accesorios del ventilador")
+        apply_fan_accessories(src, {p: cb.isChecked() for p, cb in boxes.items()}, combo.currentText())
+        doc.commitTransaction()
+
+
 class CmdSilencer(_Cmd):
     """Silenciador circular de catálogo (S&P SIL-CZ / SIL-CZO) en un punto de la ruta."""
     ICON = "RedAire_Silencer.svg"
@@ -1459,6 +1544,34 @@ class CmdGarageCO(_Cmd):
                                      "Otro: vuelve a pulsar el botón.\n")
         bar.showMessage(f"RedAire: clic donde va {what} (Esc cancela)")
         CmdGarageCO.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
+                                        lambda t: bar.showMessage("RedAire: " + t))
+
+
+class CmdFanPanel(_Cmd):
+    """Garaje: cuadro eléctrico de mando de extractores e impulsores, a 1,5 m del suelo de la planta activa."""
+    ICON = "RedAire_FanPanel.svg"
+    MENU = "Cuadro eléctrico de mando"
+    TIP = ("Clic donde va el cuadro de mando y protección de los extractores e impulsores (maniobra por la central "
+           "de CO y, con control de humo, prioridad de incendio). Arranque y modelo en Propiedades; sale en el BC3.")
+
+    def Activated(self):
+        from . import floors as fl
+        from .floors import PickPoints
+        doc = App.ActiveDocument
+        fls = fl.floors(doc)
+        f = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+        z = (float(f.Cota) if f is not None else 0.0) + 1500.0
+        bar = Gui.getMainWindow().statusBar()
+
+        def done(pts):
+            x, y = pts[0][:2]
+            doc.openTransaction("Cuadro de mando")
+            o = objects.make_fan_panel(App.Vector(x, y, z), doc)
+            doc.commitTransaction()
+            doc.recompute()
+            App.Console.PrintMessage(f"RedAire: {o.Label} en ({x:.0f}, {y:.0f}).\n")
+        bar.showMessage("RedAire: clic donde va el cuadro eléctrico de mando (Esc cancela)")
+        CmdFanPanel.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
                                         lambda t: bar.showMessage("RedAire: " + t))
 
 
@@ -1946,6 +2059,8 @@ COMMANDS = {
     "RedAire_GarageNatural": CmdGarageNatural(),
     "RedAire_GarageCO": CmdGarageCO(),
     "RedAire_Silencer": CmdSilencer(),
+    "RedAire_FanAccessories": CmdFanAccessories(),
+    "RedAire_FanPanel": CmdFanPanel(),
     "RedAire_GarageCheck": CmdGarageCheck(),
     "RedAire_Update": CmdUpdate(),
     "RedAire_Profile": CmdProfile(),

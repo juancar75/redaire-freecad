@@ -138,6 +138,15 @@ impulsor y elige S&P SIL-CZ o SIL-CZO. En Propiedades: *SilDiametro* (auto = el 
 no menor que el conducto, o fijo) y *SilLongitud* (1, 1,5 o 2·D). Su ΔP sale de la ficha S&P al caudal del tramo,
 entra en el cálculo del ventilador y va al BC3 (RA5, ud, sin precio) con su atenuación por bandas.
 
+**Accesorios del ventilador** (botón en «Trazado garaje» y «Editar red»): selecciona el extractor o impulsor de
+catálogo (S&P CHGT, CVHT o TD-SILENT) y marca sus accesorios: acoplamientos elásticos F400, antirretorno,
+antivibratorios, tapa… y qué lleva la boca libre (conducto, **persiana de sobrepresión PER-CR**, visera o rejilla).
+Se dibujan y van al BC3; su ΔP no la da el catálogo (aviso).
+
+**Cuadro eléctrico de mando** (barra Garaje): clic donde va. *Arranque* (variador, estrella-triángulo, arrancador
+suave, directo), *ControlHumo* (prioridad de incendio, SI 3-8) y *Ventiladores* (0 = todos los del garaje) en
+Propiedades. Partida en el BC3 (RA5, ud, sin precio).
+
 ## Copiar o mover zona (R, O)
 
 1. Selecciona con Ctrl+clic o recuadro (Mayús+B): conductos, terminales, compuertas, equipos.

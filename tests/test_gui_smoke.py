@@ -1340,3 +1340,34 @@ def test_silenciador_sp_sil(demo):
     labels = [it.text for it, _ in panels.bc3_equipment([net])]
     assert any("Silenciador circular S&P SIL-CZ" in t for t in labels)
     assert "RedAire_Silencer" in commands.COMMANDS
+
+
+def test_accesorios_extractor_y_cuadro_de_mando(tmp_path):
+    """Extractor de garaje CHGT: diálogo de accesorios (persiana PER-CR por la boca libre) y cuadro de mando."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects, panels
+    doc = App.newDocument("garaje_acc")
+    o = doc.addObject("Part::Feature", "L")
+    o.Shape = Part.LineSegment(Vector(0, 0, 2500), Vector(20000, 0, 2500)).toShape()
+    t = objects.make_terminal(Vector(20000, 0, 2500), 20000, doc)
+    t.PerdidaPropia = 30.0
+    src = objects.make_source(Vector(0, 0, 2500), doc, "extractor")
+    src.Catalogo = "S&P CHGT"
+    src.TemperaturaHumos = "400ºC/2h"
+    net = objects.make_network([o], doc)
+    net.TipoRed = "extraccion"
+    commands.auto_calculate(doc, show=False)
+    src.ModeloVentilador = objects.RESULTS[net.Name][1].fan_selection.model
+    doc.recompute()
+    rows, opts, cur = commands.fan_accessory_rows(src)
+    assert "persiana" in opts and rows
+    assert all("PER-CR" not in r[1] for r in rows)         # la persiana va por la boca libre
+    commands.apply_fan_accessories(src, {}, "persiana")
+    assert any(a.startswith("PER-CR") for a in src.AccesoriosMontaje)
+    objects.make_fan_panel(Vector(1000, 1000, 1500), doc)
+    eq = panels.bc3_equipment([net])
+    texts = [getattr(it, "text", "") for it, _ in eq]
+    assert any(t.startswith("Cuadro eléctrico de mando") and "1 ventilador" in t and "SI 3-8" in t for t in texts)
+    assert any("PER-CR" in str(getattr(it, "code", "")) + str(getattr(it, "text", "")) for it, _ in eq)

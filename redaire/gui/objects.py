@@ -1487,6 +1487,43 @@ class CODetector(_Proxy):
         obj.Shape = Part.makeBox(w, d, h, App.Vector(b.x - w / 2, b.y - d / 2, b.z - h / 2))
 
 
+class FanPanel(_Proxy):
+    """Cuadro eléctrico de mando y protección de los extractores e impulsores de un garaje. Manda la central
+    de CO (HS 3 3.1.4.2-7) y, con control de humo, la detección de incendios (SI 3-8). Va al BC3 (ud, sin precio)."""
+    TYPE = "RedAire_FanPanel"
+    STARTS = ["variador de frecuencia", "estrella-triángulo", "arrancador suave", "directo"]
+
+    def __init__(self, obj):
+        super().__init__(obj)
+        g = "Cuadro de mando"
+        obj.addProperty("App::PropertyString", "Modelo", g, "Marca y modelo (para el BC3)")
+        obj.addProperty("App::PropertyEnumeration", "Arranque", g, "Arranque de los motores")
+        obj.Arranque = self.STARTS
+        obj.addProperty("App::PropertyBool", "ControlHumo", g,
+                        "Mando de emergencia para evacuación de humo (DB-SI 3-8): prioridad sobre la central de "
+                        "CO, sin térmicas que paren el motor y alimentación con fuente de emergencia")
+        obj.ControlHumo = True
+        obj.addProperty("App::PropertyInteger", "Ventiladores", g,
+                        "Extractores e impulsores que manda; 0 = todos los del garaje")
+
+    def execute(self, obj):
+        """Armario 600x250x800 en su posición (marcador)."""
+        b = obj.Placement.Base
+        w, d, h = 600, 250, 800
+        obj.Shape = Part.makeBox(w, d, h, App.Vector(b.x - w / 2, b.y - d / 2, b.z - h / 2))
+
+
+def make_fan_panel(point, doc=None):
+    """Cuadro eléctrico de mando de los ventiladores del garaje en point."""
+    doc = doc or App.ActiveDocument
+    obj = doc.addObject("Part::FeaturePython", "CuadroMando")
+    FanPanel(obj)
+    obj.Label = "CM"
+    obj.Placement = App.Placement(App.Vector(point), App.Rotation())
+    _view(obj, "RedAire_FanPanel.svg", (0.95, 0.75, 0.2))
+    return obj
+
+
 def make_silencer(point, doc=None, family: str = "S&P SIL-CZ"):
     """Silenciador circular de catálogo en point (una pérdida adicional con su ficha)."""
     doc = doc or App.ActiveDocument
