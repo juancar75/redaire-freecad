@@ -193,7 +193,12 @@ class SeriesPanel:
         return True
 
     def getStandardButtons(self):
-        return QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
+        return QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel | QtWidgets.QDialogButtonBox.Help
+
+    def helpRequested(self):
+        """Botón «?» (Ayuda) del panel: ficha de la herramienta sin salir de RedAire."""
+        from .whatsthis import show
+        show(getattr(self, "HELP_CMD", "RedAire_Series"))
 
 
 def start():

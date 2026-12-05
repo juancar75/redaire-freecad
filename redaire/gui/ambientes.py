@@ -668,6 +668,8 @@ def setup_dialog(doc):
             t.setItem(i, j, it)
     lay.addWidget(t)
     bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    from .whatsthis import add_help
+    add_help(bb, "RedAire_GarageSetup")
     bb.accepted.connect(dlg.accept)
     bb.rejected.connect(dlg.reject)
     lay.addWidget(bb)
@@ -906,6 +908,9 @@ def co_dialog(doc, f):
         b.setEnabled(bool(i) or zones)
         b.clicked.connect(lambda _=False, t=txt: (chosen.append(t), dlg.accept()))
         lay.addWidget(b)
+    from .qt import QtCore as _QtCore
+    from .whatsthis import help_button
+    lay.addWidget(help_button("RedAire_GarageCO"), 0, _QtCore.Qt.AlignRight)
     dlg.resize(560, 260)
     ok = dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()
     return chosen[0] if ok and chosen else None

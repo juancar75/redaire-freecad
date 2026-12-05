@@ -1,5 +1,17 @@
 # Cambios de RedAire
 
+## 0.115.0 — 2026-12-05
+
+- **Botón «?» ¿Qué es esto?** (primero de la barra Perfil, menú RedAire, atajo R, 1), pedido por el proyectista:
+  pulsas «?» y luego cualquier botón de RedAire (o un paso del panel Pasos) y sale su **ficha** sin salir del
+  programa: qué hace, cómo se usa (paso de Pasos), dónde está (barra y atajo), **normativa** con su apartado (las
+  mismas constantes SRC_* que usa el cálculo, para que no se desfase) y **criterios propios de RedAire**, y los
+  párrafos de la hoja de ayuda. La ventana tiene buscador (sin tildes) y la lista de herramientas por barra.
+  Esc sale del modo «?» (core/helpdoc.py, gui/whatsthis.py).
+- «?» en los cuadros (Datos del garaje, extractor, accesorios, detección de CO, CFD, plantas, copiar zona), botón
+  Ayuda en los paneles de tareas (dibujar conducto, colocar, serie, imán, red, avisos) y un «?» junto a cada paso
+  del panel Pasos.
+
 ## 0.114.0 — 2026-12-05
 
 - **CFD sin salir de RedAire** (lo pidió el proyectista): el botón «Barrido del aire (CFD)» abre un cuadro guiado

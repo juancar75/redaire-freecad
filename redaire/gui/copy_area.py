@@ -242,6 +242,8 @@ def dialog(doc, sel):
     fl.addItems(["(la misma planta)"] + [f"{f.Label} (cota {f.Cota:.0f})" for f in fls])
     lay.addRow("Planta de destino", fl)
     bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    from .whatsthis import add_help
+    add_help(bb, "RedAire_CopyArea")
     bb.accepted.connect(d.accept)
     bb.rejected.connect(d.reject)
     lay.addRow(bb)

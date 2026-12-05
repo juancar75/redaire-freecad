@@ -87,7 +87,12 @@ class InspectPanel:
         return self.accept()
 
     def getStandardButtons(self):
-        return QtWidgets.QDialogButtonBox.Close
+        return QtWidgets.QDialogButtonBox.Close | QtWidgets.QDialogButtonBox.Help
+
+    def helpRequested(self):
+        """Botón «?» (Ayuda) del panel: ficha de la herramienta sin salir de RedAire."""
+        from .whatsthis import show
+        show(getattr(self, "HELP_CMD", "RedAire_Query"))
 
 
 def start(doc=None):

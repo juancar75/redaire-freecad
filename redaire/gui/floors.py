@@ -590,6 +590,8 @@ class FloorsPanel:
             lst.addItem(it)
         v.addWidget(lst)
         bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+        from .whatsthis import add_help
+        add_help(bb, "RedAire_Floors")
         bb.accepted.connect(dlg.accept)
         bb.rejected.connect(dlg.reject)
         v.addWidget(bb)

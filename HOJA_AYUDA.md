@@ -2,6 +2,12 @@
 
 Resumen de bolsillo. La ayuda completa está en la pestaña *Ayuda completa*.
 
+## Ayuda «?» dentro de RedAire
+**? ¿Qué es esto?** (primer botón de la barra Perfil, R, 1): pulsa «?» y luego cualquier botón de RedAire o un paso
+del panel Pasos; sale su ficha: qué hace, cómo se usa, dónde está, qué norma aplica (con su apartado) y qué es
+criterio propio de RedAire. La misma ventana tiene buscador y la lista de herramientas por barra. Los cuadros y
+paneles de RedAire llevan su propio botón «?» o «Ayuda» con la ficha de esa herramienta. Esc sale del modo «?».
+
 ## Flujo de trabajo
 
 1. **Plantas** (R, P): cada planta con su cota de suelo, altura del eje de conductos y cara de terminales.
@@ -25,6 +31,7 @@ Preferencias → Draft → Cuadrícula.
 
 | Barra | Comando | Atajo |
 |---|---|---|
+| Perfil | ? ¿Qué es esto? (ayuda de cualquier botón) | R, 1 |
 | Edificio | Plantas y plantillas DXF | R, P |
 | Edificio | Organizador (plantas, sistemas, etiquetas, escenas) | R, Y |
 | Trazado | Pasos: dibujar la red guiado | — |

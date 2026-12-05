@@ -132,18 +132,26 @@ class GuidePanel:
 
     def _build_buttons(self, steps):
         """Un botón por paso (se rehacen al cambiar de ambiente: garaje tiene sus pasos)."""
-        for b in self.buttons:
-            self.box.removeWidget(b)
-            b.deleteLater()
-        self.buttons = []
+        for r in getattr(self, "rows", []):
+            self.box.removeWidget(r)
+            r.deleteLater()
+        self.buttons, self.rows = [], []
+        from .whatsthis import help_button
         for s in steps:
+            row = QtWidgets.QWidget()
+            hl = QtWidgets.QHBoxLayout(row)
+            hl.setContentsMargins(0, 0, 0, 0)
             b = QtWidgets.QPushButton()
             b.setMinimumHeight(30)
             b.setStyleSheet("text-align: left; padding: 4px 8px;")
             b.setToolTip(s.help)
+            b.redaire_command = s.command           # para el modo «?»: señalar el paso abre su ficha
             b.clicked.connect(lambda _=False, c=s.command: _run(c))
-            self.box.addWidget(b)
+            hl.addWidget(b, 1)
+            hl.addWidget(help_button(s.command))
+            self.box.addWidget(row)
             self.buttons.append(b)
+            self.rows.append(row)
         self.steps = steps
 
     def refresh(self, doc):

@@ -12,7 +12,7 @@ PROFILES = {
 }
 
 #: barras comunes a todos los perfiles (las de cada perfil van entre Edificio y Documentos)
-COMMON_TOP = [("RedAire · Perfil", ["RedAire_Start", "RedAire_Profile", "RedAire_CheatSheet"]), ("RedAire · Edificio", ["RedAire_Ambiente", "RedAire_Floors", "RedAire_Structure", "RedAire_Organizer", "RedAire_Components"])]
+COMMON_TOP = [("RedAire · Perfil", ["RedAire_WhatsThis", "RedAire_Start", "RedAire_Profile", "RedAire_CheatSheet"]), ("RedAire · Edificio", ["RedAire_Ambiente", "RedAire_Floors", "RedAire_Structure", "RedAire_Organizer", "RedAire_Components"])]
 COMMON_BOTTOM = [
     ("RedAire · Documentos", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet", "RedAire_CutLine", "RedAire_ExportView",
                               "RedAire_Workshop", "RedAire_ExportBC3"]),
@@ -56,7 +56,7 @@ HIDE_IN_AMBIENTE = {
 #: (las de ambiente van antes: «Trazado garaje» queda donde estaría «Trazado»)
 GROUPS = (COMMON_TOP + [g for a in BY_AMBIENTE for g in BY_AMBIENTE[a]] + [g for p in PROFILES for g in BY_PROFILE[p]]
           + COMMON_BOTTOM)
-EXTRA_MENU = ["RedAire_Demo", "Separator", "RedAire_Help", "RedAire_Update"]
+EXTRA_MENU = ["RedAire_Demo", "Separator", "RedAire_WhatsThis", "RedAire_Help", "RedAire_Update"]
 
 
 def all_commands():

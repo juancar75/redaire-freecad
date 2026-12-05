@@ -1466,6 +1466,8 @@ def fan_setup_dialog(src):
             c_hum.setCurrentIndex(hum.index(want))
     c_ub.currentIndexChanged.connect(on_ub)
     bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    from .whatsthis import add_help
+    add_help(bb, "RedAire_GarageExtractor")
     bb.accepted.connect(dlg.accept)
     bb.rejected.connect(dlg.reject)
     lay.addRow(bb)
@@ -1669,6 +1671,8 @@ class CmdFanAccessories(_Cmd):
         lay.addWidget(QtWidgets.QLabel("Los catálogos no dan su ΔP: no se suma al cálculo (aviso). "
                                        "Se miden en el BC3 (RA5, ud, sin precio)."))
         bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+        from .whatsthis import add_help
+        add_help(bb, "RedAire_FanAccessories")
         bb.accepted.connect(dlg.accept)
         bb.rejected.connect(dlg.reject)
         lay.addWidget(bb)
@@ -2242,6 +2246,25 @@ class CmdHelp(_Cmd):
         show_help()
 
 
+class CmdWhatsThis(_Cmd):
+    """«?»: ayuda de cualquier herramienta sin salir de RedAire (señalar un botón, buscar o elegir en la lista)."""
+    ICON = "RedAire_WhatsThis.svg"
+    MENU = "? ¿Qué es esto?"
+    TIP = ("Pulsa «?» y luego cualquier botón de RedAire (o un paso del panel Pasos): te dice qué hace, cómo se "
+           "usa, dónde está y qué norma y criterio aplica. También tiene buscador y la lista de herramientas.")
+    ACCEL = "R, 1"
+
+    def IsActive(self):
+        """Siempre activo."""
+        return True
+
+    def Activated(self):
+        """Abre la ventana «?» y entra en el modo de señalar un botón."""
+        from . import whatsthis
+        whatsthis.show()
+        whatsthis.start_pick()
+
+
 class CmdCheatSheet(_Cmd):
     """Hoja de ayuda: flujo, atajos, imán, copiar zona, numeración y catálogos (ventana que no bloquea)."""
     ICON = "RedAire_CheatSheet.svg"
@@ -2277,6 +2300,7 @@ class CmdUpdate(_Cmd):
 
 COMMANDS = {
     "RedAire_Network": CmdNetwork(),
+    "RedAire_WhatsThis": CmdWhatsThis(),
     "RedAire_Source": CmdSource(),
     "RedAire_Route": CmdRoute(),
     "RedAire_Branch": CmdBranch(),

@@ -1763,3 +1763,49 @@ def test_cfd_barrido_del_garaje(tmp_path, monkeypatch):
     g = doc.getObject("CFD_" + f.Name)
     assert g is not None and doc.getObject("CFD_flechas_" + f.Name) in g.Group
     assert doc.getObject("CFD_lineas_2_" + f.Name) is not None and doc.getObject("CFD_corteX_0_" + f.Name)
+
+
+def test_boton_interrogacion_ayuda_sin_salir():
+    """«?»: ficha de cada herramienta, buscador, señalar un botón y «?» en los cuadros y en Pasos."""
+    from redaire.core import helpdoc
+    from PySide6 import QtCore, QtGui
+    from redaire.gui import commands, toolbars, whatsthis
+    for name in commands.COMMANDS:
+        md = whatsthis.card_md(name)
+        assert md.startswith("## ") and "### Qué hace" in md, name
+    for name in ("RedAire_GarageCO", "RedAire_GarageCFD", "RedAire_GarageCheck", "RedAire_Structure",
+                 "RedAire_GarageExtractor", "RedAire_GarageDistribute", "RedAire_FirePanel"):
+        assert name in commands.COMMANDS and helpdoc.norms(name)[0], name
+    assert "RedAire_WhatsThis" in toolbars.COMMON_TOP[0][1] and "RedAire_WhatsThis" in toolbars.all_commands()
+    md = whatsthis.card_md("RedAire_GarageCO")
+    assert "OCAS" in md and "Criterio RedAire" in md and "Barra «Garaje»" in md
+    d = whatsthis.show("RedAire_GarageCFD")
+    assert "Barrido del aire" in d.view.toPlainText()
+    d.search.setText("detector")
+    names = [d.tree.topLevelItem(i).child(j).data(0, QtCore.Qt.UserRole)
+             for i in range(d.tree.topLevelItemCount()) for j in range(d.tree.topLevelItem(i).childCount())]
+    assert "RedAire_GarageCO" in names and "RedAire_Route" not in names
+    # señalar: el próximo clic sobre un botón de RedAire abre su ficha en vez de ejecutarlo
+    act = QtGui.QAction("Dibujar conducto") if hasattr(QtGui, "QAction") else QtWidgets.QAction("Dibujar conducto")
+    act.setObjectName("RedAire_Route")
+    tb = QtWidgets.QToolButton()
+    tb.setDefaultAction(act)
+    whatsthis.start_pick()
+    assert whatsthis.STATE["picker"] is not None
+    ev = QtGui.QMouseEvent(QtCore.QEvent.MouseButtonPress, QtCore.QPointF(2, 2), QtCore.QPointF(2, 2),
+                           QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+    assert whatsthis.STATE["picker"].eventFilter(tb, ev) is True
+    assert whatsthis.STATE["picker"] is None and d.current == "RedAire_Route"
+    btn = QtWidgets.QPushButton("paso")
+    btn.redaire_command = "RedAire_GarageSetup"
+    whatsthis.start_pick()
+    assert whatsthis.STATE["picker"].eventFilter(btn, ev) is True and d.current == "RedAire_GarageSetup"
+    whatsthis.start_pick()
+    esc = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier)
+    assert whatsthis.STATE["picker"].eventFilter(btn, esc) is True and whatsthis.STATE["picker"] is None
+    bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok)
+    whatsthis.add_help(bb, "RedAire_Floors").click()
+    assert d.current == "RedAire_Floors"
+    from redaire.gui import route_tool
+    assert route_tool.RoutePanel.getStandardButtons(None) & QtWidgets.QDialogButtonBox.Help
+    d.close()

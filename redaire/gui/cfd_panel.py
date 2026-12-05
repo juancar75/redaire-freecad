@@ -126,7 +126,12 @@ class Panel(QtWidgets.QDialog):
         lay.addWidget(box4)
         close = QtWidgets.QPushButton("Cerrar")
         close.clicked.connect(self.close)
-        lay.addWidget(close, 0, QtCore.Qt.AlignRight)
+        from .whatsthis import help_button
+        rowc = QtWidgets.QHBoxLayout()
+        rowc.addWidget(help_button("RedAire_GarageCFD"))
+        rowc.addStretch(1)
+        rowc.addWidget(close)
+        lay.addLayout(rowc)
         self.btn_install.clicked.connect(self.install)
         self.btn_check.clicked.connect(self.refresh)
         self.btn_run.clicked.connect(self.run)
