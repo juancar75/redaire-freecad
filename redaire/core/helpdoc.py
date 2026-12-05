@@ -59,6 +59,8 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                               ["Salto bajo viga: 300 mm antes y después, holgura 50 mm (criterio RedAire)."]),
         "RedAire_Riser": ([], ["Se engancha a un conducto de la misma cota (±300 mm) a menos de 400 mm en planta, "
                                "o a su final si está a menos de 600 mm."]),
+        "RedAire_CopyArea": ([], ["Se coge con la red cada rejilla o equipo a menos de 600 mm en planta (y 1,5 m en "
+                                  "altura) de sus conductos. En otra planta conserva la altura sobre el suelo."]),
         "RedAire_Silencer": ([], ["ΔP de la ficha del fabricante al caudal (S&P SIL-CZ / SIL-CZO)."]),
         "RedAire_Calculate": ([], ["Pérdidas de las piezas con las tablas SMACNA; pantalón: K de la Y como "
                                    "HIPÓTESIS."]),

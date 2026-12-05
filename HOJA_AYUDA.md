@@ -44,7 +44,7 @@ Preferencias → Draft → Cuadrícula.
 | Trazado | Colocar difusores | R, H |
 | Editar red | Terminales en conducto | R, R |
 | Trazado | Flexible a difusores | R, J |
-| Editar red | Copiar o mover zona | R, O |
+| Editar red | Copiar o mover red | R, O |
 | Trazado | Eje de corte | R, L |
 | Cálculo | Calcular red | R, D |
 | Cálculo | Actualizar resultados (sin redimensionar) | R, A |
@@ -232,14 +232,19 @@ circular no cabe, rectangular); si no cabe ninguna medida, o el eje choca con la
 Con un **IFC de estructura** abierto en FreeCAD (objetos con IfcType Beam / Column): botón «Tomar del modelo BIM»
 del mismo panel; sus vigas y pilares pasan al trazado (se ponen al día si vuelves a pulsarlo).
 
-## Copiar o mover zona (R, O)
+## Copiar o mover red (R, O)
 
-1. Selecciona con Ctrl+clic o recuadro (Mayús+B): conductos, terminales, compuertas, equipos.
-2. R, O: **Copiar** o **Mover**, dX y dY en mm, planta de destino (o la misma).
-3. Aceptar: copia y calcula. En otra planta queda a la misma altura sobre el suelo.
+Guiado, como en EasyDuct (el recuadro amarillo dice el paso):
 
-Con su equipo o en otra planta sale como **red independiente**; un trozo de conducto sin equipo en la
-misma planta se suma a la red de su circuito.
+1. **Qué copias:** pincha un conducto y se coge su red entera (tramos, rejillas, compuertas y ventilador).
+   O selecciona a mano antes (Ctrl+clic o recuadro) o pulsa «Usar la selección».
+2. **Opciones y punto base:** Copiar o Mover, planta de destino, giro (0/90/180/270°) y simetría; pincha el
+   punto base (p. ej. la boca del ventilador).
+3. **Destino:** la vista previa gris sigue al ratón; clic y queda copiada y calculada.
+
+Retroceso vuelve un paso; Esc cancela. En otra planta queda a la misma altura sobre el suelo. Con su equipo
+o en otra planta sale como **red independiente**; un trozo de conducto sin equipo en la misma planta se suma
+a la red de su circuito.
 
 ## Numeración
 

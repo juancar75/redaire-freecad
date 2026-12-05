@@ -122,7 +122,7 @@ Barras como la cinta de EasyDuct (y los mismos grupos en el menú RedAire):
 |---|---|
 | Edificio | Plantas y plantillas DXF (R, P) |
 | Trazado | Pasos (modo guiado) · Ventilador/UTA (R, Q) · Dibujar conducto (R, T) · Sacar ramal (te) · Colocar y conectar · Rejillas con imán (R, G) |
-| Editar red | Red (R, N) · Rejillas en conducto (R, R) · Conectar · Pérdida adicional · Silenciador S&P SIL · Copiar o mover zona (R, O) |
+| Editar red | Red (R, N) · Rejillas en conducto (R, R) · Conectar · Pérdida adicional · Silenciador S&P SIL · Copiar o mover red (R, O) |
 | Climatización | Difusores (R, H) · Flexible (R, J) · Fancoil (R, K) · Recuperador |
 | Cálculo | Calcular (R, D) · Actualizar resultados (R, A) · Dimensionar de nuevo · Ver resultados (R, V) · Consultar (R, S) · Mostrar/ocultar avisos (R, W) |
 | Documentos | Calcular e informe (R, C) · Etiquetas y plano DXF (R, E) · Despiece (R, F) · BC3 (R, X) |
@@ -375,10 +375,10 @@ plano no la da en texto.
 encienden en su cara los puntos de anclaje: primero posible, primero con recto suficiente tras la pieza
 anterior, centro del hueco y último posible. Cerca de uno, la rejilla se engancha a él.
 
-**Copiar o mover zona.** Selecciona lo que quieras (Ctrl+clic, o recuadro con Mayús+B) y pulsa «Copiar o
-mover zona»: indica el desplazamiento en X e Y y, si quieres, la planta de destino (conserva la altura
-sobre el suelo). Copia líneas, terminales, compuertas y equipos con sus datos; al calcular, las redes se
-rehacen y los tramos se numeran de nuevo.
+**Copiar o mover red.** Pulsa «Copiar o mover red» y sigue el recuadro: pincha un conducto (se coge su red
+entera con rejillas, compuertas y ventilador) o usa lo seleccionado; elige copiar o mover, planta de destino,
+giro y simetría; pincha el punto base y luego el destino, con vista previa. Conserva la altura sobre el suelo
+y los datos de cada elemento, y calcula al terminar. Retroceso vuelve un paso, Esc cancela.
 
 **Alineación.** Con el imán, si la rejilla puede quedar a la misma X o a la misma Y que otro terminal ya
 puesto, aparece el anclaje «alineada con R-xx». Cerca de él, la rejilla se engancha y una línea

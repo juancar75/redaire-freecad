@@ -1035,7 +1035,6 @@ def test_componentes_guardar_e_insertar(tmp_path, monkeypatch):
     assert objects.line_size_rule(line)["alto"] == 200.0
     bt = next(m for m in made if objects.proxy_type(m) == "RedAire_Terminal")
     assert bt.Label == "B-02" and bt.Tipo == "boca" and organizer.tags_of(bt) == ["Baño tipo"]
-    del p1
 
 
 def test_equilibrar_redes():
@@ -1887,3 +1886,63 @@ def test_garaje_sin_fancoil_ni_climatizacion():
     assert "RedAire_Fancoil" not in names and "RedAire_GarageCO" in names
     d.close()
     App.ActiveDocument = None
+
+
+def test_copy_tool_guided_to_other_floor():
+    """Copiar red guiado: pincha un conducto (coge su red con rejillas y ventilador), punto base, destino en otra
+    planta con giro; queda una red aparte calculada."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.gui import commands, copy_tool, floors, objects
+    doc = App.newDocument("copiar_red")
+    floors.make_floor(doc, "Planta baja", 0, 3000, 2600)
+    floors.make_floor(doc, "Planta 1", 3500, 3000, 2600)
+    import Part
+    for i, (a, b) in enumerate([((0, 0, 2800), (8000, 0, 2800)), ((4000, 0, 2800), (4000, 3000, 2800))]):
+        o = doc.addObject("Part::Feature", f"Linea{i}")
+        o.Shape = Part.LineSegment(Vector(*a), Vector(*b)).toShape()
+    objects.make_source(Vector(0, 0, 2800), doc)
+    objects.make_terminal(Vector(8000, 0, 2800), 400, doc)
+    objects.make_terminal(Vector(4000, 3000, 2800), 400, doc)
+    assert commands.auto_calculate(doc, show=False).Estado.startswith("CÁLCULO")
+    view = _FakeView()
+    tool = copy_tool.CopyTool(doc, view)
+
+    def ev(x, y, kind="SoMouseButtonEvent"):
+        view.cbs[-1]({"Type": kind, "Button": "BUTTON1", "State": "DOWN", "Position": (x, y)})
+
+    assert tool.stage() == "elegir" and "Paso 1" in tool.panel.step.text()
+    ev(200, 300)                                     # lejos de todo: sigue en el paso 1
+    assert tool.stage() == "elegir" and "no hay conducto" in tool.panel.step.text()
+    ev(200, 2)                                       # pincha el tronco
+    assert tool.stage() == "base"
+    lines, items = tool.lines_items()
+    assert len(lines) == 2 and len(items) == 3
+    tool.panel.floor.setCurrentIndex(2)              # Planta 1
+    tool.panel.angle.setCurrentIndex(1)              # 90°
+    assert "Planta 1" in tool.panel.step.text()
+    ev(0, 0)                                         # punto base: boca del ventilador
+    assert tool.stage() == "destino"
+    ev(2000, 0, "SoLocation2Event")                  # vista previa
+    assert tool.preview is not None
+    ev(2000, 0)                                      # destino
+    assert tool.result and tool.preview is None and not view.cbs
+    news = [o for o in tool.result if objects.proxy_type(o) == "RedAire_Terminal"]
+    pts = sorted((round(o.Placement.Base.x), round(o.Placement.Base.y), round(o.Placement.Base.z)) for o in news)
+    assert pts == [(17000, 4000, 6300), (20000, 8000, 6300)]
+    nets = [n for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network"]
+    assert len(nets) == 2 and all(n.Estado.startswith("CÁLCULO") for n in nets), [n.Estado for n in nets]
+    assert "Copiada en Planta 1" in tool.panel.step.text()
+
+
+def test_copy_tool_back_and_escape():
+    from redaire.gui import copy_tool
+    doc = _route_doc()
+    view = _FakeView()
+    tool = copy_tool.CopyTool(doc, view)
+    view.cbs[-1]({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN", "Position": (300, 0)})
+    assert tool.stage() == "base"
+    view.cbs[-1]({"Type": "SoKeyboardEvent", "State": "DOWN", "Key": "BACKSPACE"})
+    assert tool.stage() == "elegir"
+    view.cbs[-1]({"Type": "SoKeyboardEvent", "State": "DOWN", "Key": "ESCAPE"})
+    assert not view.cbs and "cancelada" in tool.panel.step.text()

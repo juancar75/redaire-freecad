@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.118.0 — 2026-12-05
+
+- **Copiar o mover red, guiado** (R, O; antes «Copiar o mover zona», con dX/dY a mano), como en EasyDuct
+  (el proyectista: «copiar una red y pegarla en otro lado o en otra planta», «acompaña al técnico»). Recuadro
+  amarillo en 3 pasos: 1) pincha un conducto y se coge su red entera (tramos, rejillas, compuertas y ventilador)
+  o usa lo seleccionado; 2) copiar o mover, planta de destino, giro 0/90/180/270° y simetría, y punto base;
+  3) destino con vista previa que sigue al ratón. Retroceso vuelve un paso, Esc cancela. Al terminar calcula y
+  dice el siguiente paso. Nuevo core/copy_xform.py (simetría, giro y traslado; giro de terminales).
+
 ## 0.117.1 — 2026-12-05
 
 - **Garaje sin climatización en ningún sitio** (el proyectista: «el fancoil en este perfil no está»): además de la

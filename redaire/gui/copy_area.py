@@ -138,12 +138,47 @@ def _own_networks(doc, pairs) -> list:
     return out
 
 
-def copy_zone(doc, items, dx: float, dy: float, dz: float = 0.0, move: bool = False):
+def _xshape(shape, f):
+    """Forma de eje con cada vértice transformado por f (las líneas de eje son rectas)."""
+    import Part
+    edges = [Part.LineSegment(App.Vector(*f(tuple(e.Vertexes[0].Point))),
+                              App.Vector(*f(tuple(e.Vertexes[-1].Point)))).toShape() for e in shape.Edges]
+    if len(edges) == 1:
+        return edges[0]
+    try:
+        return Part.Wire(edges)
+    except Exception:
+        return Part.makeCompound(edges)
+
+
+def _xplacement(o, f, angle: float, mirror: str):
+    """Placement de un terminal o equipo transformado: posición y giro en planta."""
+    from ..core.copy_xform import yaw
+    pl = App.Placement(o.Placement)
+    pl.Base = App.Vector(*f(tuple(o.Placement.Base)))
+    if angle or mirror != "ninguna":
+        try:
+            y, pitch, roll = o.Placement.Rotation.toEuler()
+            pl.Rotation = App.Rotation(yaw(y, angle, mirror), pitch, roll)
+        except Exception:
+            pass
+    return pl
+
+
+def copy_zone(doc, items, dx: float, dy: float, dz: float = 0.0, move: bool = False, base=None,
+              angle: float = 0.0, mirror: str = "ninguna"):
     """Copia (o mueve, ``move``) la zona desplazada (dx, dy, dz) mm. Devuelve los objetos creados o movidos.
+    Con ``base`` (punto base en planta), además simetría y giro alrededor de él (core/copy_xform.py).
 
     Si la copia lleva su equipo (ventilador, fancoil o recuperador) o va a otra planta, sus líneas
     forman una red nueva; si no, se suman a la red automática de su circuito (prolongar la misma red).
     """
+    from ..core.copy_xform import transform
+    bxy = (float(base[0]), float(base[1])) if base is not None else (0.0, 0.0)
+    plain = base is None or (not angle and mirror == "ninguna")
+
+    def f(p):
+        return transform(p, bxy, dx, dy, dz, 0.0 if plain else angle, "ninguna" if plain else mirror)
     v = App.Vector(float(dx), float(dy), float(dz))
     out = []
     pairs = []
@@ -151,17 +186,20 @@ def copy_zone(doc, items, dx: float, dy: float, dz: float = 0.0, move: bool = Fa
                                                for o in items))
     for o in items:
         if move:
-            pl = App.Placement(o.Placement)
-            pl.Base = pl.Base + v
-            o.Placement = pl
+            if is_line(o) and not plain:
+                o.Shape = _xshape(o.Shape, f)
+            elif not plain:
+                o.Placement = _xplacement(o, f, angle, mirror)
+            else:
+                pl = App.Placement(o.Placement)
+                pl.Base = pl.Base + v
+                o.Placement = pl
             out.append(o)
             continue
         pt = objects.proxy_type(o)
         if is_line(o):
             n = doc.addObject("Part::Feature", "Eje")
-            s = o.Shape.copy()
-            s.translate(v)
-            n.Shape = s
+            n.Shape = _xshape(o.Shape, f)
             objects.tag_line(n, getattr(o, objects.CIRCUIT_PROP, ""))
             rule = objects.line_size_rule(o)               # medidas fijadas al trazar: van con la copia
             if rule:
@@ -170,7 +208,7 @@ def copy_zone(doc, items, dx: float, dy: float, dz: float = 0.0, move: bool = Fa
             n.Label = _new_label(doc, o.Label)
             pairs.append((o, n))
         else:
-            p = o.Placement.Base + v
+            p = App.Vector(*f(tuple(o.Placement.Base)))
             if pt == "RedAire_Terminal":
                 n = objects.make_terminal(p, getattr(o, "Caudal", 300.0), doc, kind=getattr(o, "Tipo", None))
             elif pt == "RedAire_ExtraLoss":
@@ -185,9 +223,7 @@ def copy_zone(doc, items, dx: float, dy: float, dz: float = 0.0, move: bool = Fa
             else:
                 continue
             _copy_props(o, n)
-            pl = App.Placement(o.Placement)
-            pl.Base = p
-            n.Placement = pl
+            n.Placement = _xplacement(o, f, 0.0 if plain else angle, "ninguna" if plain else mirror)
             n.Label = _new_label(doc, o.Label)
         tags = list(getattr(o, "RedAireEtiquetas", []) or [])
         if tags and n is not o:

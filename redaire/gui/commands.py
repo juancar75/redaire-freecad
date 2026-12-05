@@ -307,18 +307,18 @@ class CmdSheet(_Cmd):
 
 
 class CmdCopyArea(_Cmd):
-    """Copiar o mover una zona seleccionada, en la misma planta o a otra (como EasyDuct)."""
+    """Copiar o mover una red (o parte), guiado paso a paso, en la misma planta o a otra (como EasyDuct)."""
     ICON = "RedAire_CopyArea.svg"
-    MENU = "Copiar o mover zona"
+    MENU = "Copiar o mover red"
     ACCEL = "R, O"
-    TIP = ("Copia o mueve lo seleccionado (líneas de conducto, terminales, compuertas, ventiladores y "
-           "recuperadores; selecciona con Ctrl+clic o con recuadro, Mayús+B) un desplazamiento en planta y, si "
-           "quieres, a otra planta: conserva la altura sobre el suelo. Las copias guardan circuito, modelo y "
-           "caudal; las redes se rehacen al calcular.")
+    TIP = ("Copia o mueve una red entera o parte, guiado: 1) pincha un conducto y se coge su red (tramos, "
+           "rejillas, compuertas y ventilador) o usa lo seleccionado; 2) elige copiar o mover, planta de destino, "
+           "giro y simetría, y pincha el punto base; 3) pincha el destino viendo la vista previa. Conserva la "
+           "altura sobre el suelo, circuito, modelos y caudales, y se calcula sola. Retroceso vuelve, Esc cancela.")
 
     def Activated(self):
-        from .copy_area import dialog
-        dialog(App.ActiveDocument, Gui.Selection.getSelection())
+        from .copy_tool import start
+        start(App.ActiveDocument)
 
 
 class CmdFlex(_Cmd):
