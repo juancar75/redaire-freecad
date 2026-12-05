@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.94.1 — 2026-12-05
+
+- *Repartir caudal* elige la medida de las rejillas de extracción que cumple **también** la tabla 4.1 del HS 3
+  (Ak ≥ 4·qve, equivale a vk ≤ 2,5 m/s en funcionamiento HS 3), no solo el ruido. Ejemplo: 22-5 a
+  2.160 m³/h, 40 plazas: 450x450 (Ak 1.716 cm² < 1.920) → 600x600.
+
 ## 0.94.0 — 2026-12-05
 
 - **Garaje, tabla 4.1 del HS 3 también en la extracción** (apdo. 4.1, págs. 70-71: el área efectiva de las

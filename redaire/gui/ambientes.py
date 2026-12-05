@@ -215,20 +215,30 @@ def natural_openings(doc) -> dict:
     return out
 
 
-def _same_size(terms, q) -> None:
+def _same_size(terms, q, k41: float = 1.0) -> None:
     """Una sola medida de rejilla para el mismo modelo y caudal (como en los planos: «18 rejillas 1200x200»):
-    la más pequeña del catálogo que cumple su LwA máx. Solo en las que no tienen medida puesta por el usuario."""
+    la más pequeña del catálogo que cumple su LwA máx. y el área efectiva de la tabla 4.1 del HS 3
+    (Ak ≥ 4·qve cm², qve = q/3,6 × ``k41``, que equivale a vk ≤ 2,5 / k41 m/s). Solo en las que no tienen
+    medida puesta por el usuario."""
     from ..core import terminals as tcat
+    need = 4.0 * q / 3.6 * k41                       # cm²
     for model in {getattr(t, "Modelo", "") for t in terms}:
         if not model or model not in tcat.catalogs():
             continue
         group = [t for t in terms if getattr(t, "Modelo", "") == model and not (getattr(t, "Medida", "") or "").strip()]
         if not group:
             continue
-        try:
-            sel = tcat.select(model, q, None, min(float(getattr(t, "LwAMax", 35.0) or 35.0) for t in group))
-        except Exception:
-            sel = None
+        lwa = min(float(getattr(t, "LwAMax", 35.0) or 35.0) for t in group)
+        sel, vmax = None, 2.5 / max(k41, 1e-6)
+        for _ in range(20):                          # Ak es la media de la ficha: afina vk máx. si hace falta
+            try:
+                sel = tcat.select(model, q, None, lwa, vk_max=vmax)
+            except Exception:
+                sel = None
+            ak = tcat.effective_area_cm2(model, sel.size) if sel is not None and sel.size else None
+            if sel is None or ak is None or ak >= need - 1e-6:
+                break
+            vmax *= 0.97
         if sel is not None and sel.size:
             for t in group:
                 t.Medida = sel.size
@@ -256,7 +266,7 @@ def distribute_garage(doc) -> dict:
         each = math.ceil(gar.distribute(q, len(ext)) / 10.0) * 10.0      # m³/h, redondeado a 10 por arriba
         for t in ext:
             t.Caudal = each
-        _same_size(ext, each)
+        _same_size(ext, each, gar.table41_factor(fd, each * len(ext) / 3.6))
         out[name] = (len(ext), each, q)
     if out:
         doc.recompute()
