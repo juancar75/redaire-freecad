@@ -1,5 +1,17 @@
 # Cambios de RedAire
 
+## 0.110.0 — 2026-12-05
+
+- **Detección de CO / NO₂ guiada** (botón «Detección de CO / NO₂», barra Garaje y panel Pasos).
+  - Nuevo *Municipio* por planta (Datos del garaje): Madrid y Alcobendas → detectores de CO + NO₂ (OCAS art.
+    18-19 para el CO; NO₂, cobertura de 10 m, central y paneles por la UNE 100166:2025 4.23-4.24); otro → CTE
+    HS 3 (solo CO). *DeteccionNO2* para forzarlo.
+  - Cuadro con lo que pide la planta y lo que llevas: repartir detectores en la zona de garaje (malla de 14,1 m),
+    detectores a clic (con el aviso de cuántos faltan y si quedan huecos), central y paneles de alarma.
+  - Comprobar CTE: detectores de NO₂, cobertura de 10 m (+10 %) sobre la zona de garaje, central y paneles.
+  - BC3: detector de CO + NO₂, central, panel «Atmósfera peligrosa — No acceder» y cableado de bus por planta (ml).
+  - IFC: IfcSensor GASSENSOR para CO + NO₂ e IfcAlarm SIREN para los paneles.
+
 ## 0.109.0 — 2026-12-05
 
 - **Pantalón bajo vigas y por altura libre.** Si con el alto limitado ninguna medida de la serie (UNE-EN 1505 y

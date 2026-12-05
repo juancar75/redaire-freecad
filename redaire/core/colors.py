@@ -84,7 +84,7 @@ def ifc_category(ifc_class: str, predefined: str = "", tipo: str = "", modelo: s
     if ifc_class == "IfcDamper":
         return "compuerta"
     if ifc_class in ("IfcFan", "IfcAirToAirHeatRecovery", "IfcUnitaryEquipment", "IfcSensor", "IfcController",
-                     "IfcElectricDistributionBoard", "IfcDuctSilencer"):
+                     "IfcElectricDistributionBoard", "IfcDuctSilencer", "IfcAlarm"):
         return "equipo"
     if ifc_class == "IfcCovering":
         return "aislamiento"

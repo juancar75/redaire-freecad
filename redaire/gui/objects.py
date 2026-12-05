@@ -1503,9 +1503,12 @@ class NaturalOpening(_Proxy):
 
 # ----------------------------------------------------------------- Detección de CO (garaje)
 class CODetector(_Proxy):
-    """Detector de monóxido de carbono de un garaje (o la central si *Central* = True). Cuenta en la
-    comprobación (1 por cada 200 m² o fracción a 1,5-2 m del suelo, OCAS de Madrid art. 19.4) y va al BC3."""
+    """Detección de gases de un garaje (core/gas_detection.py): detector de CO o de CO + NO₂, la central de
+    detección o un panel de alarma óptico-acústico («Atmósfera peligrosa — No acceder», UNE 100166 4.24).
+    Cuentan en la comprobación del garaje, van al BC3 (con el cableado de bus) y al IFC."""
     TYPE = "RedAire_CODetector"
+    ELEMENTS = ["detector", "central", "panel de alarma"]
+    GASES = ["CO", "CO + NO2"]
 
     def __init__(self, obj, central: bool = False):
         super().__init__(obj)
@@ -1516,12 +1519,48 @@ class CODetector(_Proxy):
                         "Altura del detector sobre el suelo de su planta (mm); OCAS art. 19.4: 1,5 a 2 m")
         obj.AlturaSobreSuelo = 1700.0
         obj.addProperty("App::PropertyString", "Modelo", g, "Marca y modelo (para el BC3)")
+        co_props(obj, "central" if central else "detector")
+
+    def onDocumentRestored(self, obj):
+        co_props(obj)                                    # ficheros anteriores a la 0.110
+
+    def onChanged(self, obj, prop):
+        """Elemento y la casilla Central (ficheros anteriores) van a la par."""
+        if prop == "Elemento" and hasattr(obj, "Central"):
+            c = obj.Elemento == "central"
+            if bool(obj.Central) != c:
+                obj.Central = c
 
     def execute(self, obj):
-        """Caja pequeña (detector 120x120x60; central 400x300x120) en su posición."""
+        """Caja pequeña (detector 120x120x60; central 400x300x120; panel 500x80x250) en su posición."""
         b = obj.Placement.Base
-        w, d, h = (400, 120, 300) if obj.Central else (120, 120, 60)
+        el = co_element(obj)
+        w, d, h = {"central": (400, 120, 300), "panel de alarma": (500, 80, 250)}.get(el, (120, 120, 60))
         obj.Shape = Part.makeBox(w, d, h, App.Vector(b.x - w / 2, b.y - d / 2, b.z - h / 2))
+
+
+def co_props(obj, element: str = ""):
+    """Propiedades de la 0.110 (elemento y gases), también en ficheros anteriores."""
+    g = "Detección de CO"
+    if not hasattr(obj, "Elemento"):
+        obj.addProperty("App::PropertyEnumeration", "Elemento", g,
+                        "detector, central de detección o panel de alarma óptico-acústico (UNE 100166 4.24)")
+        obj.Elemento = CODetector.ELEMENTS
+        obj.Elemento = element or ("central" if getattr(obj, "Central", False) else "detector")
+    if not hasattr(obj, "Gases"):
+        obj.addProperty("App::PropertyEnumeration", "Gases", g,
+                        "Gases que mide el detector: CO (CTE, OCAS) o CO + NO2 (UNE 100166 4.23; Madrid y "
+                        "Alcobendas según el proyectista)")
+        obj.Gases = CODetector.GASES
+        obj.Gases = "CO"
+
+
+def co_element(obj) -> str:
+    """'detector', 'central' o 'panel de alarma' (ficheros anteriores: por la casilla Central)."""
+    el = getattr(obj, "Elemento", "")
+    if el:
+        return el
+    return "central" if getattr(obj, "Central", False) else "detector"
 
 
 class FittingChoice(_Proxy):
@@ -1627,14 +1666,20 @@ def make_silencer(point, doc=None, family: str = "S&P SIL-CZ"):
     return obj
 
 
-def make_co_detector(point, doc=None, central: bool = False):
-    """Crea un detector de CO (o la central) en point."""
+def make_co_detector(point, doc=None, central: bool = False, element: str = "", gases: str = "CO"):
+    """Crea un detector de gases (CO o CO + NO2), la central o un panel de alarma en point."""
     doc = doc or App.ActiveDocument
-    obj = doc.addObject("Part::FeaturePython", "CentralCO" if central else "DetectorCO")
-    CODetector(obj, central)
-    obj.Label = "CCO" if central else "DCO"
+    element = element or ("central" if central else "detector")
+    name = {"central": "CentralCO", "panel de alarma": "PanelAlarmaCO"}.get(element, "DetectorCO")
+    obj = doc.addObject("Part::FeaturePython", name)
+    CODetector(obj, element == "central")
+    obj.Elemento = element
+    if element == "detector":
+        obj.Gases = gases if gases in CODetector.GASES else "CO"
+    obj.Label = {"central": "CCO", "panel de alarma": "PAL"}.get(element, "DCN" if obj.Gases == "CO + NO2" else "DCO")
+    obj.AlturaSobreSuelo = {"central": 1500.0, "panel de alarma": 2200.0}.get(element, 1700.0)
     obj.Placement = App.Placement(App.Vector(point), App.Rotation())
-    _view(obj, "RedAire_GarageCO.svg", (0.85, 0.2, 0.2))
+    _view(obj, "RedAire_GarageCO.svg", (0.95, 0.55, 0.1) if element == "panel de alarma" else (0.85, 0.2, 0.2))
     return obj
 
 

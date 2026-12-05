@@ -286,6 +286,8 @@ def garage_element(kind: str, name: str, data: Dict[str, object]) -> BimElement:
     «silenciador». ``data``: propiedades a escribir (texto o número)."""
     spec = {
         "co": ("Sensor", "COSENSOR", "Detector de CO"),
+        "co_no2": ("Sensor", "GASSENSOR", "Detector de CO y NO2"),
+        "panel_alarma": ("Alarm", "SIREN", "Panel de alarma óptico-acústico «Atmósfera peligrosa - No acceder»"),
         "central_co": ("Controller", "NOTDEFINED", "Central de detección de CO"),
         "cuadro": ("Electric Distribution Board", "SWITCHBOARD", "Cuadro de mando de ventiladores"),
         "bomberos": ("Electric Distribution Board", "SWITCHBOARD", "Cuadro de bomberos (extracción de humos)"),

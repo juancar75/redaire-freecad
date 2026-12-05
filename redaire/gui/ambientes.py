@@ -72,6 +72,16 @@ def ensure_garage_props(f) -> None:
         f.addProperty("App::PropertyBool", "OrdenanzaMadrid", G,
                       "Aplicar la OCAS de Madrid (2021): CO < 50 ppm siempre (art. 18.2), detectores a 1,5-2 m "
                       "(art. 19.4)")
+    if not hasattr(f, "Municipio"):                # 0.110: detección de gases por municipio
+        from ..core.gas_detection import MUNICIPIOS
+        f.addProperty("App::PropertyEnumeration", "Municipio", G,
+                      "Ordenanza de la detección de gases: Madrid (OCAS art. 18-19) y Alcobendas piden CO y NO₂ "
+                      "(NO₂ y cobertura de 10 m por la UNE 100166 4.23); otro = CTE DB-HS 3 (solo CO)")
+        f.Municipio = list(MUNICIPIOS)
+        f.Municipio = "Madrid" if getattr(f, "OrdenanzaMadrid", False) else "otro"
+        f.addProperty("App::PropertyEnumeration", "DeteccionNO2", G,
+                      "Detectores de NO₂ además de CO: según el municipio (sí en Madrid y Alcobendas), sí o no")
+        f.DeteccionNO2 = ["según municipio", "sí", "no"]
     if not hasattr(f, "AdmisionNatural"):          # también en ficheros anteriores a la 0.93.2
         f.addProperty("App::PropertyEnumeration", "AdmisionNatural", G,
                       "Caudales de la tabla 4.1 del HS 3 (áreas 4·q cm² de admisión natural y de rejillas de "
@@ -126,8 +136,112 @@ def _floor_data(f) -> gar.FloorData:
                          huecos_adm_m2=pos(getattr(f, "HuecosAdmisionM2", 0)),
                          adm_natural=str(getattr(f, "AdmisionNatural", "aportación") or "aportación"),
                          detectores_co=_detectors(f), madrid=bool(getattr(f, "OrdenanzaMadrid", False)),
+                         municipio=str(getattr(f, "Municipio", "") or ""), no2=_no2(f),
+                         detectores_gas=_gas_points(f), zonas=_zone_polys(f),
+                         paneles_alarma=_count_co(f, "panel de alarma"), centrales=_count_co(None, "central", f.Document),
                          acustico=bool(getattr(f, "AislamientoAcustico", False)),
                          rociadores=bool(getattr(f, "Rociadores", False)))
+
+
+def _no2(f):
+    """DeteccionNO2 de la planta: None = según el municipio."""
+    v = str(getattr(f, "DeteccionNO2", "según municipio") or "según municipio")
+    return None if v == "según municipio" else v == "sí"
+
+
+def floor_rule(f):
+    """Regla de detección de gases de la planta ``f`` (core/gas_detection.Rule)."""
+    from ..core import gas_detection as gd
+    mun = str(getattr(f, "Municipio", "") or "")
+    if mun in ("", "otro") and getattr(f, "OrdenanzaMadrid", False):
+        mun = "Madrid"
+    return gd.rule(mun, bool(getattr(f, "Trabajadores", False)), _no2(f))
+
+
+def _co_objs(f, element, doc=None):
+    """Objetos de detección de la planta ``f`` (o de todo el documento si f es None) de ese elemento."""
+    from . import floors as fl
+    doc = doc or f.Document
+    out = []
+    for o in doc.Objects:
+        if objects.proxy_type(o) != "RedAire_CODetector" or objects.co_element(o) != element:
+            continue
+        if f is not None:
+            ff = fl.floor_for_z(doc, o.Placement.Base.z)
+            if ff is None or ff.Label != f.Label:
+                continue
+        out.append(o)
+    return out
+
+
+def _count_co(f, element, doc=None) -> int:
+    return len(_co_objs(f, element, doc))
+
+
+def _gas_points(f):
+    """[(x m, y m, gases)] de los detectores de la planta."""
+    return [(o.Placement.Base.x / 1000, o.Placement.Base.y / 1000, str(getattr(o, "Gases", "CO")))
+            for o in _co_objs(f, "detector")]
+
+
+def _zone_polys(f, doc=None):
+    """Contornos (m) de las zonas de garaje de la planta ``f``."""
+    doc = doc or f.Document
+    out = []
+    for o in doc.Objects:
+        if objects.proxy_type(o) == "RedAire_GarageZone" and getattr(o, "Planta", "") in ("", f.Label):
+            pts = [(p.x / 1000, p.y / 1000) for p in (getattr(o, "Puntos", []) or [])]
+            if len(pts) >= 3 and (getattr(o, "Planta", "") or _zone_floor(o) == f.Label):
+                out.append(pts)
+    return out
+
+
+def _zone_floor(o):
+    from . import floors as fl
+    pts = getattr(o, "Puntos", []) or []
+    ff = fl.floor_for_z(o.Document, pts[0].z) if pts else None
+    return ff.Label if ff is not None else ""
+
+
+def co_cable_m(doc) -> dict:
+    """{planta: ml de cable de bus} de la detección de gases: árbol mínimo de la central (o del aparato más
+    cercano a ella si la central está en otra planta, con la subida entre plantas) a detectores y paneles."""
+    from . import floors as fl
+    from ..core import gas_detection as gd
+    centrals = _co_objs(None, "central", doc)
+    out = {}
+    for f in fl.floors(doc):
+        devs = _co_objs(f, "detector") + _co_objs(f, "panel de alarma")
+        if not devs:
+            continue
+        pts = [(o.Placement.Base.x / 1000, o.Placement.Base.y / 1000) for o in devs]
+        here = [c for c in centrals if (fl.floor_for_z(doc, c.Placement.Base.z) or f).Label == f.Label]
+        if here:
+            c = here[0].Placement.Base
+            out[f.Label] = gd.cable_length((c.x / 1000, c.y / 1000), pts)
+        elif centrals:                                  # subida desde la planta de la central
+            c = centrals[0].Placement.Base
+            near = min(pts, key=lambda p: abs(p[0] - c.x / 1000) + abs(p[1] - c.y / 1000))
+            rise = abs(float(f.Cota) - c.z) / 1000
+            out[f.Label] = gd.cable_length(near, [p for p in pts if p is not near]) + rise * (1 + gd.CABLE_RESERVE)
+        else:
+            out[f.Label] = gd.cable_length(pts[0], pts[1:])
+    return out
+
+
+def co_hint(doc, z) -> str:
+    """Frase del recuadro amarillo al poner detectores en la planta de la cota z."""
+    from . import floors as fl
+    from ..core import gas_detection as gd
+    f = fl.floor_for_z(doc, z)
+    if f is None:
+        return ""
+    ensure_garage_props(f)
+    r = floor_rule(f)
+    area = float(getattr(getattr(f, "SuperficieUtil", 0), "Value", getattr(f, "SuperficieUtil", 0)) or 0)
+    pts = [p[:2] for p in _gas_points(f)]
+    gap = any(gd.uncovered_point(z_, pts, gd.COVER_M * gd.COVER_TOL, 2.0) for z_ in _zone_polys(f)) if pts else True
+    return gd.hint(len(pts), gd.detectors_needed(area or None), r, gap)
 
 
 def _detectors(f):
@@ -136,7 +250,7 @@ def _detectors(f):
     doc = f.Document
     out = []
     for o in doc.Objects:
-        if objects.proxy_type(o) == "RedAire_CODetector" and not o.Central:
+        if objects.proxy_type(o) == "RedAire_CODetector" and objects.co_element(o) == "detector":
             ff = fl.floor_for_z(doc, o.Placement.Base.z)
             if ff is not None and ff.Label == f.Label:
                 out.append(o.Placement.Base.z - float(f.Cota))
@@ -479,7 +593,7 @@ def dialog(doc):
 
 SETUP_COLS = [("Plazas", "Plazas", int), ("SuperficieUtil", "Superficie útil (m²)", float),
               ("AlturaLibre", "Altura libre (mm)", float), ("TrasterosM2", "Trasteros (m²)", float),
-              ("ControlHumo", "Control de humo", bool)]
+              ("ControlHumo", "Control de humo", bool), ("Municipio", "Municipio (detección CO/NO₂)", str)]
 
 
 def garage_rows(doc) -> dict:
@@ -491,7 +605,7 @@ def garage_rows(doc) -> dict:
         row = {}
         for prop, _, typ in SETUP_COLS:
             v = getattr(f, prop)
-            row[prop] = typ(getattr(v, "Value", v) or 0)
+            row[prop] = str(v or "") if typ is str else typ(getattr(v, "Value", v) or 0)
         out[f.Label] = row
     return out
 
@@ -529,7 +643,8 @@ def setup_dialog(doc):
     dlg.setWindowTitle("RedAire · Datos del garaje")
     lay = QtWidgets.QVBoxLayout(dlg)
     info = QtWidgets.QLabel("Rellena cada planta. Con esto se calcula el caudal exigido (HS 3 / SI 3-8), el "
-                            "reparto en las rejillas y la comprobación del CTE.")
+                            "reparto en las rejillas y la comprobación del CTE. El municipio fija la detección de "
+                            "gases: Madrid y Alcobendas, detectores de CO + NO₂.")
     info.setWordWrap(True)
     info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
     lay.addWidget(info)
@@ -538,6 +653,13 @@ def setup_dialog(doc):
     t.setVerticalHeaderLabels(list(rows))
     for i, row in enumerate(rows.values()):
         for j, (prop, _, typ) in enumerate(SETUP_COLS):
+            if typ is str:                          # lista: municipio
+                from ..core.gas_detection import MUNICIPIOS
+                cb = QtWidgets.QComboBox()
+                cb.addItems(list(MUNICIPIOS))
+                cb.setCurrentText(row[prop] or "otro")
+                t.setCellWidget(i, j, cb)
+                continue
             it = QtWidgets.QTableWidgetItem("" if typ is bool else f"{row[prop]:g}")
             if typ is bool:
                 it.setCheckState(QtCore_checked(row[prop]))
@@ -555,6 +677,9 @@ def setup_dialog(doc):
     for i, name in enumerate(rows):
         out[name] = {}
         for j, (prop, _, typ) in enumerate(SETUP_COLS):
+            if typ is str:
+                out[name][prop] = t.cellWidget(i, j).currentText()
+                continue
             it = t.item(i, j)
             if typ is bool:
                 out[name][prop] = it.checkState() == QtCore_checked(True)
@@ -710,3 +835,74 @@ def run_check(doc):
         pass
     QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path))
     return reps
+
+
+# ------------------------------------------------------------------ detección de CO / NO₂ (guiada)
+def co_status(doc, f) -> str:
+    """Texto del recuadro amarillo del cuadro de detección: qué pide la planta y cuánto llevas."""
+    from ..core import gas_detection as gd
+    ensure_garage_props(f)
+    r = floor_rule(f)
+    area = float(getattr(getattr(f, "SuperficieUtil", 0), "Value", getattr(f, "SuperficieUtil", 0)) or 0)
+    need = gd.detectors_needed(area or None)
+    gas = gd.gases_label(r.no2)
+    txt = [f"Planta {f.Label} · {r.municipio}: detectores de {gas}, ≥ {need} (1 cada 200 m² o fracción"
+           + ("" if area else ", pon la superficie útil en Datos del garaje") + "), a 1,5-2 m del suelo."]
+    if r.coverage:
+        txt.append("Ningún punto a más de 10 m de un detector (+10 % por arquitectura).")
+    txt.append("Central de detección: una en el garaje" + (", en sitio vigilado, con baterías 3 h + 30 min."
+                                                             if r.panels else " (activa los extractores)."))
+    if r.panels:
+        txt.append("Paneles de alarma «Atmósfera peligrosa — No acceder»: en cada entrada de vehículos y personas, "
+                   "1 cada 50 m de circulación y al menos 1 por planta.")
+    txt.append(f"Llevas: {_count_co(f, 'detector')} detectores, {_count_co(f, 'panel de alarma')} paneles, "
+               f"{_count_co(None, 'central', doc)} centrales. Norma: {r.source}.")
+    return " ".join(txt)
+
+
+def auto_detectors(doc, f) -> int:
+    """Reparte detectores en las zonas de garaje de la planta (malla de 14,1 m: cumple a la vez la cobertura de
+    10 m y 1 cada 200 m²), sin repetir donde ya hay uno a menos de 5 m. Devuelve cuántos ha puesto."""
+    from ..core import gas_detection as gd
+    ensure_garage_props(f)
+    r = floor_rule(f)
+    have = [p[:2] for p in _gas_points(f)]
+    z = float(f.Cota) + gd.H_DEFAULT
+    n = 0
+    for poly in _zone_polys(f):
+        for x, y in gd.grid(poly):
+            if any(abs(x - a) + abs(y - b) < 5.0 for a, b in have):
+                continue
+            objects.make_co_detector(App.Vector(x * 1000, y * 1000, z), doc,
+                                     gases="CO + NO2" if r.no2 else "CO")
+            have.append((x, y))
+            n += 1
+    return n
+
+
+CO_CHOICES = ("Repartir detectores en la zona de garaje", "Poner detectores (clic a clic)",
+              "Central de detección (clic)", "Paneles de alarma (clic a clic)")
+
+
+def co_dialog(doc, f):
+    """Cuadro guiado de la detección de gases de la planta: qué pide su municipio y qué poner. Devuelve la opción
+    elegida (CO_CHOICES) o None."""
+    import FreeCADGui as Gui
+    from .qt import QtWidgets
+    dlg = QtWidgets.QDialog(Gui.getMainWindow())
+    dlg.setWindowTitle("RedAire · Detección de CO / NO₂")
+    lay = QtWidgets.QVBoxLayout(dlg)
+    info = QtWidgets.QLabel(co_status(doc, f))
+    info.setWordWrap(True)
+    info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
+    lay.addWidget(info)
+    chosen = []
+    zones = bool(_zone_polys(f))
+    for i, txt in enumerate(CO_CHOICES):
+        b = QtWidgets.QPushButton(txt + ("" if i or zones else " (dibuja antes la zona de garaje)"))
+        b.setEnabled(bool(i) or zones)
+        b.clicked.connect(lambda _=False, t=txt: (chosen.append(t), dlg.accept()))
+        lay.addWidget(b)
+    dlg.resize(560, 260)
+    ok = dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()
+    return chosen[0] if ok and chosen else None

@@ -1670,38 +1670,63 @@ class CmdSilencer(_Cmd):
 
 
 class CmdGarageCO(_Cmd):
-    """Garaje: detectores de CO (y la central) a 1,7 m del suelo de la planta activa."""
+    """Garaje: detección de CO / NO₂ guiada (core/gas_detection.py): reparto automático de detectores en la zona
+    de garaje, detectores clic a clic, la central y los paneles de alarma, según el municipio de la planta."""
     ICON = "RedAire_GarageCO.svg"
-    MENU = "Detector de CO"
-    TIP = ("Clic donde va cada detector de CO (1 por cada 200 m² o fracción, a 1,5-2 m del suelo: OCAS de "
-           "Madrid art. 19.4). Con la tecla Mayús pulsada al pulsar el botón: la central. Cuentan en "
-           "Comprobar CTE y salen en el BC3.")
+    MENU = "Detección de CO / NO₂"
+    TIP = ("Detectores de CO (o de CO + NO₂ en Madrid y Alcobendas), central y paneles de alarma de la planta "
+           "activa. Un cuadro te dice qué pide su municipio (1 cada 200 m², a 1,5-2 m, cobertura de 10 m) y "
+           "reparte los detectores solo en la zona de garaje o los pones tú. Cuentan en Comprobar CTE y van al "
+           "BC3 con el cableado.")
 
     def Activated(self):
+        from . import ambientes as amb
         from . import floors as fl
         from .floors import PickPoints
+        from ..core import gas_detection as gd
         doc = App.ActiveDocument
         fls = fl.floors(doc)
         f = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
-        z = (float(f.Cota) if f is not None else 0.0) + 1700.0
-        central = False
-        try:
-            from .qt import QtCore, QtWidgets
-            central = bool(QtWidgets.QApplication.keyboardModifiers() & QtCore.Qt.ShiftModifier)
-        except Exception:
-            pass
+        if f is None:
+            App.Console.PrintWarning("RedAire: crea antes las plantas del garaje (Datos del garaje).\n")
+            return
+        choice = amb.co_dialog(doc, f)
+        if choice is None:
+            return
+        rule = amb.floor_rule(f)
+        if choice == amb.CO_CHOICES[0]:
+            doc.openTransaction("Repartir detectores")
+            n = amb.auto_detectors(doc, f)
+            doc.commitTransaction()
+            doc.recompute()
+            App.Console.PrintMessage(f"RedAire: {n} detectores de {gd.gases_label(rule.no2)} repartidos en "
+                                     f"{f.Label}. {amb.co_hint(doc, float(f.Cota))}\n")
+            return
+        element = {amb.CO_CHOICES[2]: "central", amb.CO_CHOICES[3]: "panel de alarma"}.get(choice, "detector")
+        h = {"central": gd.CENTRAL_H, "panel de alarma": gd.PANEL_H}.get(element, gd.H_DEFAULT)
+        z = float(f.Cota) + h
         bar = Gui.getMainWindow().statusBar()
-        what = "la central de CO" if central else "el detector de CO"
+        what = {"central": "la central (sitio vigilado, cerca del acceso de peatones)",
+                "panel de alarma": "cada panel de alarma (entradas, cada 50 m de circulación)"}.get(
+                    element, "cada detector (zonas peor ventiladas)")
+        again = element != "central"
 
         def done(pts):
             x, y = pts[0][:2]
             doc.openTransaction("Detección de CO")
-            o = objects.make_co_detector(App.Vector(x, y, z), doc, central)
+            o = objects.make_co_detector(App.Vector(x, y, z), doc, element=element,
+                                         gases="CO + NO2" if rule.no2 else "CO")
             doc.commitTransaction()
             doc.recompute()
-            App.Console.PrintMessage(f"RedAire: {o.Label} en ({x:.0f}, {y:.0f}), a 1,70 m del suelo. "
-                                     "Otro: vuelve a pulsar el botón.\n")
-        bar.showMessage(f"RedAire: clic donde va {what} (Esc cancela)")
+            msg = f"{o.Label} en ({x:.0f}, {y:.0f}), a {h / 1000:.2f} m del suelo."
+            if element == "detector":
+                msg += " " + amb.co_hint(doc, z)
+            App.Console.PrintMessage("RedAire: " + msg + "\n")
+            if again:
+                bar.showMessage(f"RedAire: {msg} Clic en el siguiente (Esc termina)")
+                CmdGarageCO.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
+                                                lambda t: bar.showMessage("RedAire: " + t))
+        bar.showMessage(f"RedAire: clic donde va {what} (Esc termina)")
         CmdGarageCO.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
                                         lambda t: bar.showMessage("RedAire: " + t))
 

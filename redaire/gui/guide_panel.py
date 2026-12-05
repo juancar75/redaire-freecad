@@ -56,7 +56,8 @@ def state(doc) -> dict:
         if t == "RedAire_ExtraLoss" and getattr(o, "Silenciador", "no") not in ("no", ""):
             st["silenciadores"] += 1
         elif t == "RedAire_CODetector":
-            st["co_central" if o.Central else "co_detectores"] += 1
+            el = objects.co_element(o)
+            st["co_central" if el == "central" else "co_paneles" if el == "panel de alarma" else "co_detectores"] += 1
         elif t == "RedAire_Structure":
             st["estructura"] = st.get("estructura", 0) + 1
         elif t == "RedAire_GarageZone":

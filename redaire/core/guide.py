@@ -83,9 +83,10 @@ STEPS_GARAJE: List[Step] = [
     Step("accesorios", "Accesorios del ventilador",
          "Selecciona el extractor: acoplamientos F400, persiana de sobrepresión PER-CR, visera, antivibratorios…",
          "RedAire_FanAccessories", optional=True),
-    Step("co", "Detectores de CO y su central",
-         "Clic donde va cada detector (1 por cada 200 m², a 1,5-2 m). Con Mayús pulsada al pulsar el botón: "
-         "la central.", "RedAire_GarageCO"),
+    Step("co", "Detección de CO / NO₂: detectores, central y paneles",
+         "El cuadro te dice qué pide el municipio (Madrid y Alcobendas: CO + NO₂). Reparte los detectores en la "
+         "zona de garaje (o ponlos a clic), luego la central y los paneles de alarma. Va al BC3 con el cableado.",
+         "RedAire_GarageCO"),
     Step("mando", "Cuadro eléctrico de mando (DEMARO)",
          "Clic donde va el cuadro de mando y protección de los ventiladores.", "RedAire_FanPanel"),
     Step("bomberos", "Cuadro de bomberos",

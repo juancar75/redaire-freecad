@@ -212,7 +212,10 @@ def _garage_bim(doc, summary) -> None:
     for o in doc.Objects:
         t = objects.proxy_type(o)
         if t == "RedAire_CODetector":
-            items.append((o, garage_element("central_co" if o.Central else "co", o.Label,
+            el = objects.co_element(o)
+            kind = {"central": "central_co", "panel de alarma": "panel_alarma"}.get(el) or \
+                ("co_no2" if "NO2" in str(getattr(o, "Gases", "")) else "co")
+            items.append((o, garage_element(kind, o.Label,
                                             {"Modelo": getattr(o, "Modelo", ""),
                                              "AlturaSobreSuelo": float(getattr(o.AlturaSobreSuelo, "Value",
                                                                                o.AlturaSobreSuelo))})))

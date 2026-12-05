@@ -482,7 +482,7 @@ def bc3_equipment(done):
         it = fancoil_item(getattr(src, "ModeloFancoil", "") or src.CatalogoFancoil, getattr(res, "fancoil", None))
         if it is not None:
             equip.append((it, src.Nombre or src.Label))
-    from ..core.bc3 import co_item, natural_grille_item, silencer_item
+    from ..core.bc3 import silencer_item
     from ..core import silencers as sil_
     for n in done:                                   # silenciadores de catálogo (RA5, ud, sin precio)
         res = RESULTS[n.Name][1]
@@ -491,6 +491,16 @@ def bc3_equipment(done):
                     and (fit.source or "").startswith("S&P"):
                 lab = fit.detail.split(": ")[-1]
                 equip.append((silencer_item(lab, sil_.attenuation_text(lab)), n.Label))
+    equip += garage_equipment(doc)
+    return equip
+
+
+def garage_equipment(doc):
+    """Partidas de garaje del documento (no dependen de una red): cuadros, detección de gases con su
+    cableado y rejillas de admisión natural (RA5/RA3, sin precio)."""
+    from ..core.bc3 import co_cable_item, co_item, natural_grille_item
+    from .objects import proxy_type
+    equip = []
     from ..core.bc3 import fan_panel_item, fire_panel_item
     gfans = [o for o in doc.Objects if proxy_type(o) == "RedAire_Source" and getattr(o, "FuncionGaraje", "")]
     for o in doc.Objects:                            # garaje: cuadro de mando de ventiladores (RA5, ud, sin precio)
@@ -501,9 +511,16 @@ def bc3_equipment(done):
                 continue
             equip.append((fan_panel_item(n, getattr(o, "Arranque", ""), bool(getattr(o, "ControlHumo", True)),
                                          getattr(o, "Modelo", "")), "Cuadro de mando"))
-    for o in doc.Objects:                            # garaje: detección de CO (RA5, ud, sin precio)
+    from .objects import co_element
+    for o in doc.Objects:                            # garaje: detección de CO / NO2 (RA5, ud, sin precio)
         if proxy_type(o) == "RedAire_CODetector":
-            equip.append((co_item(bool(o.Central), getattr(o, "Modelo", "")), "Detección de CO"))
+            el = co_element(o)
+            equip.append((co_item(el == "central", getattr(o, "Modelo", ""), element=el,
+                                  gases=getattr(o, "Gases", "CO")), "Detección de CO"))
+    from .ambientes import co_cable_m
+    for floor, metres in co_cable_m(doc).items():    # cableado de bus de la detección, por planta (ml)
+        if metres > 0:
+            equip.append((co_cable_item(metres, floor), f"Cableado de detección {floor}".strip()))
     for o in doc.Objects:                            # garaje: rejillas de admisión natural (RA3, ud, sin precio)
         if proxy_type(o) == "RedAire_NaturalOpening":
             v = lambda p: float(getattr(getattr(o, p), "Value", getattr(o, p)) or 0)  # noqa: E731

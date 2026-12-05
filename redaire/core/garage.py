@@ -103,6 +103,13 @@ class FloorData:
     acustico: bool = False                     # UNE 100166 6.2/6.5: aislamiento acústico garantizado
     rociadores: bool = False                   # UNE 100166 6.8: con rociadores, extractores F300
     adm_natural: str = "aportación"            # ADM_NATURAL: caudal con el que se dimensiona la admisión natural
+    # detección de gases (core/gas_detection.py)
+    municipio: str = ""                        # gas_detection.MUNICIPIOS; "" = el de *madrid*
+    no2: Optional[bool] = None                 # detectores de NO₂: None = según el municipio
+    detectores_gas: Optional[List[Tuple[float, float, str]]] = None   # (x m, y m, gases) de los detectores
+    zonas: Optional[List[List[Tuple[float, float]]]] = None           # contornos de la planta (m)
+    paneles_alarma: int = 0                    # paneles óptico-acústicos dibujados en la planta
+    centrales: int = 0                         # centrales de detección del garaje (todas las plantas)
 
 
 @dataclass
@@ -409,7 +416,9 @@ def check_floor(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
 
     big = (fd.plazas or 0) > CO_PLAZAS or (fd.area_m2 or 0) > CO_AREA
     if fd.plazas is not None or fd.area_m2 is not None:
-        ppm = 50 if (fd.trabajadores or fd.madrid) else 100
+        from . import gas_detection as gd
+        ppm = gd.rule(_municipio(fd), fd.trabajadores, fd.no2).co_ppm if (fd.municipio or fd.madrid) else \
+            (50 if fd.trabajadores else 100)
         dets = fd.detectores_co or []
         C(Check("Detección de CO", (f"obligatoria en la planta; activa los extractores a {ppm} ppm"
                                     + (" (Madrid: CO < 50 ppm, OCAS art. 18.2)" if fd.madrid else "")) if big
@@ -425,6 +434,8 @@ def check_floor(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
             bad = [h for h in dets if not (CO_H_MIN - 1e-6 <= h <= CO_H_MAX + 1e-6)]
             C(Check("Altura de los detectores de CO", "1,5 a 2 m sobre el suelo",
                     "todos" if not bad else ", ".join(f"{h / 1000:.2f} m" for h in bad), not bad, SRC_OCAS_CO))
+        if big:
+            _gas_checks(fd, C)
 
     if fd.control_humo:
         C(Check("Activación automática en incendio", "por instalación de detección", "a proyectar", None, SRC_SI3))
@@ -439,6 +450,46 @@ def check_floor(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
         C(Check("Conductos", "E300 60 en un sector; EI 60 si atraviesan elementos de sectorización",
                 "según material del proyecto", None, SRC_SI3 + " c)"))
     return rep
+
+
+def _municipio(fd: FloorData) -> str:
+    """Municipio de la planta (ficheros anteriores: la casilla OrdenanzaMadrid)."""
+    if fd.municipio and fd.municipio != "otro":
+        return fd.municipio
+    return "Madrid" if fd.madrid else (fd.municipio or "otro")
+
+
+def _gas_checks(fd: FloorData, C) -> None:
+    """Detección de gases según el municipio (core/gas_detection.py): NO₂, cobertura de 10 m, central y paneles."""
+    from . import gas_detection as gd
+    r = gd.rule(_municipio(fd), fd.trabajadores, fd.no2)
+    need = gd.detectors_needed(fd.area_m2)
+    pts = fd.detectores_gas
+    if r.no2:
+        n2 = None if pts is None else sum(1 for p in pts if "NO2" in p[2])
+        C(Check("Detectores de NO₂", f"≥ {need}, de CO + NO₂ (1 cada 200 m², a 1,5-2 m)",
+                "—" if n2 is None else str(n2), None if not n2 else n2 >= need, r.source,
+                "" if n2 else "pon detectores de CO + NO₂ (botón Detección de CO/NO₂)"))
+    if r.coverage and pts and fd.zonas:
+        bad = tot = 0.0
+        for z in fd.zonas:
+            b, t = gd.coverage(z, [p[:2] for p in pts])
+            bad, tot = bad + b, tot + t
+        C(Check("Cobertura de los detectores", "ningún punto a más de 10 m (+10 %) de un detector",
+                f"{bad:.0f} m² sin cubrir de {tot:.0f} m²", bad <= 0.0, gd.SRC_UNE + " (4.23, 1)",
+                "" if bad <= 0 else "añade detectores o usa «Repartir detectores en la zona»"))
+    elif r.coverage and pts:
+        C(Check("Cobertura de los detectores", "ningún punto a más de 10 m (+10 %) de un detector",
+                "sin zona de garaje", None, gd.SRC_UNE, "dibuja la zona de garaje para comprobarla"))
+    C(Check("Central de detección", "1 en el garaje, en sitio vigilado, con baterías 3 h + 30 min en alarma"
+            if r.panels else "1 en el garaje (activa la ventilación)", f"{fd.centrales}",
+            fd.centrales >= 1 if fd.centrales or pts else None, gd.SRC_UNE if r.panels else gd.SRC_HS3))
+    if r.panels:
+        C(Check("Paneles de alarma «Atmósfera peligrosa»", "en cada entrada, 1 cada 50 m de circulación y ≥ 1 "
+                "por planta (alarma CO 100 / NO₂ 5 ppm)", str(fd.paneles_alarma),
+                None if not fd.paneles_alarma else (fd.paneles_alarma >= 1 and None), gd.SRC_UNE + " (4.24)",
+                "revisa en el plano las entradas y el recorrido" if fd.paneles_alarma else
+                "pon los paneles (botón Detección de CO/NO₂)"))
 
 
 def distribute(q_total_ls: float, n: int) -> float:

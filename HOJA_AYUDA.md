@@ -166,6 +166,13 @@ y ningún punto a 10 m o más, rojo si no (orientativo). Contorno: la zona de ga
 varillas y amortiguadores de muelle en el BC3; con ventilador de humos, anclajes metálicos), apoyado en el suelo
 (bancada con antivibratorios) o en pared/cubierta.
 
+**Detección de CO / NO₂** (barra Garaje): un cuadro dice qué pide el *Municipio* de la planta (Datos del garaje):
+Madrid (OCAS art. 18-19) y Alcobendas, detectores de **CO + NO₂** (NO₂ y cobertura de 10 m por la UNE 100166
+4.23); otro, solo CO (HS 3). Elige: **Repartir detectores en la zona de garaje** (malla de 14,1 m: cumple 1 cada
+200 m² y ningún punto a más de 10 m), detectores a clic, la **central** o los **paneles de alarma** «Atmósfera
+peligrosa — No acceder» (entradas, cada 50 m, ≥ 1 por planta). Comprobar CTE revisa número, altura, NO₂,
+cobertura, central y paneles; el BC3 lleva cada aparato y el **cableado de bus** por planta (ml: árbol mínimo por
+techo + bajadas + 10 %, criterio RedAire).
 **Cuadro de bomberos** (barra Garaje): clic junto al acceso; mando manual de la extracción de humos con prioridad
 sobre el cuadro de mando y la central de CO (SI 3-8). Va al BC3.
 

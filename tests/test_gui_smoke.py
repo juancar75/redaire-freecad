@@ -1622,3 +1622,43 @@ def test_pantalon_se_dibuja_con_dos_conductos():
     res = solve(net)
     sol = dict((k, s) for k, s in objects.element_solids(net, res) if k[0] == "seg")
     assert ("seg", "T3") in sol                                  # el tramo en pantalón se dibuja
+
+
+def test_deteccion_co_no2_madrid():
+    """Madrid: detectores de CO + NO₂ repartidos en la zona de garaje (malla 14,1 m), central, paneles de alarma,
+    cableado en el BC3 y comprobaciones de NO₂, cobertura, central y paneles."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.core import bc3
+    from redaire.gui import ambientes, floors, objects, panels
+    from redaire.gui.zone_tool import make_zone
+    doc = App.newDocument("garaje_co")
+    ambientes.set_current(doc, "garaje")
+    f = floors.make_floor(doc, "Sótano 1", -3000.0)
+    f.Plazas, f.SuperficieUtil = 40, 1500.0
+    ambientes.ensure_garage_props(f)
+    f.Municipio = "Madrid"
+    make_zone([(0, 0), (50000, 0), (50000, 30000), (0, 30000)], f, doc)
+    assert "CO + NO₂" in ambientes.co_status(doc, f) and "≥ 8" in ambientes.co_status(doc, f)
+    n = ambientes.auto_detectors(doc, f)
+    assert n == 12 and ambientes.auto_detectors(doc, f) == 0           # la segunda vez no repite
+    dets = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_CODetector"]
+    assert all(o.Gases == "CO + NO2" and o.Label.startswith("DCN") for o in dets)
+    assert all(abs(o.Placement.Base.z - (-3000 + 1700)) < 1e-6 for o in dets)
+    objects.make_co_detector(Vector(100, 100, -1500), doc, element="central")
+    objects.make_co_detector(Vector(200, 15000, -800), doc, element="panel de alarma")
+    rep = ambientes.check_garage(doc)[0]
+    ch = {c.item: c for c in rep.checks}
+    assert ch["Detectores de NO₂"].ok is True and ch["Detectores de NO₂"].actual == "12"
+    assert ch["Cobertura de los detectores"].ok is True
+    assert ch["Central de detección"].ok is True and ch["Paneles de alarma «Atmósfera peligrosa»"].actual == "1"
+    assert ch["Detectores de CO por superficie"].ok is True and "50 ppm" in ch["Detección de CO"].required
+    cab = ambientes.co_cable_m(doc)
+    assert cab["Sótano 1"] > 100
+    equip = panels.garage_equipment(doc)
+    kinds = [it.kind for it, _ in equip]
+    assert kinds.count("detector CO+NO2") == 12 and "central CO" in kinds and "panel alarma CO" in kinds
+    cable = next(it for it, _ in equip if it.kind == "cable CO")
+    assert cable.unit == "ml" and abs(cable.qty - round(cab["Sótano 1"], 1)) < 1e-9
+    parts = bc3.build_partidas([], equipment=equip)
+    assert any(p.unit == "ml" and "Cableado" in p.summary for ps in parts.values() for p in ps)

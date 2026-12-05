@@ -53,6 +53,7 @@ class EquipItem:
     def __init__(self, kind: str, model: str, summary: str, text: str, qty: float = 1.0, chapter: str = "RA5"):
         self.kind, self.model, self.summary, self.text, self.qty = kind, model, summary, text, qty
         self.chapter = chapter            # capítulo del BC3 (RA5 equipos; RA3 rejillas de admisión natural)
+        self.unit = "ud"                  # ml en el cableado de la detección de gases
 
 
 def silencer_item(label: str, attenuation: str = "") -> EquipItem:
@@ -63,9 +64,21 @@ def silencer_item(label: str, attenuation: str = "") -> EquipItem:
     return EquipItem("silenciador", label, f"Silenciador {label}"[:60], text, 1.0)
 
 
-def co_item(central: bool, modelo: str = "") -> EquipItem:
-    """Partida de detección de CO de garaje (detector o central), en ud y sin precio."""
+def co_item(central: bool, modelo: str = "", element: str = "", gases: str = "CO") -> EquipItem:
+    """Partida de detección de gases de garaje (detector de CO o de CO + NO2, central o panel de alarma), en ud y
+    sin precio."""
     mod = (modelo or "").strip()
+    element = element or ("central" if central else "detector")
+    if element == "panel de alarma":
+        text = (f"Panel de alarma óptico-acústico {mod + ' ' if mod else ''}con el mensaje «Atmósfera peligrosa - "
+                "No acceder» y pictograma de toxicidad, activado por la central al nivel de alarma (UNE 100166 "
+                "4.24), incluso montaje y conexionado.")
+        return EquipItem("panel alarma CO", mod or "panel", "Panel de alarma de atmósfera peligrosa", text, 1.0)
+    if element == "detector" and "NO2" in (gases or ""):
+        text = (f"Detector de monóxido de carbono y dióxido de nitrógeno {mod + ' ' if mod else ''}para garaje "
+                "(UNE 23300 / UNE-EN 50545-1), instalado a 1,5-2 m del suelo, incluso montaje y conexionado a la "
+                "central.")
+        return EquipItem("detector CO+NO2", mod or "detector", "Detector de CO y NO2", text, 1.0)
     if central:
         text = (f"Central de detección de monóxido de carbono {mod + ' ' if mod else ''}para garaje, que activa "
                 "los extractores al umbral de CO del proyecto (CTE DB-HS HS 3 3.1.4.2-7), incluso montaje, "
@@ -74,6 +87,17 @@ def co_item(central: bool, modelo: str = "") -> EquipItem:
     text = (f"Detector de monóxido de carbono {mod + ' ' if mod else ''}para garaje, instalado a 1,5-2 m del "
             "suelo, incluso montaje y conexionado a la central.")
     return EquipItem("detector CO", mod or "detector", "Detector de CO", text, 1.0)
+
+
+def co_cable_item(metres: float, floor: str = "") -> EquipItem:
+    """Cableado de bus de la detección de gases de una planta (ml): árbol mínimo central-aparatos por techo con
+    bajadas y 10 % de reserva (core/gas_detection.cable_length, criterio RedAire)."""
+    text = ("Cableado de bus de la detección de gases (central, detectores y paneles), cable apantallado según el "
+            "fabricante de la central, bajo tubo o bandeja, medido en árbol de recorrido mínimo con bajadas y 10 % "
+            "de reserva, incluso conexionado.")
+    item = EquipItem("cable CO", "bus", "Cableado de bus de detección de gases", text, round(metres, 1))
+    item.unit = "ml"
+    return item
 
 
 def fan_panel_item(n_fans: int, start: str = "", smoke: bool = True, modelo: str = "",
@@ -273,7 +297,7 @@ def build_partidas(res_or_items, settings=None, equipment=None, tarifa=None,
                     f"fabricante. Comprobación RedAire: {rec.status}.")
         chap = getattr(rec, "chapter", "RA5")
         if key not in index:
-            p = _Partida(f"{chap}.{len(chapters[chap]) + 1:03d}", "ud", summary, text)
+            p = _Partida(f"{chap}.{len(chapters[chap]) + 1:03d}", getattr(rec, "unit", "ud"), summary, text)
             chapters[chap].append(p)
             index[key] = p
         index[key].lines.append(("", label, float(getattr(rec, "qty", 1.0))))
