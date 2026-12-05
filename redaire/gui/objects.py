@@ -1183,8 +1183,23 @@ def prim_solid(p):
     return _placed(s, p.origin, p.frame)
 
 
-def section_face(sec):
-    """Cara de la sección en el plano XY con centro en el origen (circular, rectangular u oval)."""
+def section_face(sec, split: bool = False):
+    """Cara de la sección en el plano XY con centro en el origen (circular, rectangular u oval).
+
+    Pantalón (sec.n > 1): con ``split`` las n caras separadas (tramo recto: n conductos); sin él, el bulto
+    de los n (transiciones, codos: la pieza de bifurcación/unión se dibuja como su envolvente)."""
+    if getattr(sec, "n", 1) > 1:
+        if not split:
+            return section_face(sec.envelope())
+        one, env = sec.single(), sec.envelope()
+        faces = []
+        for i in range(sec.n):
+            dx = -env.a / 2 + one.a / 2 + i * (env.a - one.a) / (sec.n - 1)
+            if one.shape == "circular":
+                faces.append(Part.Face(Part.Wire(Part.makeCircle(one.a / 2, App.Vector(dx, 0, 0)))))
+            else:                                   # pantalón rectangular (el que hace el solver)
+                faces.append(Part.makePlane(one.a, one.b, App.Vector(dx - one.a / 2, -one.b / 2, 0)))
+        return Part.makeCompound(faces)
     V = App.Vector
     if sec.shape == "circular":
         return Part.Face(Part.Wire(Part.makeCircle(sec.a / 2)))
@@ -1222,7 +1237,7 @@ def duct_solid(a, b, sec, frame=None):
     d = b - a
     if frame is None:
         frame = duct_frame((d.x, d.y, d.z))
-    face = _placed(section_face(sec), (a.x, a.y, a.z), frame)
+    face = _placed(section_face(sec, split=True), (a.x, a.y, a.z), frame)
     return face.extrude(d)
 
 

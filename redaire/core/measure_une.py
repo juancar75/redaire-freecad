@@ -217,6 +217,16 @@ def measure(net, res, cfg: dict) -> UneMeasurement:
         if f.seg_out not in rect:
             continue
         sec = so.section
+        if f.kind == "pantalon" and si is not None:
+            # pantalón (bifurcación o unión en Y): tramo común + n piernas, L = largo de fabricación
+            # repartido entre los dos tramos (criterio RedAire, como una transición)
+            cut[f.seg_out] += l_red / 2
+            cut[si.id] += l_red / 2
+            perim = si.section.perimeter_m + sec.perimeter_m          # común + las n piernas
+            out.pieces.append(_piece("pantalon", f.id, f"{si.section.label()} / {sec.label()}", perim, l_red / 2,
+                                     ut, f"pantalón ({f.subtype}): común y piernas con L = {l_red / 2:.2f} m "
+                                     "cada uno (criterio RedAire)"))
+            continue
         if f.kind == "codo":
             from .une_en1506 import rect_elbow_center_radius_mm
             w = f.bend_w / 1000

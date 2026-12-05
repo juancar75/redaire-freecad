@@ -1,5 +1,15 @@
 # Cambios de RedAire
 
+## 0.109.0 — 2026-12-05
+
+- **Pantalón bajo vigas y por altura libre.** Si con el alto limitado ninguna medida de la serie (UNE-EN 1505 y
+  relación de aspecto de la red) lleva el caudal, el tramo se abre en 2 conductos iguales en paralelo
+  («2×(800x200)», Q/2 por pierna, 100 mm entre ellos) y se vuelve a unir.
+  - Cálculo: fricción con Q/2 en cada pierna; piezas «Pantalón, bifurcación» y «Pantalón, unión» con K de la Y a
+    45° de SMACNA (14-14A / 14-13A) por pierna (HIPÓTESIS RedAire, verificar con fabricante).
+  - Chapa, cuelgues, aislamiento y medición UNE de los dos conductos; pieza de pantalón en la medición y el BC3.
+  - 3D: dos conductos en el tramo; la bifurcación y la unión se dibujan como su envolvente.
+
 ## 0.108.0 — 2026-12-05
 
 - **Altura libre de paso bajo conductos** (CTE DB-SUA 2, apdo. 1.1: 2,20 m en zonas de circulación, 2,10 m en uso

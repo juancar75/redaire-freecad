@@ -117,6 +117,7 @@ class Plan3D:
 def _extent(frame: Frame, section, direction) -> float:
     """Media dimensión de la sección medida en una dirección perpendicular al eje (mm)."""
     x, y, _ = frame
+    section = section.envelope() if getattr(section, "n", 1) > 1 else section
     a = section.a
     b = section.b if section.shape != "circular" else section.a
     return 0.5 * (abs(_dot(x, direction)) * a + abs(_dot(y, direction)) * b)

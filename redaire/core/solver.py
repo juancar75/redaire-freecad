@@ -227,6 +227,10 @@ def _plenum_branches(net, st, cfg, term_at, parent_seg, oriented, node_nt, warni
 
 #: largo máximo (m) del tramo final de una rejilla de pared para tratarlo como su cuello
 GRILLE_NECK_MAX_M = 1.0
+# Pantalón: nº de conductos en paralelo cuando bajo una viga o por altura libre ninguna medida de la
+# serie lleva el caudal (criterio RedAire, petición de Juancar: «hacer un pantalón»)
+PANT_N = 2
+PANT_ANGLE = 45.0          # ángulo de cada pierna en la bifurcación y en la unión (criterio RedAire)
 
 
 def _grille_necks(net, st, cfg, term_at, parent_seg, oriented, node_nt, warnings):
@@ -348,7 +352,7 @@ def _grille_fit(net, res) -> Dict[str, tuple]:
 
 
 #: piezas que perturban el flujo antes de una rejilla (para la distancia mínima)
-_DISTURB = {"codo": "codo", "reduccion": "reducción", "derivacion": "te"}
+_DISTURB = {"codo": "codo", "reduccion": "reducción", "derivacion": "te", "pantalon": "pantalón"}
 
 
 def _grille_clearance(net, res, cfg) -> Dict[str, str]:
@@ -722,6 +726,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             fh = seg.fixed_h or st.fixed_height
             fw = seg.fixed_w if shape == "rectangular" else None
             lim = limits.get(sid)
+            flat_used = False
             if lim and shape == "circular" and not any(d <= lim[0] for d in cfg["circular_diameters"]
                                                         if Section("circular", d).velocity(sr.q) <= vmax):
                 shape = "rectangular"                     # no cabe un circular bajo la viga: rectangular plano
@@ -738,6 +743,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                     cand_cache[hk] = flat
                 if cand_cache[hk]:
                     key = hk
+                    flat_used = True
                     where = lim[1] if lim[1].startswith("altura libre") else f"bajo la viga {lim[1]}"
                     sr.size_src = (sr.size_src + "; " if sr.size_src else "") + f"alto ≤ {lim[0]:.0f} mm ({where})"
                 else:
@@ -754,6 +760,18 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                 sec = next(c for c, f in pairs if f is fsec)
             else:
                 sec, ok = select(sr.q, cand_cache[key], st.method, st.target_friction, vmax, rough, st.air_temp)
+                if not ok and flat_used and not sr.locked and shape == "rectangular":
+                    # «pantalón» (petición de Juancar): bajo la viga o la altura libre ninguna medida de la serie
+                    # (UNE-EN 1505 y relación de aspecto de la red) lleva todo el caudal: se abre en 2 conductos
+                    # iguales en paralelo, cada uno con Q/2, y se vuelven a unir pasado el obstáculo
+                    two = [Section(c.shape, c.a, c.b, PANT_N) for c in cand_cache[key]]
+                    s2, ok2 = select(sr.q, two, st.method, st.target_friction, vmax, rough, st.air_temp)
+                    if ok2:
+                        sec, ok = s2, True
+                        sr.size_src += (f"; PANTALÓN: {PANT_N} conductos en paralelo (no cabe uno de la serie "
+                                        f"con alto ≤ {lim[0]:.0f} mm)")
+                        warnings.append(f"Tramo {sid}: pantalón {sec.label()} para pasar con alto ≤ {lim[0]:.0f} mm "
+                                        f"({lim[1]}); revisa el espacio a lo ancho")
             if not ok:
                 warnings.append(f"Tramo {sid}: ninguna medida cumple los límites; se usa la mayor ({sec.label()})")
         sr.section, sr.size_ok = sec, ok
@@ -780,7 +798,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                                     f"{fl_[1] / 1000:.2f} m (CTE DB-SUA 2, 1.1)")
         fs = sr.flow_section
         sr.v = fs.velocity(sr.q)
-        sr.r, sr.v_eq, _, _ = pressure_gradient(sr.q, fs.de_mm, rough, st.air_temp)
+        sr.r, sr.v_eq, _, _ = pressure_gradient(fs.q_one(sr.q), fs.de_mm, rough, st.air_temp)
         if mat == "flexible":                   # compresión del flexible (ASHRAE, fig. 2-3)
             comp = float(getattr(st, "flex_compression", fcfg.get("compresion_pct", 4.0)))
             sr.flex_pdcf = flx.pdcf(fs.de_mm, comp)
@@ -797,6 +815,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             if shape == "circular":
                 sr.thickness_nominal, sr.thickness_src = fab.round_thickness(sec.a, p, spiral=True)
                 sr.hangers, _, sr.hanger_rod = fab.round_hangers(sec.a, sr.length, st.hanger_spacing)
+                sr.hangers *= sec.n                       # pantalón: cuelgues de cada conducto
             elif shape == "oval":
                 sr.thickness_nominal, sr.thickness_src = fab.oval_thickness(sec.major_mm, p, spiral=True)
             else:
@@ -808,16 +827,16 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             from . import insulation as ins
             sr.insulation_mm, sr.insulation_src = ins.insulation_mm(
                 st.duct_type, st.insulation_mm, st.location, st.insulation_material, sec)
-            w = ins.weights(sec, sr.thickness, st.duct_type, sr.insulation_mm, st.insulation_material,
+            w = ins.weights(sec.single(), sr.thickness, st.duct_type, sr.insulation_mm, st.insulation_material,
                             sheet["steel_density"])
             insul_kg_m = w["insulation"] + w["outer_sheet"]
             if st.duct_type == "aislado_exterior" and sr.insulation_mm > 0:
                 from .une92315 import ext_perimeter_m        # UNE 92315 cap. 4: cara exterior del aislamiento
-                sr.insulation_m2 = ext_perimeter_m(sec, sr.insulation_mm) * sr.length
+                sr.insulation_m2 = ext_perimeter_m(sec, sr.insulation_mm) * sr.length * sec.n
             if shape == "rectangular":
                 info = fab.rect_hangers(sec.a, sec.b, sr.length, sr.thickness, st.hanger_spacing,
                                         sheet["steel_density"], extra, insul_kg_m)
-                sr.hangers, sr.hanger_rod, sr.hanger_info = info["n"], info["rod"], info
+                sr.hangers, sr.hanger_rod, sr.hanger_info = info["n"] * sec.n, info["rod"], info
                 if info["note"]:
                     warnings.append(f"Tramo {sid} soportes: {info['note']}")
                 chk = info.get("en12236")
@@ -825,7 +844,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                     warnings.append(f"Tramo {sid} soportes ({fab.EN12236}): " + "; ".join(chk["notes"]))
             elif shape == "circular" and sr.hangers and sr.thickness is not None:
                 s_used = fab.round_hangers(sec.a, sr.length, st.hanger_spacing)[1]
-                load = s_used * (sec.perimeter_m * sr.thickness / 1000 * sheet["steel_density"] + insul_kg_m)
+                load = s_used * (sec.one_perimeter_m * sr.thickness / 1000 * sheet["steel_density"] + insul_kg_m)
                 rod = sr.hanger_rod if isinstance(sr.hanger_rod, (int, float)) else 9.5
                 n_pts = 2 if isinstance(sr.hanger_rod, str) else 1
                 chk = fab.en12236_checks(load, n_pts, rod, None, extra_kg=extra)
@@ -836,7 +855,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             if sr.thickness is not None:
                 sr.kg = sr.sheet_m2 * sr.thickness / 1000 * sheet["steel_density"]
             if shape in ("circular", "oval"):
-                sr.tubes = math.ceil(sr.length / st.tube_length - 1e-9)
+                sr.tubes = math.ceil(sr.length / st.tube_length - 1e-9) * sec.n
         else:
             sr.sheet_m2 = sec.perimeter_m * sr.length
         if st.duct_type == "climaver" and sec.shape == "rectangular":
@@ -844,10 +863,11 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             pr = cv.product(st.climaver)
             e = pr["e"]
             sr.insulation_mm, sr.insulation_src = e, pr["label"]
-            sr.climaver_m2 = cv.measured_m2(sec.a, sec.b, e, sr.length)
-            sr.panel_m2 = cv.panel_m2(sec.a, sec.b, e, sr.length)
+            sr.climaver_m2 = cv.measured_m2(sec.a, sec.b, e, sr.length) * sec.n
+            sr.panel_m2 = cv.panel_m2(sec.a, sec.b, e, sr.length) * sec.n
             sr.reinforcement_mm = cv.reinforcement(sec.a, sec.b, st.signed_pressure)
             n, s = cv.supports(sec.a, sec.b, sr.length)
+            n *= sec.n
             sr.hangers, sr.hanger_rod = n, "M4"
             sr.hanger_info = {"src": cv.SRC + " p. 91-92", "n": n, "spacing": s, "rod": "M4",
                               "climaver": True}
@@ -1020,7 +1040,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                 sec = o.section
                 bw, bh = (sec.a, sec.b) if horizontal else (sec.b, sec.a)
                 add_fit(kind="codo", angle=round(ang, 1), bend_w=bw, bend_h=bh, **common)
-            if o.section != a_in.section:
+            if o.section != a_in.section and o.section.n == a_in.section.n:   # pantalón: piezas aparte
                 add_fit(kind="reduccion", **common)
         else:
             angs = {s: _angle(u, _vec(net, segs[s].n_from, segs[s].n_to)) for s in outs}
@@ -1039,6 +1059,45 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                 add_fit(kind="derivacion", seg_out=s, shape=o.section.shape, angle=round(angs[s], 1),
                         path="recto" if s == straight else "ramal", q_out=o.q, v_out=o.v,
                         size_out=o.section.label(), a_out=o.flow_section.area_m2, **base, **extra)
+
+    # pantalón: bifurcación y unión de las piernas (cargan en el propio tramo, sobre la Pv de cada pierna)
+    supply = not getattr(lib, "converging", st.system not in POSITIVE_SYSTEMS)
+    lib_rev = SmacnaLibrary(cfg, converging=supply) if isinstance(lib, SmacnaLibrary) else lib
+    for sid in list(segs):
+        S = segs[sid]
+        if S.section is None or S.section.n <= 1:
+            continue
+        leg = S.flow_section
+        n_leg = S.section.n
+        ends = []
+        par = parent_seg.get(S.n_from)
+        if par is not None and segs[par].section is not None:
+            ends.append((S.n_from, segs[par], lib, "bifurcación" if supply else "unión"))
+        kids = [c for c in children.get(S.n_to, []) if segs[c].section is not None]
+        if kids:
+            ends.append((S.n_to, segs[max(kids, key=lambda c: segs[c].q)], lib_rev,
+                         "unión" if supply else "bifurcación"))
+        for node_, other, lb, what in ends:
+            fid = f"A{len(fits) + 1}"
+            f = Fitting(fid, kind="derivacion", node=node_, seg_in=other.id, seg_out=sid, shape=leg.shape,
+                        angle=PANT_ANGLE, path="ramal", q_in=other.q, q_out=S.q / n_leg, v_in=other.v,
+                        v_out=S.v, size_in=other.section.label(), size_out=S.section.label(),
+                        shape_in=other.section.shape, a_in=other.flow_section.area_m2,
+                        a_out=leg.area_m2 / n_leg)
+            # pantalón simétrico en Y: tablas de Y a 45° de SMACNA (14-14A / 14-13A), que son de sección circular
+            f.shape = f.shape_in = "circular"
+            k, src = lb.k(f)
+            f.shape, f.shape_in = leg.shape, other.section.shape
+            f.kind, f.subtype = "pantalon", what
+            f.detail = (f"pantalón: {what} de {other.section.label()} en {n_leg} piernas "
+                        f"{S.section.single().label()} a {PANT_ANGLE:.0f}°")
+            f.k = k
+            f.source = (src + " — HIPÓTESIS (criterio RedAire): cada pierna como ramal de una Y a "
+                        f"{PANT_ANGLE:.0f}° con Q/{n_leg} y sección equivalente; VERIFICAR con la ficha del fabricante")
+            if k is not None:
+                f.dp = k * dynamic_pressure(f.v_out, st.air_temp)
+            fits[fid] = f
+            S.fittings.append(fid)
 
     for c in chosen.values():
         if c.id not in used:

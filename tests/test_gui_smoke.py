@@ -1612,3 +1612,13 @@ def test_bim_estructura_y_garaje():
     assert "COSENSOR" in det.IfcProperties["TipoPredefinido"]
     bim.make_bim(doc)
     assert len(bim.bim_components(doc)) == 3
+
+
+def test_pantalon_se_dibuja_con_dos_conductos():
+    from redaire.core import solve
+    from redaire.gui import objects
+    from test_structure import _red_bajo_altura_libre
+    net = _red_bajo_altura_libre(4000)
+    res = solve(net)
+    sol = dict((k, s) for k, s in objects.element_solids(net, res) if k[0] == "seg")
+    assert ("seg", "T3") in sol                                  # el tramo en pantalón se dibuja

@@ -30,7 +30,8 @@ from .. import __version__
 SYSTEM_PREFIX = {"impulsion": "I", "retorno": "R", "extraccion": "E", "admision": "A", "expulsion": "X"}
 KIND_NAMES = {"recto": "Recto", "tubo": "Tubo helicoidal", "codo": "Codo", "reduccion": "Reducción",
               "transformacion": "Transformación", "bifurcacion": "Te (ramal)", "te": "Te", "cruz": "Cruz",
-              "injerto": "Injerto", "injerto plano": "Injerto plano", "tapa": "Tapa"}
+              "injerto": "Injerto", "injerto plano": "Injerto plano", "tapa": "Tapa",
+              "pantalon": "Pantalón"}
 
 
 @dataclass

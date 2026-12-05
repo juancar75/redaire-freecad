@@ -196,6 +196,8 @@ def _fit_label(f) -> str:
         return f"Te, {'paso recto' if f.path == 'recto' else 'ramal'}{tab}"
     if f.kind == "adicional":
         return f"Pérdida localizada: {f.detail}" if f.detail else "Pérdida localizada"
+    if f.kind == "pantalon":
+        return f"Pantalón, {f.subtype}{tab}"
     return f.kind
 
 

@@ -73,7 +73,7 @@ def select(q: float, cands: List[Section], method: str, target_r: float, vmax: f
         if s.velocity(q) > vmax:
             continue
         if method == "friccion":
-            r, *_ = pressure_gradient(q, s.de_mm, roughness, t_c)
+            r, *_ = pressure_gradient(s.q_one(q), s.de_mm, roughness, t_c)
             if r > target_r:
                 continue
         return s, True

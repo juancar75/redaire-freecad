@@ -89,3 +89,42 @@ def test_calculo_respeta_altura_libre():
     net.floors_clear = [(0.0, 2500.0)]                        # eje por debajo de la altura exigida
     res = solve(net)
     assert any("libres; mínimo 2.50 m" in w for w in res.warnings)
+
+
+def _red_bajo_altura_libre(q):
+    from redaire.core import Network
+    from redaire.core.model import Settings
+    st_ = Settings(shape="rectangular", circuit_name="EXT")
+    pts = [(0, 0, 2600), (3000, 0, 2600), (3000, 0, 2300), (9000, 0, 2300), (9000, 0, 2600), (12000, 0, 2600)]
+    net = Network.from_lines(list(zip(pts, pts[1:])), st_)
+    net.set_source(pts[0])
+    net.add_terminal(pts[-1], q, 20)
+    net.floors_clear = [(0.0, 2200.0)]                          # 2,30 m de eje: alto ≤ 200 mm
+    return net
+
+
+def test_pantalon_cuando_no_cabe_un_conducto():
+    from redaire.core import solve
+    from redaire.core.bc3 import to_bc3
+    res = solve(_red_bajo_altura_libre(2000))                   # cabe uno: sin pantalón
+    assert all(s.section.n == 1 for s in res.segments.values())
+    res = solve(_red_bajo_altura_libre(4000))
+    t3 = res.segments["T3"]
+    assert t3.section.n == 2 and t3.section.label() == "2×(800x200)" and "PANTALÓN" in t3.size_src
+    assert abs(t3.v - 4000 / 3600 / 0.32) < 1e-6                 # Q/2 por pierna de 800x200
+    pants = [f for f in res.fittings.values() if f.kind == "pantalon"]
+    assert sorted(f.subtype for f in pants) == ["bifurcación", "unión"]
+    assert all(f.k is not None and f.dp > 0 for f in pants)
+    assert t3.dp_fittings is not None and t3.dp_fittings >= sum(f.dp for f in pants) - 1e-9
+    assert t3.sheet_m2 > 2 * 2 * (0.8 + 0.2) * t3.length - 1e-6  # chapa de los 2 conductos
+    assert any(p.kind == "pantalon" for p in res.une.pieces)
+    assert "pantalon" in to_bc3(res, settings=res.settings)
+    assert any("pantalón 2×(800x200)" in w for w in res.warnings)
+
+
+def test_pantalon_seccion_y_dibujo():
+    from redaire.core.section import Section, parse_label, PANT_GAP
+    s = Section("rectangular", 800, 200, 2)
+    assert abs(s.area_m2 - 0.32) < 1e-9 and abs(s.perimeter_m - 4.0) < 1e-9
+    assert parse_label(s.label()) == ("rectangular", 800.0, 200.0)
+    assert s.envelope().a == 1600 + PANT_GAP and s.single() == Section("rectangular", 800, 200)

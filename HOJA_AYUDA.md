@@ -187,6 +187,10 @@ RedAire mete el salto solo: baja 300 mm antes, la pasa por debajo con 50 mm de h
 la de la ordenanza): el recuadro amarillo avisa al dibujar si el conducto la rompe; el salto bajo viga aplana el
 conducto para respetarla (o dice que no cabe); al calcular, el alto se limita para respetarla y *Comprobar CTE*
 del garaje la comprueba.
+**Pantalón**: si bajo la viga o por la altura libre ningún conducto de la serie (UNE-EN 1505 y relación de aspecto
+de la red) lleva el caudal, el cálculo lo abre en **2 conductos en paralelo** («2×(800x200)», Q/2 cada uno,
+separados 100 mm) con su bifurcación y su unión en Y (K de SMACNA 14-14A / 14-13A por pierna: HIPÓTESIS, verificar
+con el fabricante), chapa y cuelgues de los dos, pieza en la medición UNE y en el BC3. Mira el ancho disponible.
 Al **calcular**, los tramos que pasan bajo una viga se dimensionan con alto ≤ el que cabe (más planos; si un
 circular no cabe, rectangular); si no cabe ninguna medida, o el eje choca con la viga o atraviesa un pilar, aviso.
 Con un **IFC de estructura** abierto en FreeCAD (objetos con IfcType Beam / Column): botón «Tomar del modelo BIM»
