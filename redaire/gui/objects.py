@@ -569,6 +569,11 @@ class DuctNetwork(_Proxy):
         net = Network.from_lines(lines, self.settings(obj), split_points=pts + collar_pts)
         if collar_locks:
             net.lock_sizes(collar_locks)
+        try:                                         # vigas y pilares dibujados: alto máximo bajo viga
+            from .structure_tool import elements as _struct
+            net.structure = _struct(doc)
+        except Exception:
+            net.structure = []
         if size_rules:                               # forma y cotas fijadas al dibujar (o en la línea)
             net.apply_line_sizes(size_rules)
         user_locks = get_locks(obj)                  # «Fijar medidas» del panel de resultados: manda

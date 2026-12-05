@@ -633,6 +633,22 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
     sheet = cfg["sheet"]
     segs: Dict[str, SegmentResult] = {}
     cand_cache: Dict[tuple, list] = {}
+    limits = {}                                           # tramo -> (alto máx. bajo viga, nombre)
+    struct = getattr(net, "structure", None) or []
+    if struct:
+        from . import structure as stc
+        for sid0, seg0 in net.segments.items():
+            p1, p2 = net.nodes[seg0.n1].xyz, net.nodes[seg0.n2].xyz
+            if abs(p1[2] - p2[2]) > 1.0:                   # montante
+                continue
+            for e, room in stc.crossings(p1, p2, p1[2], struct):
+                if e.kind == "pilar":
+                    warnings.append(f"Tramo {sid0}: atraviesa el pilar {e.name}; desvía el conducto")
+                elif room is None:
+                    warnings.append(f"Tramo {sid0}: el eje choca con la viga {e.name} (cara inferior a "
+                                    f"{e.z0:.0f} mm); baja el conducto")
+                elif sid0 not in limits or room < limits[sid0][0]:
+                    limits[sid0] = (room, e.name)
     for sid, (a, b) in oriented.items():
         seg: Segment = net.segments[sid]
         sr = SegmentResult(sid, a, b, q=node_q[b], n_terminals=node_nt[b], length=net.length_m(seg))
@@ -689,9 +705,28 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         else:
             fh = seg.fixed_h or st.fixed_height
             fw = seg.fixed_w if shape == "rectangular" else None
+            lim = limits.get(sid)
+            if lim and shape == "circular" and not any(d <= lim[0] for d in cfg["circular_diameters"]
+                                                        if Section("circular", d).velocity(sr.q) <= vmax):
+                shape = "rectangular"                     # no cabe un circular bajo la viga: rectangular plano
+                sr.size_src = f"rectangular para pasar bajo la viga {lim[1]}"
             key = (shape, fh, st.max_aspect, fw)
             if key not in cand_cache:
                 cand_cache[key] = candidates(shape, cfg, fh, st.max_aspect, fw)
+            if lim:                                       # bajo una viga: alto máximo (criterio RedAire)
+                hk = (key, lim[0])
+                if hk not in cand_cache:
+                    vert = (lambda c: c.a) if shape == "circular" else (lambda c: c.b)
+                    flat = [c for c in candidates(shape, cfg, fh, st.max_aspect, fw)
+                            if vert(c) <= lim[0]]
+                    cand_cache[hk] = flat
+                if cand_cache[hk]:
+                    key = hk
+                    sr.size_src = (sr.size_src + "; " if sr.size_src else "") + \
+                        f"alto ≤ {lim[0]:.0f} mm bajo la viga {lim[1]}"
+                else:
+                    warnings.append(f"Tramo {sid}: no cabe ninguna medida bajo la viga {lim[1]} "
+                                    f"(alto ≤ {lim[0]:.0f} mm)")
             if seg.fixed_h or fw:
                 sr.locked = True                      # una cota fijada por el usuario: la otra la calcula
             if lining:

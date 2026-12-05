@@ -29,3 +29,25 @@ def test_rectangulo_orientado_de_viga_en_diagonal():
     r = s.oriented_rect(pts + [(3000, 3000)])
     area = abs(sum(r[i][0] * r[(i + 1) % 4][1] - r[(i + 1) % 4][0] * r[i][1] for i in range(4))) / 2
     assert abs(area - math.hypot(6000, 6000) * 300) < 1.0
+
+
+def test_dimensiona_bajo_la_viga():
+    from redaire.core import Network, solve
+    from redaire.core.model import Settings
+    st_ = Settings(shape="rectangular", circuit_name="EXT")
+    net = Network.from_lines([((0, 0, 2600), (6000, 0, 2600)), ((6000, 0, 2600), (12000, 0, 2600))], st_)
+    net.set_source((0, 0, 2600))
+    net.add_terminal((12000, 0, 2600), 3000, 20)
+    free = solve(net)
+    h_free = max(x.section.b for x in free.segments.values())
+    room = 2 * (2900 - 50 - 2600)                         # 500 mm
+    assert h_free > 200
+    net.structure = [s.Element("viga", "V-1", s.beam_footprint((9000, -3000), (9000, 3000), 400), 2900, 3500)]
+    res = solve(net)
+    under = [x for x in res.segments.values() if "V-1" in (x.size_src or "")]
+    assert under and all(x.section.b <= room for x in under)
+    net.structure = [s.Element("viga", "V-2", s.beam_footprint((9000, -3000), (9000, 3000), 400), 2620, 3500)]
+    res = solve(net)
+    assert any("choca con la viga V-2" in w for w in res.warnings)
+    net.structure = [s.Element("pilar", "P-1", s.column_footprint((9000, 0), 400), 0, 3500)]
+    assert any("pilar P-1" in w for w in solve(net).warnings)

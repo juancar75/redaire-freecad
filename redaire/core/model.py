@@ -207,6 +207,7 @@ class Network:
         self.source: Optional[Source] = None
         self.extra_losses: Dict[str, ExtraLoss] = {}
         self.fitting_choices: Dict[str, FittingChoice] = {}
+        self.structure: list = []          # vigas y pilares (core.structure.Element): alto máximo bajo viga
 
     # ------------------------------------------------------------ construcción
     def add_node(self, x: float, y: float, z: float = 0.0, nid: Optional[str] = None) -> Node:

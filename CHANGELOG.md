@@ -1,5 +1,12 @@
 # Cambios de RedAire
 
+## 0.106.0 — 2026-12-05
+
+- **Dimensionado bajo vigas**: al calcular, cada tramo que pasa bajo una viga dibujada (o tomada del BIM) se
+  dimensiona con alto ≤ el hueco (cara inferior de la viga − 50 mm de holgura − eje, por dos): sale más plano,
+  respetando la relación de aspecto máxima de la red. Si es circular y no cabe, pasa a rectangular. Si no cabe
+  ninguna medida, si el eje choca con la viga o si el tramo atraviesa un pilar, aviso en el cálculo.
+
 ## 0.105.0 — 2026-12-05
 
 - **Vigas y pilares desde el modelo BIM**: en *Vigas y pilares*, «Tomar del modelo BIM» convierte las vigas y
