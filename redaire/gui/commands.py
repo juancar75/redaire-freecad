@@ -1378,8 +1378,9 @@ class CmdGarageNatural(_Cmd):
     """Garaje: rejillas o huecos de admisión natural (sin conducto), con su superficie útil."""
     ICON = "RedAire_GarageNatural.svg"
     MENU = "Rejilla de admisión natural"
-    TIP = ("Clic donde va cada rejilla o hueco de admisión natural (Esc termina). En Propiedades: ancho, alto, "
-           "% de área libre de la ficha y modelo. Cuenta en Comprobar CTE y sale en el BC3.")
+    TIP = ("Clic donde va cada persiana de admisión natural (KOOLAIR 210-TA; «manual» para otra con su % de "
+           "área libre). «Repartir caudal» le pone caudal y medida (v ≤ 2,5 m/s). Cuenta en Comprobar CTE y "
+           "sale en el BC3.")
 
     def Activated(self):
         from .floors import PickPoints
@@ -1393,8 +1394,8 @@ class CmdGarageNatural(_Cmd):
             o = objects.make_natural_opening(App.Vector(x, y, z), doc)
             doc.commitTransaction()
             doc.recompute()
-            App.Console.PrintMessage(f"RedAire: {o.Label} en ({x:.0f}, {y:.0f}). Pon ancho, alto y % de área "
-                                     "libre en Propiedades. Otra: vuelve a pulsar el botón.\n")
+            App.Console.PrintMessage(f"RedAire: {o.Label} (KOOLAIR 210-TA) en ({x:.0f}, {y:.0f}). «Repartir "
+                                     "caudal» le pone caudal y medida. Otra: vuelve a pulsar el botón.\n")
         bar.showMessage("RedAire: clic donde va la rejilla de admisión natural (Esc cancela)")
         CmdGarageNatural.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
                                              lambda t: bar.showMessage("RedAire: " + t))

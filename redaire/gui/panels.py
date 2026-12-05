@@ -481,8 +481,9 @@ def bc3_equipment(done):
     for o in doc.Objects:                            # garaje: rejillas de admisión natural (RA3, ud, sin precio)
         if proxy_type(o) == "RedAire_NaturalOpening":
             v = lambda p: float(getattr(getattr(o, p), "Value", getattr(o, p)) or 0)  # noqa: E731
-            equip.append((natural_grille_item(v("Ancho"), v("Alto"), getattr(o, "Modelo", ""),
-                                              float(getattr(o, "AreaLibrePct", 0) or 0)), "Admisión natural"))
+            equip.append((natural_grille_item(v("Ancho"), v("Alto"), getattr(o, "ModeloRejilla", ""),
+                                              float(getattr(o, "AreaLibrePct", 0) or 0),
+                                              getattr(o, "Medida", "")), "Admisión natural"))
     return equip
 
 

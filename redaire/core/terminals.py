@@ -107,10 +107,16 @@ def duct_ok(cat: dict, size: str, duct_d: Optional[float]):
     return False, f"altura {h} mm solo para conducto Ø{lo}-{hi} (hay Ø{duct_d:.0f})"
 
 
+def louver_area(size: str) -> float:
+    """Área frontal Af (m²) de una persiana 210-TA de medida «LxH» (mm): Af = (L − 0,014)(H − 0,109),
+    según la ficha KOOLAIR Serie 100-200 (ver ``source`` de koolair_210ta.json)."""
+    L, H = parse_size(size)
+    return (L / 1000 - 0.014) * (H / 1000 - 0.109)
+
+
 def _louver(cat: dict, q: float, size: str, direction: str) -> Optional[Selection]:
     """Persianas/tomas (210-TA): velocidad frontal en el área libre y ΔP de su curva."""
-    L, H = parse_size(size)
-    af = (L / 1000 - 0.014) * (H / 1000 - 0.109)
+    af = louver_area(size)
     v = q / 3600 / af
     curve = cat[f"dp_{direction}"][cat.get("mesh", "B")]
     xs = [x for x, y in zip(cat["v_frontal"], curve) if y is not None]

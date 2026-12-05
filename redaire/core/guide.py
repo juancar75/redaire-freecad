@@ -63,8 +63,8 @@ STEPS_GARAJE: List[Step] = [
     Step("terminales", "Pon las rejillas de extracción",
          "Pincha donde va cada rejilla: se conecta sola al conducto más cercano.", "RedAire_Place"),
     Step("admision", "Pon la admisión: rejillas de aporte natural (o impulsor y su red)",
-         "Clic donde va cada rejilla o hueco de admisión natural; pon su ancho, alto y % de área libre. "
-         "Con admisión mecánica, coloca el impulsor y dibuja su red.", "RedAire_GarageNatural"),
+         "Clic donde va cada persiana de admisión natural (KOOLAIR 210-TA): «Repartir caudal» le pone "
+         "caudal y medida. Con admisión mecánica, coloca el impulsor y dibuja su red.", "RedAire_GarageNatural"),
     Step("calcular", "Reparte el caudal y calcula",
          "Pon en cada planta plazas, superficie útil y altura libre (grupo «Garaje») y reparte el caudal "
          "exigido en las rejillas: calcula solo.", "RedAire_GarageDistribute"),

@@ -1350,33 +1350,81 @@ def make_source(point, doc=None, role: str = ""):
 
 
 # ----------------------------------------------------------------- Rejilla de admisión natural (garaje)
+NATURAL_MODELS = ["KOOLAIR 210-TA", "manual"]
+
+
 class NaturalOpening(_Proxy):
-    """Rejilla o hueco de admisión natural de un garaje: sin conducto ni ventilador. Cuenta en la
-    comprobación CTE (aberturas de admisión y superficie útil de huecos) y va al BC3 (capítulo RA3)."""
+    """Rejilla o hueco de admisión natural de un garaje: sin conducto ni ventilador. Por defecto la
+    persiana KOOLAIR 210-TA de catálogo (superficie útil = su área frontal Af, ΔP de su curva como toma);
+    «manual»: ancho × alto × % de área libre de otra ficha. Cuenta en la comprobación CTE (aberturas de
+    admisión y superficie útil de huecos) y va al BC3 (capítulo RA3)."""
     TYPE = "RedAire_NaturalOpening"
+    G = "Admisión natural"
 
     def __init__(self, obj):
         super().__init__(obj)
-        g = "Admisión natural"
-        obj.addProperty("App::PropertyLength", "Ancho", g, "Ancho de la rejilla o del hueco (mm)")
-        obj.addProperty("App::PropertyLength", "Alto", g, "Alto de la rejilla o del hueco (mm)")
-        obj.addProperty("App::PropertyFloat", "AreaLibrePct", g,
-                        "% de área libre de la ficha del fabricante (100 en un hueco sin rejilla). "
-                        "0 = sin dato: la superficie útil queda PENDIENTE")
-        obj.addProperty("App::PropertyString", "Modelo", g, "Marca y modelo de la rejilla (para el BC3)")
-        obj.addProperty("App::PropertyAngle", "Giro", g, "Giro en planta (grados): orientación de la fachada")
-        obj.addProperty("App::PropertyFloat", "SuperficieUtilM2", g, "Calculada: ancho × alto × % libre (m²)")
-        obj.setEditorMode("SuperficieUtilM2", 1)
-        obj.Ancho, obj.Alto = 1000.0, 500.0
+        self.ensure_props(obj)
+
+    @classmethod
+    def ensure_props(cls, obj):
+        """Propiedades (también en ficheros de la 0.93.0, que no tenían modelo de catálogo)."""
+        g = cls.G
+        if not hasattr(obj, "Ancho"):
+            obj.addProperty("App::PropertyLength", "Ancho", g, "Ancho de la rejilla o del hueco (mm)")
+            obj.addProperty("App::PropertyLength", "Alto", g, "Alto de la rejilla o del hueco (mm)")
+            obj.addProperty("App::PropertyFloat", "AreaLibrePct", g,
+                            "Solo «manual»: % de área libre de la ficha (100 en un hueco sin rejilla). "
+                            "0 = sin dato: la superficie útil queda PENDIENTE")
+            obj.addProperty("App::PropertyAngle", "Giro", g, "Giro en planta (grados): orientación de la fachada")
+            obj.addProperty("App::PropertyFloat", "SuperficieUtilM2", g,
+                            "Calculada: Af del catálogo (210-TA) o ancho × alto × % libre (manual), m²")
+            obj.setEditorMode("SuperficieUtilM2", 1)
+            obj.Ancho, obj.Alto = 1000.0, 500.0
+        if not hasattr(obj, "ModeloRejilla"):
+            old = getattr(obj, "Modelo", "") if hasattr(obj, "Modelo") else ""
+            obj.addProperty("App::PropertyEnumeration", "ModeloRejilla", g,
+                            "KOOLAIR 210-TA (catálogo) o manual (ancho, alto y % libre de otra ficha)")
+            obj.ModeloRejilla = NATURAL_MODELS
+            obj.ModeloRejilla = "manual" if (old or getattr(obj, "AreaLibrePct", 0)) else "KOOLAIR 210-TA"
+            obj.addProperty("App::PropertyString", "Medida", g,
+                            "210-TA: medida LxH del catálogo; vacío = la elige «Repartir caudal» (v ≤ 2,5 m/s)")
+            obj.addProperty("App::PropertyFloat", "Caudal", g, "Caudal de admisión que entra por ella (m³/h)")
+            obj.addProperty("App::PropertyFloat", "VelocidadFrontal", g, "Calculada: m/s en el área frontal")
+            obj.addProperty("App::PropertyFloat", "PerdidaCarga", g, "Calculada: ΔP como toma (Pa), curva del catálogo")
+            for p in ("VelocidadFrontal", "PerdidaCarga"):
+                obj.setEditorMode(p, 1)
+
+    def onDocumentRestored(self, obj):
+        self.ensure_props(obj)
 
     def area(self, obj):
-        """Superficie útil en m² o None si falta el % de área libre."""
-        from ..core.garage import natural_area
+        """Superficie útil en m², o None si falta un dato (210-TA sin medida; manual sin % libre)."""
         v = lambda p: float(getattr(getattr(obj, p, 0), "Value", getattr(obj, p, 0)) or 0)  # noqa: E731
+        if getattr(obj, "ModeloRejilla", "manual") == "KOOLAIR 210-TA":
+            from ..core.terminals import louver_area
+            med = (getattr(obj, "Medida", "") or "").strip()
+            try:
+                return louver_area(med) if med else None
+            except (ValueError, IndexError):
+                return None
+        from ..core.garage import natural_area
         return natural_area(v("Ancho"), v("Alto"), float(getattr(obj, "AreaLibrePct", 0) or 0))
 
     def execute(self, obj):
-        """Placa vertical de ancho × 50 × alto en su posición, girada en planta."""
+        """Placa vertical de ancho × 50 × alto en su posición, girada en planta; con 210-TA y caudal,
+        velocidad frontal y ΔP de la ficha."""
+        self.ensure_props(obj)
+        med = (getattr(obj, "Medida", "") or "").strip()
+        if obj.ModeloRejilla == "KOOLAIR 210-TA" and med:
+            from ..core.terminals import parse_size, select
+            try:
+                L, H = parse_size(med)
+                obj.Ancho, obj.Alto = float(L), float(H)
+                sel = select("KOOLAIR 210-TA", obj.Caudal, med) if obj.Caudal > 0 else None
+            except (ValueError, IndexError, KeyError):
+                sel = None
+            obj.VelocidadFrontal = round(sel.vk, 2) if sel is not None and sel.vk is not None else 0.0
+            obj.PerdidaCarga = round(sel.dp, 1) if sel is not None else 0.0
         a = self.area(obj)
         obj.SuperficieUtilM2 = round(a, 4) if a is not None else 0.0
         w = float(getattr(obj.Ancho, "Value", obj.Ancho) or 1.0)

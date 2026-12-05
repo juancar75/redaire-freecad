@@ -1278,17 +1278,32 @@ def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
     assert guide.steps_for("garaje")[0].command == "RedAire_GarageExtractor"
     assert all("UTA" not in s.title for s in guide.steps_for("garaje"))
     rn = objects.make_natural_opening(Vector(1000, 1000, -500), doc)
+    assert rn.ModeloRejilla == "KOOLAIR 210-TA" and rn.Proxy.area(rn) is None      # sin medida: PENDIENTE
+    rn.ModeloRejilla = "manual"
     rn.Ancho, rn.Alto = 1000.0, 500.0
-    assert rn.Proxy.area(rn) is None                       # sin % de área libre: PENDIENTE, nunca un 0
+    assert rn.Proxy.area(rn) is None                       # manual sin % de área libre: PENDIENTE, nunca un 0
     rn.AreaLibrePct = 60.0
     assert abs(rn.Proxy.area(rn) - 0.30) < 1e-9
+    rn.ModeloRejilla = "KOOLAIR 210-TA"
+    others = [objects.make_natural_opening(Vector(9000 * i, 8000, -500), doc) for i in (1, 2)]
     nat = ambientes.natural_openings(doc)
-    assert [n.name for n in nat["Sótano 1"]] == [rn.Label]
+    assert len(nat["Sótano 1"]) == 3
+    out = ambientes.distribute_garage(doc)
+    n, each, qa = out["Sótano 1 · admisión natural"]
+    assert n == 3 and qa == 1200.0 and each == 1440.0      # 10 plazas × 120 l/s = 4320 m³/h / 3
+    for o in [rn] + others:
+        assert o.Medida and o.Caudal == 1440.0
+        doc.recompute()
+    from redaire.core.terminals import louver_area, select
+    sel = select("KOOLAIR 210-TA", 1440.0)
+    assert rn.Medida == sel.size and 1440 / 3600 / louver_area(sel.size) <= 2.5
     rep = ambientes.check_garage(doc)[0]
     huecos = next(c for c in rep.checks if c.item.startswith("Huecos de admisión natural"))
-    assert "1 rejillas" in huecos.actual and huecos.ok is False      # 0,30 m² < 10×120 l/s / 2,5 m/s
+    assert "3 rejillas" in huecos.actual and huecos.ok is True      # 3 × Af ≥ 1,2 m³/s / 2,5 m/s
     ab = next(c for c in rep.checks if c.item == "Aberturas de admisión (natural)")
-    assert ab.ok is False and ab.actual == "1"                       # 300 m² → 3 aberturas
+    assert ab.ok is True and ab.actual == "3"                        # 300 m² → 3 aberturas
+    it210 = bc3.natural_grille_item(0, 0, "KOOLAIR 210-TA", 0, rn.Medida)
+    assert "KOOLAIR 210-TA" in it210.text and it210.chapter == "RA3"
     it = bc3.natural_grille_item(1000, 500, "Modelo X", 60)
     parts = bc3.build_partidas([], equipment=[(it, "Admisión natural")])
     assert list(parts) == ["RA3"] and parts["RA3"][0].code == "RA3.001"

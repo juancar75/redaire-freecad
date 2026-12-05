@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.93.1 — 2026-12-05
+
+- **Rejilla de admisión natural = persiana KOOLAIR 210-TA** de catálogo (*ModeloRejilla*; «manual» para otra
+  con su % de área libre). Superficie útil = área frontal Af = (L − 0,014)(H − 0,109) de la ficha.
+- **Repartir caudal** también reparte la admisión (120 l/s·plaza, HS 3) entre las rejillas naturales de la
+  planta y elige una sola medida 210-TA para todas: la menor con v frontal ≤ 2,5 m/s; cada rejilla muestra
+  su velocidad frontal y ΔP como toma (curva B de la ficha, leída de gráfico).
+- BC3: «Persiana KOOLAIR 210-TA LxH» en RA3, en ud y sin precio.
+
 ## 0.93.0 — 2026-12-05
 
 - **Garaje sin UTA**: con el ambiente garaje, la barra de dibujo es **«Trazado garaje»**: *Colocar extractor*

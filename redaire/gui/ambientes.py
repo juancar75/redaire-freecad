@@ -157,6 +157,34 @@ def check_garage(doc):
     return reps
 
 
+def _natural_objects(doc) -> dict:
+    """{planta: [objetos RejillaNatural]} por la cota de cada rejilla."""
+    from . import floors as fl
+    out: dict = {}
+    for o in doc.Objects:
+        if objects.proxy_type(o) == "RedAire_NaturalOpening":
+            f = fl.floor_for_z(doc, o.Placement.Base.z)
+            if f is not None:
+                out.setdefault(f.Label, []).append(o)
+    return out
+
+
+def _size_naturals(nat, q_each: float) -> None:
+    """Caudal en cada rejilla natural y, en las 210-TA sin medida, una sola medida para todas: la menor
+    del catálogo con v frontal ≤ 2,5 m/s (``terminals.select``), como en los planos."""
+    from ..core import terminals as tcat
+    sel = None
+    for o in nat:
+        o.Caudal = q_each
+        if getattr(o, "ModeloRejilla", "") == "KOOLAIR 210-TA" and not (o.Medida or "").strip():
+            if sel is None:
+                sel = tcat.select("KOOLAIR 210-TA", q_each)
+            if sel is not None:
+                o.Medida = sel.size
+        if hasattr(o, "touch"):
+            o.touch()
+
+
 def natural_openings(doc) -> dict:
     """{planta: [core.garage.NaturalOpening]}: rejillas de admisión natural dibujadas, por la cota."""
     from . import floors as fl
@@ -192,14 +220,22 @@ def _same_size(terms, q) -> None:
 
 
 def distribute_garage(doc) -> dict:
-    """Pone en cada terminal de extracción de cada planta el caudal exigido repartido por igual."""
+    """Pone en cada terminal de extracción de cada planta el caudal exigido repartido por igual, y en las
+    rejillas de admisión natural el de admisión (120 l/s·plaza) con su medida 210-TA."""
     out = {}
+    nat_objs = _natural_objects(doc)
     for name, (f, ops, fans, nets, terms) in _per_floor(doc).items():
         ensure_garage_props(f)
         fd = _floor_data(f)
         q, _, _ = gar.required_flow(fd)
         ext = [t for t in terms if getattr(t, "Tipo", "") in ("rejilla", "boca", "difusor", "difusor lineal")
                and any(o.name == t.Label and o.system == "extraccion" for o in ops)]
+        nat = nat_objs.get(name, [])
+        qa = gar.admission_flow(fd)
+        if qa is not None and nat:                 # admisión natural: caudal y medida 210-TA de cada rejilla
+            each_n = math.ceil(gar.distribute(qa, len(nat)) / 10.0) * 10.0
+            _size_naturals(nat, each_n)
+            out[f"{name} · admisión natural"] = (len(nat), each_n, qa)
         if q is None or not ext:
             continue
         each = math.ceil(gar.distribute(q, len(ext)) / 10.0) * 10.0      # m³/h, redondeado a 10 por arriba

@@ -55,15 +55,23 @@ class EquipItem:
         self.chapter = chapter            # capítulo del BC3 (RA5 equipos; RA3 rejillas de admisión natural)
 
 
-def natural_grille_item(ancho: float, alto: float, modelo: str = "", libre_pct: float = 0.0) -> EquipItem:
-    """Partida de una rejilla de admisión natural de garaje (sin conducto), en ud y sin precio."""
-    med = f"{ancho:.0f}x{alto:.0f}"
+def natural_grille_item(ancho: float, alto: float, modelo: str = "", libre_pct: float = 0.0,
+                        medida: str = "") -> EquipItem:
+    """Partida de una rejilla de admisión natural de garaje (sin conducto), en ud y sin precio.
+    ``modelo`` «KOOLAIR 210-TA» con ``medida`` LxH del catálogo, u otro modelo con su % de área libre."""
     mod = (modelo or "").strip()
+    if mod == "KOOLAIR 210-TA" and medida:
+        med = medida.replace(" ", "")
+        text = (f"Persiana de toma de aire exterior KOOLAIR 210-TA de {med} mm, con malla antipájaros, según "
+                "catálogo KOOLAIR Serie 100-200, para admisión natural de garaje (CTE DB-HS HS 3), incluso "
+                "marco, fijación y remates.")
+        return EquipItem("rejilla natural", f"{mod} {med}", f"Persiana KOOLAIR 210-TA {med}", text, 1.0,
+                         chapter="RA3")
+    med = f"{ancho:.0f}x{alto:.0f}"
     libre = f", área libre {libre_pct:g} % según ficha del fabricante" if libre_pct else ""
-    text = (f"Rejilla de admisión natural de aire exterior {mod + ' ' if mod else ''}de {med} mm{libre}, "
-            "para ventilación de garaje (CTE DB-HS HS 3), incluso marco, fijación y "
-            "remates.")
-    return EquipItem("rejilla natural", f"{mod} {med}".strip(), f"Rejilla admisión natural {med} {mod}".strip()[:60],
+    text = (f"Rejilla de admisión natural de aire exterior {mod + ' ' if mod and mod != 'manual' else ''}de "
+            f"{med} mm{libre}, para ventilación de garaje (CTE DB-HS HS 3), incluso marco, fijación y remates.")
+    return EquipItem("rejilla natural", f"{mod} {med}".strip(), f"Rejilla admisión natural {med}"[:60],
                      text, 1.0, chapter="RA3")
 
 
