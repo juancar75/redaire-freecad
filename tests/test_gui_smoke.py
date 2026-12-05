@@ -1439,3 +1439,26 @@ def test_dialogos_guiados_de_garaje(monkeypatch):
     monkeypatch.setattr(doc, "recompute", lambda: None, raising=False)
     assert commands.fan_setup_dialog(ex)
     assert "CHGT" in ex.Catalogo and ex.TemperaturaHumos == "400ºC/2h" and ex.Montaje == "colgado del techo"
+
+
+def test_iman_en_extraccion_solo_modelos_de_extraccion():
+    """Rejillas con imán junto a un conducto de extracción: solo salen modelos de retorno/extracción."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, magnet_tool, objects
+    doc = App.newDocument("iman_ext")
+    main = doc.addObject("Part::Feature", "Principal")
+    main.Shape = Part.LineSegment(Vector(0, 0, 3000), Vector(10000, 0, 3000)).toShape()
+    objects.make_terminal(Vector(10000, 0, 3000), 2000, doc)
+    objects.make_source(Vector(0, 0, 3000), doc, "extractor")
+    net = objects.make_network([main], doc)
+    net.TipoRed = "extraccion"
+    commands.auto_calculate(doc, show=False)
+    tool = magnet_tool.start(doc, _FakeView())
+    items = [tool.panel.model.itemText(i) for i in range(tool.panel.model.count())]
+    assert tool.panel.sign is False
+    assert "KOOLAIR 20-45-H" in items and "KOOLAIR 22-5" in items
+    assert "KOOLAIR 20-DH" not in items and "KOOLAIR 21-DVC" not in items
+    assert tool.panel.model.currentText() != "manual"
+    tool.finish()

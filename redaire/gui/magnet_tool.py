@@ -203,10 +203,9 @@ class MagnetPanel:
         lay.addRow(self.step)
         lay.addRow(keys_label(guide.MAGNET_KEYS))
         self.model = QtWidgets.QComboBox()
-        self.model.addItems(objects.models_for_system("", TYPES))
-        last = _sparam("ImanModelo")
-        if last and self.model.findText(last) >= 0:
-            self.model.setCurrentText(last)
+        self.sign = None
+        pos = [d.positive for d in tool.ducts] if getattr(tool, "ducts", None) else []
+        self.set_sign(sum(pos) * 2 >= len(pos) if pos else True)
         lay.addRow("Modelo", self.model)
         self.flow = QtWidgets.QDoubleSpinBox()
         self.flow.setRange(1, 100000)
@@ -254,6 +253,25 @@ class MagnetPanel:
         for sig in (self.model.currentIndexChanged, self.flow.valueChanged, self.lwa.valueChanged, self.drop.valueChanged,
                     self.size.textChanged, self.inner.currentIndexChanged, self.rot.toggled):
             sig.connect(lambda *_: tool.refresh())
+
+    def set_sign(self, positive: bool) -> bool:
+        """Modelos del circuito del conducto: impulsión (o expulsión) o retorno / extracción / admisión.
+        Recuerda el último modelo de cada uno. Devuelve True si ha cambiado la lista."""
+        if positive == self.sign:
+            return False
+        if self.sign is not None:
+            _sparam("ImanModeloImp" if self.sign else "ImanModeloExt", self.model.currentText())
+        self.sign = positive
+        self.model.blockSignals(True)
+        self.model.clear()
+        self.model.addItems(objects.models_for_system("impulsion" if positive else "extraccion", TYPES))
+        last = _sparam("ImanModeloImp" if positive else "ImanModeloExt") or _sparam("ImanModelo")
+        if last and self.model.findText(last) >= 0:
+            self.model.setCurrentText(last)
+        elif self.model.count() > 1:
+            self.model.setCurrentIndex(1)                # el primero de catálogo (no «manual»)
+        self.model.blockSignals(False)
+        return True
 
     def show(self, sn, placed: int):
         """Recuadro del paso (y barra de estado) y línea de estado con el color de la rejilla."""
@@ -327,6 +345,8 @@ class MagnetTool:
 
     def refresh(self):
         self.snap = self.compute(self.mouse)
+        if self.snap is not None and self.panel.set_sign(self.ducts[self.snap.duct].positive):
+            self.snap = self.compute(self.mouse)       # otro circuito: sus modelos y su medida
         self._draw()
         self.panel.show(self.snap, len(self.placed))
 
@@ -371,6 +391,7 @@ class MagnetTool:
         _set_param("ImanCaudal", p.flow.value())
         _set_param("ImanBiflex", p.drop.value())
         _sparam("ImanModelo", p.model.currentText())
+        _sparam("ImanModeloImp" if p.sign else "ImanModeloExt", p.model.currentText())
         self.refresh()
         return made[-1]
 

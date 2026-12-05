@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.101.1 — 2026-12-05
+
+- **Rejillas con imán**: la lista de modelos sigue al conducto. Junto a uno de extracción, retorno o admisión
+  solo salen los de extracción (KOOLAIR 20-45-H, 22-5, 22-5-I, BEAK, GPD, KVE, DF-LIT-E retorno…); junto a uno
+  de impulsión, los de impulsión. Recuerda el último modelo de cada uno.
+
 ## 0.101.0 — 2026-12-05
 
 - **Garaje guiado de principio a fin**. El panel *Pasos* del garaje tiene ahora todo el flujo: datos del garaje,
