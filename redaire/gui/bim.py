@@ -86,7 +86,7 @@ def _component(doc, shape, el, group):
     return comp
 
 
-def make_bim(doc, nets=None) -> dict:
+def make_bim(doc, nets=None, spaces: bool = True, structure: bool = True) -> dict:
     """Crea (o regenera) el modelo BIM de las redes calculadas y de los recuperadores.
 
     Mientras se crea, FreeCAD admite etiquetas repetidas: si no, renombra «T1 Ø315» de la segunda red a
@@ -98,13 +98,13 @@ def make_bim(doc, nets=None) -> dict:
     except Exception:
         prm = None
     try:
-        return _make_bim(doc, nets)
+        return _make_bim(doc, nets, (spaces, structure))
     finally:
         if prm is not None:
             prm.SetBool("DuplicateLabels", old)
 
 
-def _make_bim(doc, nets=None) -> dict:
+def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
     nets = nets or [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Network"]
     cfg = load_config(objects.CONFIG_PATH)
     summary = {"redes": 0, "elementos": 0, "avisos": []}
@@ -169,6 +169,11 @@ def _make_bim(doc, nets=None) -> dict:
                                list(getattr(src, "RedAireEtiquetas", []) or [])))
             if ftags:
                 fel.props["Etiquetas"] = ("IfcText", " | ".join(ftags))
+            for prop, key in (("TemperaturaHumos", "ClaseHumos"), ("Montaje", "Montaje"),
+                              ("Ubicacion", "Ubicacion"), ("Catalogo", "Catalogo")):
+                v = getattr(src, prop, "")
+                if v:                                   # garaje: F300 60, colgado/suelo, inmerso o no en humos
+                    fel.props[key] = ("IfcLabel", str(v))
             acc = list(getattr(src, "AccesoriosMontaje", []) or [])
             if acc:                                     # accesorios de montaje (van en la forma del ventilador)
                 fel.props["Accesorios"] = ("IfcText", " | ".join(acc))
@@ -199,14 +204,28 @@ def _make_bim(doc, nets=None) -> dict:
                              "Conexiones": ("IfcText", ";".join(conns) or "-")})
             _component(doc, r.Shape, el, g)
             summary["elementos"] += 1
-    _garage_bim(doc, summary)
+    _garage_bim(doc, summary, *opts)
     doc.recompute()
     return summary
 
 
-def _garage_bim(doc, summary) -> None:
+def _space_shape(doc, o):
+    """IfcSpace de la zona de garaje: su contorno extruido hasta la planta de encima (3 m si no hay)."""
+    import FreeCAD as App
+    import Part
+    from . import floors as fl
+    pts = list(o.Puntos)
+    z0 = float(pts[0].z)
+    above = sorted(float(f.Cota) for f in fl.floors(doc) if float(f.Cota) > z0 + 1.0)
+    h = (above[0] - z0) if above else 3000.0
+    face = Part.Face(Part.makePolygon(pts + [pts[0]]))
+    return face.extrude(App.Vector(0, 0, h))
+
+
+def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = True) -> None:
     """Grupo «BIM · Garaje y accesorios»: detectores y central de CO, cuadros de mando y de bomberos, rejillas
-    de admisión natural y silenciadores, cada uno con su IfcType y sus datos."""
+    de admisión natural, silenciadores, zonas de garaje (IfcSpace) y vigas y pilares dibujados en RedAire (los
+    tomados del modelo BIM ya están en él: no se duplican), cada uno con su IfcType y sus datos."""
     from ..core.bim import garage_element
     items = []
     for o in doc.Objects:
@@ -230,6 +249,14 @@ def _garage_bim(doc, summary) -> None:
                                             {"Modelo": getattr(o, "ModeloRejilla", ""),
                                              "Medida": getattr(o, "Medida", ""),
                                              "Caudal_m3h": float(getattr(o, "Caudal", 0) or 0)})))
+        elif t == "RedAire_GarageZone" and len(getattr(o, "Puntos", []) or []) >= 3 and want_spaces:
+            items.append((o, garage_element("zona", o.Label, {"Area_m2": float(getattr(o, "Area", 0) or 0),
+                                                              "Planta": getattr(o, "Planta", "")})))
+        elif t == "RedAire_Structure" and not getattr(o, "OrigenBIM", "") and want_structure:
+            kind = "pilar" if getattr(o, "Tipo", "viga") == "pilar" else "viga"
+            items.append((o, garage_element(kind, o.Label, {"Planta": getattr(o, "Planta", ""),
+                                                            "Descuelgue_mm": float(getattr(o, "Descuelgue", 0) or 0)
+                                                            if kind == "viga" else None})))
         elif t == "RedAire_ExtraLoss" and getattr(o, "Silenciador", "no") not in ("no", ""):
             items.append((o, garage_element("silenciador", o.Label,
                                             {"Serie": o.Silenciador, "Diametro": o.SilDiametro,
@@ -242,9 +269,13 @@ def _garage_bim(doc, summary) -> None:
     for o, el in items:
         el.props["GuidRedAire"] = ("IfcText", stable(uid, "garaje", o.Name))
         try:
-            if getattr(o, "Shape", None) is None:
-                o.Proxy.execute(o)
-            _component(doc, o.Shape.copy(), el, g)
+            if objects.proxy_type(o) == "RedAire_GarageZone":
+                shape = _space_shape(doc, o)
+            else:
+                if getattr(o, "Shape", None) is None:
+                    o.Proxy.execute(o)
+                shape = o.Shape.copy()
+            _component(doc, shape, el, g)
             summary["elementos"] += 1
         except Exception as e:                       # tipo IFC no disponible en esta versión de FreeCAD
             summary["avisos"].append(f"{o.Label}: no va al BIM ({e})")

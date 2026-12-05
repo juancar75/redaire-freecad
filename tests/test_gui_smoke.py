@@ -2010,3 +2010,37 @@ def test_lock_tool_alto_bloqueado_y_liberar():
     assert not s.locked and s.lock == ""
     view.cbs[-1]({"Type": "SoKeyboardEvent", "State": "DOWN", "Key": "ESCAPE"})
     assert not view.cbs and tool.mark is None
+
+
+def test_dxf_y_ifc_con_todo_lo_del_garaje(tmp_path):
+    """DXF guiado con zona, estructura, detección y cuadros (capas RA_*, marcas cortas y leyenda); el cuadro del IFC
+    cuenta lo que va."""
+    from FreeCAD import Vector
+    from redaire.gui import commands, export_dialog, floors, objects, structure_tool, zone_tool
+    doc = _route_doc()
+    f = floors.make_floor(doc, "Sotano 1", 0, 2800, 2600)
+    objects.make_source(Vector(0, 0, 2800), doc)
+    for p in [(8000, 0, 2800), (4000, 3000, 2800)]:
+        objects.make_terminal(Vector(*p), 600, doc)
+    zone_tool.make_zone([(-1000, -2000), (10000, -2000), (10000, 5000), (-1000, 5000)], f, doc)
+    structure_tool.make_element("pilar", [(2000, 1000), (2300, 1000), (2300, 1300), (2000, 1300)], f, doc)
+    det = objects.make_co_detector(Vector(3000, 2000, 1600), doc, gases="CO+NO2")
+    objects.make_fan_panel(Vector(-500, 4000, 1500), doc, kind="bomberos")
+    commands.auto_calculate(doc, show=False)
+    dlg = export_dialog.DxfDialog(doc)
+    assert dlg.layers["RA_DETECCION"].isChecked() and not dlg.layers["RA_CFD"].isChecked()
+    assert "(1)" in dlg.layers["RA_ESTRUCTURA"].text()
+    ch = dlg.choice()
+    out = commands.plan_labels(doc, str(tmp_path), open_it=False, layers=ch["layers"], only_floors=ch["only_floors"])
+    txt = open(out[0], encoding="cp1252").read()
+    for layer in ("RA_ZONA_GARAJE", "RA_ESTRUCTURA", "RA_DETECCION", "RA_ELECTRICO", "RA_CONDUCTOS"):
+        assert f"\n{layer}\n" in txt, layer
+    assert det.Label in txt and "Cuadro de bomberos" in txt and "GARAJE, EQUIPOS Y ACCESORIOS" in txt
+    out2 = commands.plan_labels(doc, str(tmp_path), open_it=False, layers=["RA_ZONA_GARAJE"])
+    txt2 = open(out2[0], encoding="cp1252").read()
+    assert "\nRA_DETECCION\n" not in txt2 and "\nRA_ZONA_GARAJE\n" in txt2
+    rows = dict(export_dialog.ifc_counts(doc))
+    assert rows["Zonas de garaje → IfcSpace"] == 1 and rows["Vigas y pilares dibujados en RedAire"] == 1
+    assert rows["Detectores CO / NO₂"] == 1 and rows["Tramos de conducto"] >= 2
+    dlg2 = export_dialog.IfcDialog(doc)
+    assert dlg2.table.rowCount() == len(rows) and dlg2.opts["spaces"].isChecked()

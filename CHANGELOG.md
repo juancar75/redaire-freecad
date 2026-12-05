@@ -1,5 +1,17 @@
 # Cambios de RedAire
 
+## 0.121.0 — 2026-12-05
+
+- **DXF con todo** (el proyectista: «exportación a DXF»): además de conductos, rótulos, flechas y montantes, el
+  plano por planta lleva zona de garaje, vigas y pilares, ventiladores, silenciadores, compuertas y piezas
+  especiales, admisión natural, detectores CO/NO₂, central y paneles, cuadros de mando y de bomberos y, a elegir,
+  zonas Voronoi de rejillas y detectores y el CFD. Cada cosa en su capa RA_*, marca corta junto al símbolo y
+  tabla «Garaje, equipos y accesorios» en la leyenda (core/plan_extras.py). Botón guiado: plantas, capas, carpeta.
+- **IFC con todo** («exportación a IFC»): zonas de garaje como IfcSpace, vigas y pilares dibujados en RedAire
+  (IfcBeam/IfcColumn; los del modelo BIM no se duplican), propiedades Bloqueo, Pantalon y Montante en los
+  tramos, ClaseHumos, Montaje, Ubicacion y Catalogo en el ventilador. Botón guiado: enseña lo que va, opciones,
+  y calcula + modelo BIM + IFC de una vez.
+
 ## 0.120.0 — 2026-12-05
 
 - **Bloquear medida (ancho / alto)** (R, 2, barra Editar red), como en EasyDuct (el proyectista: «editar un conducto

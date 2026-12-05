@@ -253,6 +253,22 @@ a la red de su circuito.
 botón de RedAire es **un solo paso** con su cálculo dentro: un Ctrl+Z quita el conducto dibujado, la red copiada,
 el montante o las rejillas repartidas, y deja los resultados como estaban antes.
 
+## Exportar a DXF y a IFC
+
+**Etiquetas y plano DXF** (R, E): un cuadro guiado te pide 1) las plantas, 2) las capas además de los conductos
+(zona de garaje, vigas y pilares, ventiladores, silenciadores/compuertas/piezas, admisión natural, detección CO/NO₂,
+cuadros eléctricos; las zonas Voronoi y el CFD van apagadas por defecto) y 3) la carpeta. Sale un DXF por planta
+en las coordenadas del plano de arquitectura (insértalo como referencia en el origen), cada cosa en su capa
+RA_*, con **marcas cortas** junto a cada elemento y la **leyenda aparte** (conductos, terminales y una tabla de
+garaje, equipos y accesorios con marcas y unidades). Los montantes salen en la tabla de conductos.
+
+**Exportar IFC** (R, I): el cuadro enseña lo que va a salir (tramos, montantes, pantalones, tramos con medida
+bloqueada, piezas, terminales, ventiladores, silenciadores, detección, cuadros, admisión natural, zonas y
+estructura) y si quieres las zonas de garaje como **IfcSpace** y las vigas y pilares dibujados en RedAire (los
+tomados del modelo BIM no se duplican). Al aceptar calcula, genera el modelo BIM y exporta IFC4 con un sistema por
+circuito; cada tramo lleva caudal, medida, «Bloqueo», «Pantalon» y «Montante», y el ventilador su clase de
+humos (F300 60…), montaje, ubicación y accesorios. Ya no hace falta pulsar antes «Generar modelo BIM».
+
 ## Bloquear ancho o alto (R, 2)
 
 **Bloquear medida (ancho / alto)** (barra Editar red), como en EasyDuct: pincha uno o varios tramos ya calculados

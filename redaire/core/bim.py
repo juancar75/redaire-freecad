@@ -118,6 +118,18 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
                       "Espesor_mm": _num(s.thickness), "Fuente_espesor": ("IfcLabel", s.thickness_src or "-"),
                       "ClasePresion_Pa": _num(pc), "Estanquidad": ("IfcLabel", settings.leak_class),
                       "MedidaFijada": ("IfcLabel", "sí" if getattr(s, "locked", False) else "no")})
+        lk = getattr(s, "lock", "")
+        if lk:                                       # qué bloqueó el técnico (como EasyDuct)
+            props["Bloqueo"] = ("IfcLabel", {"ancho": "ancho bloqueado", "alto": "alto bloqueado"}.get(
+                lk, "medida bloqueada"))
+        if getattr(s.section, "n", 1) > 1:           # pantalón: n conductos iguales en paralelo
+            props["Pantalon"] = ("IfcLabel", f"{s.section.n} conductos en paralelo de {s.section.single().label()}")
+        try:
+            za, zb = net.nodes[s.n_from].xyz[2], net.nodes[s.n_to].xyz[2]
+            if abs(za - zb) > 0.5 * max(s.length * 1000.0, 1.0):
+                props["Montante"] = ("IfcLabel", f"sí, de {min(za, zb):.0f} a {max(za, zb):.0f} mm")
+        except Exception:
+            pass
         if getattr(s, "size_src", ""):
             props["Origen_medida"] = ("IfcLabel", s.size_src)
         if flexible or (getattr(settings, "duct_type", "") == "climaver" and s.climaver_m2 > 0):
@@ -283,7 +295,7 @@ def recovery_element(rec, label: str, circuits: List[str]) -> BimElement:
 # ------------------------------------------------------------------ garaje y accesorios en línea
 def garage_element(kind: str, name: str, data: Dict[str, object]) -> BimElement:
     """Elemento BIM de un objeto de garaje o accesorio: «co», «central_co», «cuadro», «bomberos», «natural» o
-    «silenciador». ``data``: propiedades a escribir (texto o número)."""
+    «silenciador», y también «zona» (IfcSpace), «viga» y «pilar» (solo los dibujados en RedAire). ``data``: propiedades a escribir (texto o número)."""
     spec = {
         "co": ("Sensor", "COSENSOR", "Detector de CO"),
         "co_no2": ("Sensor", "GASSENSOR", "Detector de CO y NO2"),
@@ -293,6 +305,9 @@ def garage_element(kind: str, name: str, data: Dict[str, object]) -> BimElement:
         "bomberos": ("Electric Distribution Board", "SWITCHBOARD", "Cuadro de bomberos (extracción de humos)"),
         "natural": ("Air Terminal", "LOUVRE", "Rejilla de admisión natural"),
         "silenciador": ("Duct Silencer", "ROUND", "Silenciador circular"),
+        "zona": ("Space", "INTERNAL", "Zona de garaje (aparcamiento)"),
+        "viga": ("Beam", "BEAM", "Viga dibujada en RedAire (descuelgue)"),
+        "pilar": ("Column", "COLUMN", "Pilar dibujado en RedAire"),
     }[kind]
     el = BimElement((kind, name), spec[0], name, spec[1])
     el.props["Descripcion"] = ("IfcLabel", spec[2])

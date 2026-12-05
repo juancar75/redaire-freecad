@@ -86,7 +86,7 @@ def _table(x0: float, y0: float, h: float, tables) -> List[str]:
 
 
 def write(path: str, items: Iterable, to_dxf: Optional[Callable[[Pt], Pt]] = None,
-          scale: float = 1.0, angle_deg: float = 0.0, legend=None) -> str:
+          scale: float = 1.0, angle_deg: float = 0.0, legend=None, extras=None) -> str:
     """Escribe el DXF de las etiquetas (``labels.Label``) con ejes, contornos y símbolos.
 
     ``scale`` y ``angle_deg`` son los de la colocación de la planta: los tamaños se dividen por la
@@ -94,10 +94,31 @@ def write(path: str, items: Iterable, to_dxf: Optional[Callable[[Pt], Pt]] = Non
     """
     T = to_dxf or (lambda p: p)
     items = list(items)
+    extras = list(extras or [])
     ents: List[str] = []
+    layers = dict(LAYERS)
+    if extras:                                         # garaje, estructura, detección, cuadros… (core/plan_extras)
+        from . import plan_extras as px
+        layers.update(px.layers_used(extras))
+        legend = list(legend or []) + px.legend(extras)
+        h0 = (items[0].height if items else 150.0) / (scale or 1.0)
+        for e in extras:
+            for poly in e.polys:
+                pts = [T(q) for q in poly]
+                for i in range(len(pts) - (0 if e.closed else 1)):
+                    ents += _line(e.layer, pts[i], pts[(i + 1) % len(pts)])
+            if e.mark and e.at is not None:
+                c = T(e.at)
+                off = px.SYMBOL / (scale or 1.0)
+                ents += _text(e.layer, (c[0], c[1] + off + h0), h0, _ascii(e.mark), 0.0)
     if legend:
         from .labels import bbox
-        x0, y0, x1, y1 = bbox(items)
+        x0, y0, x1, y1 = bbox(items) if items else (0.0, 0.0, 0.0, 0.0)
+        if extras:
+            xs = [q[0] for e in extras for poly in e.polys for q in poly]
+            ys = [q[1] for e in extras for poly in e.polys for q in poly]
+            if xs:
+                x1, y1 = max([x1] + xs) if items else max(xs), max([y1] + ys) if items else max(ys)
         h0 = (items[0].height if items else 150.0) / (scale or 1.0)
         corner = T((x1 + 2000.0, y1))                   # a la derecha de la red (en el plano)
         ents += _table(corner[0], corner[1], h0, legend)
@@ -143,8 +164,8 @@ def write(path: str, items: Iterable, to_dxf: Optional[Callable[[Pt], Pt]] = Non
     head = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "9", "$DWGCODEPAGE", "3", "ANSI_1252",
             "9", "$INSUNITS", "70", "4",
             "0", "ENDSEC",
-            "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", str(len(LAYERS))]
-    for name, color in LAYERS.items():
+            "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", str(len(layers))]
+    for name, color in layers.items():
         head += ["0", "LAYER", "2", name, "70", "0", "62", str(color), "6", "CONTINUOUS"]
     head += ["0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES"]
     tail = ["0", "ENDSEC", "0", "EOF"]

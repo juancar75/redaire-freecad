@@ -327,3 +327,17 @@ def test_openbim_globalid_estables_y_plantas(tmp_path):
         ifcopenshell.validate.validate(f, logger)
         assert not [s for s in logger.statements if "GlobalId" in str(s.get("message", ""))]
     assert got[0] == got[1] and got[0][0] == stable("doc", "red", "term:Terminal001")
+
+
+def test_garaje_zona_estructura_y_plano():
+    from redaire.core import plan_extras as px
+    from redaire.core.bim import garage_element
+    z = garage_element("zona", "Zona garaje S1", {"Area_m2": 1200.0})
+    assert z.ifc_type == "Space" and z.props["Area_m2"] == ("IfcReal", 1200.0)
+    assert garage_element("pilar", "P1", {}).ifc_type == "Column"
+    ex = [px.Extra("detector", 1600, px.symbol("detector", (0, 0)), at=(0, 0), mark="D-01", data="CO+NO2"),
+          px.Extra("detector", 1600, px.symbol("detector", (5, 0)), at=(5, 0), mark="D-02", data="CO+NO2"),
+          px.Extra("zona", 5, [[(0, 0), (1, 0), (1, 1)]])]
+    (title, head, rows), = px.legend(ex)
+    assert ["D-01, D-02", "Detector (CO+NO2)", "2"] in rows
+    assert len(px.by_floor(ex, [("S1", 0), ("PB", 3000)])["S1"]) == 3

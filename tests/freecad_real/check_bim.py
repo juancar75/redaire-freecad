@@ -156,6 +156,29 @@ def run():
                   "compuerta de regulación: K de SMACNA 14-18 A")
     check([s.Name for s in f3.by_type("IfcBuildingStorey")] == ["Sótano 1"], "compuerta: planta Sótano 1")
 
+    # 3b) garaje: zona como IfcSpace y pilar dibujado en RedAire como IfcColumn (0.121.0)
+    from redaire.gui import floors as fl4, structure_tool as st4, zone_tool as zt4
+    doc4 = App.newDocument("garaje_ifc")
+    f4 = fl4.make_floor(doc4, "Sótano 1", 0, 2800, 2600)
+    o = doc4.addObject("Part::Feature", "E0")
+    o.Shape = Part.LineSegment(App.Vector(0, 0, 2800), App.Vector(6000, 0, 2800)).toShape()
+    objects.make_terminal(App.Vector(6000, 0, 2800), 800, doc4)
+    objects.make_source(App.Vector(0, 0, 2800), doc4)
+    zt4.make_zone([(-1000, -3000), (8000, -3000), (8000, 3000), (-1000, 3000)], f4, doc4)
+    st4.make_element("pilar", [(3000, 1000), (3300, 1000), (3300, 1300), (3000, 1300)], f4, doc4)
+    commands.auto_calculate(doc4, show=False)
+    info4 = bim.make_bim(doc4)
+    LOG.append(f"garaje BIM: {info4}")
+    path4 = os.path.join(OUT, "garaje.ifc")
+    ex4 = bim.export_ifc(doc4, path4)
+    LOG.append(f"garaje IFC: {ex4}")
+    f4i = ifcopenshell.open(path4)
+    check(len(f4i.by_type("IfcSpace")) == 1, f"garaje: zona como IfcSpace ({len(f4i.by_type('IfcSpace'))})")
+    check(len(f4i.by_type("IfcColumn")) == 1, f"garaje: pilar como IfcColumn ({len(f4i.by_type('IfcColumn'))})")
+    dx4 = commands.plan_labels(doc4, OUT, open_it=False, texts=False)
+    txt4 = open(dx4[0], encoding="cp1252").read() if dx4 else ""
+    check("RA_ZONA_GARAJE" in txt4 and "RA_ESTRUCTURA" in txt4, "garaje: DXF con zona y estructura")
+
     # 4) requisitos IDS de RedAire (docs/ids/redaire.ids) sobre los tres IFC
     try:
         import ifctester.ids

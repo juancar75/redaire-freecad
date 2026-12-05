@@ -303,13 +303,15 @@ class CmdLabels(_Cmd):
     ICON = "RedAire_Labels.svg"
     MENU = "Etiquetas y plano DXF"
     ACCEL = "R, E"
-    TIP = ("Calcula todas las redes, pone en el modelo la medida, caudal y velocidad de cada tramo y el "
-           "modelo y caudal de cada terminal, y escribe un DXF por planta (ejes, contorno, símbolos y "
-           "textos) en las coordenadas del plano de arquitectura, para insertarlo como referencia.")
+    TIP = ("Cuadro guiado: eliges plantas, capas y carpeta, y sale un DXF por planta en las coordenadas del plano "
+           "de arquitectura (para insertarlo como referencia): conductos con su contorno, flechas y marcas cortas, "
+           "montantes, ventiladores, silenciadores y compuertas, zona de garaje, vigas y pilares, detección CO/NO₂, "
+           "cuadros, admisión natural y, si quieres, las zonas Voronoi y el CFD; cada cosa en su capa RA_* y la "
+           "leyenda aparte. También pone los rótulos en el modelo.")
 
     def Activated(self):
-        if plan_labels(App.ActiveDocument) is None:
-            _warn("No hay ninguna red calculada: dibuja la ruta y coloca los terminales.")
+        from .export_dialog import dxf_dialog
+        dxf_dialog(App.ActiveDocument)
 
 
 class CmdSheet(_Cmd):
@@ -581,10 +583,12 @@ def _put_texts(doc, items, legend_at=None, legend=""):
 
 
 @objects.undoable("Rótulos")
-def plan_labels(doc, folder=None, open_it=True, texts=True, files=True, recalc=True):
+def plan_labels(doc, folder=None, open_it=True, texts=True, files=True, recalc=True, layers=None,
+                only_floors=None):
     """Etiquetas en el modelo y un DXF por planta. Devuelve la lista de DXF (o None sin redes).
     ``files=False``: solo los textos del modelo (la puesta al día automática); ``recalc=False``: con los
-    resultados que ya hay (sin recalcular)."""
+    resultados que ya hay (sin recalcular). ``layers``: capas de lo que no es conducto (core/plan_extras; None =
+    las de por defecto); ``only_floors``: nombres de las plantas a sacar (None = todas)."""
     import os
     import re
     import tempfile
@@ -593,14 +597,17 @@ def plan_labels(doc, folder=None, open_it=True, texts=True, files=True, recalc=T
     from .objects import CONFIG_PATH, RESULTS
     if recalc:
         auto_calculate(doc, show=False)
+    from . import plan_extras
+    from ..core import plan_extras as px
     nets = [n for n in _networks(doc) if n.Name in RESULTS]
-    if not nets:
+    extras = plan_extras.collect(doc, layers) if files else []
+    if not nets and not extras:
         return None
     cfg = load_config(CONFIG_PATH)
-    items, _ = _label_items(doc, nets, cfg)
+    items, _ = _label_items(doc, nets, cfg) if nets else ([], None)
     items = apply_adjustments(items, label_adjustments(doc))
     legend = labels.legend(items) if labels._cfg(cfg).get("modo", "leyenda") == "leyenda" else None
-    if texts:
+    if texts and items:
         x0, y0, x1, y1 = labels.bbox(items)
         z = min((i.z for i in items), default=0.0)
         _put_texts(doc, items, (x1 + 2000.0, y1, z), labels.legend_text(legend) if legend else "")
@@ -610,9 +617,11 @@ def plan_labels(doc, folder=None, open_it=True, texts=True, files=True, recalc=T
         folder = os.path.dirname(doc.FileName) if getattr(doc, "FileName", "") else tempfile.gettempdir()
     fls = fl.floors(doc)
     groups = labels.by_floor(items, [(f.Label, f.Cota) for f in fls])
+    xgroups = px.by_floor(extras, [(f.Label, f.Cota) for f in fls])
     out = []
-    for name, its in groups.items():
-        if not its:
+    for name in list(dict.fromkeys(list(groups) + list(xgroups))):
+        its, xs = groups.get(name, []), xgroups.get(name, [])
+        if (not its and not xs) or (only_floors is not None and name not in only_floors):
             continue
         f = next((x for x in fls if x.Label == name), None)
         slug = re.sub(r"[^\w-]+", "_", name).strip("_") or "red"
@@ -620,9 +629,9 @@ def plan_labels(doc, folder=None, open_it=True, texts=True, files=True, recalc=T
         if f is not None:
             args = fl.placement_args(f)
             dxf_out.write(path, its, lambda q, a=args: dxf.unplace_point(q, **a), args["scale"],
-                          args["angle_deg"], legend=labels.legend(its) if legend else None)
+                          args["angle_deg"], legend=labels.legend(its) if legend else None, extras=xs)
         else:
-            dxf_out.write(path, its, legend=labels.legend(its) if legend else None)
+            dxf_out.write(path, its, legend=labels.legend(its) if legend else None, extras=xs)
         out.append(path)
     App.Console.PrintMessage(f"RedAire: {len(items)} etiquetas; DXF: {', '.join(out)}\n")
     if open_it and App.GuiUp and out:
@@ -2339,32 +2348,33 @@ class CmdBIM(_Cmd):
 
 
 class CmdIFC(_Cmd):
-    """Exportar IFC del modelo BIM, con un IfcDistributionSystem por circuito."""
+    """Exportar IFC, guiado: qué va, opciones, y calcula + modelo BIM + IFC de una vez."""
     ICON = "RedAire_IFC.svg"
     ACCEL = "R, I"
     MENU = "Exportar IFC…"
-    TIP = "Exporta el modelo BIM a IFC4 (tramos, piezas, terminales, equipos y sistemas por circuito)."
+    TIP = ("Cuadro guiado: enseña lo que va a salir (tramos, montantes, pantalones, bloqueos, piezas, terminales, "
+           "ventiladores, silenciadores, detección CO/NO₂, cuadros, admisión natural, zonas de garaje como "
+           "IfcSpace, vigas y pilares propios), calcula, genera el modelo BIM y exporta a IFC4 con un sistema por "
+           "circuito y los datos de cálculo en cada elemento (caudal, medida, clase de humos…).")
 
     def Activated(self):
-        """Pide ruta, exporta y resume."""
-        from .bim import bim_components, export_ifc
+        """Cuadro guiado, exporta y resume."""
+        from .export_dialog import ifc_dialog
         doc = App.ActiveDocument
-        if not bim_components(doc):
-            _warn("Primero: RedAire → Generar modelo BIM.")
-            return
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(Gui.getMainWindow(), "Exportar IFC",
-                                                        f"{doc.Label}.ifc", "IFC (*.ifc)")
-        if not path:
-            return
         try:
-            info = export_ifc(doc, path)
+            info = ifc_dialog(doc)
         except Exception as e:
             _warn(f"No se pudo exportar: {e}")
+            return
+        if info is None:
             return
         msg = (f"IFC guardado: {info['elementos']} elementos, {len(info['sistemas'])} sistema(s): "
                + ", ".join(info["sistemas"]))
         if info.get("aviso"):
             msg += "\n\n" + info["aviso"]
+        av = (info.get("bim") or {}).get("avisos") or []
+        if av:
+            msg += "\n\nAvisos:\n" + "\n".join(av[:10])
         msg += f"\nGlobalId estables: {info.get('globalid_estables', 0)} (se conservan entre entregas)."
         ids = info.get("ids") or {}
         if ids.get("ok") is True:
