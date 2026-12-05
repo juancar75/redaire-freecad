@@ -1364,8 +1364,11 @@ def _work_point_z(doc) -> float:
     return float(f.Cota) + float(getattr(f, "AlturaInstalacion", 0.0) or 0.0)
 
 
-def apply_fan_setup(src, catalogo: str, humos: str, montaje: str) -> None:
-    """Catálogo, clase de humos y montaje del extractor o impulsor recién colocado."""
+def apply_fan_setup(src, catalogo: str, humos: str, montaje: str, ubicacion: str = "") -> None:
+    """Catálogo, clase de humos, montaje y ubicación (inmerso o no en la zona de riesgo) del extractor o impulsor
+    recién colocado."""
+    if ubicacion in (src.getEnumerationsOfProperty("Ubicacion") or []):
+        src.Ubicacion = ubicacion
     if catalogo in (src.getEnumerationsOfProperty("Catalogo") or []):
         src.Catalogo = catalogo
     if humos in (src.getEnumerationsOfProperty("TemperaturaHumos") or []):
@@ -1385,8 +1388,11 @@ def fan_setup_dialog(src):
     dlg = QtWidgets.QDialog(Gui.getMainWindow())
     dlg.setWindowTitle(f"RedAire · {src.Label}")
     lay = QtWidgets.QFormLayout(dlg)
-    info = QtWidgets.QLabel("Elige el ventilador. El modelo y su ajuste los elige el cálculo (el más pequeño que "
-                            "cumple). Todo se puede cambiar luego en Propiedades.")
+    info = QtWidgets.QLabel("Elige el ventilador. RedAire elige solo el modelo y su ajuste con el caudal y la "
+                            "presión calculados (el más pequeño que cumple). Dime si va inmerso en la zona de "
+                            "riesgo (dentro del garaje, le alcanzan los humos) o fuera (sala de ventiladores "
+                            "sectorizada, cubierta): con eso fijo la clase de humos. Todo se cambia luego en "
+                            "Propiedades.")
     info.setWordWrap(True)
     info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
     lay.addRow(info)
@@ -1405,13 +1411,26 @@ def fan_setup_dialog(src):
     c_mon = QtWidgets.QComboBox()
     c_mon.addItems(objects.MOUNTINGS)
     lay.addRow("Montaje:", c_mon)
+    c_ub = QtWidgets.QComboBox()
+    c_ub.addItems(list(objects.LOCATIONS))
+    lay.addRow("¿Inmerso en la zona de humos?", c_ub)
+    impulsor = getattr(src, "FuncionGaraje", "") == "impulsor"
+
+    def on_ub(_=None):
+        """Clase de humos según la ubicación: extractor siempre (SI 3-8, UNE 6.8); impulsor fuera, ninguna (UNE
+        6.9)."""
+        fuera = c_ub.currentText().startswith("fuera")
+        want = "-" if (impulsor and fuera) or not smoke else "400ºC/2h"
+        if want in hum:
+            c_hum.setCurrentIndex(hum.index(want))
+    c_ub.currentIndexChanged.connect(on_ub)
     bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
     bb.accepted.connect(dlg.accept)
     bb.rejected.connect(dlg.reject)
     lay.addRow(bb)
     ok = dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()
     if ok:
-        apply_fan_setup(src, c_cat.currentText(), c_hum.currentText(), c_mon.currentText())
+        apply_fan_setup(src, c_cat.currentText(), c_hum.currentText(), c_mon.currentText(), c_ub.currentText())
         src.Document.recompute()
     return ok
 

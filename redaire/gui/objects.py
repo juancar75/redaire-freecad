@@ -154,6 +154,7 @@ def proxy_type(obj) -> str:
 
 # ----------------------------------------------------------------- Ventilador
 MOUNTINGS = ["colgado del techo", "apoyado en el suelo", "en pared o cubierta"]
+LOCATIONS = ("inmerso en la zona de riesgo", "fuera de la zona de riesgo")
 
 
 class Source(_Proxy):
@@ -181,6 +182,12 @@ class Source(_Proxy):
                             "Cómo va el ventilador: colgado del techo (kit de suspensión en el BC3), apoyado en "
                             "el suelo (bancada con antivibratorios) o en pared/cubierta")
             obj.Montaje = list(MOUNTINGS)
+        if not hasattr(obj, "Ubicacion"):
+            obj.addProperty("App::PropertyEnumeration", "Ubicacion", GROUP,
+                            "¿Va inmerso en la zona de riesgo (dentro del garaje, le alcanzan los humos) o fuera "
+                            "(sala de ventiladores sectorizada, cubierta)? Fija la clase de humos exigida: UNE "
+                            "100166 6.8-6.9 (la aportación fuera de la zona de riesgo no la necesita)")
+            obj.Ubicacion = list(LOCATIONS)
         if hasattr(obj, "Catalogo"):
             return
         from ..core import equipment as eq

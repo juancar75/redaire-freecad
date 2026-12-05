@@ -1291,6 +1291,9 @@ def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
               "RedAire_FanAccessories", "RedAire_GarageCheck", "RedAire_Report", "RedAire_ExportBC3"):
         assert c in cmds and c in commands.COMMANDS
     commands.apply_fan_setup(ex, "S&P CHGT", "400ºC/2h", "apoyado en el suelo")
+    assert ex.Ubicacion == "inmerso en la zona de riesgo"           # por defecto: le alcanzan los humos
+    commands.apply_fan_setup(im, "S&P CVHT", "-", "colgado del techo", "fuera de la zona de riesgo")
+    assert im.Ubicacion == "fuera de la zona de riesgo"
     assert ex.Catalogo == "S&P CHGT" and ex.Montaje == "apoyado en el suelo"
     assert all("UTA" not in s.title for s in guide.steps_for("garaje"))
     rn = objects.make_natural_opening(Vector(1000, 1000, -500), doc)

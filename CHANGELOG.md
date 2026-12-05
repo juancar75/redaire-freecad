@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.111.0 — 2026-12-05
+
+- **¿Ventilador inmerso en la zona de humos?** Al colocar un extractor o impulsor de garaje, el cuadro guiado lo
+  pregunta (nueva propiedad *Ubicacion*: inmerso en la zona de riesgo / fuera, en sala sectorizada o cubierta) y
+  propone la clase de humos: extractor siempre (SI 3-8, UNE 100166 6.8); impulsor fuera de la zona de riesgo,
+  ninguna (UNE 100166 6.9). La comprobación UNE de los impulsores lo tiene en cuenta.
+- Recordatorio: el modelo y el ajuste del ventilador los elige el cálculo con el caudal y la presión de la red
+  (el más pequeño que cumple); se puede fijar a mano en *ModeloVentilador*.
+
 ## 0.110.0 — 2026-12-05
 
 - **Detección de CO / NO₂ guiada** (botón «Detección de CO / NO₂», barra Garaje y panel Pasos).

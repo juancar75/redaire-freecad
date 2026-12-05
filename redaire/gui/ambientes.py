@@ -291,7 +291,9 @@ def _per_floor(doc):
                                 "la que diga el modelo de catálogo")
             fs = getattr(res, "fan_selection", None)
             model = (getattr(fs, "model", "") if fs is not None else "") or getattr(src, "ModeloVentilador", "")
-            fans.append(gar.Fan(src.Label, n.Label, sysk, res.q_total or 0.0, model, src.ClasificacionHumos))
+            ub = str(getattr(src, "Ubicacion", "") or "")
+            fans.append(gar.Fan(src.Label, n.Label, sysk, res.q_total or 0.0, model, src.ClasificacionHumos,
+                                inmerso=None if not ub else ub.startswith("inmerso")))
         for t in res.terminals.values():
             nd = net.nodes.get(t.node) if hasattr(net.nodes, "get") else None
             if nd is None:

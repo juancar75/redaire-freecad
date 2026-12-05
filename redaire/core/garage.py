@@ -239,6 +239,7 @@ class Fan:
     q: float                                   # m³/h de la red
     model: str = ""
     fire: str = ""                             # clasificación de humos de la ficha («F400 120», «300ºC/2h»...)
+    inmerso: Optional[bool] = None             # dentro de la zona de riesgo (le alcanzan los humos); None = sin dato
 
 
 @dataclass
@@ -566,6 +567,16 @@ def check_une100166(fd: FloorData, openings: Sequence[Opening], fans: Sequence[F
             ok = _une_fire_ok(f.fire or f.model, sprinklers)
             C(Check(f"Extractor {f.name} (UNE)", cls + (" (hay rociadores)" if sprinklers else ""),
                     f.fire or f.model or "sin modelo", ok, S + " 6.8"))
+    for f in [f for f in fans if f.system == "admision"]:
+        cls = "F300" if sprinklers else "F400 90"
+        if f.inmerso is False:
+            C(Check(f"Impulsor {f.name} (UNE)", "fuera de la zona de riesgo: sin clase de humos exigida",
+                    "fuera de la zona de riesgo", True, S + " 6.9"))
+        else:
+            C(Check(f"Impulsor {f.name} (UNE)", cls + " (inmerso en la zona de riesgo)"
+                    + (" (hay rociadores)" if sprinklers else ""), f.fire or f.model or "sin modelo",
+                    _une_fire_ok(f.fire or f.model, sprinklers), S + " 6.9",
+                    "" if f.inmerso else "indica si va inmerso en la zona de riesgo (Ubicacion)"))
     if ext and ceiling_z is not None:
         far = [o.name for o in ext if ceiling_z - o.z > TECHO_MAX + 1e-6]
         C(Check("Aberturas de extracción a ≤ 0,5 m del techo (todas) (UNE)", "todas", 

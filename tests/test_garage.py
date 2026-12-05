@@ -161,3 +161,13 @@ def test_voronoi_recortado_a_zona_concava():
     assert abs(sum(a for _, a, _ in rep) - 300) < 0.5
     assert all(abs(a - 100) < 0.5 for _, a, _ in rep)
     assert "esquinas" in g.zone_hint(0) and "m²" in g.zone_hint(4, 120.0)
+
+
+def test_impulsor_inmerso_o_fuera_une():
+    """UNE 100166 6.9: el ventilador de aportación necesita F400 90 solo si va inmerso en la zona de riesgo."""
+    fd = g.FloorData("S-1", plazas=30, area_m2=1000.0)
+    fuera = g.Fan("IMP-1", "ADM", "admision", 10000.0, "CVHT-12/12", "", inmerso=False)
+    dentro = g.Fan("IMP-2", "ADM", "admision", 10000.0, "CVHT-12/12", "400ºC/2h", inmerso=True)
+    une = {c.item: c for c in g.check_une100166(fd, [], [fuera, dentro])}
+    assert une["Impulsor IMP-1 (UNE)"].ok is True and "fuera" in une["Impulsor IMP-1 (UNE)"].required
+    assert "F400 90" in une["Impulsor IMP-2 (UNE)"].required
