@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.111.1 — 2026-12-05
+
+- Clase de humos por defecto del extractor de garaje: **300 ºC/2h (F300 60, CTE DB-SI 3-8)**; 400 ºC/2h (F400 90)
+  solo si la planta comprueba la UNE 100166 sin rociadores. Se puede elegir en el cuadro y en Propiedades.
+- Selección del ventilador: pedir 300 ºC admite modelos certificados a 400 ºC (antes solo los de ficha «300»).
+
 ## 0.111.0 — 2026-12-05
 
 - **¿Ventilador inmerso en la zona de humos?** Al colocar un extractor o impulsor de garaje, el cuadro guiado lo

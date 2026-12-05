@@ -367,6 +367,18 @@ def _check_one(cat: dict, name: str, setting: Optional[str], q: float, dp: float
     return fs
 
 
+def _temp_ok(have: str, want: str) -> bool:
+    """¿La certificación de la ficha («300ºC/2h - 400ºC/2h», «400ºC/2h») cubre la pedida? Un ventilador de 400 ºC
+    sirve donde se pide 300 ºC (F400 ⊃ F300, UNE-EN 12101-3) con el mismo tiempo o más."""
+    import re
+    def parse(t):
+        return [(int(a), float(b.replace(",", "."))) for a, b in re.findall(r"(\d{3})\s*º?\s*C\s*/\s*(\d+(?:[.,]\d+)?)\s*h", t)]
+    w = parse(want)
+    if not w:
+        return want in have
+    return any(t >= w[0][0] and h >= w[0][1] for t, h in parse(have))
+
+
 def check_fan(family: str, model: Optional[str], setting: Optional[str], q: float,
               dp: Optional[float], temperature: Optional[str] = None) -> FanSelection:
     """Ventilador de catálogo para una red de caudal q (m³/h) y ΔP necesaria dp (Pa).
@@ -379,7 +391,7 @@ def check_fan(family: str, model: Optional[str], setting: Optional[str], q: floa
         return FanSelection(family, model, setting, q, None, notes=["La red está INCOMPLETA"], source=cat["source"])
     names = list(cat["models"])
     if temperature and temperature != "-":
-        names = [n for n in names if temperature in cat["models"][n].get("temperature", temperature)]
+        names = [n for n in names if _temp_ok(cat["models"][n].get("temperature", temperature), temperature)]
     if model and model != "auto":
         return _check_one(cat, model, setting, q, dp)
     def size(n):

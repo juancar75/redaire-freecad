@@ -1441,7 +1441,7 @@ def test_dialogos_guiados_de_garaje(monkeypatch):
     monkeypatch.setattr(commands.App, "GuiUp", True, raising=False)
     monkeypatch.setattr(doc, "recompute", lambda: None, raising=False)
     assert commands.fan_setup_dialog(ex)
-    assert "CHGT" in ex.Catalogo and ex.TemperaturaHumos == "400ºC/2h" and ex.Montaje == "colgado del techo"
+    assert "CHGT" in ex.Catalogo and ex.TemperaturaHumos == "300ºC/2h" and ex.Montaje == "colgado del techo"
 
 
 def test_iman_en_extraccion_solo_modelos_de_extraccion():

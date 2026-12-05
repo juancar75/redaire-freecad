@@ -1391,8 +1391,8 @@ def fan_setup_dialog(src):
     info = QtWidgets.QLabel("Elige el ventilador. RedAire elige solo el modelo y su ajuste con el caudal y la "
                             "presión calculados (el más pequeño que cumple). Dime si va inmerso en la zona de "
                             "riesgo (dentro del garaje, le alcanzan los humos) o fuera (sala de ventiladores "
-                            "sectorizada, cubierta): con eso fijo la clase de humos. Todo se cambia luego en "
-                            "Propiedades.")
+                            "sectorizada, cubierta): con eso propongo la clase de humos, F300 60 del CTE DB-SI 3-8 "
+                            "(F400 90 solo si compruebas la UNE 100166). Todo se cambia luego en Propiedades.")
     info.setWordWrap(True)
     info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
     lay.addRow(info)
@@ -1405,8 +1405,13 @@ def fan_setup_dialog(src):
     c_hum = QtWidgets.QComboBox()
     hum = list(src.getEnumerationsOfProperty("TemperaturaHumos") or ["-"])
     c_hum.addItems(hum)
-    if smoke and "400ºC/2h" in hum:
-        c_hum.setCurrentIndex(hum.index("400ºC/2h"))
+    # clase de humos por defecto: la del CTE DB-SI 3-8 (F300 60, se puede elegir 300 ºC); F400 90 solo si la planta
+    # comprueba la UNE 100166 (opcional, desactivada por defecto) y no hay rociadores
+    une = any(bool(getattr(f, "ComprobarUNE100166", False)) and not bool(getattr(f, "Rociadores", False))
+              for f in _floors_of(src.Document))
+    smoke_cls = "400ºC/2h" if une else "300ºC/2h"
+    if smoke and smoke_cls in hum:
+        c_hum.setCurrentIndex(hum.index(smoke_cls))
     lay.addRow("Clase de humos:", c_hum)
     c_mon = QtWidgets.QComboBox()
     c_mon.addItems(objects.MOUNTINGS)
@@ -1417,10 +1422,10 @@ def fan_setup_dialog(src):
     impulsor = getattr(src, "FuncionGaraje", "") == "impulsor"
 
     def on_ub(_=None):
-        """Clase de humos según la ubicación: extractor siempre (SI 3-8, UNE 6.8); impulsor fuera, ninguna (UNE
-        6.9)."""
+        """Clase de humos según la ubicación: extractor siempre (CTE SI 3-8: F300 60; con la UNE, F400 90); impulsor
+        fuera de la zona de riesgo, ninguna (UNE 6.9)."""
         fuera = c_ub.currentText().startswith("fuera")
-        want = "-" if (impulsor and fuera) or not smoke else "400ºC/2h"
+        want = "-" if (impulsor and fuera) or not smoke else smoke_cls
         if want in hum:
             c_hum.setCurrentIndex(hum.index(want))
     c_ub.currentIndexChanged.connect(on_ub)

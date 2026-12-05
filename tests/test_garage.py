@@ -171,3 +171,10 @@ def test_impulsor_inmerso_o_fuera_une():
     une = {c.item: c for c in g.check_une100166(fd, [], [fuera, dentro])}
     assert une["Impulsor IMP-1 (UNE)"].ok is True and "fuera" in une["Impulsor IMP-1 (UNE)"].required
     assert "F400 90" in une["Impulsor IMP-2 (UNE)"].required
+
+
+def test_ventilador_400_sirve_para_300():
+    """Pedir 300 ºC/2h (CTE SI 3-8, F300 60) admite fichas de 400 ºC; pedir 400 no admite las de 300."""
+    from redaire.core.equipment import _temp_ok
+    assert _temp_ok("400ºC/2h", "300ºC/2h") and _temp_ok("300ºC/2h - 400ºC/2h", "400ºC/2h")
+    assert not _temp_ok("300ºC/2h", "400ºC/2h")
