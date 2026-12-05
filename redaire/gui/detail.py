@@ -44,6 +44,7 @@ def next_letter(doc) -> str:
     return f"C{len(used) + 1}"
 
 
+@objects.undoable("Eje de corte")
 def make_cut(p0, p1, doc=None, letter=None):
     """Eje de corte entre dos puntos (x, y) a la cota z de p0 (solo cuenta su planta)."""
     doc = doc or App.ActiveDocument

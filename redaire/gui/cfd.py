@@ -210,6 +210,7 @@ def _cls(v):
     return len(CLASSES) - 1
 
 
+@objects.undoable("Resultado CFD")
 def draw(doc, floor, res: cc.Result) -> None:
     """Cuadros de 1 m a 1,7 m del suelo coloreados por velocidad (rojo quieto, ámbar lento, verde barrido)."""
     import Part
@@ -246,6 +247,7 @@ def _arrow_edges(x, y, z, ux, uy, sp):
     return [Part.makeLine(a, b), Part.makeLine(b, l1), Part.makeLine(b, l2)]
 
 
+@objects.undoable("Resultado CFD")
 def draw_extras(doc, floor, case: str, grid=None) -> dict:
     """Flechas a 1,7 m, cortes verticales por el centro de la zona (en los dos sentidos) y líneas de corriente,
     con los colores de la planta. Devuelve cuántos elementos ha dibujado de cada capa."""

@@ -107,6 +107,7 @@ def start(doc=None):
     return panel
 
 
+@objects.undoable("Marcas de avisos")
 def show_marks(doc, on=True):
     """Marcas rojas en los elementos con avisos (on=False las quita). Devuelve cuántas."""
     old = doc.getObject(MARKS)

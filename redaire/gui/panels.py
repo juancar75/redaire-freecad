@@ -7,6 +7,7 @@ import FreeCADGui as Gui
 
 from ..core import report
 from ..core.model import SYSTEM_VELOCITIES
+from . import objects
 from .objects import RESULTS
 from .qt import QtCore, QtGui, QtWidgets
 
@@ -224,6 +225,7 @@ class NetworkTaskPanel:
         self.vmain.setValue(vmain)
         self.vbranch.setValue(vbranch)
 
+    @objects.undoable("Datos de la red")
     def accept(self):
         """Aceptar: copia el panel a las propiedades, recalcula y muestra resultados."""
         o = self.obj

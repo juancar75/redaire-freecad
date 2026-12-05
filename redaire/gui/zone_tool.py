@@ -204,9 +204,9 @@ class ZoneTool:
             show_step(self.panel.step, "Faltan esquinas: pincha al menos 3 (o Esc para salir).")
             return None
         self._stop()
-        self.doc.openTransaction("Zona de garaje")
+        objects.begin(self.doc, "Zona de garaje")
         self.result = make_zone(self.pts, self.floor, self.doc)
-        self.doc.commitTransaction()
+        objects.end(self.doc)
         App.Console.PrintMessage(f"RedAire: {self.result.Label}: {self.result.Area:.1f} m² "
                                  "(superficie útil de la planta).\n")
         return self.result
@@ -223,8 +223,8 @@ def start(doc=None, view=None):
     floor = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
     pts = selected_closed_wire()
     if pts:
-        doc.openTransaction("Zona de garaje")
+        objects.begin(doc, "Zona de garaje")
         z = make_zone(pts, floor, doc)
-        doc.commitTransaction()
+        objects.end(doc)
         return z
     return ZoneTool(doc, floor, view)

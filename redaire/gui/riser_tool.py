@@ -123,7 +123,7 @@ def make(doc, opts: dict, xy) -> tuple:
     lines_objs = objects.lines_for_system(existing_lines(doc), sys_)
     lines = [ln for ln, _o in lines_objs]
     a, b, s0, s1 = rcore.plan(xy, z0, z1, lines)
-    doc.openTransaction("Montante")
+    objects.begin(doc, "Montante")
     o = doc.addObject("Part::Feature", "Montante")
     o.Shape = Part.LineSegment(App.Vector(*a), App.Vector(*b)).toShape()
     objects.tag_line(o, sys_)
@@ -134,7 +134,7 @@ def make(doc, opts: dict, xy) -> tuple:
         if s.index is not None:
             adopt_lines(doc, [o], lines_objs[s.index][1])
             break
-    doc.commitTransaction()
+    objects.end(doc)
     save_circuit(sys_)
     return o, rcore.describe(f0.Label, f1.Label, a, b, s0, s1)
 
@@ -157,9 +157,10 @@ def start(doc=None):
 
     def done(pts):
         STATE["pick"] = None
-        o, txt = make(doc, opts, pts[0][:2])
         from .commands import auto_calculate
-        auto_calculate(doc)
+        with objects.undo_step(doc, "Montante"):     # montante y cálculo: un solo Ctrl+Z
+            o, txt = make(doc, opts, pts[0][:2])
+            auto_calculate(doc)
         try:
             from . import guide_panel
             guide_panel.refresh()

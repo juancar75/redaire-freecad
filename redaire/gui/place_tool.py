@@ -111,7 +111,7 @@ def connect_selected(doc=None):
         terms = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]
     lines_objs = existing_lines(doc)
     n = 0
-    doc.openTransaction("Conectar terminales")
+    objects.begin(doc, "Conectar terminales")
     for t in terms:
         p = t.Placement.Base
         on_route = any(min((p - App.Vector(*e)).Length for e in ln) < 1.0 for ln, _ in lines_objs)
@@ -121,7 +121,7 @@ def connect_selected(doc=None):
         for msg in notes:
             App.Console.PrintMessage(f"RedAire {t.Label}: {msg}\n")
         n += 1 if made else 0
-    doc.commitTransaction()
+    objects.end(doc)
     return n
 
 
@@ -303,14 +303,14 @@ class PlaceTool:
             return None
         _set_param("CaudalTerminal", p.flow.value())
         _set_param("AlturaTerminal", p.height.value())
-        self.doc.openTransaction("Colocar terminal")
+        objects.begin(self.doc, "Colocar terminal")
         term = objects.make_terminal(App.Vector(*pt), p.flow.value(), self.doc)
         term.Tipo = kind
         term.Modelo = model
         made, notes = [], []
         if p.auto.isChecked():
             made, notes = connect_terminal_obj(self.doc, term, self.lines_objs)
-        self.doc.commitTransaction()
+        objects.end(self.doc)
         self.placed.append((term, made))
         p.status.setText(f"{len(self.placed)} terminal(es) colocados" + ("\n" + "\n".join(notes) if notes else ""))
         self.hint()

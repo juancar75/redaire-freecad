@@ -110,6 +110,7 @@ def tags_of(o):
     return list(getattr(o, TAG_PROP, []) or [])
 
 
+@objects.undoable("Etiquetas")
 def set_tags(o, tags):
     if not hasattr(o, TAG_PROP):
         o.addProperty("App::PropertyStringList", TAG_PROP, "RedAire",
@@ -254,11 +255,13 @@ def capture(doc, name: str, camera: str = "", style: str = "", xray: bool = Fals
             "estilo": style or objects.current_style(), "rayosx": bool(xray)}
 
 
+@objects.undoable("Guardar escena")
 def save_scene(doc, scene: dict) -> None:
     lst = [s for s in scenes(doc) if s.get("nombre") != scene["nombre"]] + [scene]
     _write_scenes(doc, lst)
 
 
+@objects.undoable("Borrar escena")
 def delete_scene(doc, name: str) -> None:
     _write_scenes(doc, [s for s in scenes(doc) if s.get("nombre") != name])
 

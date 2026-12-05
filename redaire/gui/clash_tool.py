@@ -182,6 +182,7 @@ def run(doc, marks: bool = True):
     return rep
 
 
+@objects.undoable("Interferencias")
 def clear_marks(doc):
     for o in list(doc.Objects):
         if getattr(o, MARKS, False):
@@ -288,6 +289,7 @@ def write_bcf(doc, rep, path=None, walls: bool = True) -> str:
     return bcf.write(path, topics, proj, "RedAire")
 
 
+@objects.undoable("Interferencias")
 def dialog(doc):
     """Comprueba, marca y enseña la lista; clic en un choque lo selecciona y centra."""
     import FreeCADGui as Gui

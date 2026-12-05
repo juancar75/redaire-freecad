@@ -246,6 +246,12 @@ Retroceso vuelve un paso; Esc cancela. En otra planta queda a la misma altura so
 o en otra planta sale como **red independiente**; un trozo de conducto sin equipo en la misma planta se suma
 a la red de su circuito.
 
+## Deshacer y rehacer
+
+**Ctrl+Z** deshace y **Ctrl+Y** rehace (o Editar → Deshacer / Rehacer de FreeCAD, que dice qué paso es). Cada
+botón de RedAire es **un solo paso** con su cálculo dentro: un Ctrl+Z quita el conducto dibujado, la red copiada,
+el montante o las rejillas repartidas, y deja los resultados como estaban antes.
+
 ## Numeración
 
 | Elemento | Al calcular | Al copiar |

@@ -101,6 +101,7 @@ def ensure_garage_props(f) -> None:
     f.ControlHumo = True
 
 
+@objects.undoable("Tipo de proyecto")
 def apply(doc, key: str) -> str:
     """Aplica el ambiente al documento. Devuelve su nombre."""
     if key not in AMBIENTES or not AMBIENTES[key][2]:
@@ -612,6 +613,7 @@ def garage_rows(doc) -> dict:
     return out
 
 
+@objects.undoable("Datos del garaje")
 def apply_garage_rows(doc, rows: dict) -> int:
     """Escribe los datos del cuadro en cada planta. Devuelve cuántas plantas ha tocado."""
     from . import floors as fl
@@ -727,6 +729,7 @@ def spacing_hint(doc, p) -> str:
     return gar.spacing_hint(p, extraction_points(doc, p[2]))
 
 
+@objects.undoable("Zonas de extracción")
 def zones(doc, draw: bool = True) -> dict:
     """Zonas de influencia (Voronoi) de las rejillas de extracción de cada planta: {planta: [(nombre, m², m)]}.
     El contorno es el de la zona de garaje de la planta (botón Zona de garaje); sin ella, el rectángulo de la
@@ -816,6 +819,7 @@ def applied_message(doc, key: str) -> str:
     return msg
 
 
+@objects.undoable("Repartir caudal")
 def run_distribute(doc):
     """Botón Repartir caudal: reparte y enseña el resumen por planta."""
     import FreeCADGui as Gui
@@ -916,6 +920,7 @@ def co_dialog(doc, f):
     return chosen[0] if ok and chosen else None
 
 
+@objects.undoable("Cobertura de detectores")
 def detection_zones(doc, draw: bool = True) -> dict:
     """Cobertura de los detectores por planta con Voronoi (como las zonas de extracción): la zona de cada detector
     es la parte de la zona de garaje más cercana a él; un hueco es una zona con algún punto a más de 10 m + 10 %

@@ -74,7 +74,7 @@ def run(doc, passes: int = 2) -> dict:
     """Equilibra todas las redes calculadas: quita lo anterior, aplica y recalcula (dos pasadas: la segunda
     afina con las pérdidas reales de las compuertas ya dibujadas)."""
     from .commands import auto_calculate
-    doc.openTransaction("Equilibrar redes")
+    objects.begin(doc, "Equilibrar redes")
     try:
         clear_auto(doc)
         doc.recompute()
@@ -90,9 +90,9 @@ def run(doc, passes: int = 2) -> dict:
             out = apply(doc, items)
             doc.recompute()
             auto_calculate(doc, show=False)
-        doc.commitTransaction()
+        objects.end(doc)
     except Exception:
-        doc.abortTransaction()
+        objects.end(doc, ok=False)
         raise
     after = networks_balance(doc)
     out["pendientes"] = [(n.Label, i.terminal, i.residual, "; ".join(i.notes))

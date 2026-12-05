@@ -288,9 +288,9 @@ class StructTool:
         self.hint()
 
     def _add(self, kind, poly):
-        self.doc.openTransaction("Viga" if kind == "viga" else "Pilar")
+        objects.begin(self.doc, "Viga" if kind == "viga" else "Pilar")
         o = make_element(kind, poly, self.floor, self.doc, self.panel.depth.value() if kind == "viga" else 0.0)
-        self.doc.commitTransaction()
+        objects.end(self.doc)
         self.made.append(o)
         return o
 

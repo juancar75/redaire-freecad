@@ -669,6 +669,7 @@ def test_riser_between_floors_one_network():
     _, res = objects.RESULTS[net.Name]
     assert len(res.terminals) == 2 and any(f.kind == "derivacion" for f in res.fittings.values())
     assert net.Planta == ""                         # la red ocupa dos plantas
+    assert "Dibujar conducto" in doc.undo and "Calcular" not in doc.undo[:-1], doc.undo
 
 
 def test_workshop_command_files(demo, tmp_path):
@@ -1933,6 +1934,7 @@ def test_copy_tool_guided_to_other_floor():
     nets = [n for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network"]
     assert len(nets) == 2 and all(n.Estado.startswith("CÁLCULO") for n in nets), [n.Estado for n in nets]
     assert "Copiada en Planta 1" in tool.panel.step.text()
+    assert doc.undo[-1] == "Copiar red" and not doc.HasPendingTransaction    # copia + cálculo: un solo Ctrl+Z
 
 
 def test_copy_tool_back_and_escape():
@@ -1946,3 +1948,31 @@ def test_copy_tool_back_and_escape():
     assert tool.stage() == "elegir"
     view.cbs[-1]({"Type": "SoKeyboardEvent", "State": "DOWN", "Key": "ESCAPE"})
     assert not view.cbs and "cancelada" in tool.panel.step.text()
+
+
+def test_undo_steps_nest_and_every_button_is_one_step():
+    """Deshacer: cada operación es un paso, con su cálculo dentro; los botones se envuelven solos."""
+    import FreeCAD as App
+    from redaire.gui import commands, objects
+    doc = _route_doc()
+    objects.begin(doc, "Botón", lazy=True)               # el botón solo reserva el paso
+    assert not doc.HasPendingTransaction
+    with objects.undo_step(doc, "Dentro"):
+        assert doc.HasPendingTransaction
+        commands.auto_calculate(doc, show=False)         # el cálculo se suma al paso
+    assert doc.HasPendingTransaction
+    objects.end(doc)
+    assert doc.undo == ["Botón"]
+    commands.auto_calculate(doc, show=False)             # solo: su propio paso
+    assert doc.undo == ["Botón", "Calcular"]
+    with pytest.raises(RuntimeError):
+        with objects.undo_step(doc, "Falla"):
+            raise RuntimeError("x")
+    assert doc.undo == ["Botón", "Calcular"] and not doc.HasPendingTransaction
+    for name, cmd in commands.COMMANDS.items():
+        if not isinstance(cmd, commands._Cmd):
+            continue
+        assert getattr(type(cmd).Activated, "_undo", False), name
+    App.ActiveDocument = doc
+    commands.COMMANDS["RedAire_Calculate"].Activated()
+    assert doc.undo[-1] == commands.COMMANDS["RedAire_Calculate"].MENU

@@ -167,25 +167,27 @@ class SeriesPanel:
             _set_param(k, v)
         if m == "difusor":
             _set_param("AlturaTerminal", self.cota.value())
-        doc.openTransaction("Terminales en conducto")
+        objects.begin(doc, "Terminales en conducto")
         try:
             made, notes = apply(doc, self.ducts, m, self.model.currentText(), self.n.value(),
                                 self.flow.value(), self.side.currentText(), self.m0.value(),
                                 self.m1.value(), self.cuello.value(), self.sep.value(),
                                 self.cota.value(), self.lwa.value())
         except ValueError as e:
-            doc.abortTransaction()
+            objects.end(doc, ok=False)
             self.status.setText(f"No se puede: {e}")
             return False
-        doc.commitTransaction()
-        for msg in notes:
-            App.Console.PrintWarning(f"RedAire: {msg}\n")
-        App.Console.PrintMessage(f"RedAire: {len(made)} terminales colocados\n")
-        Gui.Control.closeDialog()
-        doc.recompute()
-        if self.calc.isChecked() and made:
-            from .commands import auto_calculate
-            auto_calculate(doc)
+        try:
+            for msg in notes:
+                App.Console.PrintWarning(f"RedAire: {msg}\n")
+            App.Console.PrintMessage(f"RedAire: {len(made)} terminales colocados\n")
+            Gui.Control.closeDialog()
+            doc.recompute()
+            if self.calc.isChecked() and made:
+                from .commands import auto_calculate
+                auto_calculate(doc)
+        finally:
+            objects.end(doc)
         return True
 
     def reject(self):

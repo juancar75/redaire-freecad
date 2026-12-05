@@ -123,6 +123,8 @@ class Document:
         self.Objects = []
 
     def addObject(self, typ, name):
+        if self._tx is None:
+            self.loose += 1
         n = name
         i = 1
         while any(o.Name == n for o in self.Objects):
@@ -139,6 +141,8 @@ class Document:
         return next((o for o in self.Objects if o.Name == name), None)
 
     def removeObject(self, name):
+        if self._tx is None:
+            self.loose += 1
         self.Objects = [o for o in self.Objects if o.Name != name]
 
     def recompute(self):
@@ -148,11 +152,27 @@ class Document:
             if p is not None:
                 p.execute(o)
 
-    def openTransaction(self, *a):
-        pass
+    # Deshacer: como FreeCAD, abrir una transacción con otra abierta cierra la anterior. ``undo`` guarda los pasos
+    # cerrados y ``loose`` cuenta los objetos creados o borrados fuera de una transacción (no se podrían deshacer).
+    _tx = None
+    loose = 0
+
+    def openTransaction(self, name=""):
+        if self._tx is not None:
+            self.commitTransaction()
+        self._tx = name or "?"
 
     def commitTransaction(self):
-        pass
+        if self._tx is not None:
+            self.__dict__.setdefault("undo", []).append(self._tx)
+        self._tx = None
+
+    def abortTransaction(self):
+        self._tx = None
+
+    @property
+    def HasPendingTransaction(self):
+        return self._tx is not None
 
 
 ActiveDocument = None

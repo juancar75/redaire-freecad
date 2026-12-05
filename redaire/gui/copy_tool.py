@@ -271,13 +271,15 @@ class CopyTool:
         move, target, angle, mirror = self.opts()
         dx, dy, dz = dest[0] - self.base[0], dest[1] - self.base[1], self.dz()
         self._stop()
-        self.doc.openTransaction("Mover red" if move else "Copiar red")
+        objects.begin(self.doc, "Mover red" if move else "Copiar red")
         made = copy_area.copy_zone(self.doc, self.items, dx, dy, dz, move, base=self.base, angle=angle,
                                    mirror=mirror)
-        self.doc.commitTransaction()
         self.doc.recompute()
         from .commands import auto_calculate, next_hint
-        auto_calculate(self.doc, show=False)
+        try:
+            auto_calculate(self.doc, show=False)
+        finally:
+            objects.end(self.doc)
         ln, it = self.lines_items()
         where = f" en {target.Label}" if target else ""
         own = [o for o in made if objects.proxy_type(o) == "RedAire_Network"]

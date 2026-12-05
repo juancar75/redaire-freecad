@@ -141,7 +141,7 @@ def insert(doc, data: dict, x: float, y: float, floor_cota: float = 0.0) -> list
     b = (float(x), float(y), float(floor_cota))
     absp = lambda p: V(p[0] + b[0], p[1] + b[1], p[2] + b[2])   # noqa: E731
     made = []
-    doc.openTransaction(f"Insertar componente {data.get('nombre', '')}")
+    objects.begin(doc, f"Insertar componente {data.get('nombre', '')}")
     try:
         for ent in data.get("objetos", []):
             t = ent.get("tipo")
@@ -196,9 +196,9 @@ def insert(doc, data: dict, x: float, y: float, floor_cota: float = 0.0) -> list
                 from .organizer import set_tags
                 set_tags(n, ent["etiquetas"])
             made.append(n)
-        doc.commitTransaction()
+        objects.end(doc)
     except Exception:
-        doc.abortTransaction()
+        objects.end(doc, ok=False)
         raise
     return made
 

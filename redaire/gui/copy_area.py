@@ -241,13 +241,15 @@ def run(doc, sel, dx, dy, target=None, move=False, calc=True):
     if not items:
         return [], 0.0
     dz = floor_offset(doc, items, target)
-    doc.openTransaction("Mover zona" if move else "Copiar zona")
+    objects.begin(doc, "Mover zona" if move else "Copiar zona")
     made = copy_zone(doc, items, dx, dy, dz, move)
-    doc.commitTransaction()
     doc.recompute()
-    if calc:
-        from .commands import auto_calculate
-        auto_calculate(doc, show=False)
+    try:
+        if calc:
+            from .commands import auto_calculate
+            auto_calculate(doc, show=False)
+    finally:
+        objects.end(doc)
     return made, dz
 
 

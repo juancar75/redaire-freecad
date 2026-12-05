@@ -659,7 +659,7 @@ class RouteTool:
         made = []
         if not keep or not self.route.lines():
             return made
-        self.doc.openTransaction("Dibujar conducto")
+        objects.begin(self.doc, "Dibujar conducto")
         forma, w, h, d = size
         for a, b in self.route.lines():
             o = self.doc.addObject("Part::Feature", "Conducto")
@@ -673,9 +673,11 @@ class RouteTool:
             if st.line is not None:
                 adopt_lines(self.doc, made, self.lines_objs[st.line][1])
                 break
-        self.doc.commitTransaction()
         from .commands import auto_calculate
-        auto_calculate(self.doc)
+        try:
+            auto_calculate(self.doc)               # dentro del mismo paso: un Ctrl+Z quita el tramo y su cálculo
+        finally:
+            objects.end(self.doc)
         try:                                   # modo guiado: qué toca ahora
             from . import guide_panel
             _status_bar("RedAire · " + guide.after_route(guide_panel.state(self.doc)))

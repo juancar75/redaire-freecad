@@ -395,10 +395,10 @@ class MagnetTool:
                     len(self.placed), "mal", sn.face, sn.reasons or ()))
             return None
         p = self.panel
-        self.doc.openTransaction("Rejilla con imán")
+        objects.begin(self.doc, "Rejilla con imán")
         made = create_grille(self.doc, sn, self.ducts[sn.duct], p.model.currentText(), p.flow.value(),
                              p.lwa.value(), p.size.text().strip())
-        self.doc.commitTransaction()
+        objects.end(self.doc)
         self.placed.append((made, list(self.ducts)))
         self.ducts = magnet.split(self.ducts, sn, getattr(made[-1], "Label", ""))
         _set_param("ImanCaudal", p.flow.value())

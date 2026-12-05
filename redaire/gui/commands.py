@@ -49,6 +49,12 @@ def _mark(key: str) -> None:
 
 
 def auto_calculate(doc, show=True):
+    """Calcula como un paso de deshacer (o dentro del paso de la operación que lo pide). Ver _auto_calculate."""
+    with objects.undo_step(doc, "Calcular"):
+        return _auto_calculate(doc, show)
+
+
+def _auto_calculate(doc, show=True):
     """Crea la red si hace falta, enlaza elementos, recalcula y muestra resultados.
 
     Si hay líneas que no son de ninguna red (y no hay red automática que las recoja), crea una
@@ -137,6 +143,25 @@ class _Cmd:
     TIP = ""
 
     ACCEL = ""     # atajo de teclado (secuencias de dos teclas, como en FreeCAD: "R, T")
+    # Deshacer: cada botón es UN paso de Ctrl+Z con su nombre de menú, cálculo incluido. "lazy": el paso se abre
+    # cuando la herramienta toca el documento (no deja pasos vacíos); "eager": todo lo que hace el botón; "": nada.
+    UNDO = "lazy"
+
+    def __init_subclass__(cls, **kw):
+        super().__init_subclass__(**kw)
+        act = cls.__dict__.get("Activated")
+        if act is None or getattr(act, "_undo", False):
+            return
+
+        def Activated(self, *a, _act=act, **k):
+            mode = type(self).UNDO
+            if not mode:
+                return _act(self, *a, **k)
+            with objects.undo_step(App.ActiveDocument, self.MENU or type(self).__name__, lazy=mode != "eager"):
+                return _act(self, *a, **k)
+        Activated._undo = True
+        Activated.__doc__ = act.__doc__
+        cls.Activated = Activated
 
     def GetResources(self):
         """Recursos del comando para FreeCAD (icono, menú, tooltip y atajo)."""
@@ -148,6 +173,17 @@ class _Cmd:
     def IsActive(self):
         """Activo solo con un documento abierto."""
         return App.ActiveDocument is not None
+
+
+def _undo_place(f):
+    """place(pt) de los botones que piden un clic: colocar y calcular es UN paso de deshacer."""
+    import functools
+
+    @functools.wraps(f)
+    def w(self, *a, **k):
+        with objects.undo_step(App.ActiveDocument, self.MENU):
+            return f(self, *a, **k)
+    return w
 
 
 def _not_in_garage(doc) -> bool:
@@ -338,11 +374,11 @@ class CmdFlex(_Cmd):
             _warn("No hay redes: traza una red con difusores primero.")
             return
         on = not all(getattr(n, "FlexibleDifusores", False) for n in nets)
-        doc.openTransaction("Flexible a difusores")
+        objects.begin(doc, "Flexible a difusores")
         for n in nets:
             objects.add_flex_props(n)
             n.FlexibleDifusores = on
-        doc.commitTransaction()
+        objects.end(doc)
         auto_calculate(doc, show=False)
         nconn = sum(len(objects.RESULTS[n.Name][1].flex) for n in nets if n.Name in objects.RESULTS)
         msg = (f"Flexible a difusores {'activado' if on else 'quitado'} en {len(nets)} red(es)"
@@ -378,9 +414,9 @@ class CmdCutLine(_Cmd):
         bar = Gui.getMainWindow().statusBar()
 
         def done(pts):
-            doc.openTransaction("Eje de corte")
+            objects.begin(doc, "Eje de corte")
             c = detail.make_cut((*pts[0], 0.0), (*pts[1], 0.0), doc)
-            doc.commitTransaction()
+            objects.end(doc)
             doc.recompute()
             bar.showMessage(f"RedAire: {c.Label} creado. Exporta la vista para sacar la sección.", 8000)
 
@@ -530,6 +566,7 @@ def _put_texts(doc, items, legend_at=None, legend=""):
     return g
 
 
+@objects.undoable("Rótulos")
 def plan_labels(doc, folder=None, open_it=True, texts=True, files=True, recalc=True):
     """Etiquetas en el modelo y un DXF por planta. Devuelve la lista de DXF (o None sin redes).
     ``files=False``: solo los textos del modelo (la puesta al día automática); ``recalc=False``: con los
@@ -1428,13 +1465,13 @@ class CmdNetwork(_Cmd):
     def Activated(self):
         """Crea la red y abre su panel de criterios."""
         lines = [s.Object for s in Gui.Selection.getSelectionEx() if hasattr(s.Object, "Shape")]
-        App.ActiveDocument.openTransaction("Crear red")
+        objects.begin(App.ActiveDocument, "Crear red")
         if lines:
             net = objects.make_network(lines)
             objects.sync_network(net)
         else:
             net = objects.make_auto_network()
-        App.ActiveDocument.commitTransaction()
+        objects.end(App.ActiveDocument)
         App.ActiveDocument.recompute()
         Gui.ActiveDocument.setEdit(net.Name, 0)
 
@@ -1545,9 +1582,9 @@ def _pick_source_point(role: str = ""):
 
     def done(pts):
         x, y = pts[0][:2]
-        doc.openTransaction(what.capitalize())
+        objects.begin(doc, what.capitalize())
         s = objects.make_source(App.Vector(x, y, z), doc, role)
-        doc.commitTransaction()
+        objects.end(doc)
         doc.recompute()
         if role:
             fan_setup_dialog(s)
@@ -1576,9 +1613,9 @@ class CmdSource(_Cmd):
             _warn("Pincha UNA línea cerca de su extremo (o un vértice) para colocar el ventilador, "
                   "o no selecciones nada y haz clic en la planta.")
             return
-        App.ActiveDocument.openTransaction("Ventilador")
+        objects.begin(App.ActiveDocument, "Ventilador")
         objects.make_source(pts[0])
-        App.ActiveDocument.commitTransaction()
+        objects.end(App.ActiveDocument)
         auto_calculate(App.ActiveDocument)
 
 
@@ -1594,9 +1631,9 @@ class _CmdGarageFan(_Cmd):
             _warn(f"Pincha UNA línea cerca de su extremo para colocar el {self.ROLE}, "
                   "o no selecciones nada y haz clic en la planta.")
             return
-        App.ActiveDocument.openTransaction(self.ROLE.capitalize())
+        objects.begin(App.ActiveDocument, self.ROLE.capitalize())
         src = objects.make_source(pts[0], role=self.ROLE)
-        App.ActiveDocument.commitTransaction()
+        objects.end(App.ActiveDocument)
         fan_setup_dialog(src)
         auto_calculate(App.ActiveDocument)
 
@@ -1635,9 +1672,9 @@ class CmdGarageNatural(_Cmd):
 
         def done(pts):
             x, y = pts[0][:2]
-            doc.openTransaction("Rejilla de admisión natural")
+            objects.begin(doc, "Rejilla de admisión natural")
             o = objects.make_natural_opening(App.Vector(x, y, z), doc)
-            doc.commitTransaction()
+            objects.end(doc)
             doc.recompute()
             App.Console.PrintMessage(f"RedAire: {o.Label} (KOOLAIR 210-TA) en ({x:.0f}, {y:.0f}). «Repartir "
                                      "caudal» le pone caudal y medida. Otra: vuelve a pulsar el botón.\n")
@@ -1728,9 +1765,9 @@ class CmdFanAccessories(_Cmd):
         ok = dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()
         if not ok:
             return
-        doc.openTransaction("Accesorios del ventilador")
+        objects.begin(doc, "Accesorios del ventilador")
         apply_fan_accessories(src, {p: cb.isChecked() for p, cb in boxes.items()}, combo.currentText())
-        doc.commitTransaction()
+        objects.end(doc)
 
 
 class CmdFittingChoice(_Cmd):
@@ -1753,6 +1790,7 @@ class CmdFittingChoice(_Cmd):
             return
         self.place(pts[0])
 
+    @_undo_place
     def place(self, pt):
         from ..core.model import FITTING_PIECES
         piece, ok = QtWidgets.QInputDialog.getItem(Gui.getMainWindow(), "RedAire · Pieza especial", "Pieza:",
@@ -1760,9 +1798,9 @@ class CmdFittingChoice(_Cmd):
         if not ok:
             return
         doc = App.ActiveDocument
-        doc.openTransaction("Pieza especial")
+        objects.begin(doc, "Pieza especial")
         objects.make_fitting_choice(pt, doc, piece)
-        doc.commitTransaction()
+        objects.end(doc)
         auto_calculate(doc)
 
 
@@ -1784,6 +1822,7 @@ class CmdSilencer(_Cmd):
             return
         self.place(pts[0])
 
+    @_undo_place
     def place(self, pt):
         mw = Gui.getMainWindow()
         from ..core import silencers as sil
@@ -1791,9 +1830,9 @@ class CmdSilencer(_Cmd):
         if not ok:
             return
         doc = App.ActiveDocument
-        doc.openTransaction("Silenciador")
+        objects.begin(doc, "Silenciador")
         objects.make_silencer(pt, doc, fam)
-        doc.commitTransaction()
+        objects.end(doc)
         auto_calculate(doc)
 
 
@@ -1828,9 +1867,9 @@ class CmdGarageCO(_Cmd):
                                               amb.detection_zones_text(out))
             return
         if choice == amb.CO_CHOICES[0]:
-            doc.openTransaction("Repartir detectores")
+            objects.begin(doc, "Repartir detectores")
             n = amb.auto_detectors(doc, f)
-            doc.commitTransaction()
+            objects.end(doc)
             doc.recompute()
             App.Console.PrintMessage(f"RedAire: {n} detectores de {gd.gases_label(rule.no2)} repartidos en "
                                      f"{f.Label}. {amb.co_hint(doc, float(f.Cota))}\n")
@@ -1847,10 +1886,10 @@ class CmdGarageCO(_Cmd):
 
         def done(pts):
             x, y = pts[0][:2]
-            doc.openTransaction("Detección de CO")
+            objects.begin(doc, "Detección de CO")
             o = objects.make_co_detector(App.Vector(x, y, z), doc, element=element,
                                          gases="CO + NO2" if rule.no2 else "CO")
-            doc.commitTransaction()
+            objects.end(doc)
             doc.recompute()
             msg = f"{o.Label} en ({x:.0f}, {y:.0f}), a {h / 1000:.2f} m del suelo."
             if element == "detector":
@@ -1886,9 +1925,9 @@ class CmdFanPanel(_Cmd):
 
         def done(pts):
             x, y = pts[0][:2]
-            doc.openTransaction("Cuadro " + self.KIND)
+            objects.begin(doc, "Cuadro " + self.KIND)
             o = objects.make_fan_panel(App.Vector(x, y, z), doc, self.KIND)
-            doc.commitTransaction()
+            objects.end(doc)
             doc.recompute()
             App.Console.PrintMessage(f"RedAire: {o.Label} en ({x:.0f}, {y:.0f}).\n")
         bar.showMessage(f"RedAire: clic donde va {self.WHERE} (Esc cancela)")
@@ -1926,10 +1965,11 @@ class CmdFancoil(_Cmd):
             return
         self.place(pts[0])
 
+    @_undo_place
     def place(self, pt):
-        App.ActiveDocument.openTransaction("Fancoil")
+        objects.begin(App.ActiveDocument, "Fancoil")
         fc = objects.make_fancoil(pt)
-        App.ActiveDocument.commitTransaction()
+        objects.end(App.ActiveDocument)
         auto_calculate(App.ActiveDocument)
         try:
             Gui.Selection.clearSelection()
@@ -1968,10 +2008,10 @@ class CmdTerminal(_Cmd):
                                                  300.0, 1.0, 100000.0, 0)
         if not ok:
             return
-        App.ActiveDocument.openTransaction("Terminales")
+        objects.begin(App.ActiveDocument, "Terminales")
         for p in pts:
             objects.make_terminal(p, q, kind=self.KIND)
-        App.ActiveDocument.commitTransaction()
+        objects.end(App.ActiveDocument)
         auto_calculate(App.ActiveDocument)
 
 
@@ -2166,10 +2206,10 @@ class CmdExtraLoss(_Cmd):
             length = length if ok else 0.0
         name, ok = QtWidgets.QInputDialog.getText(mw, "RedAire", "Descripción:",
                                                   text="Pérdida adicional" if kind == "genérica" else kind.capitalize())
-        App.ActiveDocument.openTransaction("Pérdida adicional")
+        objects.begin(App.ActiveDocument, "Pérdida adicional")
         objects.make_extra_loss(pts[0], dp, name if ok else "", kind=kind, length=length,
                                 method=method, angle=angle, blades=blades)
-        App.ActiveDocument.commitTransaction()
+        objects.end(App.ActiveDocument)
         auto_calculate(App.ActiveDocument)
 
 
@@ -2243,12 +2283,12 @@ class CmdRecovery(_Cmd):
         """Crea el recuperador, enlaza redes por tipo, calcula y muestra la pestaña Equipos."""
         pts = _picked_on_route() if Gui.Selection.getSelectionEx() else []
         doc = App.ActiveDocument
-        doc.openTransaction("Recuperador")
+        objects.begin(doc, "Recuperador")
         rec = objects.make_recovery(pts[0] if pts else None, doc)
         missing = [(p, k) for p, k in objects.NET_LINKS if getattr(rec, p) is None]
         if missing:                                   # arranque en las bocas sin red, para seguir trazando
             objects.start_lines(rec, [k for _, k in missing])
-        doc.commitTransaction()
+        objects.end(doc)
         auto_calculate(doc)
         if missing:
             _warn("Recuperador creado. He dejado un arranque de 600 mm en cada boca sin red (" +
@@ -2275,9 +2315,9 @@ class CmdBIM(_Cmd):
             _warn("No hay red: dibuja la ruta y coloca las rejillas.")
             return
         from .bim import make_bim
-        doc.openTransaction("Modelo BIM")
+        objects.begin(doc, "Modelo BIM")
         info = make_bim(doc)
-        doc.commitTransaction()
+        objects.end(doc)
         msg = f"Modelo BIM: {info['elementos']} elementos en {info['redes']} circuito(s)."
         if info["avisos"]:
             msg += "\n\n" + "\n".join(info["avisos"][:15])

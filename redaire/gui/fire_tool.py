@@ -94,11 +94,13 @@ def run(doc, place: bool = True) -> dict:
     cs, notes = find(doc)
     made = []
     if place and cs:
-        doc.openTransaction("Compuertas cortafuegos")
+        objects.begin(doc, "Compuertas cortafuegos")
         made = apply(doc, cs)
-        doc.commitTransaction()
         doc.recompute()
-        auto_calculate(doc, show=False)
+        try:
+            auto_calculate(doc, show=False)
+        finally:
+            objects.end(doc)
     return {"cruces": cs, "compuertas": made, "avisos": notes}
 
 
@@ -117,12 +119,14 @@ def dialog(doc):
                                "hasta que pongas la de la ficha del fabricante.")
         box.setStandardButtons(QtWidgets.QMessageBox.Apply | QtWidgets.QMessageBox.Cancel)
     if box.exec() == QtWidgets.QMessageBox.Apply and cs:
-        doc.openTransaction("Compuertas cortafuegos")
+        objects.begin(doc, "Compuertas cortafuegos")
         made = apply(doc, cs)
-        doc.commitTransaction()
         doc.recompute()
         from .commands import auto_calculate
-        auto_calculate(doc)
+        try:
+            auto_calculate(doc)
+        finally:
+            objects.end(doc)
         QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Sectorización",
                                           f"{len(made)} compuertas cortafuegos dibujadas.")
     return cs

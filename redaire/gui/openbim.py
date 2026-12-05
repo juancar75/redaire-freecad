@@ -16,6 +16,8 @@ import json
 
 import FreeCAD as App
 
+from . import objects
+
 PROJ_OBJ = "RedAire_Proyecto"
 
 
@@ -41,6 +43,7 @@ def project_info(doc) -> dict:
         return {}
 
 
+@objects.undoable("Modelo BIM")
 def set_project_info(doc, info: dict) -> None:
     _store(doc, create=True).DatosIFC = json.dumps(info, ensure_ascii=False)
 
@@ -71,6 +74,7 @@ def read_architecture(path: str) -> dict:
     return out
 
 
+@objects.undoable("Plantas del IFC")
 def import_storeys(doc, path: str) -> dict:
     """Crea o actualiza las plantas de RedAire con las del IFC de arquitectura. Devuelve {creadas, actualizadas}."""
     from . import floors as fl

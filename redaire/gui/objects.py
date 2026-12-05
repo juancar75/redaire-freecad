@@ -32,6 +32,88 @@ SYSTEM_LINE_COLORS = {"impulsion": (0.15, 0.40, 0.90), "retorno": (0.15, 0.65, 0
                       "expulsion": (0.60, 0.30, 0.80)}
 
 
+# ---- Deshacer / rehacer (Ctrl+Z / Ctrl+Y de FreeCAD) -------------------------------------------------------------
+# Cada operación de RedAire es UN paso de deshacer, con su cálculo dentro: begin/end anidables (si ya hay un paso
+# abierto por RedAire, el de dentro se suma a él, p. ej. «Copiar red» + el cálculo automático que la sigue).
+_STEPS = {}
+
+
+def begin(doc, name: str, lazy: bool = False) -> None:
+    """Abre un paso de deshacer, o se suma al que ya está abierto (el paso se llama como el de fuera). Con
+    ``lazy`` solo lo reserva: se abre con el primer begin de dentro (así un botón que solo abre una herramienta o
+    un cuadro no deja un paso vacío en la lista de deshacer)."""
+    if doc is None:
+        return
+    key = getattr(doc, "Name", id(doc))
+    st = _STEPS.setdefault(key, [0, False, name])
+    if not st[1] and not lazy:
+        try:
+            doc.openTransaction(st[2])
+        except Exception:
+            pass
+        st[1] = True
+    st[0] += 1
+
+
+def end(doc, ok: bool = True) -> None:
+    """Cierra el paso; lo guarda el de fuera (con ok=False en el de fuera, no se guarda: FreeCAD lo deshace)."""
+    if doc is None:
+        return
+    key = getattr(doc, "Name", id(doc))
+    st = _STEPS.get(key)
+    if st is None:
+        return
+    st[0] -= 1
+    if st[0] > 0:
+        return
+    _STEPS.pop(key, None)
+    if st[1]:
+        try:
+            doc.commitTransaction() if ok else doc.abortTransaction()
+        except Exception:
+            pass
+
+
+def _doc_of(args):
+    for a in args:
+        if hasattr(a, "openTransaction") and hasattr(a, "Objects"):
+            return a
+        for attr in ("doc", "Document", "obj"):
+            d = getattr(a, attr, None)
+            d = getattr(d, "Document", d) if d is not None and not hasattr(d, "openTransaction") else d
+            if d is not None and hasattr(d, "openTransaction"):
+                return d
+    return App.ActiveDocument
+
+
+def undoable(name: str):
+    """Decorador: la función es un paso de deshacer (o se suma al que esté abierto)."""
+    import functools
+
+    def deco(f):
+        @functools.wraps(f)
+        def w(*a, **k):
+            with undo_step(_doc_of(a), name):
+                return f(*a, **k)
+        return w
+    return deco
+
+
+class undo_step:
+    """``with undo_step(doc, "Copiar red"):`` → un solo Ctrl+Z deshace todo lo de dentro (y error = no se guarda)."""
+
+    def __init__(self, doc, name: str, lazy: bool = False):
+        self.doc, self.name, self.lazy = doc, name, lazy
+
+    def __enter__(self):
+        begin(self.doc, self.name, self.lazy)
+        return self
+
+    def __exit__(self, et, ev, tb):
+        end(self.doc, ok=et is None)
+        return False
+
+
 def line_system(o) -> str:
     """Circuito de una línea de eje ('' si no lo tiene)."""
     return getattr(o, CIRCUIT_PROP, "") or ""
@@ -1921,6 +2003,7 @@ def set_lock(net_obj, p1, p2, label):
     _write_locks(net_obj, locks)
 
 
+@undoable("Fijar medidas")
 def lock_all(net_obj):
     """Fija la medida actual de todos los tramos (Actualizar resultados sin redimensionar)."""
     data = RESULTS.get(net_obj.Name)
@@ -1937,6 +2020,7 @@ def lock_all(net_obj):
     return len(locks)
 
 
+@undoable("Redimensionar")
 def clear_locks(net_obj):
     """Borra todas las medidas fijas (Dimensionar todo de nuevo)."""
     DuctNetwork.add_auto_props(net_obj)

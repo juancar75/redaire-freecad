@@ -617,6 +617,7 @@ class FloorsPanel:
         work, face = activate(f)
         self.status.setText(f"Planta activa: {f.Label}. Trazar a {work:.0f} mm; cara de terminales a {face:.0f} mm.")
 
+    @objects.undoable("Plantas")
     def accept(self):
         """Aplica lo editado en la tabla (el panel sigue abierto, como en EasyDuct)."""
         self._apply_table()

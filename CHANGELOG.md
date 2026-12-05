@@ -1,5 +1,13 @@
 # Cambios de RedAire
 
+## 0.119.0 — 2026-12-05
+
+- **Deshacer / rehacer (Ctrl+Z / Ctrl+Y) en todo RedAire** (el proyectista: «¿redo undo lo tenemos?»). Cada
+  botón es un paso con el nombre de su menú y su cálculo automático dentro (antes el cálculo iba aparte y algunas
+  herramientas no dejaban paso: repartir caudal, zonas, rótulos, interferencias, marcas de avisos, datos del
+  garaje, plantas, escenas, resultado CFD…). objects.begin/end/undo_step/undoable, anidables; los botones que solo
+  abren una herramienta no dejan pasos vacíos. El FreeCAD de pruebas lleva la cuenta de los pasos.
+
 ## 0.118.0 — 2026-12-05
 
 - **Copiar o mover red, guiado** (R, O; antes «Copiar o mover zona», con dX/dY a mano), como en EasyDuct
