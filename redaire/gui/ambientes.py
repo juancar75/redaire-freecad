@@ -59,6 +59,9 @@ def ensure_garage_props(f) -> None:
         cur = f.CriterioCaudal
         f.CriterioCaudal = list(gar.CRITERIOS)
         f.CriterioCaudal = cur if cur in gar.CRITERIOS else "auto"
+    if not hasattr(f, "ComprobarUNE100166"):
+        f.addProperty("App::PropertyBool", "ComprobarUNE100166", G,
+                      "Añadir al informe las comprobaciones de la UNE 100166:2025 (voluntaria; no cambia el CTE)")
     if not hasattr(f, "Rociadores"):                # UNE 100166:2025 (también en ficheros anteriores)
         f.addProperty("App::PropertyBool", "Rociadores", G,
                       "Hay rociadores: la UNE 100166 (6.8) admite extractores F300 en vez de F400 90")
@@ -200,7 +203,9 @@ def check_garage(doc):
         if not ops and not nat and fd.plazas is None and fd.area_m2 is None:
             continue
         rep = gar.check_floor(fd, ops, fans, nets, ceiling, nat)
-        rep.une = gar.check_une100166(fd, ops, fans, ducts.get(name, []), nat, ceiling, fd.acustico, fd.rociadores)
+        if getattr(f, "ComprobarUNE100166", False):    # opcional: el CTE manda
+            rep.une = gar.check_une100166(fd, ops, fans, ducts.get(name, []), nat, ceiling, fd.acustico,
+                                          fd.rociadores)
         reps.append(rep)
     return reps
 

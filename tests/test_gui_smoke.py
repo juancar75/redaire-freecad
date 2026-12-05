@@ -1306,7 +1306,10 @@ def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
         objects.make_co_detector(Vector(3000 + 9000 * i, 4000, -3000 + 1700), doc)
     objects.make_co_detector(Vector(100, 100, -3000 + 1700), doc, central=True)
     f.OrdenanzaMadrid = True
+    assert not ambientes.check_garage(doc)[0].une                   # UNE 100166 opcional, desactivada
+    f.ComprobarUNE100166 = True
     rep = ambientes.check_garage(doc)[0]
+    assert rep.une
     co = {c.item: c for c in rep.checks}
     assert co["Detectores de CO por superficie"].actual == "2" and co["Detectores de CO por superficie"].ok is True
     assert co["Altura de los detectores de CO"].ok is True and "50 ppm" in co["Detección de CO"].required

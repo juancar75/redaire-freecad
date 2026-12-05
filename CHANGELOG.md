@@ -1,5 +1,10 @@
 # Cambios de RedAire
 
+## 0.96.1 — 2026-12-05
+
+- UNE 100166:2025 **opcional**: su cuadro solo sale con *ComprobarUNE100166* activado en la planta (por
+  defecto, no: manda el CTE). *AislamientoAcustico* sigue desactivado por defecto.
+
 ## 0.96.0 — 2026-12-05
 
 - **UNE 100166:2025 «Ventilación de aparcamientos»** (voluntaria; va en un cuadro aparte del informe y no
