@@ -23,8 +23,13 @@ Fuentes (textos oficiales de codigotecnico.org; página = la impresa al pie del 
 
 Otros criterios de caudal que se comparan en los planos (como en planos reales de
 garajes): se calculan y se muestran; el que manda es el «criterio elegido» de la planta.
-  - OCAS / PGOUM Madrid: 7 renovaciones/hora del volumen (superficie útil × altura). Artículo y página
-    VERIFICAR (no tengo el texto de la ordenanza).
+  - «OCAS» 7 renovaciones/hora del volumen (superficie útil × altura), como en planos de garajes de Madrid.
+    OJO: la OCAS vigente (Ordenanza de Calidad del Aire y Sostenibilidad, BOCM 16-04-2021) NO lo exige a
+    garajes: su art. 21.2.a pide 7 ren/h a los talleres de reparación de vehículos; para garajes, el art. 18.3
+    remite al CTE. Se mantiene solo como criterio comparativo (nunca por defecto).
+  - OCAS 2021 para garajes: art. 18.2 CO < 50 ppm en todo punto; art. 19.4 detectores de CO «al menos uno por
+    cada 200 m² de superficie del local o fracción», a 1,5-2 m de altura; art. 20 salidas de aire a zona
+    pública transitable a ≥ 2,5 m de altura y 15 m de huecos, o por rejilla a la calzada con v ≤ 4 m/s.
   - REBT: 15 m³/h por m² de superficie (garaje con ventilación forzada que no se clasifica como local con
     riesgo de incendio o explosión, ITC-BT-29). Apartado y página VERIFICAR.
 Admisión natural: área efectiva mínima de las aberturas de admisión = la mayor de 4·qv y 4·qva cm², con
@@ -55,7 +60,11 @@ TECHO_MAX = 500.0          # mm, 2/3 de las aberturas de extracción a ≤ 0,5 m
 PLAZAS_DOS_REDES = 15      # 3.1.4.2-6
 CO_PLAZAS, CO_AREA = 5, 100.0   # 3.1.4.2-7: más de 5 plazas o de 100 m²
 ALTURA_COMPUERTAS = 4000.0      # mm, SI 3-8 a: plantas de más de 4 m
-SRC_OCAS = "OCAS / PGOUM Madrid, 7 renovaciones/h (artículo y página VERIFICAR)"
+SRC_OCAS = ("7 ren/h de planos de garajes de Madrid; la OCAS 2021 no lo exige a garajes (art. 21.2.a: "
+            "talleres; art. 18.3: garajes según CTE). Solo comparativo")
+SRC_OCAS_CO = "Ordenanza de Calidad del Aire y Sostenibilidad de Madrid (BOCM 16-04-2021), art. 19.4 y 18.2"
+CO_AREA_DETECTOR = 200.0   # m² por detector de CO o fracción (OCAS art. 19.4; UNE 100166 según CYPE, VERIFICAR)
+CO_H_MIN, CO_H_MAX = 1500.0, 2000.0    # mm sobre el suelo (OCAS art. 19.4)
 SRC_REBT = "REBT ITC-BT-29, 15 m³/h·m² (apartado y página VERIFICAR)"
 SRC_T41 = ("CTE DB-HS, HS 3, apdo. 4.1 y tabla 4.1 (págs. 70-71): área efectiva de las aberturas de cada "
            "local, la mayor de 4·qv y 4·qve (extracción) o 4·qva (admisión)")
@@ -89,6 +98,8 @@ class FloorData:
     compartimentos: int = 1
     criterio: str = "auto"                     # CRITERIOS: auto = CTE DB-SI con control de humo, si no CTE DB-HS
     huecos_adm_m2: Optional[float] = None      # superficie útil de huecos de admisión natural (m²)
+    detectores_co: Optional[List[float]] = None   # alturas (mm sobre el suelo) de los detectores de CO dibujados
+    madrid: bool = False                       # aplicar la OCAS de Madrid (CO a 50 ppm siempre)
     adm_natural: str = "aportación"            # ADM_NATURAL: caudal con el que se dimensiona la admisión natural
 
 
@@ -388,9 +399,22 @@ def check_floor(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
 
     big = (fd.plazas or 0) > CO_PLAZAS or (fd.area_m2 or 0) > CO_AREA
     if fd.plazas is not None or fd.area_m2 is not None:
-        C(Check("Detección de CO", ("obligatoria en la planta; activa a "
-                                    f"{50 if fd.trabajadores else 100} ppm") if big else "no obligatoria",
-                "a proyectar (no está en el modelo)" if big else "—", None if big else True, SRC_3142 + " punto 7"))
+        ppm = 50 if (fd.trabajadores or fd.madrid) else 100
+        dets = fd.detectores_co or []
+        C(Check("Detección de CO", (f"obligatoria en la planta; activa los extractores a {ppm} ppm"
+                                    + (" (Madrid: CO < 50 ppm, OCAS art. 18.2)" if fd.madrid else "")) if big
+                else "no obligatoria", f"{len(dets)} detectores dibujados" if dets else
+                ("sin detectores dibujados" if big else "—"),
+                (True if dets else None) if big else True, SRC_3142 + " punto 7"))
+        if big and fd.area_m2:
+            need = math.ceil(fd.area_m2 / CO_AREA_DETECTOR - 1e-9)
+            C(Check("Detectores de CO por superficie", f"≥ {need} (1 por cada 200 m² o fracción)", str(len(dets)),
+                    len(dets) >= need if dets else None, SRC_OCAS_CO,
+                    "" if dets else "dibuja los detectores (barra Garaje → Detector de CO)"))
+        if dets:
+            bad = [h for h in dets if not (CO_H_MIN - 1e-6 <= h <= CO_H_MAX + 1e-6)]
+            C(Check("Altura de los detectores de CO", "1,5 a 2 m sobre el suelo",
+                    "todos" if not bad else ", ".join(f"{h / 1000:.2f} m" for h in bad), not bad, SRC_OCAS_CO))
 
     if fd.control_humo:
         C(Check("Activación automática en incendio", "por instalación de detección", "a proyectar", None, SRC_SI3))

@@ -1401,6 +1401,43 @@ class CmdGarageNatural(_Cmd):
                                              lambda t: bar.showMessage("RedAire: " + t))
 
 
+class CmdGarageCO(_Cmd):
+    """Garaje: detectores de CO (y la central) a 1,7 m del suelo de la planta activa."""
+    ICON = "RedAire_GarageCO.svg"
+    MENU = "Detector de CO"
+    TIP = ("Clic donde va cada detector de CO (1 por cada 200 m² o fracción, a 1,5-2 m del suelo: OCAS de "
+           "Madrid art. 19.4). Con la tecla Mayús pulsada al pulsar el botón: la central. Cuentan en "
+           "Comprobar CTE y salen en el BC3.")
+
+    def Activated(self):
+        from . import floors as fl
+        from .floors import PickPoints
+        doc = App.ActiveDocument
+        fls = fl.floors(doc)
+        f = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+        z = (float(f.Cota) if f is not None else 0.0) + 1700.0
+        central = False
+        try:
+            from .qt import QtCore, QtWidgets
+            central = bool(QtWidgets.QApplication.keyboardModifiers() & QtCore.Qt.ShiftModifier)
+        except Exception:
+            pass
+        bar = Gui.getMainWindow().statusBar()
+        what = "la central de CO" if central else "el detector de CO"
+
+        def done(pts):
+            x, y = pts[0][:2]
+            doc.openTransaction("Detección de CO")
+            o = objects.make_co_detector(App.Vector(x, y, z), doc, central)
+            doc.commitTransaction()
+            doc.recompute()
+            App.Console.PrintMessage(f"RedAire: {o.Label} en ({x:.0f}, {y:.0f}), a 1,70 m del suelo. "
+                                     "Otro: vuelve a pulsar el botón.\n")
+        bar.showMessage(f"RedAire: clic donde va {what} (Esc cancela)")
+        CmdGarageCO.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
+                                        lambda t: bar.showMessage("RedAire: " + t))
+
+
 class CmdFancoil(_Cmd):
     """Colocar un fancoil en el extremo pinchado: origen de su red, con su presión disponible."""
     ICON = "RedAire_Fancoil.svg"
@@ -1883,6 +1920,7 @@ COMMANDS = {
     "RedAire_GarageExtractor": CmdGarageExtractor(),
     "RedAire_GarageImpulsor": CmdGarageImpulsor(),
     "RedAire_GarageNatural": CmdGarageNatural(),
+    "RedAire_GarageCO": CmdGarageCO(),
     "RedAire_GarageCheck": CmdGarageCheck(),
     "RedAire_Update": CmdUpdate(),
     "RedAire_Profile": CmdProfile(),

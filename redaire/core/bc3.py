@@ -55,6 +55,19 @@ class EquipItem:
         self.chapter = chapter            # capítulo del BC3 (RA5 equipos; RA3 rejillas de admisión natural)
 
 
+def co_item(central: bool, modelo: str = "") -> EquipItem:
+    """Partida de detección de CO de garaje (detector o central), en ud y sin precio."""
+    mod = (modelo or "").strip()
+    if central:
+        text = (f"Central de detección de monóxido de carbono {mod + ' ' if mod else ''}para garaje, que activa "
+                "los extractores al umbral de CO del proyecto (CTE DB-HS HS 3 3.1.4.2-7), incluso montaje, "
+                "conexionado y puesta en marcha.")
+        return EquipItem("central CO", mod or "central", "Central de detección de CO", text, 1.0)
+    text = (f"Detector de monóxido de carbono {mod + ' ' if mod else ''}para garaje, instalado a 1,5-2 m del "
+            "suelo, incluso montaje y conexionado a la central.")
+    return EquipItem("detector CO", mod or "detector", "Detector de CO", text, 1.0)
+
+
 def natural_grille_item(ancho: float, alto: float, modelo: str = "", libre_pct: float = 0.0,
                         medida: str = "") -> EquipItem:
     """Partida de una rejilla de admisión natural de garaje (sin conducto), en ud y sin precio.

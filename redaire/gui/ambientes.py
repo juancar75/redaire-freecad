@@ -55,6 +55,10 @@ def ensure_garage_props(f) -> None:
         f.CriterioCaudal = "auto"
         f.addProperty("App::PropertyFloat", "HuecosAdmisionM2", G,
                       "Superficie útil total de los huecos de admisión natural (m²); 0 = sin dato")
+    if not hasattr(f, "OrdenanzaMadrid"):          # también en ficheros anteriores a la 0.95
+        f.addProperty("App::PropertyBool", "OrdenanzaMadrid", G,
+                      "Aplicar la OCAS de Madrid (2021): CO < 50 ppm siempre (art. 18.2), detectores a 1,5-2 m "
+                      "(art. 19.4)")
     if not hasattr(f, "AdmisionNatural"):          # también en ficheros anteriores a la 0.93.2
         f.addProperty("App::PropertyEnumeration", "AdmisionNatural", G,
                       "Caudales de la tabla 4.1 del HS 3 (áreas 4·q cm² de admisión natural y de rejillas de "
@@ -107,7 +111,21 @@ def _floor_data(f) -> gar.FloorData:
                          bool(getattr(f, "Trabajadores", False)), bool(getattr(f, "ControlHumo", True)),
                          criterio=str(getattr(f, "CriterioCaudal", "auto") or "auto"),
                          huecos_adm_m2=pos(getattr(f, "HuecosAdmisionM2", 0)),
-                         adm_natural=str(getattr(f, "AdmisionNatural", "aportación") or "aportación"))
+                         adm_natural=str(getattr(f, "AdmisionNatural", "aportación") or "aportación"),
+                         detectores_co=_detectors(f), madrid=bool(getattr(f, "OrdenanzaMadrid", False)))
+
+
+def _detectors(f):
+    """Alturas sobre el suelo (mm) de los detectores de CO de la planta ``f`` (por la cota)."""
+    from . import floors as fl
+    doc = f.Document
+    out = []
+    for o in doc.Objects:
+        if objects.proxy_type(o) == "RedAire_CODetector" and not o.Central:
+            ff = fl.floor_for_z(doc, o.Placement.Base.z)
+            if ff is not None and ff.Label == f.Label:
+                out.append(o.Placement.Base.z - float(f.Cota))
+    return out
 
 
 def _ak(t):

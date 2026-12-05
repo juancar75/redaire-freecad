@@ -1302,6 +1302,15 @@ def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
     assert "3 rejillas" in huecos.actual and huecos.ok is True      # 3 × Af ≥ 4 × 1.200 cm²
     ab = next(c for c in rep.checks if c.item == "Aberturas de admisión (natural)")
     assert ab.ok is True and ab.actual == "3"                        # 300 m² → 3 aberturas
+    for i in range(2):
+        objects.make_co_detector(Vector(3000 + 9000 * i, 4000, -3000 + 1700), doc)
+    objects.make_co_detector(Vector(100, 100, -3000 + 1700), doc, central=True)
+    f.OrdenanzaMadrid = True
+    rep = ambientes.check_garage(doc)[0]
+    co = {c.item: c for c in rep.checks}
+    assert co["Detectores de CO por superficie"].actual == "2" and co["Detectores de CO por superficie"].ok is True
+    assert co["Altura de los detectores de CO"].ok is True and "50 ppm" in co["Detección de CO"].required
+    assert bc3.co_item(True).summary == "Central de detección de CO"
     it210 = bc3.natural_grille_item(0, 0, "KOOLAIR 210-TA", 0, rn.Medida)
     assert "KOOLAIR 210-TA" in it210.text and it210.chapter == "RA3"
     it = bc3.natural_grille_item(1000, 500, "Modelo X", 60)

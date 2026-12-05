@@ -1435,6 +1435,40 @@ class NaturalOpening(_Proxy):
         obj.Shape = s
 
 
+# ----------------------------------------------------------------- Detección de CO (garaje)
+class CODetector(_Proxy):
+    """Detector de monóxido de carbono de un garaje (o la central si *Central* = True). Cuenta en la
+    comprobación (1 por cada 200 m² o fracción a 1,5-2 m del suelo, OCAS de Madrid art. 19.4) y va al BC3."""
+    TYPE = "RedAire_CODetector"
+
+    def __init__(self, obj, central: bool = False):
+        super().__init__(obj)
+        g = "Detección de CO"
+        obj.addProperty("App::PropertyBool", "Central", g, "Central de detección (no es un detector)")
+        obj.Central = bool(central)
+        obj.addProperty("App::PropertyLength", "AlturaSobreSuelo", g,
+                        "Altura del detector sobre el suelo de su planta (mm); OCAS art. 19.4: 1,5 a 2 m")
+        obj.AlturaSobreSuelo = 1700.0
+        obj.addProperty("App::PropertyString", "Modelo", g, "Marca y modelo (para el BC3)")
+
+    def execute(self, obj):
+        """Caja pequeña (detector 120x120x60; central 400x300x120) en su posición."""
+        b = obj.Placement.Base
+        w, d, h = (400, 120, 300) if obj.Central else (120, 120, 60)
+        obj.Shape = Part.makeBox(w, d, h, App.Vector(b.x - w / 2, b.y - d / 2, b.z - h / 2))
+
+
+def make_co_detector(point, doc=None, central: bool = False):
+    """Crea un detector de CO (o la central) en point."""
+    doc = doc or App.ActiveDocument
+    obj = doc.addObject("Part::FeaturePython", "CentralCO" if central else "DetectorCO")
+    CODetector(obj, central)
+    obj.Label = "CCO" if central else "DCO"
+    obj.Placement = App.Placement(App.Vector(point), App.Rotation())
+    _view(obj, "RedAire_GarageCO.svg", (0.85, 0.2, 0.2))
+    return obj
+
+
 def make_natural_opening(point, doc=None):
     """Crea una rejilla de admisión natural en point (garaje)."""
     doc = doc or App.ActiveDocument

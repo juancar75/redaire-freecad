@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.95.0 — 2026-12-05
+
+- **Detección de CO en el modelo** (barra Garaje → *Detector de CO*; con Mayús, la central): detectores a 1,70 m
+  del suelo. *Comprobar CTE*: 1 detector por cada 200 m² o fracción y altura 1,5-2 m (Ordenanza de Calidad del
+  Aire y Sostenibilidad de Madrid, BOCM 16-04-2021, art. 19.4); BC3: detectores y central en RA5, sin precio.
+- Propiedad de planta **OrdenanzaMadrid**: CO < 50 ppm siempre (OCAS art. 18.2), también sin trabajadores.
+- **Corregido el origen del criterio «OCAS» 7 ren/h**: la OCAS 2021 no lo exige a garajes (art. 21.2.a se lo
+  pide a los talleres; art. 18.3 remite al CTE). Queda solo como criterio comparativo de planos.
+
 ## 0.94.1 — 2026-12-05
 
 - *Repartir caudal* elige la medida de las rejillas de extracción que cumple **también** la tabla 4.1 del HS 3

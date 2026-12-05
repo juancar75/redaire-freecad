@@ -43,7 +43,7 @@ BY_AMBIENTE = {
     "garaje": [("RedAire · Trazado garaje", ["RedAire_Guide", "RedAire_GarageExtractor", "RedAire_GarageImpulsor",
                                             "RedAire_Route", "RedAire_Branch", "RedAire_Place",
                                             "RedAire_Terminal", "RedAire_GarageNatural"]),
-               ("RedAire · Garaje", ["RedAire_GarageDistribute", "RedAire_GarageCheck"])],
+               ("RedAire · Garaje", ["RedAire_GarageCO", "RedAire_GarageDistribute", "RedAire_GarageCheck"])],
 }
 #: barras que sobran en un ambiente (garaje: sin UTA, fancoils ni recuperadores)
 HIDE_IN_AMBIENTE = {

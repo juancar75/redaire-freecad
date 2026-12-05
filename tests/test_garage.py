@@ -97,3 +97,20 @@ def test_tabla41_rejillas_extraccion():
     fd.adm_natural = "aportación"
     rep = g.check_floor(fd, ops, [], 2, None)
     assert {c.item: c.ok for c in rep.checks}["Área efectiva de cada rejilla de extracción"] is None
+
+
+def test_deteccion_co_ocas():
+    """CO: 1 detector por cada 200 m² o fracción a 1,5-2 m (OCAS Madrid art. 19.4); Madrid: 50 ppm siempre.
+    Ejemplo: 1.020,65 m² → 1.020,65 / 200 = 5,1 → 6 detectores."""
+    fd = g.FloorData("S-1", plazas=30, area_m2=1020.65)
+    st = {c.item: c for c in g.check_floor(fd, [], [], 2, None).checks}
+    assert st["Detección de CO"].ok is None and "100 ppm" in st["Detección de CO"].required
+    assert st["Detectores de CO por superficie"].ok is None and "≥ 6" in st["Detectores de CO por superficie"].required
+    fd.detectores_co, fd.madrid = [1700.0] * 5, True
+    st = {c.item: c for c in g.check_floor(fd, [], [], 2, None).checks}
+    assert "50 ppm" in st["Detección de CO"].required
+    assert st["Detectores de CO por superficie"].ok is False
+    fd.detectores_co = [1700.0] * 5 + [2500.0]
+    st = {c.item: c for c in g.check_floor(fd, [], [], 2, None).checks}
+    assert st["Detectores de CO por superficie"].ok is True and st["Altura de los detectores de CO"].ok is False
+    assert "talleres" in g.SRC_OCAS                         # 7 ren/h: no es exigencia de la OCAS para garajes
