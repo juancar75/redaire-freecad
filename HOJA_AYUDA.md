@@ -180,6 +180,8 @@ panel); **pilar** = clic en su centro (lados a × b o Ø). También «Tomar del 
 seleccionados. Al **Dibujar conducto**, el recuadro amarillo avisa si el tramo atraviesa un pilar o pasa bajo una
 viga, con el alto máximo de conducto que cabe (holgura 50 mm, criterio RedAire). Salen en *Interferencias*.
 Techo: suelo + altura libre de la planta o, sin ella, el suelo de la de encima.
+Con un **IFC de estructura** abierto en FreeCAD (objetos con IfcType Beam / Column): botón «Tomar del modelo BIM»
+del mismo panel; sus vigas y pilares pasan al trazado (se ponen al día si vuelves a pulsarlo).
 
 ## Copiar o mover zona (R, O)
 

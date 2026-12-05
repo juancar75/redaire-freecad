@@ -1552,3 +1552,57 @@ def test_vigas_y_pilares_y_aviso_al_trazar():
     from redaire.gui import clash_tool
     items, _, _ = clash_tool._architecture(doc)
     assert {i.kind for i in items} == {"viga", "pilar"}
+
+
+def test_bim_estructura_y_garaje():
+    """Vigas y pilares desde objetos BIM (IfcType Beam/Column) y elementos de garaje en el modelo BIM."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.gui import bim, floors, objects, structure_tool
+
+    class _V:
+        def __init__(self, x, y, z):
+            self.Point = Vector(x, y, z)
+
+    class _BB:
+        def __init__(self, z0, z1):
+            self.ZMin, self.ZMax = z0, z1
+
+    class _Sh:
+        def __init__(self, pts, z0, z1):
+            self.Vertexes = [_V(x, y, z) for x, y in pts for z in (z0, z1)]
+            self.BoundBox = _BB(z0, z1)
+
+        def isNull(self):
+            return False
+
+    doc = App.newDocument("bim_estr")
+    floors.make_floor(doc, "Sótano 1", -3000.0)
+    floors.make_floor(doc, "Planta baja", 0.0)
+    v = doc.addObject("Part::Feature", "IfcBeam")
+    v.IfcType = "Beam"
+    v.Shape = _Sh([(0, -200), (8000, -200), (8000, 200), (0, 200)], -600.0, 0.0)
+    c = doc.addObject("Part::Feature", "IfcColumn")
+    c.IfcType = "Column"
+    c.Shape = _Sh([(-200, -200), (200, -200), (200, 200), (-200, 200)], -3000.0, 0.0)
+    assert len(structure_tool.bim_members(doc)) == 2
+    assert structure_tool.from_bim(doc) == 2
+    assert structure_tool.from_bim(doc) == 2                    # se pone al día, no duplica
+    els = structure_tool.elements(doc)
+    assert sorted(e.kind for e in els) == ["pilar", "viga"]
+    viga = next(e for e in els if e.kind == "viga")
+    assert viga.z0 == -600.0 and viga.z1 == 0.0
+    assert structure_tool.elements(doc, with_bim=False) == []
+    objects.make_co_detector(Vector(1000, 1000, -1300), doc)
+    objects.make_fan_panel(Vector(2000, 1000, -1500), doc, "bomberos")
+    sil = objects.make_silencer(Vector(500, 0, -500), doc)
+    sil.SilDiametro = "630"
+    info = bim.make_bim(doc)
+    comps = bim.bim_components(doc)
+    types = sorted(x.IfcType for x in comps)
+    assert types == ["Duct Silencer", "Electric Distribution Board", "Sensor"]
+    assert info["elementos"] == 3
+    det = next(x for x in comps if x.IfcType == "Sensor")
+    assert "COSENSOR" in det.IfcProperties["TipoPredefinido"]
+    bim.make_bim(doc)
+    assert len(bim.bim_components(doc)) == 3

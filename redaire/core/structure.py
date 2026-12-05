@@ -50,6 +50,27 @@ def column_footprint(c: Pt, a: float, b: float = 0.0, circular: bool = False) ->
             (c[0] - a / 2, c[1] + b / 2)]
 
 
+def oriented_rect(points: Sequence[Pt]) -> List[Pt]:
+    """Rectángulo orientado que envuelve los puntos (eje principal por sus momentos): la huella en planta de
+    una viga o un pilar de un modelo BIM, también si va en diagonal."""
+    n = len(points)
+    if n < 2:
+        return []
+    cx = sum(p[0] for p in points) / n
+    cy = sum(p[1] for p in points) / n
+    sxx = sum((p[0] - cx) ** 2 for p in points)
+    syy = sum((p[1] - cy) ** 2 for p in points)
+    sxy = sum((p[0] - cx) * (p[1] - cy) for p in points)
+    th = 0.5 * math.atan2(2 * sxy, sxx - syy)
+    u, v = (math.cos(th), math.sin(th)), (-math.sin(th), math.cos(th))
+    us = [(p[0] - cx) * u[0] + (p[1] - cy) * u[1] for p in points]
+    vs = [(p[0] - cx) * v[0] + (p[1] - cy) * v[1] for p in points]
+    a0, a1, b0, b1 = min(us), max(us), min(vs), max(vs)
+    if a1 - a0 < 1e-6 or b1 - b0 < 1e-6:
+        return []
+    return [(cx + a * u[0] + b * v[0], cy + a * u[1] + b * v[1]) for a, b in ((a0, b0), (a1, b0), (a1, b1), (a0, b1))]
+
+
 def axis_crosses(p: Pt, q: Pt, poly: Sequence[Pt]) -> bool:
     """El eje p→q pasa por la huella (corta un borde o tiene un extremo dentro)."""
     if point_in_poly(p, poly) or point_in_poly(q, poly):

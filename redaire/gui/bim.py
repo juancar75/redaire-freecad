@@ -199,8 +199,52 @@ def _make_bim(doc, nets=None) -> dict:
                              "Conexiones": ("IfcText", ";".join(conns) or "-")})
             _component(doc, r.Shape, el, g)
             summary["elementos"] += 1
+    _garage_bim(doc, summary)
     doc.recompute()
     return summary
+
+
+def _garage_bim(doc, summary) -> None:
+    """Grupo «BIM · Garaje y accesorios»: detectores y central de CO, cuadros de mando y de bomberos, rejillas
+    de admisión natural y silenciadores, cada uno con su IfcType y sus datos."""
+    from ..core.bim import garage_element
+    items = []
+    for o in doc.Objects:
+        t = objects.proxy_type(o)
+        if t == "RedAire_CODetector":
+            items.append((o, garage_element("central_co" if o.Central else "co", o.Label,
+                                            {"Modelo": getattr(o, "Modelo", ""),
+                                             "AlturaSobreSuelo": float(getattr(o.AlturaSobreSuelo, "Value",
+                                                                               o.AlturaSobreSuelo))})))
+        elif t == "RedAire_FanPanel":
+            bomb = getattr(o, "TipoCuadro", "mando") == "bomberos"
+            items.append((o, garage_element("bomberos" if bomb else "cuadro", o.Label,
+                                            {"Modelo": getattr(o, "Modelo", ""),
+                                             "Arranque": "" if bomb else getattr(o, "Arranque", ""),
+                                             "ControlHumo": "sí" if getattr(o, "ControlHumo", False) else "no"})))
+        elif t == "RedAire_NaturalOpening":
+            items.append((o, garage_element("natural", o.Label,
+                                            {"Modelo": getattr(o, "ModeloRejilla", ""),
+                                             "Medida": getattr(o, "Medida", ""),
+                                             "Caudal_m3h": float(getattr(o, "Caudal", 0) or 0)})))
+        elif t == "RedAire_ExtraLoss" and getattr(o, "Silenciador", "no") not in ("no", ""):
+            items.append((o, garage_element("silenciador", o.Label,
+                                            {"Serie": o.Silenciador, "Diametro": o.SilDiametro,
+                                             "Longitud": o.SilLongitud})))
+    if not items:
+        return
+    _clear(doc, "garaje")
+    g = _group(doc, "garaje", "BIM · Garaje y accesorios")
+    uid = doc_uid(doc)
+    for o, el in items:
+        el.props["GuidRedAire"] = ("IfcText", stable(uid, "garaje", o.Name))
+        try:
+            if getattr(o, "Shape", None) is None:
+                o.Proxy.execute(o)
+            _component(doc, o.Shape.copy(), el, g)
+            summary["elementos"] += 1
+        except Exception as e:                       # tipo IFC no disponible en esta versión de FreeCAD
+            summary["avisos"].append(f"{o.Label}: no va al BIM ({e})")
 
 
 def doc_uid(doc) -> str:

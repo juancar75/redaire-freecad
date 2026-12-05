@@ -1,5 +1,16 @@
 # Cambios de RedAire
 
+## 0.105.0 — 2026-12-05
+
+- **Vigas y pilares desde el modelo BIM**: en *Vigas y pilares*, «Tomar del modelo BIM» convierte las vigas y
+  pilares de un IFC de estructura abierto en FreeCAD (IfcType Beam / Column) en vigas y pilares de RedAire (huella
+  orientada, cotas reales), que el trazado tiene en cuenta en vivo. Volver a pulsarlo los pone al día sin
+  duplicar. El recuadro amarillo avisa si el modelo los tiene.
+- **Garaje en el IFC**: *Modelo BIM* añade el grupo «BIM · Garaje y accesorios» con los detectores de CO
+  (IfcSensor COSENSOR), la central (IfcController), los cuadros de mando y de bomberos
+  (IfcElectricDistributionBoard SWITCHBOARD), las rejillas de admisión natural (IfcAirTerminal LOUVRE) y los
+  silenciadores (IfcDuctSilencer ROUND), con su modelo y datos.
+
 ## 0.104.0 — 2026-12-05
 
 - **Vigas y pilares** (barra Edificio y panel Pasos, antes del trazado): el técnico los dibuja sobre el DXF con el

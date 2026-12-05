@@ -90,13 +90,67 @@ def make_element(kind, poly, floor, doc=None, descuelgue: float = 0.0, name: str
     return obj
 
 
-def elements(doc) -> list:
-    """Vigas y pilares dibujados del documento como core.structure.Element."""
+def elements(doc, with_bim: bool = True) -> list:
+    """Vigas y pilares dibujados del documento como core.structure.Element (``with_bim`` False: sin los
+    tomados del modelo BIM, que Interferencias ya cruza como sólidos)."""
     out = []
     for o in doc.Objects if doc is not None else []:
+        if not with_bim and getattr(o, "OrigenBIM", ""):
+            continue
         if objects.proxy_type(o) == TYPE and len(o.Puntos) >= 3:
             out.append(o.Proxy.element(o))
     return out
+
+
+BIM_TYPES = {"Beam": "viga", "Column": "pilar"}
+
+
+def bim_members(doc) -> list:
+    """Vigas y pilares del modelo BIM importado (IfcType Beam / Column, p. ej. de un IFC de estructura):
+    [(objeto, tipo, huella, z0, z1)]."""
+    out = []
+    for o in doc.Objects:
+        kind = BIM_TYPES.get(str(getattr(o, "IfcType", "") or ""))
+        if kind is None or objects.proxy_type(o):
+            continue
+        sh = getattr(o, "Shape", None)
+        try:
+            if sh is None or sh.isNull():
+                continue
+            pts = [(v.Point.x, v.Point.y) for v in sh.Vertexes]
+            bb = sh.BoundBox
+        except Exception:
+            continue
+        poly = st.oriented_rect(pts)
+        if len(poly) == 4:
+            out.append((o, kind, poly, float(bb.ZMin), float(bb.ZMax)))
+    return out
+
+
+def from_bim(doc) -> int:
+    """Crea (o pone al día) las vigas y pilares de RedAire desde los del modelo BIM. Devuelve cuántos."""
+    from . import floors as fl
+    have = {getattr(o, "OrigenBIM", ""): o for o in doc.Objects if objects.proxy_type(o) == TYPE}
+    n = 0
+    for src, kind, poly, z0, z1 in bim_members(doc):
+        floor = fl.floor_for_z(doc, z0 + 1.0)
+        o = have.get(src.Name)
+        if o is None:
+            o = make_element(kind, poly, floor, doc, name=f"{src.Label}")
+            o.addProperty("App::PropertyString", "OrigenBIM", "Estructura", "Objeto del modelo BIM del que sale")
+            o.OrigenBIM = src.Name
+        else:
+            o.Puntos = [App.Vector(x, y, z0) for x, y in poly]
+        o.Suelo, o.Techo = z0, z1
+        o.Descuelgue = z1 - z0 if kind == "viga" else 0.0
+        o.Proxy.execute(o)
+        try:
+            o.ViewObject.Visibility = False             # ya se ve el del BIM
+        except Exception:
+            pass
+        n += 1
+    doc.recompute()
+    return n
 
 
 def selected_closed_polys():
@@ -175,6 +229,9 @@ class StructPanel:
         take = QtWidgets.QPushButton("Tomar del DXF (contornos cerrados seleccionados)")
         take.clicked.connect(tool.from_selection)
         lay.addRow(take)
+        bim = QtWidgets.QPushButton("Tomar del modelo BIM (vigas y pilares del IFC)")
+        bim.clicked.connect(tool.take_bim)
+        lay.addRow(bim)
         end = QtWidgets.QPushButton("✔ Terminar")
         end.clicked.connect(tool.finish)
         lay.addRow(end)
@@ -209,7 +266,11 @@ class StructTool:
         self.hint()
 
     def hint(self):
-        show_step(self.panel.step, st.tool_hint(self.kind, 1 if self.start_pt else 0))
+        txt = st.tool_hint(self.kind, 1 if self.start_pt else 0)
+        n = len(bim_members(self.doc))
+        if n and not self.made:
+            txt += f"\nHay {n} vigas o pilares en el modelo BIM: pulsa «Tomar del modelo BIM»."
+        show_step(self.panel.step, txt)
         self.panel.status.setText(f"{len(self.made)} elemento(s) dibujados")
 
     def set_mode(self, kind):
@@ -223,6 +284,11 @@ class StructTool:
         self.doc.commitTransaction()
         self.made.append(o)
         return o
+
+    def take_bim(self):
+        n = from_bim(self.doc)
+        self.panel.status.setText(f"{n} vigas y pilares tomados del modelo BIM")
+        return n
 
     def from_selection(self):
         polys = selected_closed_polys()

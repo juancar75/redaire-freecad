@@ -21,3 +21,11 @@ def test_huellas_y_cruces():
     assert "pilar P-1" in s.route_hint((0, 0), (12000, 0), 2000, [pilar])
     assert s.route_hint((0, 1000), (4000, 1000), 2000, [viga, pilar]) == ""
     assert "INICIO" in s.tool_hint("viga", 0) and "FINAL" in s.tool_hint("viga", 1)
+
+
+def test_rectangulo_orientado_de_viga_en_diagonal():
+    import math
+    pts = s.beam_footprint((0, 0), (6000, 6000), 300)
+    r = s.oriented_rect(pts + [(3000, 3000)])
+    area = abs(sum(r[i][0] * r[(i + 1) % 4][1] - r[(i + 1) % 4][0] * r[i][1] for i in range(4))) / 2
+    assert abs(area - math.hypot(6000, 6000) * 300) < 1.0

@@ -278,3 +278,25 @@ def recovery_element(rec, label: str, circuits: List[str]) -> BimElement:
                       f"{pre}_DP_necesaria_Pa": _num(fc.required), f"{pre}_P_disponible_Pa": _num(fc.available),
                       f"{pre}_margen_Pa": _num(fc.margin)})
     return BimElement(("rec", label), "Air To Air Heat Recovery", label, "NOTDEFINED", list(circuits), props)
+
+
+# ------------------------------------------------------------------ garaje y accesorios en línea
+def garage_element(kind: str, name: str, data: Dict[str, object]) -> BimElement:
+    """Elemento BIM de un objeto de garaje o accesorio: «co», «central_co», «cuadro», «bomberos», «natural» o
+    «silenciador». ``data``: propiedades a escribir (texto o número)."""
+    spec = {
+        "co": ("Sensor", "COSENSOR", "Detector de CO"),
+        "central_co": ("Controller", "NOTDEFINED", "Central de detección de CO"),
+        "cuadro": ("Electric Distribution Board", "SWITCHBOARD", "Cuadro de mando de ventiladores"),
+        "bomberos": ("Electric Distribution Board", "SWITCHBOARD", "Cuadro de bomberos (extracción de humos)"),
+        "natural": ("Air Terminal", "LOUVRE", "Rejilla de admisión natural"),
+        "silenciador": ("Duct Silencer", "ROUND", "Silenciador circular"),
+    }[kind]
+    el = BimElement((kind, name), spec[0], name, spec[1])
+    el.props["Descripcion"] = ("IfcLabel", spec[2])
+    for k, v in data.items():
+        if v in (None, ""):
+            continue
+        el.props[k] = ("IfcReal", float(v)) if isinstance(v, (int, float)) and not isinstance(v, bool) \
+            else ("IfcLabel", str(v))
+    return el
