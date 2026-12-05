@@ -27,8 +27,11 @@ garajes): se calculan y se muestran; el que manda es el «criterio elegido» de 
     VERIFICAR (no tengo el texto de la ordenanza).
   - REBT: 15 m³/h por m² de superficie (garaje con ventilación forzada que no se clasifica como local con
     riesgo de incendio o explosión, ITC-BT-29). Apartado y página VERIFICAR.
-Admisión natural: superficie útil mínima de huecos = caudal de admisión (120 l/s·plaza, HS 3) / 2,5 m/s.
-Es el criterio de esos planos (criterio RedAire tomado de ellos); la norma que fija los 2,5 m/s, VERIFICAR.
+Admisión natural: área efectiva mínima de las aberturas de admisión = la mayor de 4·qv y 4·qva cm², con
+caudales en l/s (CTE DB-HS, HS 3, tabla 4.1 «Área efectiva de las aberturas de ventilación de un local»;
+edición y página VERIFICAR). Sin admisión mecánica entra por ellas todo lo extraído (qva por equilibrado),
+así que q = el mayor de qv (120 l/s·plaza) y la extracción exigida (150 l/s·plaza con control de humo). 4 cm² por l/s es lo mismo que 2,5 m/s de paso (0,001 m³/s / 0,0004 m²), el criterio de los
+planos de garajes.
 
 Lo que el modelo no sabe (plazas, superficie útil, altura libre, trabajadores, si hay control de humo) lo
 pone el usuario en cada planta; si falta, la comprobación queda PENDIENTE, nunca se supone.
@@ -54,10 +57,12 @@ CO_PLAZAS, CO_AREA = 5, 100.0   # 3.1.4.2-7: más de 5 plazas o de 100 m²
 ALTURA_COMPUERTAS = 4000.0      # mm, SI 3-8 a: plantas de más de 4 m
 SRC_OCAS = "OCAS / PGOUM Madrid, 7 renovaciones/h (artículo y página VERIFICAR)"
 SRC_REBT = "REBT ITC-BT-29, 15 m³/h·m² (apartado y página VERIFICAR)"
-SRC_ADM_NAT = "criterio RedAire (planos de garajes): huecos a ≤ 2,5 m/s con el caudal de admisión del HS 3"
+SRC_ADM_NAT = ("CTE DB-HS, HS 3, tabla 4.1: aberturas de admisión, área efectiva 4·qv cm² (qv en l/s; "
+               "= 2,5 m/s). Edición y página VERIFICAR")
 REN_OCAS = 7.0             # renovaciones por hora
 Q_REBT = 15.0              # m³/h por m²
-V_ADM_NAT = 2.5            # m/s en los huecos de admisión natural
+CM2_POR_LS = 4.0           # cm² de área efectiva por l/s (HS 3 tabla 4.1: 4·qv)
+V_ADM_NAT = 1e-3 / (CM2_POR_LS * 1e-4)  # = 2,5 m/s: 0,001 m³/s por cada 0,0004 m² (4 cm²)
 CRITERIOS = ("auto", "máximo", "CTE DB-HS", "CTE DB-SI", "OCAS", "REBT")
 
 
@@ -122,10 +127,25 @@ def admission_flow(fd: FloorData) -> Optional[float]:
     return None if fd.plazas is None else Q_PLAZA * fd.plazas + Q_TRASTERO * (fd.trasteros_m2 or 0.0)
 
 
+def natural_admission_flow(fd: FloorData) -> Optional[float]:
+    """Caudal (l/s) que entra por las aberturas de admisión natural: el mayor de qv (HS 3 tabla 2.2:
+    120 l/s·plaza + 0,7 l/s·m² de trasteros) y el que se extrae (con control de humo, 150 l/s·plaza, SI 3-8 a).
+
+    HS 3 tabla 4.1: el área de las aberturas de admisión es la mayor de 4·qv y 4·qva, con qva el caudal de
+    cada abertura «obtenido por equilibrado»; sin admisión mecánica, todo el aire extraído entra por ellas,
+    así que su suma es el caudal de extracción. Ejemplo: 10 plazas con control de humo → 1.500 l/s →
+    4 × 1.500 = 6.000 cm² = 0,60 m² (con 120 l/s·plaza serían 0,48 m²)."""
+    qv = admission_flow(fd)
+    q_ext, _, _ = required_flow(fd)
+    vals = [q for q in (qv, q_ext) if q is not None]
+    return max(vals) if vals else None
+
+
 def min_natural_area(fd: FloorData) -> Optional[float]:
-    """Superficie útil mínima de huecos de admisión natural (m²) a 2,5 m/s."""
-    q = admission_flow(fd)
-    return None if q is None else q / 1000.0 / V_ADM_NAT
+    """Área efectiva mínima de las aberturas de admisión natural (m²): 4·q cm² con q en l/s (HS 3 tabla 4.1),
+    q = ``natural_admission_flow`` (= 2,5 m/s de paso)."""
+    q = natural_admission_flow(fd)
+    return None if q is None else CM2_POR_LS * q / 1e4
 
 
 @dataclass
@@ -285,7 +305,8 @@ def check_floor(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
     if not adm:
         smin = min_natural_area(fd)
         if smin is not None:
-            req = f"≥ {smin:.2f} m² ({admission_flow(fd) * 3.6:.0f} m³/h a 2,5 m/s)"
+            qa = natural_admission_flow(fd)
+            req = f"≥ 4·q = 4 × {qa:.0f} l/s = {smin * 1e4:.0f} cm² ({smin:.2f} m²), q = caudal extraído"
             if naturals:                       # rejillas dibujadas: suma de sus superficies útiles
                 missing = [n.name for n in naturals if n.area_m2 is None]
                 have = sum(n.area_m2 for n in naturals if n.area_m2 is not None)

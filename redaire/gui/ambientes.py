@@ -221,7 +221,7 @@ def _same_size(terms, q) -> None:
 
 def distribute_garage(doc) -> dict:
     """Pone en cada terminal de extracción de cada planta el caudal exigido repartido por igual, y en las
-    rejillas de admisión natural el de admisión (120 l/s·plaza) con su medida 210-TA."""
+    rejillas de admisión natural el que entra por ellas (el extraído) con su medida 210-TA."""
     out = {}
     nat_objs = _natural_objects(doc)
     for name, (f, ops, fans, nets, terms) in _per_floor(doc).items():
@@ -231,7 +231,7 @@ def distribute_garage(doc) -> dict:
         ext = [t for t in terms if getattr(t, "Tipo", "") in ("rejilla", "boca", "difusor", "difusor lineal")
                and any(o.name == t.Label and o.system == "extraccion" for o in ops)]
         nat = nat_objs.get(name, [])
-        qa = gar.admission_flow(fd)
+        qa = gar.natural_admission_flow(fd)
         if qa is not None and nat:                 # admisión natural: caudal y medida 210-TA de cada rejilla
             each_n = math.ceil(gar.distribute(qa, len(nat)) / 10.0) * 10.0
             _size_naturals(nat, each_n)
@@ -276,8 +276,12 @@ def report_html(doc, reps, path=None) -> str:
             parts.append(f"<tr><td>{e(c.key)}{mark}</td><td>{e(c.formula)}</td><td>{qq}</td><td>{e(c.source)}</td></tr>")
         qa = gar.admission_flow(r.floor)
         if qa is not None:
-            parts.append(f"<tr><td>Admisión (CTE DB-HS)</td><td>120 l/s·plaza</td><td>"
+            parts.append(f"<tr><td>Admisión mecánica, máximo (CTE DB-HS / SI)</td><td>120 l/s·plaza</td><td>"
                          f"{qa * 3.6:,.0f} m³/h".replace(",", ".") + f"</td><td>{e(gar.SRC_T22)}</td></tr>")
+        qn = gar.natural_admission_flow(r.floor)
+        if qn is not None:
+            parts.append(f"<tr><td>Admisión natural (entra lo extraído)</td><td>4·q cm²</td><td>"
+                         f"{qn * 3.6:,.0f} m³/h".replace(",", ".") + f"</td><td>{e(gar.SRC_ADM_NAT)}</td></tr>")
         parts.append("</table><h3>Comprobaciones</h3>")
         parts.append("<table><tr><th>Comprobación</th><th>Exigido</th><th>Proyecto</th><th>Estado</th>"
                      "<th>Fuente</th><th>Nota</th></tr>")
@@ -307,7 +311,7 @@ def sheet_table(doc, floor_name: str):
     smin = gar.min_natural_area(fd)
     if smin is not None:
         rows.append(["Huecos admisión natural", f"{fd.huecos_adm_m2:.2f} m²" if fd.huecos_adm_m2 else "sin dato",
-                     f"mínimo {smin:.2f} m² (2,5 m/s)"])
+                     f"mínimo 4·q = {smin * 1e4:.0f} cm² (q {gar.natural_admission_flow(fd) * 3.6:.0f} m³/h)"])
     return (f"Caudales garaje · {floor_name}", ["Concepto", "m³/h", "Cálculo"], rows)
 
 
