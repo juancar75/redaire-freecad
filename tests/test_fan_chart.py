@@ -21,3 +21,17 @@ def test_svg_con_punto_de_trabajo_y_rpm_escaladas():
     s = fan_chart.svg(fs.family, fs.model, fs.setting, fs.q, fs.required)
     assert s.startswith("<svg") and "9000 m³/h · 250 Pa" in s and fs.setting in s
     assert fan_chart.svg("S&P CHGT", "no existe", None, 1, 1) == ""
+
+
+def test_curvas_comprobadas_con_el_selector_sp():
+    """Puntos de trabajo de fichas del selector EasyVent de S&P (caudal, presión estática): la curva de RedAire
+    da la misma presión (±2 %)."""
+    puntos = [("S&P CHGT", "CHGT/4-560-6 (300ºC/2h - 400ºC/2h)", "14°", 3228, 248),
+              ("S&P CHGT", "CHGT/4-710-5 (400ºC/2h)", "18°", 9069, 279),
+              ("S&P CHGT", "CHGT/4-710-5 (400ºC/2h)", "20°", 11158, 280),
+              ("S&P CHGT", "CHGT/4-800-3 (400ºC/2h)", "24°", 19680, 247),
+              ("S&P CHAT", "CHAT/4-630-N 3kW (400ºC/2h)", "50 Hz", 11405, 359),
+              ("S&P CHAT", "CHAT/6-800-N 3kW (400ºC/2h)", "50 Hz", 13119, 424)]
+    for fam, model, setting, q, p in puntos:
+        fs = equipment.check_fan(fam, model, setting, q, p)
+        assert abs(fs.available - p) <= 0.02 * p, (model, setting, fs.available, p)

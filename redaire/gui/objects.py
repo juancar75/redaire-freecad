@@ -290,6 +290,14 @@ class Source(_Proxy):
         from ..core import equipment as eq
         if not hasattr(obj, "Catalogo"):
             return
+        fams = ["ninguno"] + eq.fan_families("ventilador")          # series nuevas en ficheros antiguos
+        try:
+            if list(obj.getEnumerationsOfProperty("Catalogo") or []) != fams:
+                curc = obj.Catalogo
+                obj.Catalogo = fams
+                obj.Catalogo = curc if curc in fams else "ninguno"
+        except Exception:
+            pass
         cat = eq.families().get(obj.Catalogo)
         models = ["auto"] + (list(cat["models"]) if cat else [])
         cur = obj.ModeloVentilador

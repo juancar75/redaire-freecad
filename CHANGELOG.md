@@ -1,5 +1,13 @@
 # Cambios de RedAire
 
+## 0.123.0 — 2026-12-05
+
+- **Curvas S&P comprobadas con el selector EasyVent** (fichas que pasó el proyectista): CHGT/4-560-6 14°,
+  CHGT/4-710-5 18° y 20°, CHGT/4-800-3 24°: las curvas de RedAire coinciden con las de la ficha dentro del ±2 % en
+  todo el tramo útil y el punto de trabajo dentro del ±1 %. No hace falta corregir nada.
+- **Serie S&P CHAT** (cajas centrífugas 400ºC/2h), nueva: CHAT/4-630-N y CHAT/6-800-N con sus curvas a 25, 30,
+  40 y 50 Hz digitalizadas de las fichas (punto de trabajo ±0,6 %). Prueba que lo comprueba.
+
 ## 0.122.0 — 2026-12-05
 
 - **Acompañar al técnico en todo** (el proyectista: «¿hay algún proceso en el que no acompañes al técnico?»).
