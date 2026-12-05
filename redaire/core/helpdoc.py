@@ -61,6 +61,8 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                "o a su final si está a menos de 600 mm."]),
         "RedAire_CopyArea": ([], ["Se coge con la red cada rejilla o equipo a menos de 600 mm en planta (y 1,5 m en "
                                   "altura) de sus conductos. En otra planta conserva la altura sobre el suelo."]),
+        "RedAire_LockSize": ([], ["Con una cota bloqueada, la otra sale del dimensionado de la red (velocidad o "
+                                  "pérdida unitaria y relación de aspecto máxima)."]),
         "RedAire_Silencer": ([], ["ΔP de la ficha del fabricante al caudal (S&P SIL-CZ / SIL-CZO)."]),
         "RedAire_Calculate": ([], ["Pérdidas de las piezas con las tablas SMACNA; pantalón: K de la Y como "
                                    "HIPÓTESIS."]),
@@ -68,26 +70,90 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
     return n.get(command, ([], []))
 
 
-def sheet_paragraphs(md: str, *names: str, limit: int = 3) -> List[str]:
-    """Párrafos de la hoja de ayuda que hablan de la herramienta: los que la nombran en negrita (**Nombre**)
-    o, si no hay, los que la nombran sin negrita."""
-    paras, cur = [], []
+def name_variants(name: str) -> List[str]:
+    """Formas de buscar una herramienta en la hoja: «Organizador (plantas…)» → «Organizador»; «Colocar ventilador /
+    UTA» → «Colocar ventilador»; «Sectorización: compuertas» → «Sectorización»; sin «…»."""
+    import re
+    n = (name or "").replace("…", "").strip()
+    out = [n]
+    for cut in (r"\s*\(.*$", r"\s*/.*$", r"\s*:.*$"):
+        v = re.sub(cut, "", n).strip()
+        if v and v not in out and len(v) >= 6:
+            out.append(v)
+    return out
+
+
+def _paragraphs(md: str):
+    """[(título de la sección ##, párrafo)] de la hoja (un párrafo nuevo en cada línea en blanco o «**»)."""
+    paras, cur, head = [], [], ""
     for ln in md.splitlines():
         st = ln.strip()
         if not st or st.startswith("#") or st.startswith("**") or st.startswith("|"):
             if cur:
-                paras.append("\n".join(cur))
+                paras.append((head, "\n".join(cur)))
+            if st.startswith("#"):
+                head = st.lstrip("#").strip()
             cur = [] if (not st or st.startswith("#") or st.startswith("|")) else [ln]
             continue
         cur.append(ln)
     if cur:
-        paras.append("\n".join(cur))
-    keys = [n.strip().lower() for n in names if n and n.strip()]
-    bold = [p for p in paras if any(f"**{k}" in p.lower() for k in keys)]
-    if bold:
-        return bold[:limit]
-    plain = [p for p in paras if any(k in p.lower() for k in keys)]
-    return plain[:limit]
+        paras.append((head, "\n".join(cur)))
+    return paras
+
+
+def sheet_paragraphs(md: str, *names: str, limit: int = 3) -> List[str]:
+    """Párrafos de la hoja de ayuda que hablan de la herramienta: los que la nombran en negrita (**Nombre**),
+    si no los de la sección que la lleva en el título, y si no los que la nombran sin negrita. Se prueba con el
+    nombre entero y con sus formas cortas (``name_variants``)."""
+    paras = _paragraphs(md)
+    keys = []
+    for n in names:
+        keys += [k.lower() for k in name_variants(n) if k]
+    for k in keys:
+        bold = [p for _h, p in paras if f"**{k}" in p.lower()]
+        if bold:
+            return bold[:limit]
+        sec = [p for h, p in paras if h.lower().startswith(k)]
+        if sec:
+            return sec[:limit]
+    for k in keys:
+        plain = [p for _h, p in paras if k in p.lower()]
+        if plain:
+            return plain[:limit]
+    return []
+
+
+def topics(md: str) -> List[Tuple[str, str]]:
+    """Secciones «## …» de la hoja de ayuda: (título, texto). Son los temas que no son un botón (deshacer,
+    numeración, catálogos, garaje…) y salen en la ventana «?» y en su buscador."""
+    out, head, cur = [], None, []
+    for ln in md.splitlines():
+        if ln.startswith("## "):
+            if head:
+                out.append((head, "\n".join(cur).strip()))
+            head, cur = ln[3:].strip(), []
+        elif head is not None:
+            cur.append(ln)
+    if head:
+        out.append((head, "\n".join(cur).strip()))
+    return out
+
+
+def news(changelog_md: str, n: int = 6) -> str:
+    """Las últimas ``n`` versiones del CHANGELOG: «Novedades» en la ventana «?» (siempre al día con la versión)."""
+    parts = changelog_md.split("\n## ")
+    return "## Novedades\n\n" + "\n\n".join("### " + p.strip() for p in parts[1:n + 1])
+
+
+def _norm(s: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
+
+
+def find_topics(md: str, text: str) -> List[str]:
+    """Títulos de los temas de la hoja que contienen todas las palabras buscadas."""
+    words = _norm(text).split()
+    return [h for h, body in topics(md) if all(w in _norm(h + " " + body) for w in words)]
 
 
 def _steps(command: str, steps: Iterable) -> List[str]:

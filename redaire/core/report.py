@@ -36,9 +36,10 @@ def segment_rows(res: Result):
                          f"{s.hanger_rod} mm)" if s.section and s.section.shape == "rectangular"
                          else f"{s.hangers} (varilla {s.hanger_rod} mm)"),
                      s.thickness_src or "-",
-                     "sí" if getattr(s, "locked", False) else (
+                     ({"ancho": "ancho bloqueado", "alto": "alto bloqueado"}.get(getattr(s, "lock", ""), "sí")
+                      if getattr(s, "locked", False) else (
                          "cuello rejilla" if "cuello" in (getattr(s, "size_src", "") or "") else
-                         "boca plenum" if getattr(s, "size_src", "") else "-"),
+                         "boca plenum" if getattr(s, "size_src", "") else "-")),
                      f"{s.v_max:.1f}" if s.v_max else "-", s.v_max_src or "-"])
     return rows
 

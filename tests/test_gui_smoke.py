@@ -1976,3 +1976,37 @@ def test_undo_steps_nest_and_every_button_is_one_step():
     App.ActiveDocument = doc
     commands.COMMANDS["RedAire_Calculate"].Activated()
     assert doc.undo[-1] == commands.COMMANDS["RedAire_Calculate"].MENU
+
+
+def test_lock_tool_alto_bloqueado_y_liberar():
+    """Bloquear el alto de un tramo (como EasyDuct): el ancho lo calcula RedAire; Liberar vuelve al automático."""
+    from FreeCAD import Vector
+    from redaire.core.section import lock_text, parse_lock
+    from redaire.gui import lock_tool, objects
+    assert parse_lock("500x?") == ("", 500.0, None) and parse_lock("?x300") == ("", None, 300.0)
+    assert parse_lock("400x200")[0] == "rectangular" and lock_text("?x300") == "alto 300 bloqueado"
+    doc = _route_doc()
+    objects.make_source(Vector(0, 0, 2800), doc)
+    for p in [(8000, 0, 2800), (4000, 3000, 2800)]:
+        objects.make_terminal(Vector(*p), 600, doc)
+    view = _FakeView()
+    tool = lock_tool.start(doc, view)
+    click = lambda x, y: view.cbs[-1]({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN",  # noqa
+                                      "Position": (x, y)})
+    assert "Paso 1" in tool.panel.step.text() and not tool.panel.apply.isEnabled()
+    click(200, 2)                                    # tronco antes de la te
+    assert len(tool.picks) == 1 and "Paso 2" in tool.panel.step.text()
+    click(200, 2)                                    # el mismo: no se repite
+    assert len(tool.picks) == 1 and tool.mark is not None
+    tool.panel.vals["alto"].setValue(150)
+    tool.panel.locks["alto"].setChecked(True)
+    assert tool.apply() == "?x150"
+    s = lock_tool.current(doc, tool.picks[0])
+    assert s.section.b == 150 and s.lock == "alto" and s.section.a > 150
+    assert "alto bloqueado" in tool.panel.picked.text() and "Alto 150 bloqueado" in tool.panel.step.text()
+    assert doc.undo[-1] == "Bloquear medida"
+    tool.apply(free=True)
+    s = lock_tool.current(doc, tool.picks[0])
+    assert not s.locked and s.lock == ""
+    view.cbs[-1]({"Type": "SoKeyboardEvent", "State": "DOWN", "Key": "ESCAPE"})
+    assert not view.cbs and tool.mark is None

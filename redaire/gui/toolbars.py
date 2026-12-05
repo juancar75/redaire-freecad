@@ -27,7 +27,7 @@ BY_PROFILE = {
         # retoques de una red ya dibujada
         ("RedAire · Editar red", ["RedAire_Network", "RedAire_Series", "RedAire_Connect", "RedAire_ExtraLoss",
                                   "RedAire_Silencer", "RedAire_FanAccessories", "RedAire_FittingChoice",
-                                  "RedAire_CopyArea"]),
+                                  "RedAire_CopyArea", "RedAire_LockSize"]),
         # difusores, flexibles, fancoils y recuperadores: climatización (no salen en un garaje)
         ("RedAire · Climatización", ["RedAire_Diffuser", "RedAire_Flex", "RedAire_Fancoil", "RedAire_Recovery"]),
         ("RedAire · Cálculo", ["RedAire_Calculate", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Results",

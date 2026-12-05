@@ -7,6 +7,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from redaire.core import guide, helpdoc  # noqa: E402
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+h = helpdoc
+
 MD = """# Hoja
 
 ## Garaje
@@ -45,3 +48,24 @@ def test_buscar_y_resolver_boton():
     assert helpdoc.resolve("RedAire_Route", "", cmds) == "RedAire_Route"
     assert helpdoc.resolve("", "&Detectores de CO", cmds) == "RedAire_GarageCO"
     assert helpdoc.resolve("Std_New", "Nuevo", cmds) is None
+
+
+def test_toda_herramienta_tiene_su_parrafo_en_la_hoja():
+    """La «?» siempre al día: cada botón de RedAire tiene su párrafo en la hoja de ayuda o en el manual."""
+    sys.path.insert(0, os.path.join(ROOT, "tests", "fake_freecad"))
+    from redaire.gui import commands
+    md = open(os.path.join(ROOT, "HOJA_AYUDA.md"), encoding="utf-8").read() + "\n\n" + \
+        open(os.path.join(ROOT, "HELP.md"), encoding="utf-8").read()
+    falta = [c.MENU for c in commands.COMMANDS.values() if getattr(c, "MENU", "") and
+             not h.sheet_paragraphs(md, c.MENU)]
+    assert not falta, falta
+
+
+def test_temas_y_novedades():
+    md = open(os.path.join(ROOT, "HOJA_AYUDA.md"), encoding="utf-8").read()
+    heads = [t for t, _b in h.topics(md)]
+    assert "Deshacer y rehacer" in heads and any(t.startswith("Bloquear ancho o alto") for t in heads)
+    assert "Deshacer y rehacer" in h.find_topics(md, "ctrl+z")
+    log = open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8").read()
+    from redaire import __version__
+    assert f"### {__version__}" in h.news(log)

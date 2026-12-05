@@ -293,13 +293,22 @@ class Network:
 
     def lock_sizes(self, locks: Dict[tuple, str]) -> int:
         """Fija la sección de los tramos cuyo par de extremos está en ``locks`` (ver seg_key)."""
-        from .section import parse_label
+        from .section import parse_lock
         n = 0
         for seg in self.segments.values():
             lab = locks.get(seg_key(self.nodes[seg.n1].xyz, self.nodes[seg.n2].xyz))
             if not lab:
                 continue
-            shape, a, b = parse_label(lab)
+            try:
+                shape, a, b = parse_lock(lab)
+            except ValueError:
+                continue
+            if not shape:                           # una sola cota bloqueada (EasyDuct): la otra la calcula
+                if (seg.shape or self.settings.shape) not in ("rectangular", "oval"):
+                    seg.shape = "rectangular"            # una red circular: el tramo bloqueado pasa a rectangular
+                seg.fixed_w, seg.fixed_h, seg.fixed_d = a, b, None
+                n += 1
+                continue
             seg.shape = shape
             if shape == "circular":
                 seg.fixed_d = a

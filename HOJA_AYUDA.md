@@ -45,6 +45,7 @@ Preferencias → Draft → Cuadrícula.
 | Editar red | Terminales en conducto | R, R |
 | Trazado | Flexible a difusores | R, J |
 | Editar red | Copiar o mover red | R, O |
+| Editar red | Bloquear medida (ancho / alto) | R, 2 |
 | Trazado | Eje de corte | R, L |
 | Cálculo | Calcular red | R, D |
 | Cálculo | Actualizar resultados (sin redimensionar) | R, A |
@@ -251,6 +252,66 @@ a la red de su circuito.
 **Ctrl+Z** deshace y **Ctrl+Y** rehace (o Editar → Deshacer / Rehacer de FreeCAD, que dice qué paso es). Cada
 botón de RedAire es **un solo paso** con su cálculo dentro: un Ctrl+Z quita el conducto dibujado, la red copiada,
 el montante o las rejillas repartidas, y deja los resultados como estaban antes.
+
+## Bloquear ancho o alto (R, 2)
+
+**Bloquear medida (ancho / alto)** (barra Editar red), como en EasyDuct: pincha uno o varios tramos ya calculados
+(se resaltan en amarillo; Retroceso quita el último), marca el candado del **ancho**, del **alto**, de los dos o
+del **diámetro**, escribe la medida y pulsa **Aplicar y recalcular**: RedAire calcula la otra cota con ese bloqueo.
+**Liberar** los devuelve al dimensionado automático. En Consultar, en la tabla de resultados y en el BC3/informe
+sale «alto bloqueado», «ancho bloqueado» o «medida bloqueada». En la tabla de resultados también puedes escribir
+en la celda Sección `500x?` (ancho), `?x300` (alto), `500x300` o `Ø250`. Un Ctrl+Z quita el bloqueo y su cálculo.
+
+## Más herramientas
+
+**Pasos: dibujar la red guiado**: panel con los pasos en orden (equipo, conducto, ramales, rejillas, calcular,
+revisar); resalta el que toca y cada paso es un botón.
+
+**Conectar terminales sueltos**: une al conducto más cercano las rejillas y difusores que estén fuera de la ruta
+(los seleccionados o, sin selección, todos) y recalcula.
+
+**Despiece de taller y materiales**: calcula y saca la lista de materiales (chapa por espesor, tubo por Ø, piezas,
+cuelgues, rejillas) y el despiece de piezas con marca, medidas, espesor y peso.
+
+**Colocar difusores**: pincha en la ruta donde va cada difusor (en un extremo o a mitad de tramo); pide el caudal
+y calcula. Para elegir modelo y conectarlo con su plenum, usa Colocar y conectar.
+
+**Calcular red**: calcula la ruta dibujada con sus terminales (crea la red si falta) y muestra los resultados.
+Casi nunca hace falta: cada herramienta calcula sola al terminar.
+
+**Ver resultados**: panel de resultados (tramos, piezas, terminales), donde se fija una medida escribiendo en la
+celda Sección, y desde donde salen el BC3 y los informes.
+
+**Ejemplo: oficina**: documento nuevo con una red de ejemplo (UTA y 7 difusores) ya calculada, para probar.
+
+**Ayuda y versión**: manual completo, versión instalada y búsqueda de actualizaciones.
+
+**Interferencias y pasos de muro**: cruza los conductos con otras redes, pilares, vigas, equipos y sólidos de
+otros oficios; marca cada choque en rojo y lista los pasos de muro con su hueco (CSV para Excel).
+
+**Ambiente del proyecto**: elige el tipo de proyecto (garaje, viviendas, climatización…); en garaje prepara el
+circuito de extracción, los datos de planta, el reparto del caudal y la comprobación.
+
+**Repartir caudal del garaje**: reparte entre las rejillas de extracción de cada planta el caudal exigido por el
+criterio de la planta (CTE DB-HS, DB-SI, OCAS o REBT) y pone caudal y medida a las de admisión natural.
+
+**Colocar extractor**: clic donde va (o en el extremo de un conducto); lo que dibujes desde él es extracción. Pide
+catálogo, clase de humos (F300 por defecto, CTE DB-SI SI 3-8) y montaje.
+
+**Colocar impulsor**: clic donde va; lo que dibujes desde él es admisión mecánica (con control de humo, la
+aportación no pasa de 120 l/s·plaza, SI 3-8).
+
+**Rejilla de admisión natural**: clic donde va cada persiana (KOOLAIR 210-TA o manual con su % de área libre);
+Repartir caudal le da caudal y medida, y cuenta en Comprobar CTE y en el BC3.
+
+**Pieza especial**: pincha el codo o el cambio de sección y elige codo de radio, de gajos, a inglete, transición
+o K de catálogo; su K sustituye a la automática.
+
+**Comprobar CTE del garaje**: informe por planta (HS 3 3.1.4.2 y SI 3-8: caudal, aberturas, separación < 10 m,
+2/3 cerca del techo, dos redes, F300 60, detección) con CUMPLE / NO CUMPLE / PENDIENTE y su fuente.
+
+**Red de aire** · **Tuberías de agua** · **Tuberías de gas**: perfil de trabajo (barra Perfil); cambia las barras
+que se ven. En un garaje no salen las de climatización.
 
 ## Numeración
 

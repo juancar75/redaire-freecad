@@ -29,13 +29,33 @@ def toolbars_of(name: str):
     return [t for t, cs in toolbars.GROUPS if name in cs]
 
 
+def sheet_md() -> str:
+    """Hoja de ayuda + manual: de aquí salen los párrafos de cada ficha y los temas."""
+    return rhelp.help_text(rhelp.SHEET_FILE) + "\n\n" + rhelp.help_text()
+
+
+def changelog_md() -> str:
+    import os
+    try:
+        with open(os.path.join(os.path.dirname(rhelp.SHEET_FILE), "CHANGELOG.md"), encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
 def card_md(name: str) -> str:
     from .commands import COMMANDS
+    if name == "novedades":
+        return helpdoc.news(changelog_md())
+    if name.startswith("tema:"):
+        t = name[5:]
+        body = dict(helpdoc.topics(rhelp.help_text(rhelp.SHEET_FILE))).get(t, "")
+        return f"## {t}\n\n{body}"
     c = COMMANDS.get(name)
     if c is None:
         return f"## {name}\n\nNo es una herramienta de RedAire."
     return helpdoc.card(name, getattr(c, "MENU", ""), getattr(c, "TIP", ""), type(c).__doc__ or "",
-                        getattr(c, "ACCEL", ""), toolbars_of(name), rhelp.help_text(rhelp.SHEET_FILE),
+                        getattr(c, "ACCEL", ""), toolbars_of(name), sheet_md(),
                         list(guide.STEPS) + list(guide.STEPS_GARAJE))
 
 
@@ -58,7 +78,7 @@ class AskDialog(QtWidgets.QDialog):
         self.btn_pick = QtWidgets.QPushButton("? Señalar un botón")
         self.btn_pick.clicked.connect(start_pick)
         self.search = QtWidgets.QLineEdit()
-        self.search.setPlaceholderText("Buscar: detector, pantalón, CFD, BC3…")
+        self.search.setPlaceholderText("Buscar: deshacer, montante, bloquear alto, CFD, BC3…")
         self.search.textChanged.connect(self.filter)
         row.addWidget(self.btn_pick)
         row.addWidget(self.search, 1)
@@ -81,8 +101,12 @@ class AskDialog(QtWidgets.QDialog):
         self.view.setMarkdown("## ? Ayuda de RedAire\n\nSeñala un botón, busca o elige una herramienta.") \
             if hasattr(self.view, "setMarkdown") else None
 
-    def fill(self, only=None):
+    def fill(self, only=None, topics=None):
         self.tree.clear()
+        if only is None:                            # lo nuevo de cada versión, siempre arriba
+            it = QtWidgets.QTreeWidgetItem(["★ Novedades de esta versión"])
+            it.setData(0, QtCore.Qt.UserRole, "novedades")
+            self.tree.addTopLevelItem(it)
         cmds = commands()
         try:                                        # solo lo del perfil y ambiente actuales
             from . import profiles
@@ -105,11 +129,27 @@ class AskDialog(QtWidgets.QDialog):
                 seen.add(n)
             self.tree.addTopLevelItem(top)
             top.setExpanded(only is not None)
+        heads = [h for h, _b in helpdoc.topics(rhelp.help_text(rhelp.SHEET_FILE))]
+        if topics is not None:
+            heads = [h for h in heads if h in topics]
+        elif only is not None:
+            heads = []
+        if heads:                                   # temas de la hoja que no son un botón (deshacer, numeración…)
+            top = QtWidgets.QTreeWidgetItem(["Temas de la hoja de ayuda"])
+            for h in heads:
+                it = QtWidgets.QTreeWidgetItem([h])
+                it.setData(0, QtCore.Qt.UserRole, "tema:" + h)
+                top.addChild(it)
+            self.tree.addTopLevelItem(top)
+            top.setExpanded(topics is not None)
         return seen
 
     def filter(self, text):
         text = text.strip()
-        self.fill(set(helpdoc.find(commands(), text)) if text else None)
+        if not text:
+            return self.fill()
+        self.fill(set(helpdoc.find(commands(), text)),
+                  set(helpdoc.find_topics(rhelp.help_text(rhelp.SHEET_FILE), text)))
 
     def show_card(self, name: str):
         md = card_md(name)

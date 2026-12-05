@@ -357,6 +357,20 @@ class CmdCopyArea(_Cmd):
         start(App.ActiveDocument)
 
 
+class CmdLockSize(_Cmd):
+    """Bloquear el ancho, el alto o la medida de tramos calculados y recalcular (como EasyDuct), guiado."""
+    ICON = "RedAire_LockSize.svg"
+    MENU = "Bloquear medida (ancho / alto)"
+    ACCEL = "R, 2"
+    TIP = ("Pincha uno o varios tramos calculados, marca el candado del ancho, del alto (o los dos, o el diámetro), "
+           "escribe la medida y «Aplicar y recalcular»: RedAire calcula la otra cota. «Liberar» vuelve al "
+           "dimensionado automático. Retroceso quita el último tramo, Esc termina, Ctrl+Z deshace.")
+
+    def Activated(self):
+        from .lock_tool import start
+        start(App.ActiveDocument)
+
+
 class CmdFlex(_Cmd):
     """Conexión flexible a difusores: activa o quita en las redes seleccionadas (o en todas)."""
     ICON = "RedAire_Flex.svg"
@@ -2462,6 +2476,7 @@ COMMANDS = {
     "RedAire_Labels": CmdLabels(),
     "RedAire_Sheet": CmdSheet(),
     "RedAire_CopyArea": CmdCopyArea(),
+    "RedAire_LockSize": CmdLockSize(),
     "RedAire_CutLine": CmdCutLine(),
     "RedAire_Flex": CmdFlex(),
     "RedAire_ExportView": CmdExportView(),

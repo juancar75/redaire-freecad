@@ -111,6 +111,34 @@ class Section:
         return self.q_one(q_m3h) / 3600 / (math.pi * de * de / 4)
 
 
+def parse_lock(label: str):
+    """Medida bloqueada de un tramo, como en EasyDuct: '500x300' (las dos), '500x?' (solo el ancho), '?x300' (solo el
+    alto) u 'Ø250'. Devuelve (forma, ancho o Ø, alto); None en la cota libre y forma '' si solo hay una cota."""
+    t = label.strip().lower().replace("×", "x")
+    if "?" in t and "x" in t:
+        a, b = (p.strip() for p in t.split("x", 1))
+        try:
+            w = None if a == "?" else float(a.replace(",", "."))
+            h = None if b == "?" else float(b.replace(",", "."))
+        except ValueError:
+            raise ValueError(f"Medida no válida: '{label}' (usa 500x?, ?x300, 400x200 o Ø315)") from None
+        if w is None and h is None:
+            raise ValueError("Bloquea al menos el ancho o el alto")
+        return "", w, h
+    return parse_label(label)
+
+
+def lock_text(label: str) -> str:
+    """Qué está bloqueado, en palabras: 'alto 300 bloqueado', 'ancho 500 bloqueado' o 'medida bloqueada'."""
+    try:
+        shape, a, b = parse_lock(label)
+    except ValueError:
+        return ""
+    if shape:
+        return "medida bloqueada"
+    return f"ancho {a:.0f} bloqueado" if b is None else f"alto {b:.0f} bloqueado"
+
+
 def parse_label(label: str):
     """'Ø315' -> ('circular', 315, 0); '400x200' -> rectangular; '600 oval 250' -> oval."""
     import re

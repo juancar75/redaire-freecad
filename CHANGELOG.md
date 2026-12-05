@@ -1,5 +1,17 @@
 # Cambios de RedAire
 
+## 0.120.0 — 2026-12-05
+
+- **Bloquear medida (ancho / alto)** (R, 2, barra Editar red), como en EasyDuct (el proyectista: «editar un conducto
+  puesto y bloquear el alto o el ancho y recalcular»). Guiado: pinchas uno o varios tramos calculados (se
+  resaltan), candado de ancho, alto, los dos o diámetro, «Aplicar y recalcular»; la otra cota la calcula RedAire.
+  «Liberar» vuelve al automático. Un Ctrl+Z por aplicación. MedidasFijas admite `500x?` y `?x300` (también
+  escribiéndolo en la celda Sección de resultados); Consultar, resultados e informe dicen «alto bloqueado»,
+  «ancho bloqueado» o «medida bloqueada».
+- **Ayuda «?» al día**: «★ Novedades de esta versión» (sale del CHANGELOG), temas de la hoja que no son un botón
+  (deshacer, numeración, catálogos…) también en el buscador, fichas con párrafos de la hoja y del manual, y
+  párrafo nuevo para 17 botones que no lo tenían. Una prueba exige que todo botón tenga su párrafo.
+
 ## 0.119.0 — 2026-12-05
 
 - **Deshacer / rehacer (Ctrl+Z / Ctrl+Y) en todo RedAire** (el proyectista: «¿redo undo lo tenemos?»). Cada

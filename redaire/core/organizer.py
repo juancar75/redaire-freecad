@@ -135,10 +135,14 @@ def _n(x, fmt="{:.0f}", unit=""):
     return "PENDIENTE" if x is None else (fmt.format(x).replace(".", ",") + (f" {unit}" if unit else ""))
 
 
+LOCK_WORDS = {"medida": "medida bloqueada", "ancho": "ancho bloqueado", "alto": "alto bloqueado"}
+
+
 def segment_card(sr) -> List[Tuple[str, str]]:
     """Datos de un tramo calculado."""
     sec = sr.section.label() if getattr(sr, "section", None) is not None else "PENDIENTE"
-    out = [("Tramo", sr.id), ("Medida", sec + (" (fijada)" if getattr(sr, "locked", False) else "")),
+    out = [("Tramo", sr.id), ("Medida", sec + (f" ({LOCK_WORDS.get(getattr(sr, 'lock', ''), 'fijada')})"
+                                     if getattr(sr, "locked", False) else "")),
            ("Caudal", _n(sr.q, unit="m³/h")), ("Velocidad", _n(sr.v, "{:.2f}", "m/s")),
            ("Velocidad máxima", _n(sr.v_max or None, "{:.1f}", "m/s") + (f" ({sr.v_max_src})" if sr.v_max_src else "")),
            ("Longitud", _n(sr.length / 1000 if sr.length else None, "{:.2f}", "m")),

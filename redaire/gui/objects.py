@@ -1991,12 +1991,12 @@ def _write_locks(net_obj, locks):
 def set_lock(net_obj, p1, p2, label):
     """Fija (label) o libera (label vacío) la medida de un tramo."""
     from ..core.model import seg_key
-    from ..core.section import parse_label
+    from ..core.section import parse_lock
     DuctNetwork.add_auto_props(net_obj)
     locks = get_locks(net_obj)
     k = seg_key(p1, p2)
     if label and label.strip():
-        parse_label(label)  # valida
+        parse_lock(label)  # valida (también '500x?' / '?x300': una sola cota bloqueada)
         locks[k] = label.strip()
     else:
         locks.pop(k, None)

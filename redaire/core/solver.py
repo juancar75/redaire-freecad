@@ -67,6 +67,7 @@ class SegmentResult:
     kg: float = 0.0
     fittings: List[str] = field(default_factory=list)
     locked: bool = False                    # medida fijada por el usuario
+    lock: str = ""                          # qué fijó: "medida", "ancho" o "alto" (bloquear cota, como EasyDuct)
     size_src: str = ""                      # por qué tiene esa medida si no es el dimensionado
     clear_height: Optional[float] = None    # mm libres del suelo a la cara inferior (tramos horizontales)
 
@@ -704,7 +705,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
 
         if shape == "circular" and seg.fixed_d:
             sec, ok = Section("circular", seg.fixed_d), True
-            sr.locked = True
+            sr.locked, sr.lock = True, "medida"
         elif sid in boca:
             d, why = boca[sid]
             sec, ok = Section("circular", d), True
@@ -714,7 +715,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                                 f"{vmax:g} m/s; revisa la medida del difusor")
         elif shape != "circular" and seg.fixed_w and seg.fixed_h:
             sec, ok = Section(shape, seg.fixed_w, seg.fixed_h), True
-            sr.locked = True
+            sr.locked, sr.lock = True, "medida"
         elif sid in cuello:
             w, h, why = cuello[sid]
             sec, ok = Section("rectangular", w, h), True
@@ -751,6 +752,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                                     f"({lim[1]})")
             if seg.fixed_h or fw:
                 sr.locked = True                      # una cota fijada por el usuario: la otra la calcula
+                sr.lock = "alto" if seg.fixed_h else "ancho"
             if lining:
                 from .insulation import free_section
                 pairs = [(c, free_section(c, lining)) for c in cand_cache[key]]
