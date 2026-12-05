@@ -8,7 +8,8 @@ cercana (lateral, arriba, abajo o frontal en un final libre), se desliza por el 
   rojo = no cabe (ninguna medida del modelo cabe en esa cara o se solapa con otra rejilla).
 Clic: queda puesta y conectada (cuello hasta la cara + 100 mm, como «terminales en conducto»).
 Teclas: R gira la rejilla · T cambia la cara interior (abajo/arriba) · Retroceso deshace la
-última · Esc o Aceptar termina y calcula.
+última · Esc o Aceptar termina y calcula. Modo guiado: un recuadro arriba del panel (y la barra de
+estado) dice qué hacer según el color (``core/guide.magnet_hint``); un clic en rojo dice por qué no.
 
 La geometría y las reglas son de ``core/magnet.py``; aquí solo el ratón, el dibujo y los objetos.
 """
@@ -18,12 +19,12 @@ import FreeCAD as App
 import FreeCADGui as Gui
 import Part
 
-from ..core import magnet
+from ..core import guide, magnet
 from ..core.model import POSITIVE_SYSTEMS
 from . import objects
 from .place_tool import _make_lines, _param, _set_param
 from .qt import QtWidgets
-from .route_tool import SNAP_PX, adopt_lines, existing_lines
+from .route_tool import SNAP_PX, adopt_lines, existing_lines, keys_label, show_step, step_label
 
 COLORS = {"ok": (0.16, 0.78, 0.42), "aviso": (1.0, 0.68, 0.1), "mal": (0.9, 0.2, 0.16)}
 TOL_PX = 3 * SNAP_PX             # radio del imán en píxeles (además del medio conducto)
@@ -197,10 +198,10 @@ class MagnetPanel:
         self.form = w = QtWidgets.QWidget()
         w.setWindowTitle("RedAire · rejillas con imán")
         lay = QtWidgets.QFormLayout(w)
-        help_ = QtWidgets.QLabel("Acerca la rejilla a un conducto: se pega a la cara más cercana. "
-                                 "Clic para ponerla. R gira · T arriba/abajo · Retroceso deshace · Esc termina.")
-        help_.setWordWrap(True)
-        lay.addRow(help_)
+        # modo guiado: la frase cambia con el color de la rejilla bajo el ratón
+        self.step = step_label()
+        lay.addRow(self.step)
+        lay.addRow(keys_label(guide.MAGNET_KEYS))
         self.model = QtWidgets.QComboBox()
         self.model.addItems(objects.models_for_system("", TYPES))
         last = _sparam("ImanModelo")
@@ -250,6 +251,9 @@ class MagnetPanel:
             sig.connect(lambda *_: tool.refresh())
 
     def show(self, sn, placed: int):
+        """Recuadro del paso (y barra de estado) y línea de estado con el color de la rejilla."""
+        show_step(self.step, guide.magnet_hint(placed, getattr(sn, "status", None), getattr(sn, "face", ""),
+                                               getattr(sn, "reasons", ()) or (), bool(self.tool.ducts)))
         if sn is None:
             txt = "Acerca el ratón a un conducto."
             color = "#555"
@@ -290,7 +294,7 @@ class MagnetTool:
             pass
         self.panel.show(None, 0)
         if not self.ducts:
-            self.panel.status.setText("No hay conductos calculados: traza la red y calcula antes.")
+            self.panel.status.setText("No hay conductos calculados: dibuja la red antes.")
 
     # ---------------- reglas
     def size_for(self, face, du, rotated):
@@ -348,6 +352,9 @@ class MagnetTool:
     def place(self):
         sn = self.snap
         if sn is None or sn.status == "mal":
+            if sn is not None:            # rojo: no se pone; se dice por qué (no un clic que no hace nada)
+                show_step(self.panel.step, "No se ha puesto: " + guide.magnet_hint(
+                    len(self.placed), "mal", sn.face, sn.reasons or ()))
             return None
         p = self.panel
         self.doc.openTransaction("Rejilla con imán")

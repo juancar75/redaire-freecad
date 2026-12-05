@@ -68,3 +68,18 @@ def test_route_snaps_to_plain_fan_point():
     assert r.z == 3000
     s2 = r.propose((4000, 1020, 0), tol=50)                # luego, bloqueo de ejes normal
     assert s2.kind == "eje X" and s2.point == (4000, 1000, 3000)
+
+
+def test_place_and_magnet_hints():
+    """Colocar y conectar y rejillas con imán: la frase sigue al ratón y al color."""
+    assert "Pincha en la planta" in guide.place_hint(0)
+    assert "1.85 m" in guide.place_hint(0, 1850.0)
+    assert "TERMINAR" in guide.place_hint(2)
+    assert "dibuja antes el conducto" in guide.place_hint(0, None, has_ducts=False)
+    assert "Acerca el ratón" in guide.magnet_hint(0)
+    assert "VERDE" in guide.magnet_hint(0, "ok", "lateral izquierda")
+    assert "ÁMBAR" in guide.magnet_hint(1, "aviso", "abajo", ["recto corto"]) and "recto corto" in guide.magnet_hint(
+        1, "aviso", "abajo", ["recto corto"])
+    rojo = guide.magnet_hint(1, "mal", "arriba", ["se solapa"])
+    assert "ROJO" in rojo and "se solapa" in rojo and "gírala con R" in rojo
+    assert "TERMINA" in guide.magnet_hint(3)

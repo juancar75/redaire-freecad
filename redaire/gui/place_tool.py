@@ -6,7 +6,8 @@ cara del difusor o de la rejilla) y lo conecta al conducto más cercano: te, ram
 (``core/connect.py``). Los difusores de catálogo (DF-RO/RA/RQ) se conectan a la **boca lateral
 de su plenum** (medidas de la guía KOOLAIR, con la medida fija o la que elegirá el cálculo), así
 la placa queda donde se pinchó. Retroceso deshace el último; Esc o Aceptar terminan y
-calculan.
+calculan. Modo guiado: el recuadro de arriba dice qué hacer y, con el ratón en la planta, a qué
+distancia está el conducto al que se conectará (línea naranja discontinua hasta él).
 
 También: :func:`connect_selected` conecta terminales ya colocados (comando *Conectar terminales*).
 """
@@ -16,12 +17,13 @@ import FreeCAD as App
 import FreeCADGui as Gui
 import Part
 
-from ..core.connect import connect
+from ..core import guide
+from ..core.connect import _plan_dist_to_segment, connect, nearest_line
 from ..core.termgeo import REPR_PLACA, REPR_PLENUM
 from . import objects
 from .qt import QtWidgets
-from .route_tool import (PARAMS, adopt_lines, circuit_combo, existing_lines, last_circuit, plane_point,
-                         save_circuit)
+from .route_tool import (PARAMS, adopt_lines, circuit_combo, existing_lines, keys_label, last_circuit,
+                         plane_point, save_circuit, show_step, step_label)
 
 KINDS = ("difusor", "rejilla", "boca")
 
@@ -129,6 +131,10 @@ class PlacePanel:
         self.form = w = QtWidgets.QWidget()
         w.setWindowTitle("RedAire · colocar y conectar terminales")
         lay = QtWidgets.QFormLayout(w)
+        # modo guiado: qué hacer ahora y a qué conducto se conectará el terminal bajo el ratón
+        self.step = step_label()
+        lay.addRow(self.step)
+        lay.addRow(keys_label(guide.PLACE_KEYS))
         self.circuit = circuit_combo(last_circuit())
         self.circuit.currentIndexChanged.connect(self._circuit)
         lay.addRow("Circuito", self.circuit)
@@ -171,6 +177,7 @@ class PlacePanel:
         if i >= 0:
             self.model.setCurrentIndex(i)
         self.tool.lines_objs = objects.lines_for_system(self.tool.all_lines, system)
+        self.tool.hint()
 
     def accept(self):
         self.tool.finish(close=False)
@@ -194,10 +201,50 @@ class PlaceTool:
         self.lines_objs = objects.lines_for_system(self.all_lines, last_circuit())
         self.placed = []                           # [(terminal, [líneas])]
         self.active = True
+        self.temp = None                           # línea provisional: terminal → conducto al que irá
         self.panel = PlacePanel(self)
         self.cb = self.view.addEventCallback("SoEvent", self.on_event)
         try:
             Gui.Control.showDialog(self.panel)
+        except Exception:
+            pass
+        self.hint()
+
+    def hint(self, pt=None):
+        """Modo guiado: frase del recuadro y, con el ratón en pt, línea provisional hasta el conducto."""
+        lines = [ln for ln, _ in self.lines_objs]
+        dist, seg = None, None
+        if pt is not None and lines and self.panel.auto.isChecked():
+            i = nearest_line(pt, lines)
+            if i is not None:
+                a, b = lines[i]
+                dist, s, L = _plan_dist_to_segment(pt, a, b)
+                u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L) if L > 1e-9 else (0.0, 0.0)
+                sc = max(0.0, min(L, s))
+                seg = (pt, (a[0] + u[0] * sc, a[1] + u[1] * sc, a[2]))
+        show_step(self.panel.step, guide.place_hint(len(self.placed), dist, bool(lines)))
+        self._draw(seg)
+
+    def _draw(self, seg):
+        """Línea provisional (discontinua en naranja) del terminal al conducto."""
+        try:
+            if seg is None:
+                if self.temp is not None:
+                    self.temp.Shape = Part.Shape()
+                return
+            if self.temp is None:
+                self.temp = self.doc.addObject("Part::Feature", "RedAire_Conectando")
+                # marca de RedAire: no es eje de conducto aunque se recalcule con ella puesta
+                self.temp.addProperty("App::PropertyString", "RedAireClave", "RedAire", "provisional")
+                self.temp.RedAireClave = "provisional"
+                vo = getattr(self.temp, "ViewObject", None)
+                if vo is not None:
+                    vo.LineColor = (1.0, 0.45, 0.0)
+                    vo.LineWidth = 2.0
+                    vo.DrawStyle = "Dashed"
+            a, b = seg
+            if any(abs(a[k] - b[k]) > 1e-6 for k in range(3)):
+                self.temp.Shape = Part.LineSegment(App.Vector(*a), App.Vector(*b)).toShape()
         except Exception:
             pass
 
@@ -205,7 +252,9 @@ class PlaceTool:
         if not self.active:
             return
         t = info.get("Type")
-        if t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "DOWN":
+        if t == "SoLocation2Event":
+            self.hint(self._point(info["Position"]))
+        elif t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "DOWN":
             self.place(self._point(info["Position"]))
         elif t == "SoKeyboardEvent" and info.get("State") == "DOWN":
             key = str(info.get("Key", "")).upper()
@@ -246,6 +295,7 @@ class PlaceTool:
         self.doc.commitTransaction()
         self.placed.append((term, made))
         p.status.setText(f"{len(self.placed)} terminal(es) colocados" + ("\n" + "\n".join(notes) if notes else ""))
+        self.hint()
         return term
 
     def undo(self):
@@ -258,6 +308,7 @@ class PlaceTool:
             except Exception:
                 pass
         self.panel.status.setText(f"Deshecho. {len(self.placed)} terminal(es) colocados")
+        self.hint()
 
     def finish(self, close: bool = True):
         if not self.active:
@@ -271,6 +322,12 @@ class PlaceTool:
             Gui.Snapper.off()
         except Exception:
             pass
+        if self.temp is not None:
+            try:
+                self.doc.removeObject(self.temp.Name)
+            except Exception:
+                pass
+            self.temp = None
         if close:
             try:
                 Gui.Control.closeDialog()

@@ -1,5 +1,16 @@
 # Cambios de RedAire
 
+## 0.92.0 — 2026-12-05
+
+- **Modo guiado al colocar rejillas y difusores**, como al dibujar conductos: recuadro amarillo arriba
+  del panel (y en la barra de estado) con lo que hay que hacer ahora.
+  - *Rejillas con imán*: la frase sigue al color de la rejilla bajo el ratón (verde: clic para ponerla;
+    ámbar: se puede, con el aviso; rojo: por qué no cabe y qué probar). Un clic en rojo ya no es un
+    clic mudo: dice por qué no se ha puesto.
+  - *Colocar y conectar*: al mover el ratón dice a qué distancia está el conducto al que se conectará
+    y lo une con una línea naranja discontinua; avisa si no hay conductos del circuito elegido.
+- Falta probarlo en FreeCAD real (probado con el FreeCAD simulado).
+
 ## 0.91.0 — 2026-12-05
 
 - **Dibujar conductos, más fácil.** La barra **Trazado** queda solo con los botones de dibujo, en el orden

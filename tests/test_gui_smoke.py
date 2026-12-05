@@ -1193,3 +1193,47 @@ def test_route_tool_guided_branch_and_steps_panel():
     lines = [o for o in doc.Objects if o.Name.startswith("Conducto")]
     assert len(lines) == 2
     App.ActiveDocument = None
+
+
+def test_place_and_magnet_guided():
+    """Modo guiado al colocar: distancia al conducto con línea provisional, y un clic en rojo dice por qué."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import magnet_tool, objects, place_tool
+    doc = App.newDocument("guia_terminales")
+    o = doc.addObject("Part::Feature", "Principal")
+    o.Shape = Part.LineSegment(Vector(0, 0, 2800), Vector(10000, 0, 2800)).toShape()
+    objects.make_source(Vector(0, 0, 2800), doc)
+    view = _FakeView()
+    tool = place_tool.start(doc, view)
+    assert "Pincha en la planta" in tool.panel.step.text()
+    view.cbs[0]({"Type": "SoLocation2Event", "Position": (300, 150)})      # (3000, 1500): a 1,5 m
+    assert "1.50 m" in tool.panel.step.text()
+    tmp = doc.getObject("RedAire_Conectando")
+    assert tmp is not None and tmp.RedAireClave == "provisional"
+    assert tmp not in [x for _, x in place_tool.existing_lines(doc)]
+    view.cbs[0]({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN", "Position": (300, 150)})
+    assert "TERMINAR" in tool.panel.step.text()
+    tool.finish()
+    assert doc.getObject("RedAire_Conectando") is None
+
+    tool = magnet_tool.start(doc, view)
+    tool.panel.model.setCurrentText("KOOLAIR 20-DH")
+
+    def ev(kind, x, y, **kw):
+        view.cbs[0](dict({"Type": kind, "Position": (x, y)}, **kw))
+
+    assert "Acerca el ratón" in tool.panel.step.text()
+    ev("SoLocation2Event", 150, 20)
+    assert tool.snap.status in ("ok", "aviso") and tool.panel.step.text().split(" ")[0] in ("VERDE", "ÁMBAR")
+    ev("SoMouseButtonEvent", 150, 20, Button="BUTTON1", State="DOWN")
+    import dataclasses                               # rojo (el imán suele correrla a un hueco libre)
+    rojo = dataclasses.replace(tool.snap, status="mal", reasons=["se solapa con otra rejilla"])
+    tool.compute = lambda pos: rojo
+    n = len(tool.placed)
+    ev("SoLocation2Event", 150, 20)
+    assert "ROJO" in tool.panel.step.text() and "se solapa" in tool.panel.step.text()
+    ev("SoMouseButtonEvent", 150, 20, Button="BUTTON1", State="DOWN")
+    assert "No se ha puesto" in tool.panel.step.text() and len(tool.placed) == n
+    tool.finish()

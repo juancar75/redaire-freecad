@@ -101,6 +101,29 @@ def adopt_lines(doc, new_objs, existing_obj) -> None:
             return
 
 
+def step_label():
+    """Recuadro amarillo del modo guiado (qué hacer ahora), el mismo en todas las herramientas."""
+    lab = QtWidgets.QLabel()
+    lab.setWordWrap(True)
+    lab.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px;"
+                      " padding: 8px; font-size: 13pt; font-weight: bold; color: #3a2a00; }")
+    return lab
+
+
+def keys_label(txt: str):
+    """Línea gris con las teclas de la herramienta."""
+    lab = QtWidgets.QLabel(txt)
+    lab.setWordWrap(True)
+    lab.setStyleSheet("QLabel { color: #555; }")
+    return lab
+
+
+def show_step(label, txt: str) -> None:
+    """Pone la frase en el recuadro y en la barra de estado."""
+    label.setText(txt)
+    _status_bar("RedAire · " + txt.replace("\n", " · "))
+
+
 def _status_bar(txt: str) -> None:
     """Mensaje en la barra de estado de FreeCAD (abajo), para quien no mira el panel."""
     try:
@@ -142,15 +165,9 @@ class RoutePanel:
         w.setWindowTitle("RedAire · " + ("sacar ramal" if tool.mode == "ramal" else "dibujar conducto"))
         top = QtWidgets.QVBoxLayout(w)
         # modo guiado: la frase grande cambia con cada clic y con lo que hay bajo el ratón
-        self.step = QtWidgets.QLabel()
-        self.step.setWordWrap(True)
-        self.step.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px;"
-                                " padding: 8px; font-size: 13pt; font-weight: bold; color: #3a2a00; }")
+        self.step = step_label()
         top.addWidget(self.step)
-        keys = QtWidgets.QLabel(guide.KEYS)
-        keys.setWordWrap(True)
-        keys.setStyleSheet("QLabel { color: #555; }")
-        top.addWidget(keys)
+        top.addWidget(keys_label(guide.KEYS))
         lay = QtWidgets.QFormLayout()
         top.addLayout(lay)
         self.circuit = circuit_combo(tool.system)
@@ -292,8 +309,7 @@ class RoutePanel:
         """Frase del paso (panel y barra de estado), resumen del trazado y cota."""
         r = self.tool.route
         hint = guide.route_hint(self.tool.mode, len(r.points), self.tool.hover)
-        self.step.setText(hint)
-        _status_bar("RedAire · " + hint.replace("\n", " · "))
+        show_step(self.step, hint)
         self.status.setText(f"{len(r.lines())} tramos · {r.total_length() / 1000:.2f} m · cota {r.z:.0f} mm"
                             + (f"\n{extra}" if extra else ""))
         if abs(self.height.value() - r.z) > 0.5:

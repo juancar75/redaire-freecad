@@ -174,6 +174,11 @@ deshace la última, **Esc** termina y calcula. En el panel: modelo, caudal, LwA 
 una medida provisional (400×300 o Ø315) hasta calcular. Con puntos ya pinchados en la ruta,
 pone una rejilla en cada uno, como antes.
 
+**Modo guiado**: el recuadro amarillo de arriba (y la barra de estado) cambia con el color de la
+rejilla: *VERDE · clic para ponerla*, *ÁMBAR · se puede, con aviso: …* o *ROJO · aquí no cabe: …*,
+con lo que hay que hacer (moverla, girarla con R, otra cara con T). Si pinchas en rojo, no se pone y
+dice por qué.
+
 ## Dibujar conducto (con el ratón)
 
 Botón **Dibujar conducto**: se dibuja como una línea de SketchUp/3skeng, a la **altura de trabajo**
@@ -214,6 +219,10 @@ Botón **Colocar y conectar terminales**: eliges tipo, modelo, caudal y la **alt
 (el falso techo, 2600 mm por defecto) y vas pinchando donde va cada difusor o rejilla. Cada uno se
 conecta solo al **conducto horizontal más cercano**: te en el conducto, ramal perpendicular y
 bajada hasta el terminal.
+
+**Modo guiado**: el recuadro amarillo de arriba dice qué hacer y, al mover el ratón por la planta,
+a qué distancia está el conducto al que se conectará; una línea naranja discontinua lo une con él.
+Si no hay conductos del circuito elegido, lo avisa antes de pinchar.
 
 - Los **difusores de catálogo** (DF-RO, DF-RA, DF-RQ) llevan su **plenum de conexión lateral**
   con las medidas de la guía KOOLAIR: el ramal llega en horizontal a la boca del plenum, mirando al

@@ -126,3 +126,50 @@ def after_route(state: Dict) -> str:
     if s.key in ("calcular", "revisar"):
         return "Red calculada. Siguiente: revisa los avisos (R, W) y saca el informe."
     return f"Siguiente paso: {s.title.lower()}."
+
+
+# ------------------------------------------------------------------ colocar terminales
+PLACE_KEYS = "Teclas: Retroceso deshace el último · Enter o Esc termina y calcula"
+MAGNET_KEYS = ("Teclas: R gira la rejilla · T cambia la cara (abajo / arriba) · Retroceso deshace la última · "
+               "Enter o Esc termina y calcula")
+
+
+def place_hint(n_placed: int, dist_mm: Optional[float] = None, has_ducts: bool = True) -> str:
+    """Frase grande de *Colocar y conectar*: qué hacer ahora y qué pasará al pinchar.
+
+    ``dist_mm``: distancia en planta del ratón al conducto al que se conectaría (None = ratón fuera
+    de la vista o sin conducto)."""
+    if not has_ducts:
+        return ("No hay conductos de este circuito: dibuja antes el conducto (o cambia el circuito "
+                "arriba). Si pinchas, el terminal queda suelto, sin conectar.")
+    if n_placed == 0:
+        txt = ("1 · Elige arriba tipo, modelo y caudal.\n2 · Pincha en la planta donde va el difusor "
+               "o la rejilla: se conecta solo al conducto más cercano.")
+    else:
+        txt = ("Sigue pinchando donde va cada terminal. Para TERMINAR: Enter, Esc o Aceptar, "
+               "y se calcula.")
+    if dist_mm is not None:
+        txt += f"\nRatón: se conectará al conducto a {dist_mm / 1000:.2f} m (te, ramal y bajada)."
+    return txt
+
+
+def magnet_hint(n_placed: int, status: Optional[str] = None, face: str = "", reasons=(),
+                has_ducts: bool = True) -> str:
+    """Frase grande de *Rejillas con imán* según el color de la rejilla bajo el ratón.
+
+    ``status``: ``ok`` (verde), ``aviso`` (ámbar), ``mal`` (rojo) o None (lejos de un conducto)."""
+    if not has_ducts:
+        return "No hay conductos: dibuja antes el conducto. Las rejillas se pegan a un conducto."
+    why = "; ".join(reasons)
+    if status is None:
+        if n_placed == 0:
+            return ("1 · Elige arriba modelo y caudal.\n2 · Acerca el ratón a un conducto: la rejilla "
+                    "se pega a la cara más cercana y se pinta verde, ámbar o roja.")
+        return ("Acerca el ratón a otro punto del conducto para la siguiente rejilla, o TERMINA con "
+                "Enter, Esc o Aceptar (se calcula).")
+    if status == "ok":
+        return f"VERDE · Clic para ponerla ({face}). Desliza por el conducto para moverla."
+    if status == "aviso":
+        return f"ÁMBAR · Se puede poner, con aviso: {why}. Clic para ponerla o muévela un poco."
+    return (f"ROJO · Aquí no cabe: {why}. Muévela por el conducto, gírala con R o prueba otra cara "
+            "(T o acercándote a otro lado).")
