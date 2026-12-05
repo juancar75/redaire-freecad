@@ -1,5 +1,13 @@
 # Cambios de RedAire
 
+## 0.107.0 — 2026-12-05
+
+- **Salto automático de vigas al dibujar**: con la casilla «Saltar vigas por debajo» de *Dibujar conducto*
+  (marcada por defecto), si el tramo pinchado choca con una viga dibujada o tomada del BIM, RedAire mete los
+  puntos del salto: baja 300 mm antes de la viga hasta su cara inferior − 50 mm − medio alto del conducto, la pasa
+  y vuelve a subir 300 mm después (criterio RedAire). Alto del conducto: el fijado en el panel o 300 mm; al
+  calcular, el tramo bajo la viga se dimensiona para caber (0.106.0). Vigas seguidas se saltan de una vez.
+
 ## 0.106.0 — 2026-12-05
 
 - **Dimensionado bajo vigas**: al calcular, cada tramo que pasa bajo una viga dibujada (o tomada del BIM) se

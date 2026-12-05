@@ -174,6 +174,17 @@ class Route:
         self.starts.append(snap)
         return p
 
+    def insert_before_last(self, pts) -> None:
+        """Mete puntos entre el penúltimo y el último (p. ej. el salto bajo una viga)."""
+        if len(self.points) < 2 or not pts:
+            return
+        last_p, last_s = self.points.pop(), self.starts.pop()
+        for p in pts:
+            self.points.append(tuple(p))
+            self.starts.append(Snap(tuple(p), "libre"))
+        self.points.append(last_p)
+        self.starts.append(last_s)
+
     def add_length(self, length: float, toward: Optional[Point] = None, tol: float = 0.0) -> Point:
         """Añade un punto a ``length`` mm del último, en la dirección del ratón (eje bloqueado)."""
         if self.last is None:

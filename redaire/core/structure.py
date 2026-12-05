@@ -119,3 +119,63 @@ def tool_hint(mode: str, n_clicks: int) -> str:
         return ("1 · Pincha el INICIO del eje de la viga sobre el DXF (ancho y descuelgue arriba). O selecciona "
                 "los contornos cerrados de las vigas del DXF y pulsa «Tomar del DXF». Enter o Esc termina.")
     return "2 · Pincha el FINAL del eje de la viga. Luego sigue con la siguiente viga."
+
+
+JUMP_MARGIN = 300.0      # mm antes y después de la viga donde baja y sube el conducto (criterio RedAire)
+DEFAULT_H = 300.0        # alto supuesto del conducto si aún no se sabe (se dimensiona luego bajo la viga)
+
+
+def _t_range(p, q, poly) -> Optional[Tuple[float, float]]:
+    """(t de entrada, t de salida) del eje p→q en la huella (0..1), o None si no la cruza."""
+    L2 = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2
+    if L2 < 1e-9:
+        return None
+    ts = []
+    for i in range(len(poly)):
+        x = seg_intersection((p[0], p[1]), (q[0], q[1]), poly[i], poly[(i + 1) % len(poly)])
+        if x is not None:
+            ts.append(((x[0] - p[0]) * (q[0] - p[0]) + (x[1] - p[1]) * (q[1] - p[1])) / L2)
+    if point_in_poly((p[0], p[1]), poly):
+        ts.append(0.0)
+    if point_in_poly((q[0], q[1]), poly):
+        ts.append(1.0)
+    return (min(ts), max(ts)) if ts else None
+
+
+def jump_points(p, q, elements: Sequence[Element], h: float = DEFAULT_H, margin: float = JUMP_MARGIN):
+    """Puntos que hay que meter entre p y q (tramo horizontal de eje a cota p[2]) para pasar BAJO las vigas que
+    choca un conducto de alto ``h``: baja ``margin`` mm antes de la viga hasta (cara inferior − holgura − h/2),
+    la pasa y vuelve a subir ``margin`` mm después. [] si no choca con ninguna o si el salto no cabe en el tramo."""
+    z = p[2]
+    if abs(q[2] - z) > 1.0:
+        return []
+    L = math.hypot(q[0] - p[0], q[1] - p[1])
+    if L < 1e-6:
+        return []
+    spans = []
+    for e in elements:
+        if e.kind != "viga" or not (e.z0 <= z + h / 2 + CLEARANCE and z - h / 2 < e.z1):
+            continue
+        tr = _t_range(p, q, e.poly)
+        if tr is None:
+            continue
+        z_low = e.z0 - CLEARANCE - h / 2
+        spans.append([tr[0] - margin / L, tr[1] + margin / L, z_low])
+    if not spans:
+        return []
+    spans.sort()
+    merged = [spans[0]]
+    for a, b, zl in spans[1:]:
+        if a <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b)
+            merged[-1][2] = min(merged[-1][2], zl)
+        else:
+            merged.append([a, b, zl])
+    out = []
+    for a, b, zl in merged:
+        if a <= 1e-6 or b >= 1 - 1e-6:
+            return []                                  # la viga está en un extremo: no hay sitio para el salto
+        pa = (p[0] + a * (q[0] - p[0]), p[1] + a * (q[1] - p[1]))
+        pb = (p[0] + b * (q[0] - p[0]), p[1] + b * (q[1] - p[1]))
+        out += [(pa[0], pa[1], z), (pa[0], pa[1], zl), (pb[0], pb[1], zl), (pb[0], pb[1], z)]
+    return out

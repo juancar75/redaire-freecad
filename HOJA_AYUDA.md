@@ -180,6 +180,9 @@ panel); **pilar** = clic en su centro (lados a × b o Ø). También «Tomar del 
 seleccionados. Al **Dibujar conducto**, el recuadro amarillo avisa si el tramo atraviesa un pilar o pasa bajo una
 viga, con el alto máximo de conducto que cabe (holgura 50 mm, criterio RedAire). Salen en *Interferencias*.
 Techo: suelo + altura libre de la planta o, sin ella, el suelo de la de encima.
+**Saltar vigas** (casilla de *Dibujar conducto*, marcada por defecto): si el tramo que pinchas choca con una viga,
+RedAire mete el salto solo: baja 300 mm antes, la pasa por debajo con 50 mm de holgura y sube 300 mm después
+(alto del conducto: el fijado en el panel o 300 mm). Los codos salen solos al calcular.
 Al **calcular**, los tramos que pasan bajo una viga se dimensionan con alto ≤ el que cabe (más planos; si un
 circular no cabe, rectangular); si no cabe ninguna medida, o el eje choca con la viga o atraviesa un pilar, aviso.
 Con un **IFC de estructura** abierto en FreeCAD (objetos con IfcType Beam / Column): botón «Tomar del modelo BIM»

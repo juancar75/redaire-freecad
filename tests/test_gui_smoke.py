@@ -1548,6 +1548,12 @@ def test_vigas_y_pilares_y_aviso_al_trazar():
     rt.route.points.append((0.0, 0.0, 2600.0))
     assert "cabe con alto ≤ 500" in rt.structure_hint((8000.0, 0.0, 2600.0))
     assert "pilar" in rt.structure_hint((12000.0, 0.0, 2600.0))
+    from redaire.core.route import Snap
+    rt.route.z = 3000.0
+    rt.route.points[:] = [(0.0, 0.0, 3000.0), (8000.0, 0.0, 3000.0)]
+    rt.route.starts[:] = [Snap(p, "libre") for p in rt.route.points]
+    assert rt.jump_beams() == 1 and len(rt.route.points) == 6
+    assert min(p[2] for p in rt.route.points) == 2900.0 - 50 - 150
     rt.finish(close=False) if hasattr(rt, "finish") else None
     from redaire.gui import clash_tool
     items, _, _ = clash_tool._architecture(doc)

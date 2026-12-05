@@ -244,6 +244,11 @@ class RoutePanel:
             lay.addRow(label, r)
             self.sizes[key] = (sp, ck)
         self._load_sizes()
+        self.jump = QtWidgets.QCheckBox("Saltar vigas por debajo (baja y sube solo)")
+        self.jump.setChecked(True)
+        self.jump.setToolTip("Si el tramo choca con una viga dibujada, RedAire mete el salto: baja 300 mm antes, la "
+                             "pasa con 50 mm de holgura y vuelve a subir 300 mm después (criterio RedAire)")
+        lay.addRow(self.jump)
         self.shape.currentTextChanged.connect(self._shape_rows)
         self._shape_rows(self.shape.currentText())
         self.status = QtWidgets.QLabel()
@@ -419,6 +424,25 @@ class RouteTool:
         else:
             self.message("")
 
+    def jump_beams(self) -> int:
+        """Si el último tramo choca con vigas, mete el salto por debajo (baja, pasa y sube). Devuelve cuántos."""
+        if not getattr(self.panel, "jump", None) or not self.panel.jump.isChecked() or len(self.route.points) < 2:
+            return 0
+        try:
+            from ..core import structure as stc
+            from .structure_tool import elements
+            els = elements(self.doc)
+            if not els:
+                return 0
+            sp, ck = self.panel.sizes["alto"]
+            spd, ckd = self.panel.sizes["diametro"]
+            h = sp.value() if ck.isChecked() else (spd.value() if ckd.isChecked() else stc.DEFAULT_H)
+            pts = stc.jump_points(self.route.points[-2], self.route.points[-1], els, h)
+        except Exception:
+            return 0
+        self.route.insert_before_last(pts)
+        return len(pts) // 4
+
     def structure_hint(self, q) -> str:
         """Vigas y pilares dibujados que cruza el tramo del último punto a q (recuadro amarillo)."""
         if not self.route.points:
@@ -457,9 +481,11 @@ class RouteTool:
                 self.panel.update("El ramal tiene que salir de un conducto: pincha encima de uno.")
                 return
             self.route.add(snap)
+            jumped = self.jump_beams()
             self.mouse = info["Position"]
             self._draw()
-            self.panel.update(f"Punto añadido ({snap.kind})" + (" · aquí saldrá una te" if snap.kind == "en tramo" else ""))
+            self.panel.update(f"Punto añadido ({snap.kind})" + (" · aquí saldrá una te" if snap.kind == "en tramo" else "")
+                              + (f" · salta {jumped} viga(s) por debajo" if jumped else ""))
         elif t == "SoKeyboardEvent" and info.get("State") == "DOWN":
             self.on_key(str(info.get("Key", "")).upper())
 

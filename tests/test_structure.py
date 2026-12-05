@@ -51,3 +51,13 @@ def test_dimensiona_bajo_la_viga():
     assert any("choca con la viga V-2" in w for w in res.warnings)
     net.structure = [s.Element("pilar", "P-1", s.column_footprint((9000, 0), 400), 0, 3500)]
     assert any("pilar P-1" in w for w in solve(net).warnings)
+
+
+def test_salto_bajo_viga():
+    viga = s.Element("viga", "V-1", s.beam_footprint((5000, -3000), (5000, 3000), 400), 2900, 3500)
+    pts = s.jump_points((0, 0, 2700), (10000, 0, 2700), [viga], 300)
+    assert len(pts) == 4
+    zl = 2900 - 50 - 150
+    assert pts[0] == (4500, 0, 2700) and pts[1] == (4500, 0, zl) and pts[2] == (5500, 0, zl) and pts[3] == (5500, 0, 2700)
+    assert s.jump_points((0, 0, 2400), (10000, 0, 2400), [viga], 300) == []     # ya cabe por debajo
+    assert s.jump_points((0, 0, 2700), (5100, 0, 2700), [viga], 300) == []      # acaba en la viga: no hay sitio
