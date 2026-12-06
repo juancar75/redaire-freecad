@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.142.0 — 2026-12-06
+
+- **Ventilación natural del local con rejillas intumescentes KOOLAIR V60** (barra Zonas comunes): clic en el muro
+  y pone la V60 (EI 120) abajo y arriba con la medida que dan los cm² exigidos en cada hueco: 4·q (HS 3 tabla 4.1,
+  3.1.2 y 3.1.3) o, en el CT, Sr = P/(0,24·K·√(h·ΔT³)). Área libre del 60 % de la nominal (catálogo KOOLAIR serie
+  V), pasos de 50 mm hasta 600x600 y varias a 200 mm si no cabe en una. El informe comprueba el hueco inferior y el
+  superior y que la V60 llegue al EI de la pared; partida propia en el BC3. La V60 también se puede elegir en
+  cualquier rejilla de admisión natural.
+
 ## 0.141.0 — 2026-12-06
 
 - **Ambiente «Ventilación de zonas comunes»** (edificios de viviendas): basuras, trasteros, centro de

@@ -196,6 +196,9 @@ STEPS_ZONAS: List[Step] = [
     Step("admision", "Pon el aporte de aire de cada local",
          "Rejilla de admisión natural al exterior (o a un patio) dentro del local; con aporte mecánico, su "
          "impulsor y su red.", "RedAire_GarageNatural"),
+    Step("v60", "Ventilación natural inferior y superior (V60)",
+         "Clic en el muro del local: rejilla intumescente KOOLAIR V60 abajo y arriba, con su medida por los cm² "
+         "exigidos (CT, cuadros, trasteros sin extractor…).", "RedAire_RoomVent", optional=True),
     Step("calcular", "Reparte el caudal y calcula",
          "El caudal exigido de cada local en sus rejillas (una medida para todas) y en el aporte; calcula solo.",
          "RedAire_RoomDistribute"),
@@ -253,7 +256,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "equilibrar": bool(state.get("equilibrar")), "sectorizacion": bool(state.get("sectorizacion")),
             "interferencias": bool(state.get("interferencias")), "planos": bool(state.get("planos")),
             "ifc": bool(state.get("ifc")), "ruido": n("ruido"), "simular": bool(state.get("simular")),
-            "termico": bool(state.get("termico")), "locales": n("locales"),
+            "termico": bool(state.get("termico")), "locales": n("locales"), "v60": n("v60"),
             "locales_datos": bool(state.get("locales_datos"))}
 
 

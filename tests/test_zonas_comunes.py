@@ -162,3 +162,31 @@ def test_conducto_circular_y_extractor_td(monkeypatch):
     shapes = {s.section.shape for s in res.segments.values() if s.section is not None}
     assert shapes == {"circular"}, shapes
     assert res.fan_selection is not None and res.fan_selection.family == "S&P TD EVO ECOWATT"
+
+
+def test_v60_inferior_y_superior_en_el_ct():
+    """CT de 630 kVA en aceite con ventilación natural: V60 abajo y arriba con su medida por la fórmula de las
+    envolventes; cumple si el área libre (60 % de la nominal) llega; partida BC3 propia."""
+    import FreeCAD as App
+    from redaire.core import bc3, locales as L
+    from redaire.gui import floors, zonas
+    assert L.v60_select(480) == (1, 400, 200, 480.0)          # la de menor área nominal que llega
+    assert L.v60_select(3000)[0] == 2                            # más de 600x600 (2160 cm²): dos rejillas
+    doc = App.newDocument("ct_v60")
+    f = floors.make_floor(doc, "Baja", 0.0)
+    r = zonas.make_room([(0, 0), (4000, 0), (4000, 3000), (0, 3000)], f, doc, "ct")
+    zonas.apply_rows(doc, {r.Name: {"PotenciaTrafoKVA": 160.0, "Altura": 3.0}})
+    room, made = zonas.make_v60_pair(doc, 4000, 1500)            # clic en el muro
+    assert room is r and r.VentilacionNatural and len(made) == 2
+    need = L.natural_openings_need(zonas.room_data(r))[0]
+    assert {o.Posicion for o in made} == {"inferior", "superior"}
+    for o in made:
+        assert o.Medida and o.Proxy.area(o) * 1e4 >= need / 1 - 1e-6 or L.v60_select(need)[0] > 1
+    chk, = zonas.check_all(doc)
+    st = {i[0]: i[1] for i in chk.items}
+    if L.v60_select(need)[0] == 1:
+        assert st["Ventilación natural inferior"] == "CUMPLE" and st["Ventilación natural superior"] == "CUMPLE"
+    assert st.get("Rejillas intumescentes") == "CUMPLE", chk.items              # CT en aceite < 630 kVA: bajo, EI 90
+    it = bc3.natural_grille_item(0, 0, L.V60, 0, made[0].Medida)
+    assert "EI 120" in it.text and "V60" in it.summary
+    assert "V60" in L.natural_grilles_text(zonas.room_data(r))

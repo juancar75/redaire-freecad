@@ -1620,6 +1620,39 @@ class CmdRoomSetup(_CmdZonas):
         zonas.setup_dialog(App.ActiveDocument)
 
 
+class CmdRoomVent(_CmdZonas):
+    """Zonas comunes: ventilación natural del local con rejillas intumescentes KOOLAIR V60 inferior y superior."""
+    ICON = "RedAire_RoomVent.svg"
+    MENU = "Ventilación natural del local (V60)"
+    TIP = ("Clic en el muro del local donde va la ventilación: pone una rejilla intumescente KOOLAIR V60 (EI 120) "
+           "abajo y otra arriba, con la medida que dan los cm² exigidos (HS 3 tabla 4.1; en el CT, la fórmula de "
+           "las envolventes). Cuenta en el informe y en el BC3.")
+
+    def Activated(self):
+        from .floors import PickPoints
+        from . import zonas
+        doc = App.ActiveDocument
+        bar = Gui.getMainWindow().statusBar()
+        if not zonas.rooms(doc):
+            _warn("No hay locales. Siguiente: «Local» (R, 9) para dibujar el cuarto; luego pincha su muro aquí.")
+            return
+
+        def done(pts):
+            x, y = pts[0][:2]
+            objects.begin(doc, "Ventilación natural del local")
+            r, made = zonas.make_v60_pair(doc, x, y)
+            objects.end(doc)
+            if r is None:
+                _warn("Ese punto no está en ningún local ni junto a su muro: pincha dentro del local o en su contorno.")
+                return
+            App.Console.PrintMessage(f"RedAire: {r.Label}: " + ", ".join(f"{o.Label} {o.Medida}" for o in made)
+                                     + f". {zonas.L.natural_grilles_text(zonas.room_data(r))}. Siguiente: "
+                                     "«Informe y comprobación CTE de los locales».\n")
+        bar.showMessage("RedAire: clic en el muro del local donde va la ventilación (V60 abajo y arriba; Esc cancela)")
+        CmdRoomVent.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, _work_point_z(doc), done,
+                                        lambda t: bar.showMessage("RedAire: " + t))
+
+
 class CmdRoomDistribute(_CmdZonas):
     """Zonas comunes: el caudal exigido de cada local en sus rejillas de extracción y de admisión natural."""
     ICON = "RedAire_RoomDistribute.svg"
@@ -2766,6 +2799,7 @@ COMMANDS = {
     "RedAire_GarageCheck": CmdGarageCheck(),
     "RedAire_Room": CmdRoom(),
     "RedAire_RoomSetup": CmdRoomSetup(),
+    "RedAire_RoomVent": CmdRoomVent(),
     "RedAire_RoomDistribute": CmdRoomDistribute(),
     "RedAire_RoomCheck": CmdRoomCheck(),
     "RedAire_Update": CmdUpdate(),

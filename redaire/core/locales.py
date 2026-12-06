@@ -480,3 +480,67 @@ def quick_flows(area_m2: float) -> str:
     """Caudal orientativo mientras se dibuja (antes de elegir el tipo)."""
     return (f"basuras {RATE_LS_M2['basuras'] * area_m2 * 3.6:.0f} m³/h · trasteros "
             f"{RATE_LS_M2['trasteros'] * area_m2 * 3.6:.0f} m³/h (HS 3 tabla 2.2)")
+
+
+# ------------------------------------------------------------------ rejillas de ventilación natural superior e inferior
+#: KOOLAIR serie V, V60: rejilla intumescente EI 120 para hueco de muro (o puerta) de un local de riesgo especial
+V60 = "KOOLAIR V60 (intumescente EI 120)"
+V60_FREE = 0.60                     # «área libre aproximada del 60 %» (catálogo KOOLAIR serie V, CES-V-0421-00)
+V60_STEP, V60_MIN, V60_MAX = 50, 100, 600
+V60_GAP = 200                       # mm entre rejillas contiguas (catálogo: «separación de 200 mm»)
+V60_EI = 120
+SRC_V60 = ("KOOLAIR, catálogo serie V (CES-V-0421-00): V60 EI 120 (V40 EI 60, V50 EI 90), L y H de 100 a 600 mm "
+           "en pasos de 50, área libre aproximada del 60 %, 200 mm entre rejillas, ensayo EN 1364-5")
+
+
+def v60_select(need_cm2: float):
+    """(n.º de rejillas, L, H, área libre de cada una en cm²) de la V60 más pequeña que da ``need_cm2`` (si no
+    cabe en una de 600x600, varias iguales). L ≥ H y lo más cuadrada posible a igual área."""
+    if need_cm2 <= 0:
+        return None
+    sizes = [(L, H) for L in range(V60_MIN, V60_MAX + 1, V60_STEP) for H in range(V60_MIN, L + 1, V60_STEP)]
+    sizes.sort(key=lambda s: (s[0] * s[1], s[0] - s[1]))
+    n = 1
+    while True:
+        each = need_cm2 / n
+        for L, H in sizes:
+            ak = V60_FREE * L * H / 100.0
+            if ak >= each - 1e-9:
+                return n, L, H, ak
+        n += 1
+
+
+def natural_openings_need(r: Room):
+    """Ventilación natural del local por dos huecos, inferior (entrada) y superior (salida): (cm² de cada uno,
+    cómo sale, fuente). None si el local no es natural o faltan datos."""
+    if not r.natural:
+        return None
+    nd = requirement(r)
+    if nd.grille_m2 is not None:                                    # CT: fórmula de las envolventes
+        return nd.grille_m2 * 1e4, f"Sr = P/(0,24·K·√(h·ΔT³)) = {nd.grille_m2:.3f} m² libres en cada una", SRC_CT_NAT
+    if nd.q_m3h is None:
+        return None
+    if r.kind == "calderas":
+        return None                                                 # UNE 60601: PENDIENTE de la norma
+    qls = nd.q_m3h / 3.6
+    if r.kind in RATE_LS_M2:
+        return (4.0 * qls, f"admisión abajo y extracción arriba separadas ≥ 1,5 m: 4·q = 4 × {qls:.0f} l/s cada una",
+                "CTE DB-HS 3, 3.1.2 / 3.1.3 y tabla 4.1")
+    return (4.0 * qls, f"4·q = 4 × {qls:.0f} l/s en cada hueco (criterio de la tabla 4.1 del HS 3, VERIFICAR con el "
+            "reglamento del local)", "CTE DB-HS 3, tabla 4.1 (por analogía; criterio RedAire)")
+
+
+def natural_grilles_text(r: Room) -> str:
+    """«inferior y superior: V60 LxH (Ak cm²)» para el cuadro y el informe; "" si no aplica."""
+    nn = natural_openings_need(r)
+    if nn is None:
+        return "calderas: UNE 60601 PENDIENTE" if r.natural and r.kind == "calderas" else ""
+    need, _how, _src = nn
+    n, L, H, ak = v60_select(need)
+    txt = f"inferior y superior: {n} × V60 {L}x{H} ({ak:.0f} cm² libres c/u; exigido {need:.0f} cm²)"
+    if n > 1:
+        txt += f", a {V60_GAP} mm entre ellas"
+    f = fire_risk(r)
+    if f.special and f.ei_min > V60_EI:
+        txt += f"; la pared pide EI {f.ei_min} y la V60 es EI 120: no vale, ventila con compuerta cortafuegos"
+    return txt

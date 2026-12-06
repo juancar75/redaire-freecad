@@ -1594,7 +1594,8 @@ def make_source(point, doc=None, role: str = ""):
 
 
 # ----------------------------------------------------------------- Rejilla de admisión natural (garaje)
-NATURAL_MODELS = ["KOOLAIR 210-TA", "manual"]
+NATURAL_MODELS = ["KOOLAIR 210-TA", "KOOLAIR V60 (intumescente EI 120)", "manual"]
+V60 = "KOOLAIR V60 (intumescente EI 120)"
 
 
 class NaturalOpening(_Proxy):
@@ -1637,6 +1638,14 @@ class NaturalOpening(_Proxy):
             obj.addProperty("App::PropertyFloat", "PerdidaCarga", g, "Calculada: ΔP como toma (Pa), curva del catálogo")
             for p in ("VelocidadFrontal", "PerdidaCarga"):
                 obj.setEditorMode(p, 1)
+        if V60 not in (obj.getEnumerationsOfProperty("ModeloRejilla") or []):      # 0.142: V60 intumescente
+            cur = obj.ModeloRejilla
+            obj.ModeloRejilla = NATURAL_MODELS
+            obj.ModeloRejilla = cur
+        if not hasattr(obj, "Posicion"):
+            obj.addProperty("App::PropertyEnumeration", "Posicion", g,
+                            "Ventilación natural de un local: hueco inferior (entrada) o superior (salida)")
+            obj.Posicion = ["inferior", "superior"]
 
     def onDocumentRestored(self, obj):
         self.ensure_props(obj)
@@ -1651,6 +1660,15 @@ class NaturalOpening(_Proxy):
                 return louver_area(med) if med else None
             except (ValueError, IndexError):
                 return None
+        if getattr(obj, "ModeloRejilla", "") == V60:              # KOOLAIR serie V: libre = 60 % nominal
+            from ..core.locales import V60_FREE
+            from ..core.terminals import parse_size
+            med = (getattr(obj, "Medida", "") or "").strip()
+            try:
+                L, H = parse_size(med) if med else (v("Ancho"), v("Alto"))
+            except (ValueError, IndexError):
+                return None
+            return L * H / 1e6 * V60_FREE if L > 0 and H > 0 else None
         from ..core.garage import natural_area
         return natural_area(v("Ancho"), v("Alto"), float(getattr(obj, "AreaLibrePct", 0) or 0))
 
@@ -1669,6 +1687,13 @@ class NaturalOpening(_Proxy):
                 sel = None
             obj.VelocidadFrontal = round(sel.vk, 2) if sel is not None and sel.vk is not None else 0.0
             obj.PerdidaCarga = round(sel.dp, 1) if sel is not None else 0.0
+        elif obj.ModeloRejilla == V60 and med:
+            from ..core.terminals import parse_size
+            try:
+                L, H = parse_size(med)
+                obj.Ancho, obj.Alto = float(L), float(H)
+            except (ValueError, IndexError):
+                pass
         a = self.area(obj)
         obj.SuperficieUtilM2 = round(a, 4) if a is not None else 0.0
         w = float(getattr(obj.Ancho, "Value", obj.Ancho) or 1.0)

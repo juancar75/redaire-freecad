@@ -157,6 +157,14 @@ def natural_grille_item(ancho: float, alto: float, modelo: str = "", libre_pct: 
                 "marco, fijación y remates.")
         return EquipItem("rejilla natural", f"{mod} {med}", f"Persiana KOOLAIR 210-TA {med}", text, 1.0,
                          chapter="RA3")
+    if mod.startswith("KOOLAIR V60"):
+        med = (medida or f"{ancho:.0f}x{alto:.0f}").replace(" ", "")
+        text = (f"Rejilla intumescente de transferencia KOOLAIR V60 de {med} mm, clasificación EI 120 (EN 1364-5), "
+                "material intumescente y fundas termoplásticas con cintas PALUSOL, área libre aproximada del 60 %, "
+                "según catálogo KOOLAIR serie V, colocada centrada en el espesor del muro, fijada con 4 tornillos y "
+                "sellada con masilla intumescente, para ventilación natural de local (CTE DB-HS 3 / DB-SI).")
+        return EquipItem("rejilla natural", f"KOOLAIR V60 {med}", f"Rejilla intumescente KOOLAIR V60 {med}", text, 1.0,
+                         chapter="RA3")
     med = f"{ancho:.0f}x{alto:.0f}"
     libre = f", área libre {libre_pct:g} % según ficha del fabricante" if libre_pct else ""
     text = (f"Rejilla de admisión natural de aire exterior {mod + ' ' if mod and mod != 'manual' else ''}de "

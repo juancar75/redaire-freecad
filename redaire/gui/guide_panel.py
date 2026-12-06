@@ -79,6 +79,8 @@ def state(doc) -> dict:
             st["cuadro_bomberos" if getattr(o, "TipoCuadro", "") == "bomberos" else "cuadro_mando"] += 1
         if t == "RedAire_Source" and list(getattr(o, "AccesoriosMontaje", []) or []):
             st["accesorios"] += 1
+        if t == "RedAire_NaturalOpening" and str(getattr(o, "ModeloRejilla", "")).startswith("KOOLAIR V60"):
+            st["v60"] = st.get("v60", 0) + 1
         if t == "RedAire_NaturalOpening" or getattr(o, "FuncionGaraje", "") == "impulsor":
             st["admision"] += 1                 # garaje: admisión natural o impulsor
         if t in _EQUIPOS and getattr(o, "FuncionGaraje", "") != "impulsor":

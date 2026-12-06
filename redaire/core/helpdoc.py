@@ -61,6 +61,9 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                           "estrecho (criterio RedAire)."]),
         "RedAire_RoomSetup": (_src("locales", "SRC_T22", "SRC_TRA", "SRC_RES", "SRC_HS31", "SRC_548", "SRC_23500",
                                    "SRC_SI"), ["CT natural: Sr = P/(0,24·K·√(h·ΔT³)), K 0,40 y h 2 m por defecto."]),
+        "RedAire_RoomVent": (_src("locales", "SRC_T41", "SRC_RES", "SRC_TRA", "SRC_CT_NAT", "SRC_V60"),
+                             ["Rejillas a 30 cm del suelo y del techo; en locales sin criterio en la tabla 4.1, 4·q por "
+                              "analogía (criterio RedAire, VERIFICAR con su reglamento)."]),
         "RedAire_RoomDistribute": (_src("locales", "SRC_T22", "SRC_T41"),
                                    ["Reparto a partes iguales entre las rejillas de extracción del local, "
                                     "redondeado a 10 m³/h por arriba."]),

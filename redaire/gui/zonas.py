@@ -31,6 +31,7 @@ G = "Local"
 KIND_LABELS = {k: v[0] for k, v in L.TYPES.items()}
 LABEL_KIND = {v: k for k, v in KIND_LABELS.items()}
 CMD = "RedAire_Room"
+WALL_MM = 400.0          # una rejilla de admisión a esta distancia del contorno está en el muro del local
 
 
 def _wt_message(parent, title, text, command="", warning=False):
@@ -268,7 +269,8 @@ COLS = [("Tipo", "Tipo de local", "kind"), ("SuperficieUtil", "Sup. útil (m², 
         ("NumTrafos", "Nº trafos", int), ("TipoTrafo", "Trafo", "trafo"), ("CalorW", "Calor (W)", float),
         ("AireFabricante", "Aire fab. (m³/h)", float), ("PotenciaCalderasKW", "Calderas (kW)", float),
         ("Renovaciones", "ren/h", float)]
-OUT_COLS = ["Área usada (m²)", "Caudal exigido", "Admisión", "Riesgo DB-SI", "Criterio CTE"]
+OUT_COLS = ["Área usada (m²)", "Caudal exigido", "Admisión", "Riesgo DB-SI", "Natural: rejillas V60",
+            "Criterio CTE"]
 
 
 def summary_row(r: L.Room):
@@ -281,7 +283,7 @@ def summary_row(r: L.Room):
     adm = f"{nd.adm_cm2:.0f} cm²" if nd.adm_cm2 else "-"
     f = nd.fire
     risk = (f"{f.level} · {f.walls}" if f.special else ("PENDIENTE" if f.level == "PENDIENTE" else "no")) if f else ""
-    return [f"{r.area:.1f}", q, adm, risk, nd.cte]
+    return [f"{r.area:.1f}", q, adm, risk, L.natural_grilles_text(r) or "-", nd.cte]
 
 
 @objects.undoable("Datos de los locales")
@@ -430,9 +432,22 @@ def _terminals(doc):
     return out
 
 
-def _in_room(doc, room, xyz) -> bool:
+def _edge_dist(pl, x, y) -> float:
+    d = float("inf")
+    for (ax, ay), (bx, by) in zip(pl, pl[1:] + pl[:1]):
+        dx, dy = bx - ax, by - ay
+        t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / ((dx * dx + dy * dy) or 1.0)))
+        d = min(d, math.hypot(x - ax - t * dx, y - ay - t * dy))
+    return d
+
+
+def _in_room(doc, room, xyz, wall: float = 0.0) -> bool:
+    """¿El punto está en el local? Con ``wall`` (mm), también en su muro (rejillas de paso en la pared)."""
     z0 = float(room.Puntos[0].z) - 10.0
-    return z0 <= xyz[2] <= z0 + _height_mm(doc, room) + 600.0 and point_in_poly((xyz[0], xyz[1]), poly(room))
+    if not z0 <= xyz[2] <= z0 + _height_mm(doc, room) + 600.0:
+        return False
+    pl = poly(room)
+    return point_in_poly((xyz[0], xyz[1]), pl) or (wall > 0 and _edge_dist(pl, xyz[0], xyz[1]) <= wall)
 
 
 def _naturals(doc):
@@ -449,7 +464,7 @@ def contents(doc):
             continue
         ext = [t for t in terms if t[2] == "extraccion" and _in_room(doc, r, t[3])]
         sup = [t for t in terms if t[2] != "extraccion" and _in_room(doc, r, t[3])]
-        nat = [o for o in nats if _in_room(doc, r, tuple(o.Placement.Base))]
+        nat = [o for o in nats if _in_room(doc, r, tuple(o.Placement.Base), WALL_MM)]
         out[r.Name] = dict(room=r, ext=ext, sup=sup, nat=nat, nets={t[6].Name for t in ext})
     return out
 
@@ -466,7 +481,8 @@ def distribute(doc) -> dict:
         r = c["room"]
         nd = L.requirement(room_data(r))
         if nd.q_m3h is None:
-            out[r.Label] = (len(c["ext"]), 0.0, len(c["nat"]), None)
+            size_v60(room_data(r), c["nat"])               # CT natural: rejillas por la fórmula, sin caudal
+            out[r.Label] = (len(c["ext"]), 0.0, len(c["nat"]), None if nd.grille_m2 is None else 0.0)
             continue
         ext = [t[0] for t in c["ext"] if t[0] is not None]
         each = math.ceil(nd.q_m3h / len(ext) / 10.0) * 10.0 if ext else 0.0
@@ -474,8 +490,10 @@ def distribute(doc) -> dict:
             o.Caudal = each
         if ext:
             _same_size(ext, each)
-        if c["nat"] and not c["sup"]:
-            _size_naturals(c["nat"], math.ceil(nd.q_m3h / len(c["nat"]) / 10.0) * 10.0)
+        size_v60(room_data(r), c["nat"])
+        tas = [o for o in c["nat"] if getattr(o, "ModeloRejilla", "") == "KOOLAIR 210-TA"]
+        if tas and not c["sup"]:
+            _size_naturals(tas, math.ceil(nd.q_m3h / len(tas) / 10.0) * 10.0)
         out[r.Label] = (len(ext), each, len(c["nat"]), nd.q_m3h)
     if out:
         doc.recompute()
@@ -483,6 +501,30 @@ def distribute(doc) -> dict:
         from . import guide_panel
         guide_panel.mark(doc, "repartido")
     return out
+
+
+def size_v60(rd: L.Room, nats) -> None:
+    """Medida de las V60 sin medida del local: los cm² de cada hueco (inferior y superior) repartidos entre las que
+    hay en esa posición."""
+    nn = L.natural_openings_need(rd)
+    if nn is None:
+        return
+    need = nn[0]
+    for pos in ("inferior", "superior"):
+        group = [o for o in nats if getattr(o, "ModeloRejilla", "") == L.V60 and getattr(o, "Posicion", "") == pos]
+        free = [o for o in group if not (getattr(o, "Medida", "") or "").strip()]
+        if not free:
+            continue
+        sel = L.v60_select(need / len(group))
+        if sel is None:
+            continue
+        n, Lm, Hm, _ak = sel
+        if n > 1:
+            App.Console.PrintWarning(f"RedAire: {rd.name}: hace falta más de una V60 por hueco {pos} ({n} × "
+                                     f"{Lm}x{Hm}): añade rejillas en esa posición.\n")
+        for o in free:
+            o.Medida = f"{Lm}x{Hm}"
+            o.touch() if hasattr(o, "touch") else None
 
 
 @objects.undoable("Repartir caudal de los locales")
@@ -554,6 +596,26 @@ def check_all(doc):
                             if su > 0 else f"{ar:.1f} m² del contorno dibujado (cara interior de los muros)", "RedAire"))
         for w in L.contour_warnings(poly(r)):
             ck.items.append(("Contorno del local", "NOTA" if "estrecho" in w else "PENDIENTE", w, "RedAire"))
+        nn = L.natural_openings_need(rd)
+        if nn is not None:
+            need, how, src = nn
+            have = {}
+            for o in c["nat"]:
+                have.setdefault(getattr(o, "Posicion", "inferior"), []).append((o.Proxy.area(o) or 0.0) * 1e4)
+            for pos in ("inferior", "superior"):
+                a = sum(have.get(pos, []))
+                stt = "PENDIENTE" if not have.get(pos) else ("CUMPLE" if a >= need * 0.999 else "NO CUMPLE")
+                ck.items.append((f"Ventilación natural {pos}", stt,
+                                 f"{a:.0f} cm² frente a {need:.0f} cm² ({how})" if have.get(pos) else
+                                 f"pon la rejilla {pos} ({L.natural_grilles_text(rd)})", src))
+            v60 = [o for o in c["nat"] if getattr(o, "ModeloRejilla", "") == L.V60]
+            if v60 and nd.fire is not None and nd.fire.special:
+                ok = nd.fire.ei_min <= L.V60_EI
+                ck.items.append(("Rejillas intumescentes", "CUMPLE" if ok else "NO CUMPLE",
+                                 f"V60 EI {L.V60_EI} en pared EI {nd.fire.ei_min}", L.SRC_V60))
+        elif rd.natural and rd.kind == "calderas":
+            ck.items.append(("Ventilación natural", "PENDIENTE", "salas de calderas: aberturas de la UNE 60601",
+                             L.SRC_RITE))
         ck.extra = _memory_extra(doc, r, c, nets, adm)
         out.append(ck)
     return out
@@ -673,3 +735,45 @@ def sector_walls(doc):
             z0 = float(r.Puntos[0].z) - 5.0
             out.append((f"local {r.Label}", poly(r) + [poly(r)[0]], z0, z0 + _height_mm(doc, r), f"EI {f.ei_min}"))
     return out
+
+
+def room_at(doc, x: float, y: float, tol: float = 600.0):
+    """Local que contiene el punto (o el más cercano a menos de ``tol`` mm de su contorno, al pinchar el muro)."""
+    best, dmin = None, tol
+    for r in rooms(doc):
+        if len(r.Puntos) < 3:
+            continue
+        pl = poly(r)
+        if point_in_poly((x, y), pl):
+            return r
+        d = _edge_dist(pl, x, y)
+        if d < dmin:
+            best, dmin = r, d
+    return best
+
+
+def make_v60_pair(doc, x: float, y: float):
+    """Ventilación natural del local en el punto pinchado (en su muro): rejilla intumescente V60 inferior (a 30 cm
+    del suelo) y superior (a 30 cm del techo), con su medida por los cm² exigidos. Pone el local en ventilación
+    natural. Devuelve (local, [rejillas]) o (None, [])."""
+    r = room_at(doc, x, y)
+    if r is None:
+        return None, []
+    if not r.VentilacionNatural:
+        r.VentilacionNatural = True
+        r.Proxy.execute(r)
+    z0 = float(r.Puntos[0].z) - 5.0
+    h = _height_mm(doc, r)
+    made = []
+    for pos, z in (("inferior", z0 + 300.0), ("superior", z0 + h - 300.0)):
+        o = objects.make_natural_opening(App.Vector(x, y, z), doc)
+        o.ModeloRejilla = L.V60
+        o.Posicion = pos
+        o.Label = f"V60-{'I' if pos == 'inferior' else 'S'}"
+        made.append(o)
+    size_v60(room_data(r), [o for o in _naturals(doc) if _in_room(doc, r, tuple(o.Placement.Base), WALL_MM)
+                            and o not in made] + made)
+    for o in made:
+        o.Proxy.execute(o)
+    doc.recompute()
+    return r, made
