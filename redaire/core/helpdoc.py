@@ -66,7 +66,7 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
         "RedAire_Noise": ([], ["Límites: RD 1367/2007, anexo III tablas B1 (exterior) y B2 (colindantes) y anexo II "
                                "tabla B (interior), a los que remite el DB-HR.",
                                "Exterior: Lp = Lw − 20·lg r − 11 + D_c (ISO 9613-2), sin absorción ni pantallas. "
-                               "Local: Lp = Lw + 10·lg(Q/4πr² + 4/R), Sabine.",
+                               "Local: Lp = Lw + 10·lg(Q/4πr² + 4/R); Q por bandas: VDI 2081-1:2022 ec. 46 y tabla 15.",
                                "Espectro del ventilador: ficha EasyVent; sin ficha del modelo, nivel específico "
                                "medio de la serie (ESTIMADO).",
                                "Por el conducto: UNE-EN 12354-5:2024, 6.2.2.2 y anexo E (silenciadores, reparto en "

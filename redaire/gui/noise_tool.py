@@ -91,6 +91,19 @@ def terminals(doc):
     return out
 
 
+def outlet_area(t):
+    """m² de la boca (sección del último tramo que llega a ella), o None."""
+    n, tid = t[4]
+    if n.Name not in objects.RESULTS:
+        return None
+    _net, res = objects.RESULTS[n.Name]
+    tr = res.terminals.get(tid)
+    if tr is None or not tr.route:
+        return None
+    sec = res.segments[tr.route[-1]].section
+    return sec.area_m2 if sec is not None else None
+
+
 def fan_paths(terms, place: str = "techo o pared"):
     """{nombre: duct_noise.Path} del ruido del ventilador que llega a cada boca (si se sabe su potencia)."""
     from ..core import duct_noise as dn
@@ -165,7 +178,7 @@ def room(terms, ear, area_m2: float, height_m: float, t60: float, place: str, ki
     for t in terms:
         name, xyz, lwa = t[0], t[1], t[2]
         r = distance(xyz, ear)
-        q = nz.ROOM_PLACES.get(place, 2.0)
+        q = nz.directivity_q(place, outlet_area(t)) if outlet_area(t) else nz.ROOM_PLACES.get(place, 2.0)
         if lwa is None:
             missing.append(name)
         else:
@@ -177,7 +190,8 @@ def room(terms, ear, area_m2: float, height_m: float, t60: float, place: str, ki
         if name in paths:
             srcs.append(nz.Source(f"{name} (ventilador)", paths[name].lw_room, r, q))
     lev = nz.check(nz.in_room(srcs, area_m2, height_m, t60, a_bands), kind, use, period)
-    lev.notes.append("Rejillas y difusores: su ruido propio (LwA del catálogo a su caudal)")
+    lev.notes.append("Rejillas y difusores: su ruido propio (LwA del catálogo a su caudal); directividad de "
+                     f"cada boca por bandas ({nz.SRC_Q})")
     if paths:
         steps = next(iter(paths.values())).steps
         lev.notes.append(f"Ventilador por el conducto ({dn.SRC}): " +

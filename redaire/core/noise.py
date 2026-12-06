@@ -66,6 +66,21 @@ TABLES = {"exterior": EXTERIOR_B1, "colindante": COLINDANTE_B2, "interior": INTE
 EXTERIOR_PLACES = {"suelo o cubierta": 3.0, "fachada": 6.0, "rincón": 9.0, "en el aire": 0.0}
 #: directividad Q en un local según dónde está la boca
 ROOM_PLACES = {"techo o pared": 2.0, "encuentro techo-pared": 4.0, "rincón": 8.0, "en el aire": 1.0}
+#: VDI 2081-1:2022, ecuación (46) y tabla 15 (solo valores): directividad Q de una boca según la frecuencia, su
+#: área y su posición (1 en el aire, 2 en una superficie, 3 en una arista, 4 en un rincón), en su eje (0°)
+SRC_Q = "VDI 2081-1:2022, ecuación (46) y tabla 15 (eje de la boca, 0°)"
+VDI_Q = {1: (0.73, 7.62, 158.51, 1.29), 2: (1.70, 7.88, 121.19, 1.28),
+         3: (3.90, 8.28, 133.97, 1.27), 4: (7.28, 9.42, 298.46, 0.37)}
+ROOM_POSITION = {"en el aire": 1, "techo o pared": 2, "encuentro techo-pared": 3, "rincón": 4}
+
+
+def directivity_q(place: str, outlet_m2: float) -> List[float]:
+    """Q por banda (63-8000 Hz) de una boca de ``outlet_m2`` en ``place``: Q = B2 + (B1 − B2)/(1 + (f·√S/x0)^p)."""
+    b1, b2, x0, pw = VDI_Q[ROOM_POSITION.get(place, 2)]
+    root = math.sqrt(max(outlet_m2, 1e-4))
+    return [b2 + (b1 - b2) / (1 + (f * root / x0) ** pw) for f in BANDS]
+
+
 #: tiempo de reverberación por defecto (s): criterio RedAire, local amueblado (VERIFICAR)
 T_DEFAULT = 0.6
 
@@ -151,7 +166,7 @@ class Source:
     name: str
     lw: List[float]
     r: float
-    directivity: float = 2.0       # Q en un local; D_c (dB) al exterior
+    directivity: object = 2.0      # Q en un local (número o lista por banda); D_c (dB) al exterior
     note: str = ""
 
 
@@ -202,7 +217,8 @@ def in_room(sources: Sequence[Source], area_m2: float, height_m: float, t60: flo
     rows, parts = [], []
     for s in sources:
         r = max(s.r, 0.5)
-        lp = [v + 10 * math.log10(s.directivity / (4 * math.pi * r * r) + 4 / rcb) for v, rcb in zip(s.lw, rcs)]
+        qs = s.directivity if isinstance(s.directivity, (list, tuple)) else [s.directivity] * len(BANDS)
+        lp = [v + 10 * math.log10(q / (4 * math.pi * r * r) + 4 / rcb) for v, q, rcb in zip(s.lw, qs, rcs)]
         rows.append(lp)
         parts.append((s.name, lpa(lp)))
     lp = _sum_bands(rows) if rows else [0.0] * len(BANDS)

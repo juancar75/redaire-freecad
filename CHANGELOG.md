@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.135.0 — 2026-12-06
+
+- **Ruido en un local: directividad de cada boca por bandas** (VDI 2081-1:2022, ecuación 46 y tabla 15; solo
+  valores): depende del área de la boca, de la frecuencia y de dónde está (techo o pared, arista, rincón). Se toma
+  en el eje de la boca, del lado de la seguridad. Antes era Q = 2 en todas las bandas.
+
 ## 0.134.0 — 2026-12-06
 
 - **Ruido por el conducto: codos.** Cada codo de 60° o más del camino resta la pérdida de un codo sin revestir de la

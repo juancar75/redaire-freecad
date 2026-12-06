@@ -124,3 +124,14 @@ def test_absorcion_y_reverberacion_une_en_12354_6():
 def test_codos_ufc():
     from redaire.core import duct_noise as dn
     assert dn.ELBOW_UNLINED == (1.0, 2.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0) and "7-6" in dn.SRC_ELBOW
+
+
+def test_directividad_vdi_2081():
+    q = nz.directivity_q("techo o pared", 0.09)
+    assert q[0] == pytest.approx(7.88 + (1.70 - 7.88) / (1 + (63 * 0.3 / 121.19) ** 1.28), rel=1e-9)
+    assert all(a < b for a, b in zip(q, q[1:])) and 1.7 < q[0] < q[-1] < 7.88
+    lw = [-99.0] * 8
+    lw[4] = 40.0
+    near = nz.in_room([nz.Source("d", lw, 1.0, q)], 20.0, 2.7)
+    flat = nz.in_room([nz.Source("d", lw, 1.0, 2.0)], 20.0, 2.7)
+    assert near.lpa > flat.lpa                 # a 1 kHz la boca ya es directiva: más nivel en su eje
