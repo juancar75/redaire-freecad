@@ -1,5 +1,24 @@
 # Cambios de RedAire
 
+## 0.127.0 — 2026-12-06
+
+- **Biblioteca propia de rejillas y ventiladores** (R, 5, barra Edificio; el proyectista: «2. biblioteca propia de
+  rejillas y ventiladores»), como las de EasyDuct y guiada paso a paso:
+  - Rejillas de cualquier fabricante: por medida, área efectiva, caudal mínimo y máximo, ΔP, LwA y alcance; RedAire
+    las calcula y elige como las de serie.
+  - Ventiladores: familia, modelo, clase de humos, motor y una o varias curvas de presión estática (m³/h, m³/s o
+    l/s; Pa o mmca) con su dibujo en vivo.
+  - Pegar la tabla desde Excel o desde el PDF; comprobación de los datos antes de guardar (área que no cabe, caudales
+    al revés, curvas que suben…).
+  - Partir de uno de serie; un ventilador propio con el mismo nombre que uno de serie lo sustituye (p. ej. con la
+    curva de tu ficha del selector).
+  - Se guarda en la carpeta de usuario (no se pierde al actualizar), sale en los desplegables de los documentos
+    abiertos y se exporta e importa para pasarlo a otro ordenador.
+- **Casals BOX-RLF**, nueva serie (fichas que pasó el proyectista): cajas centrífugas a reacción 400ºC/2h
+  (EN 12101-3), 500, 560, 630 y 710 de 4 polos y 710 y 800 de 6 polos, con su curva a 50 Hz, rpm, potencia y peso.
+  Comprobado: el punto ErP de cada ficha cae en la curva (±0,6 %) y el caudal máximo coincide.
+- En el cuadro del extractor: «¿No está tu ventilador? Añádelo en Biblioteca propia (R, 5)».
+
 ## 0.126.0 — 2026-12-06
 
 - **Texto en el plano** (R, 3; el proyectista: «7. texto libre», de lo que faltaba frente a EasyDuct): guiado,

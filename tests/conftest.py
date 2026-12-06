@@ -7,6 +7,10 @@ el resultado real, al terminar la sesión se sale directamente con el código de
 """
 import os
 import sys
+import tempfile
+
+# biblioteca propia de rejillas y ventiladores: una carpeta nueva en cada ejecución (no la del usuario)
+os.environ["REDAIRE_BIBLIOTECA"] = tempfile.mkdtemp(prefix="redaire_biblioteca_")
 
 
 def pytest_unconfigure(config):

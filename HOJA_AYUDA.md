@@ -40,6 +40,7 @@ Preferencias → Draft → Cuadrícula.
 | Perfil | ? ¿Qué es esto? (ayuda de cualquier botón) | R, 1 |
 | Edificio | Plantas y plantillas DXF | R, P |
 | Edificio | Organizador (plantas, sistemas, etiquetas, escenas) | R, Y |
+| Edificio | Biblioteca propia (rejillas y ventiladores) | R, 5 |
 | Trazado | Pasos: dibujar la red guiado | — |
 | Trazado | Colocar ventilador / UTA | R, Q |
 | Trazado | Dibujar conducto | R, T |
@@ -372,11 +373,35 @@ No cites un tramo por su número hasta el cálculo final.
 | Difusor lineal con plenum | KOOLAIR DF-LIT-E-4.0 (impulsión, vertical, retorno, 4.0-R) |
 | Boca | KOOLAIR KVE, KVE impulsión, GPD, GPDI, BEAK |
 | Toma exterior | KOOLAIR 210-TA |
-| Ventilador | S&P CVHT, CHGT, CHAT-N (15 modelos: 4, 6 y 4/8 polos), TD-SILENT, TD-SILENT ECOWATT |
+| Ventilador | S&P CVHT, CHGT, CHAT-N (15 modelos: 4, 6 y 4/8 polos), TD-SILENT, TD-SILENT ECOWATT; Casals BOX-RLF (6 modelos 400ºC/2h) |
 | Recuperador | S&P CAD-COMPACT, Luymar UR-EC, ARFIT ECOEVO 3 |
 | Fancoil | Daikin FWD (frío; calor FWD-AT y FWD-AF) |
 
-Cualquier terminal admite *manual* (caudal, ΔP y LwA a mano).
+Cualquier terminal admite *manual* (caudal, ΔP y LwA a mano). Lo que no esté aquí, en tu **Biblioteca propia**.
+
+## Biblioteca propia (R, 5)
+
+**Biblioteca propia (rejillas y ventiladores)** (R, 5, barra Edificio), como las bibliotecas de EasyDuct: tus
+rejillas y ventiladores de cualquier fabricante, sacados de su ficha. Se guardan en tu carpeta de usuario de FreeCAD
+(`RedAire/biblioteca`), no se borran al actualizar RedAire y salen en los desplegables (*Modelo* de las rejillas,
+*Catálogo* de los ventiladores) y en el cálculo como los de serie.
+
+- **Nueva rejilla**: modelo, tipo (rejilla, para conducto circular, difusor, boca) y circuito; y por cada medida
+  (LxH en mm) el **área efectiva Ak** (cm²), el **caudal mínimo y máximo** de la ficha y la **ΔP a caudal máximo**
+  (y, si la ficha los da, ΔP a caudal mínimo, **LwA** y **alcance**). Con dos puntos por medida RedAire calcula
+  como con las de serie: ΔP ∝ Q² (si no diste la del mínimo), Vk = Q / Ak, LwA +50·log Q y alcance ∝ Q. Sin LwA no
+  puede elegir la medida por ruido (te avisa).
+- **Nuevo ventilador**: familia (fabricante y serie) y modelo, clase de humos (F300 / F400: si falta, no se elige
+  cuando la red pide desenfumado), diámetro, potencia y rpm; y una o varias **curvas de presión estática** (una por
+  velocidad, frecuencia o ángulo), en m³/h, m³/s o l/s y Pa o mmca. Ves la curva dibujada mientras la escribes.
+  «Auto» elige la curva más baja que cumple.
+- **Pegar desde Excel / PDF**: copia la tabla (con o sin cabecera, con coma decimal o puntos de miles) y pulsa
+  *Pegar*. El cuadro dice en cada momento qué falta y marca en rojo lo que no cuadra (área efectiva que no cabe en
+  la medida, caudales al revés, curvas que suben, nombres repetidos); hasta que no esté bien no deja guardar.
+- **Partir de uno de serie**: copia una rejilla de RedAire con otro nombre para ajustarla, o un ventilador con su
+  mismo nombre: **tu curva sustituye a la de serie** (p. ej. la de tu ficha del selector EasyVent). Si borras la
+  tuya, vuelve la de serie. Una familia propia que se llama como una de serie (S&P CHAT) suma sus modelos a ella.
+- **Exportar / Importar archivo**: un .json por modelo para pasarlo a otro ordenador o a un compañero.
 
 **Accesorios de ventiladores S&P**: casillas en *Propiedades → Accesorios* (acoplamientos, antirretorno,
 viseras, persiana, antivibratorios…). Se dibujan, salen en el BC3 (sin precio) y en el IFC. Los de línea

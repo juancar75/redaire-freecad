@@ -22,13 +22,22 @@ _CACHE: Dict[str, dict] = {}
 
 
 def catalogs() -> Dict[str, dict]:
-    """Catálogos de terminales de redaire/catalogs/*.json, por clave de modelo (se leen una vez)."""
+    """Catálogos de terminales de redaire/catalogs/*.json y de la biblioteca propia (core/userlib), por clave de
+    modelo (se leen una vez). Una rejilla propia no puede llamarse como una de serie: si pasa, manda la de serie."""
     if not _CACHE:
         for fn in sorted(os.listdir(CATALOG_DIR)):
             if fn.endswith(".json"):
                 with open(os.path.join(CATALOG_DIR, fn), encoding="utf-8") as f:
                     c = json.load(f)
                 _CACHE[c["model"]] = c
+        from . import userlib
+        for path in userlib.files("rejillas"):
+            try:
+                c = userlib.read(path)
+            except (OSError, ValueError):
+                continue
+            if c.get("model") and c["model"] not in _CACHE and c.get("groups"):
+                _CACHE[c["model"]] = dict(c, user=True)
     return _CACHE
 
 
@@ -69,7 +78,7 @@ def evaluate(group: dict, q: float, cat: dict, size: str) -> Optional[Selection]
     extra = q < qs[0]
     if extra:
         dp = group["dp"][0] * (q / qs[0]) ** 2
-        lwa = group["lwa"][0] + 50 * math.log10(q / qs[0])
+        lwa = group["lwa"][0] + 50 * math.log10(q / qs[0]) if group.get("lwa") else None
         x = group["x"][0] * q / qs[0] if "x" in group else None
         vk = group["vk"][0] * q / qs[0] if "vk" in group else None
     else:
@@ -77,7 +86,7 @@ def evaluate(group: dict, q: float, cat: dict, size: str) -> Optional[Selection]
         t = (q - qs[i]) / (qs[j] - qs[i])
         tl = math.log(q / qs[i]) / math.log(qs[j] / qs[i])
         dp = math.exp(math.log(group["dp"][i]) + tl * (math.log(group["dp"][j]) - math.log(group["dp"][i])))
-        lwa = group["lwa"][i] + tl * (group["lwa"][j] - group["lwa"][i])
+        lwa = group["lwa"][i] + tl * (group["lwa"][j] - group["lwa"][i]) if group.get("lwa") else None
         x = group["x"][i] + t * (group["x"][j] - group["x"][i]) if "x" in group else None
         vk = group["vk"][i] + t * (group["vk"][j] - group["vk"][i]) if "vk" in group else None
     src = cat["source"] + (" — EXTRAPOLADO por debajo de la tabla (ΔP ∝ Q²)" if extra else "")

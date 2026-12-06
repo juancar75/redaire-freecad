@@ -15,6 +15,15 @@ from ..core.model import POSITIVE_SYSTEMS, SHAPES, SYSTEM_LABELS, SYSTEM_VELOCIT
 ICONS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "icons")
 GROUP = "RedAire"
 CONFIG_PATH = os.path.join(App.getUserAppDataDir(), "redaire_config.json")
+LIBRARY_DIR = os.path.join(App.getUserAppDataDir(), "RedAire", "biblioteca")   # rejillas y ventiladores propios
+
+
+def _init_library():
+    from ..core import userlib
+    userlib.set_dir(LIBRARY_DIR)
+
+
+_init_library()
 
 # Último resultado por red (no persistente: se regenera al recalcular)
 RESULTS = {}

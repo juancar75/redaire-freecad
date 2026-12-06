@@ -393,6 +393,21 @@ class CmdDimension(_Cmd):
         start_dim(App.ActiveDocument)
 
 
+class CmdLibrary(_Cmd):
+    """Biblioteca propia de rejillas y ventiladores (como las bibliotecas de EasyDuct), guiada."""
+    ICON = "RedAire_Library.svg"
+    MENU = "Biblioteca propia (rejillas y ventiladores)"
+    ACCEL = "R, 5"
+    TIP = ("Crea tus rejillas (por medida: área efectiva, caudales, ΔP, LwA y alcance) y tus ventiladores (curvas de "
+           "presión estática) desde su ficha, pegando la tabla de Excel o del PDF; o parte de uno de serie. Se "
+           "guardan en tu carpeta de usuario (no se borran al actualizar), salen en los desplegables y se pueden "
+           "exportar e importar para pasarlos a otro ordenador.")
+
+    def Activated(self):
+        from .library import start
+        start()
+
+
 class CmdCopyArea(_Cmd):
     """Copiar o mover una red (o parte), guiado paso a paso, en la misma planta o a otra (como EasyDuct)."""
     ICON = "RedAire_CopyArea.svg"
@@ -1614,6 +1629,9 @@ def fan_setup_dialog(src):
         (c for c in cats if "CVHT" in c), "ninguno")
     c_cat.setCurrentIndex(cats.index(pref))
     lay.addRow("Catálogo:", c_cat)
+    tip = QtWidgets.QLabel("¿No está tu ventilador? Añádelo desde su ficha en «Biblioteca propia» (R, 5).")
+    tip.setStyleSheet("QLabel { color: #555; }")
+    lay.addRow(tip)
     c_hum = QtWidgets.QComboBox()
     hum = list(src.getEnumerationsOfProperty("TemperaturaHumos") or ["-"])
     c_hum.addItems(hum)
@@ -2592,6 +2610,7 @@ COMMANDS = {
     "RedAire_Sheet": CmdSheet(),
     "RedAire_CopyArea": CmdCopyArea(),
     "RedAire_Text": CmdText(),
+    "RedAire_Library": CmdLibrary(),
     "RedAire_Dimension": CmdDimension(),
     "RedAire_LockSize": CmdLockSize(),
     "RedAire_CutLine": CmdCutLine(),

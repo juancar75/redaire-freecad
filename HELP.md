@@ -443,6 +443,8 @@ Las curvas se han leído de las gráficas de los catálogos: ver la fuente y la 
 
 Coloca el ventilador con *Colocar ventilador* y en sus propiedades elige **Catalogo**:
 
+- **Casals BOX-RLF** (cajas centrífugas a reacción 400ºC/2h, EN 12101-3): 500, 560, 630 y 710 de 4 polos, 710 y 800 de 6 polos, con la curva a 50 Hz de sus fichas (el punto ErP de cada ficha cae en la curva, ±0,6 %).
+- **Biblioteca propia** (R, 5): tus rejillas y ventiladores de cualquier fabricante, desde su ficha (pegando la tabla de Excel o del PDF), guardados en tu carpeta de usuario; salen en los desplegables como los de serie y se exportan e importan. Un ventilador propio con el mismo nombre que uno de serie lo sustituye.
 - **S&P CHAT-N** (cajas centrífugas 400ºC/2h), serie completa: 4 polos (400 a 710), 6 polos (560 a 800) con curvas a 30, 40 y 50 Hz del catálogo, y 4/8 polos (450 a 710) con velocidad alta y baja (la baja por semejanza). La CHAT/4-630-N y la CHAT/6-800-N usan las curvas del selector EasyVent (25 a 50 Hz). Por debajo de 50 Hz, con variador. En esos dos modelos el catálogo da entre un 5 y un 20 % más de presión que EasyVent en el tramo medio: compruebe el elegido con EasyVent.
 - Curvas **comprobadas con el selector EasyVent de S&P** (2026-12-05): CHGT/4-560-6 14°, CHGT/4-710-5 18° y 20° y CHGT/4-800-3 24° coinciden con la ficha dentro del ±2 % en todo el tramo útil; el punto de trabajo, dentro del ±1 %.
 - **S&P CVHT** (cajas a transmisión, 400ºC/2h): RedAire calcula las **rpm** mínimas, de 50 en 50, que dan el caudal y la presión de la red.

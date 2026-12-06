@@ -55,3 +55,14 @@ def test_serie_chat_n_completa_del_catalogo():
     assert abs(baja[0][1] - alta[0][1] * (735 / 1475) ** 2) < 1          # semejanza p ∝ n²
     fs = equipment.check_fan("S&P CHAT", "auto", "auto", 5000, 300)
     assert fs.status == "CUMPLE" and fs.model.startswith("CHAT/")
+
+
+def test_casals_box_rlf_comprobado_con_sus_fichas():
+    """Casals BOX-RLF (fichas que pasó el proyectista): el punto ErP de cada ficha cae en la curva (±1 %)."""
+    erp = {"BOX RLF 500 T4 1,5kW (400ºC/2h)": (5819, 503.9), "BOX RLF 560 T4 2,2kW (400ºC/2h)": (8151, 633.6),
+           "BOX RLF 630 T4 4kW (400ºC/2h)": (11638, 799.3), "BOX RLF 710 T4 7,5kW (400ºC/2h)": (16654, 1016.9),
+           "BOX RLF 710 T6 2,2kW (400ºC/2h)": (10795, 426.7), "BOX RLF 800 T6 4kW (400ºC/2h)": (15437, 541.5)}
+    for model, (q, p) in erp.items():
+        fs = equipment.check_fan("Casals BOX-RLF", model, "50 Hz", q, p * 0.98)
+        assert fs.status == "CUMPLE" and abs(fs.available - p) <= 0.01 * p, (model, fs.available, p)
+    assert equipment.check_fan("Casals BOX-RLF", "auto", "auto", 9000, 500, "400ºC/2h").model.startswith("BOX RLF")

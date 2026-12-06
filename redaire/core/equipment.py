@@ -54,13 +54,29 @@ SIDES = {  # lado del equipo -> (tipo de red de entrada, tipo de red de salida)
 
 
 def families() -> Dict[str, dict]:
-    """Catálogos de equipos por familia ('Luymar UR-EC', 'ARFIT ECOEVO 3'...), leídos una vez."""
+    """Catálogos de equipos por familia ('Luymar UR-EC', 'ARFIT ECOEVO 3'...), leídos una vez, con los ventiladores
+    de la biblioteca propia (core/userlib): una familia propia que se llama como una de serie suma sus modelos a
+    ella, y un modelo propio con el mismo nombre que uno de serie lo sustituye (su curva manda)."""
     if not _CACHE:
         for fn in sorted(os.listdir(EQUIP_DIR)):
             if fn.endswith(".json"):
                 with open(os.path.join(EQUIP_DIR, fn), encoding="utf-8") as f:
                     c = json.load(f)
                 _CACHE[c["family"]] = c
+        from . import userlib
+        for path in userlib.files("ventiladores"):
+            try:
+                c = userlib.read(path)
+            except (OSError, ValueError):
+                continue
+            fam, models = c.get("family"), {m: md for m, md in (c.get("models") or {}).items() if "settings" in md}
+            if not fam or not models:
+                continue
+            base = _CACHE.get(fam)
+            if base is None:
+                _CACHE[fam] = dict(c, models=models, user=True)
+            elif base.get("adjust") != "rpm":
+                base["models"] = dict(base["models"], **models)
     return _CACHE
 
 

@@ -2196,3 +2196,80 @@ def test_texto_y_cotas_en_el_plano(tmp_path):
     assert any(p.layer == "RA_TEXTOS" and p.text == "Ver detalle 3" for p in sh.prims)
     path = dxf_out.write(str(tmp_path / "solo.dxf"), [], notes=notes)
     assert "RA_COTAS" in open(path, encoding="cp1252").read()
+
+
+def test_biblioteca_propia_guiada(monkeypatch, tmp_path):
+    """Biblioteca propia: el editor dice qué falta, pega la tabla de Excel, comprueba y guarda; lo guardado sale en
+    los desplegables; ventilador partiendo de uno de serie; exportar e importar."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.core import equipment, terminals, userlib
+    from redaire.gui import library, objects
+    monkeypatch.setenv(userlib.ENV, str(tmp_path / "bib"))
+    userlib.reload()
+    try:
+        doc = App.newDocument("biblioteca")
+        t = objects.make_terminal(Vector(0, 0, 0), 300, doc)          # ya dibujada antes de crear la rejilla
+        # rejilla nueva: pasos guiados
+        ed = library.GrilleEditor()
+        assert "Paso 1 de 3" in ed.step.text() and not ed.bb.button(QtWidgets.QDialogButtonBox.Ok).isEnabled()
+        ed.name.setText("Mi rejilla RX")
+        assert "Paso 2 de 3" in ed.step.text()
+        assert ed.paste("Medida\tAk (cm²)\tqmin\tqmax\tdP\n400x150\t300\t200\t600\t20\t\t35\t6\n"
+                        "500x200\t520\t300\t1.000\t18") == 2                   # con cabecera y miles «1.000»
+        assert ed.rows()[1]["qmax"] == 1000 and "Paso 3 de 3" in ed.step.text()
+        assert ed.bb.button(QtWidgets.QDialogButtonBox.Ok).isEnabled() and "sin LwA" in ed.checks.text()
+        ed.table.setItem(0, 1, QtWidgets.QTableWidgetItem("90000"))            # Ak que no cabe
+        assert "no cabe" in ed.checks.text() and not ed.bb.button(QtWidgets.QDialogButtonBox.Ok).isEnabled()
+        ed.table.setItem(0, 1, QtWidgets.QTableWidgetItem("300"))
+        assert ed.save() == "Mi rejilla RX" and "Mi rejilla RX" in terminals.models()
+        # sale en el desplegable de un terminal ya dibujado
+        assert "Mi rejilla RX" not in t.getEnumerationsOfProperty("Modelo")
+        assert library.refresh_documents([doc]) >= 1
+        assert "Mi rejilla RX" in t.getEnumerationsOfProperty("Modelo")
+        # otra nueva con el mismo nombre avisa de que sustituirá a la tuya
+        dup = library.GrilleEditor()
+        dup.name.setText("Mi rejilla RX")
+        assert any("SUSTITUIRÁ" in w for w in dup.errors()[1])
+        # partir de una de serie: se copia su tabla con otro nombre
+        cp = library.GrilleEditor(None, terminals.catalogs()["KOOLAIR 20-DH"], copy_of="KOOLAIR 20-DH")
+        assert cp.name.text() == "KOOLAIR 20-DH (propia)" and len(cp.rows()) >= 5
+        # ventilador nuevo con dos curvas pegadas, en m³/s y mmca
+        fe = library.FanEditor()
+        assert "Paso 1 de 3" in fe.step.text()
+        fe.family.setCurrentText("Sodeca CJBD")
+        fe.model.setText("CJBD-3535 1,1kW")
+        assert "Paso 2 de 3" in fe.step.text()
+        fe.qu.setCurrentText("m³/s")
+        fe.pu.setCurrentText("mmca")
+        fe.select_curve(0)
+        assert fe.paste("0\t50\n1,0\t40\n2,0\t0") == 3
+        assert fe.curves["50 Hz"][1] == [3600.0, 40 * 9.80665]
+        fe.pu.setCurrentText("Pa")                    # cambiar la unidad relee las cifras escritas
+        assert fe.curves["50 Hz"][1] == [3600.0, 40.0]
+        fe.pu.setCurrentText("mmca")
+        fe.add_curve("Baja")
+        fe.paste("0\t20\n0,5\t16\n1,0\t0")
+        fe.kw.setValue(1.1)
+        fe.temp.setCurrentText("400ºC/2h")
+        assert "Paso 3 de 3" in fe.step.text() and fe.bb.button(QtWidgets.QDialogButtonBox.Ok).isEnabled()
+        assert set(fe.preview.curves) == {"50 Hz", "Baja"}
+        assert fe.save() == ("Sodeca CJBD", "CJBD-3535 1,1kW")
+        fs = equipment.check_fan("Sodeca CJBD", "auto", "auto", 1800, 150, "400ºC/2h")
+        assert fs.status == "CUMPLE" and fs.setting == "Baja"
+        # partir de uno de serie: mismo nombre (su curva sustituirá a la de serie)
+        name = "CHAT/4-630-N 3kW (400ºC/2h)"
+        fc = library.FanEditor(None, "S&P CHAT", name, equipment.families()["S&P CHAT"]["models"][name], copy_of=True)
+        assert fc.model.text() == name and "SUSTITUIRÁ" in fc.checks.text() and "25 Hz" in fc.curves
+        # el cuadro principal: listas, exportar e importar
+        dlg = library.LibraryDialog()
+        assert dlg.glist.count() == 1 and dlg.flist.count() == 1 and "Tienes 1" in dlg.step.text()
+        dlg.glist.setCurrentRow(0)
+        out = dlg.export("rejillas", str(tmp_path / "rx.json"))
+        userlib.delete("rejillas", "Mi rejilla RX")
+        dlg.refresh()
+        assert dlg.glist.count() == 0 and "Aún no tienes" in dlg.step.text()
+        done, bad = dlg.import_files([out, str(tmp_path / "no_existe.json")])
+        assert done == ["Mi rejilla RX"] and len(bad) == 1 and dlg.glist.count() == 1
+    finally:
+        userlib.reload()
