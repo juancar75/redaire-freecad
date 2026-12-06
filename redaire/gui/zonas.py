@@ -152,8 +152,6 @@ def _upgrade(obj) -> None:
                         "Sala de reuniones o gimnasio: ocupación (0 = la del DB-SI, SI 3 tabla 2.1)")
         obj.addProperty("App::PropertyFloat", "PotenciaKW", d,
                         "Grupo de presión: potencia eléctrica de las bombas (kW); ACS: potencia térmica nominal (kW)")
-        obj.addProperty("App::PropertyFloat", "RefrigeranteKg", d,
-                        "Sala de ACS: kg de refrigerante dentro de la sala (0 = sin refrigerante dentro)")
 
 
 def kind_of(obj) -> str:
@@ -171,7 +169,7 @@ def room_data(obj) -> L.Room:
                   air_m3h=v("AireFabricante"), comb_m3h=v("AireCombustion"),
                   company="" if str(getattr(obj, "Compania", "-")) == "-" else str(getattr(obj, "Compania", "")),
                   losses_kw=v("PerdidasKW"), people=int(getattr(obj, "Personas", 0) or 0),
-                  power_kw=v("PotenciaKW"), refrig_kg=v("RefrigeranteKg"))
+                  power_kw=v("PotenciaKW"))
 
 
 def rooms(doc):
@@ -312,7 +310,7 @@ COLS = [("Tipo", "Tipo de local", "kind"), ("SuperficieUtil", "Sup. útil (m², 
         ("AireFabricante", "Aire radiador/fab. (m³/h)", float),
         ("AireCombustion", "Aire combustión (m³/h)", float),
         ("Renovaciones", "ren/h", float), ("Personas", "Personas (0 = DB-SI)", int),
-        ("PotenciaKW", "kW bombas / ACS", float), ("RefrigeranteKg", "Refrigerante en sala (kg)", float)]
+        ("PotenciaKW", "kW bombas / ACS", float)]
 OUT_COLS = ["Área usada (m²)", "Caudal exigido", "Admisión", "Riesgo DB-SI", "Natural: rejillas V60",
             "Criterio CTE"]
 
@@ -408,7 +406,7 @@ def setup_dialog(doc, focus=None):
         r.comb_m3h = v["AireCombustion"]
         r.company = "" if v["Compania"] == "-" else v["Compania"]
         r.losses_kw = v["PerdidasKW"]
-        r.people, r.power_kw, r.refrig_kg = v["Personas"], v["PotenciaKW"], v["RefrigeranteKg"]
+        r.people, r.power_kw = v["Personas"], v["PotenciaKW"]
         for k, txt in enumerate(summary_row(r)):
             it = QtWidgets.QTableWidgetItem(txt)
             it.setFlags(it.flags() & ~QtCore.Qt.ItemIsEditable)

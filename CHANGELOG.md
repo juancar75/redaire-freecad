@@ -1,5 +1,12 @@
 # Cambios de RedAire
 
+## 0.148.1 — 2026-12-06
+
+- Sala técnica de ACS: se alimenta con agua (intercambiadores, acumuladores y bombas), no es sala frigorífica.
+  Fuera la UNE-EN 378-3 y la extracción de emergencia por refrigerante (y su columna). Ventila por el calor de sus
+  equipos con el mínimo de 2 ren/h.
+- CI con FreeCAD real: la sectorización ya no queda PENDIENTE (toma la ΔP de la KOOLAIR).
+
 ## 0.148.0 — 2026-12-06
 
 - **Vertical hasta cubierta** (zonas comunes, guiada): eliges la planta del local y si la cubierta es transitable;
@@ -34,11 +41,10 @@
     IT 1.1.4.2); sin ocupación, la del DB-SI SI 3. Con recuperador: impulsión y extracción comprobadas en el local,
     «Recuperador de calor» en la barra de trazado y su paso en Pasos.
   - **Grupo de presión de agua fría**: calor de los motores (o 10 % de su potencia) y mínimo 2 ren/h.
-  - **Sala técnica de ACS**: sala de máquinas por encima de 70 kW (riesgo especial bajo) y extracción de
-    emergencia por refrigerante (UNE-EN 378-3).
+  - **Sala técnica de ACS**: sala de máquinas por encima de 70 kW (riesgo especial bajo).
 - Recuperación de calor obligatoria desde **0,28 m³/s** (RITE IT 1.2.4.5.2 según el RD 178/2021; antes 0,5).
   La tabla 2.4.5.1 sigue con los valores de 2007 y lo dice (VERIFICAR).
-- Columnas nuevas en «Datos de los locales»: Personas, kW bombas / ACS y Refrigerante en sala.
+- Columnas nuevas en «Datos de los locales»: Personas y kW bombas / ACS.
 
 ## 0.145.0 — 2026-12-06
 

@@ -49,10 +49,9 @@ Por tipo de local:
 * **Grupo de presión de agua fría**: el CTE DB-HS 4 no fija la ventilación del cuarto: calor de los motores
   (W, de la ficha; sin él, 10 % de la potencia eléctrica de las bombas, criterio RedAire) con ΔT 10 K, y como
   mínimo 2 renovaciones/hora (criterio RedAire).
-* **Sala técnica de ACS** (bomba de calor y acumuladores, sin combustión): sala de máquinas si la potencia
-  térmica nominal pasa de 70 kW (RITE IT 1.3.4.1.2); calor que disipan los equipos con ΔT 10 K, mínimo 2
-  renovaciones/hora (criterio RedAire). Con refrigerante dentro de la sala, ventilación mecánica de emergencia
-  de la UNE-EN 378-3: Q = 0,014·m^(2/3) m³/s (m = kg de refrigerante; VERIFICAR con la norma).
+* **Sala técnica de ACS** (alimentada con agua: intercambiadores, acumuladores y bombas; sin combustión ni
+  refrigerante): sala de máquinas si la potencia térmica nominal pasa de 70 kW (RITE IT 1.3.4.1.2); calor que
+  disipan acumuladores, intercambiadores y bombas con ΔT 10 K, mínimo 2 renovaciones/hora (criterio RedAire).
 * **Genérico**: renovaciones/hora, l/s por m² o calor a disipar.
 
 Aberturas de admisión de aire exterior: área efectiva ≥ 4·q cm² (q en l/s, HS 3 tabla 4.1); en los locales sin
@@ -91,7 +90,6 @@ SRC_REC = ("RITE IT 1.2.4.5.2 (recuperación de calor desde 0,28 m³/s expulsado
            "1253/2014 (eficiencia térmica ≥ 73 %, ≥ 68 % con batería de doble circuito)")
 SRC_HS4 = "CTE DB-HS 4: no fija la ventilación del cuarto del grupo de presión (criterio RedAire: calor y 2 ren/h)"
 SRC_SM = "RITE IT 1.3.4.1.2: sala de máquinas si la potencia térmica nominal es mayor de 70 kW"
-SRC_378 = "UNE-EN 378-3: ventilación mecánica de emergencia Q = 0,014·m^(2/3) m³/s (VERIFICAR con la norma)"
 
 #: tipo → (nombre, criterio por defecto, ΔT por defecto o None, fuente principal)
 TYPES: Dict[str, tuple] = {
@@ -106,7 +104,7 @@ TYPES: Dict[str, tuple] = {
     "reuniones": ("Sala de reuniones (comunitaria)", "ocupacion", None, SRC_IDA),
     "gimnasio": ("Gimnasio", "ocupacion", None, SRC_IDA),
     "presion_af": ("Grupo de presión de agua fría", "calor", 10.0, SRC_HS4),
-    "acs": ("Sala técnica de ACS (bomba de calor)", "calor", 10.0, SRC_SM),
+    "acs": ("Sala técnica de ACS", "calor", 10.0, SRC_SM),
     "generico": ("Otro local", "ren/h", None, "criterio del proyectista"),
 }
 RATE_LS_M2 = {"basuras": 10.0, "trasteros": 0.7}       # HS 3 tabla 2.2
@@ -199,7 +197,6 @@ class Room:
     comb_m3h: float = 0.0             # grupo: aire de combustión del motor (m³/h)
     people: int = 0                   # reuniones, gimnasio: ocupación (0 = la del DB-SI)
     power_kw: float = 0.0             # grupo de presión: potencia eléctrica de las bombas; ACS: potencia térmica
-    refrig_kg: float = 0.0            # ACS: kg de refrigerante dentro de la sala (0 = sin refrigerante dentro)
 
 
 @dataclass
@@ -216,7 +213,6 @@ class Need:
     fire: Optional["FireRisk"] = None
     supply_m3h: Optional[float] = None  # impulsión mecánica (recuperador): igual a la extracción
     people: int = 0
-    emergency_m3h: Optional[float] = None  # UNE-EN 378-3: extracción de emergencia por fuga de refrigerante
 
     @property
     def status(self) -> str:
@@ -464,11 +460,6 @@ def requirement(r: Room) -> Need:
     if r.kind == "acs":
         n.notes.append(f"Sala de máquinas ({SRC_SM})" if r.power_kw > SALA_MAQ_KW else
                        "Potencia ≤ 70 kW o sin dato: no es sala de máquinas del RITE")
-        if r.refrig_kg > 0:
-            n.emergency_m3h = 0.014 * r.refrig_kg ** (2.0 / 3.0) * 3600.0
-            n.notes.append(f"Refrigerante dentro de la sala ({r.refrig_kg:g} kg): extracción de emergencia "
-                           f"{n.emergency_m3h:.0f} m³/h activada por el detector de fugas ({SRC_378})")
-            n.sources.append(SRC_378)
     if n.q_m3h is not None:
         n.adm_cm2 = 4.0 * n.q_m3h / 3.6
         n.sources.append(SRC_T41)
@@ -576,9 +567,6 @@ def check(name: str, r: Room, q_ext: float, adm_cm2: float, shared_duct: bool = 
         c.items.append(("Conducto de extracción exclusivo", "NO CUMPLE" if shared_duct else "CUMPLE",
                         "la red del almacén da servicio a otros locales" if shared_duct else
                         "la red solo da servicio al almacén", "CTE DB-HS 3, 3.1.2"))
-    if nd.emergency_m3h:
-        c.items.append(("Extracción de emergencia (refrigerante)", "NOTA",
-                        f"{nd.emergency_m3h:.0f} m³/h con detector de fugas, aparte de la ventilación normal", SRC_378))
     _fire_noise(c, crossings, dampers, has_fan and not r.natural)
     return c
 

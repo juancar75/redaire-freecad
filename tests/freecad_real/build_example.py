@@ -1055,14 +1055,16 @@ def build_clash():
           f"BCF: {len(titles)} incidencias con {n_comp} GlobalId")
     g = next((o for o in doc.Objects if getattr(o, clash_tool.MARKS, False)), None)
     check(g is not None and len(g.Group) == len(rep.clashes), "interferencias: marcas rojas")
-    # sectorización: el muro «SECTOR EI90» pide compuerta cortafuegos EI 90 (i↔o); ΔP PENDIENTE hasta la ficha
+    # sectorización: el muro «SECTOR EI90» pide compuerta cortafuegos EI 90 (i↔o); ΔP de la KOOLAIR a su medida
     from redaire.gui import fire_tool
     out = fire_tool.run(doc)
     cf = out["compuertas"]
     LOG.append(f"  sectorización: {[(c.duct, c.element, c.rating) for c in out['cruces']]}; {[d.Label for d in cf]}")
     check(len(cf) == 1 and cf[0].ResistenciaFuego == "EI 90 (i↔o)", "sectorización: compuerta CF-01 EI 90")
     imp = next(n for n in commands._networks(doc) if "Impul" in n.Label)
-    check("INCOMPLETO" in imp.Estado, f"sectorización: sin ΔP de ficha queda PENDIENTE ({imp.Estado})")
+    check("INCOMPLETO" not in imp.Estado and "KOOLAIR FD" in (objects.RESULTS[imp.Name][1].fittings[next(
+        k for k, f in objects.RESULTS[imp.Name][1].fittings.items() if f.subtype == "compuerta cortafuegos")].detail),
+          f"sectorización: la compuerta toma la ΔP de la KOOLAIR FDR-3G/FDS-3G ({imp.Estado})")
     check(not fire_tool.run(doc)["compuertas"], "sectorización: no se duplica")
     cf[0].Perdida = 35.0
     doc.recompute()

@@ -185,9 +185,9 @@ expulsa más de 0,28 m³/s, 1008 m³/h (RITE IT 1.2.4.5.2 tras el RD 178/2021), 
 
 **Grupo de presión de agua fría y sala técnica de ACS**: el CTE DB-HS 4 no fija la ventilación del cuarto del
 grupo de presión; RedAire la calcula con el calor de los motores (de la ficha o, sin él, el 10 % de los «kW bombas»)
-a ΔT 10 K, con un mínimo de 2 ren/h (criterio RedAire). En la sala de ACS (bomba de calor, sin combustión) pon la
-potencia térmica: si pasa de 70 kW es sala de máquinas (RITE IT 1.3.4.1.2) y riesgo especial bajo; con
-«Refrigerante en sala (kg)», RedAire añade la extracción de emergencia de la UNE-EN 378-3 (0,014·m^(2/3) m³/s).
+a ΔT 10 K, con un mínimo de 2 ren/h (criterio RedAire). En la sala de ACS (alimentada con agua: intercambiadores,
+acumuladores y bombas) pon la potencia térmica: si pasa de 70 kW es sala de máquinas (RITE IT 1.3.4.1.2) y riesgo
+especial bajo; el caudal sale del calor que disipan sus equipos, con un mínimo de 2 ren/h.
 
 **Vertical hasta cubierta** (barra Trazado zonas comunes): eliges la planta del local y si la cubierta es
 transitable, y el recuadro amarillo dice de qué cota a qué cota sube y qué forjados cruza (con las cotas de las

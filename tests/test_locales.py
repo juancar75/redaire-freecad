@@ -142,16 +142,14 @@ def test_grupo_de_presion_de_agua_fria():
     assert L.fire_risk(r).level == ""
 
 
-def test_sala_de_acs_sala_de_maquinas_y_refrigerante():
+def test_sala_de_acs_alimentada_con_agua():
     r = L.Room("ACS", "acs", area=20.0, height=3.0, power_kw=50.0)
     n = L.requirement(r)
     assert n.q_m3h == pytest.approx(120.0)                                        # 2 ren/h × 60 m³
     assert L.fire_risk(r).level == "" and any("no es sala de máquinas" in x for x in n.notes)
     assert L.fire_risk(L.Room("ACS", "acs")).level == "PENDIENTE"
-    r.power_kw, r.heat_w, r.refrig_kg = 120.0, 2000.0, 8.0
+    r.power_kw, r.heat_w = 120.0, 2000.0
     n = L.requirement(r)
     assert n.q_m3h == pytest.approx(2000 / (1.2 * 1005 * 10) * 3600)
     assert L.fire_risk(r).level == "bajo" and L.fire_risk(r).walls == "EI 90"
-    assert n.emergency_m3h == pytest.approx(0.014 * 8 ** (2 / 3) * 3600)          # 201,6 m³/h
-    c = L.check("ACS", r, 600, 0.0, n_ext=1)
-    assert any(i[0].startswith("Extracción de emergencia") for i in c.items)
+    assert not any("378" in x for x in n.sources + n.notes)                       # sin refrigerante: no es sala frigorífica
