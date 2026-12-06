@@ -66,3 +66,23 @@ def test_casals_box_rlf_comprobado_con_sus_fichas():
         fs = equipment.check_fan("Casals BOX-RLF", model, "50 Hz", q, p * 0.98)
         assert fs.status == "CUMPLE" and abs(fs.available - p) <= 0.01 * p, (model, fs.available, p)
     assert equipment.check_fan("Casals BOX-RLF", "auto", "auto", 9000, 500, "400ºC/2h").model.startswith("BOX RLF")
+
+
+def test_casals_box_rlf_serie_completa():
+    """Serie completa: 16 modelos; los derivados llegan al caudal máximo de Casals y lo dicen en su nota."""
+    fam = equipment.families()["Casals BOX-RLF"]["models"]
+    assert len(fam) == 16
+    qmax = {"400 T4 0,75kW": 4890, "450 T4 1,1kW": 6960, "450 T6 0,55kW": 4510, "500 T6 0,55kW": 6300,
+            "560 T6 0,75kW": 8680, "630 T6 1,5kW": 12360}
+    for k, q in qmax.items():
+        md = fam[f"BOX RLF {k} (400ºC/2h)"]
+        pts = md["settings"]["50 Hz"]
+        assert abs(pts[-1][0] - q) <= 0.01 * q and pts[-1][1] == 0 and "Pida la ficha" in md["note"]
+    # dos velocidades: alta = la curva de la ficha; baja por semejanza (Q ∝ n, p ∝ n²)
+    md = fam["BOX RLF 560 T4/T8 2,2/0,45kW (400ºC/2h)"]
+    hi, lo = md["settings"]["Alta (1430 rpm)"], md["settings"]["Baja (720 rpm)"]
+    assert hi == fam["BOX RLF 560 T4 2,2kW (400ºC/2h)"]["settings"]["50 Hz"]
+    k = 720 / 1430
+    assert abs(lo[0][0] - hi[0][0] * k) <= 1 and abs(lo[0][1] - hi[0][1] * k * k) <= 0.2
+    fs = equipment.check_fan("Casals BOX-RLF", "BOX RLF 560 T6 0,75kW (400ºC/2h)", "50 Hz", 5793, 230)
+    assert fs.status == "CUMPLE"

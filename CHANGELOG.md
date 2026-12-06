@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.128.0 — 2026-12-06
+
+- **Casals BOX-RLF, serie completa** (el proyectista: «¿puedes completar la serie BOX-RLF?»): 16 modelos de 50 Hz.
+  A los 6 con ficha se suman la 400 T4 0,75 kW, 450 T4 1,1 kW, 450 T6 0,55 kW, 500 T6 0,55 kW, 560 T6 0,75 kW,
+  630 T6 1,5 kW y las de dos velocidades 500, 560, 630 y 710 T4/T8.
+  - Derivadas de las curvas de las fichas por las leyes de semejanza y ajustadas al caudal máximo y al punto ErP
+    que publica Casals en su selector (las de dos velocidades: alta = la de la ficha, baja por semejanza).
+  - Cada una lo dice en su nota; cuando llegue su ficha del selector, se sustituye la curva.
+
 ## 0.127.0 — 2026-12-06
 
 - **Biblioteca propia de rejillas y ventiladores** (R, 5, barra Edificio; el proyectista: «2. biblioteca propia de

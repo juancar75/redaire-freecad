@@ -373,7 +373,7 @@ No cites un tramo por su número hasta el cálculo final.
 | Difusor lineal con plenum | KOOLAIR DF-LIT-E-4.0 (impulsión, vertical, retorno, 4.0-R) |
 | Boca | KOOLAIR KVE, KVE impulsión, GPD, GPDI, BEAK |
 | Toma exterior | KOOLAIR 210-TA |
-| Ventilador | S&P CVHT, CHGT, CHAT-N (15 modelos: 4, 6 y 4/8 polos), TD-SILENT, TD-SILENT ECOWATT; Casals BOX-RLF (6 modelos 400ºC/2h) |
+| Ventilador | S&P CVHT, CHGT, CHAT-N (15 modelos: 4, 6 y 4/8 polos), TD-SILENT, TD-SILENT ECOWATT; Casals BOX-RLF (16 modelos 400ºC/2h: 4, 6 y 4/8 polos) |
 | Recuperador | S&P CAD-COMPACT, Luymar UR-EC, ARFIT ECOEVO 3 |
 | Fancoil | Daikin FWD (frío; calor FWD-AT y FWD-AF) |
 

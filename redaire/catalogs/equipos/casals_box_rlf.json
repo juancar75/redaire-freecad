@@ -2,11 +2,257 @@
  "family": "Casals BOX-RLF",
  "kind": "ventilador",
  "adjust": "speed",
- "source": "Casals (Grupo Vemair): fichas del selector de las cajas BOX-RLF (ventilador centrífugo a reacción 400ºC/2h en caja insonorizada, EN 12101-3, certificado 0370-CPR-0582)",
+ "source": "Casals (Grupo Vemair): fichas del selector de las cajas BOX-RLF (ventilador centrífugo a reacción 400ºC/2h en caja insonorizada, EN 12101-3, certificado 0370-CPR-0582); caudal máximo y punto ErP de cada modelo, del selector en línea de Casals (fanware, 50 Hz)",
  "curve_basis": "Presión estática a 50 Hz (red directa), de la curva característica de la ficha",
  "digitized": "Curvas extraídas del trazado vectorial de la ficha (ejes calibrados con sus rótulos). Comprobado: el punto ErP de cada ficha cae en la curva (±0,6 %) y el caudal máximo coincide con el de la ficha.",
- "pending": "Serie incompleta: solo los 6 modelos con ficha (500, 560, 630 y 710 de 4 polos; 710 y 800 de 6 polos).",
+ "pending": "Serie completa (16 modelos de 50 Hz). 6 con ficha del selector; los otros 10 derivados de ellas por las leyes de semejanza y ajustados al caudal máximo de Casals: su punto ErP queda a menos del 3 % del publicado. Sustituir por la ficha cuando llegue.",
  "models": {
+  "BOX RLF 400 T4 0,75kW (400ºC/2h)": {
+   "diameter_mm": 400,
+   "motor_kw": {
+    "50 Hz": 0.75
+   },
+   "poles": 4,
+   "rpm_50hz": 1440,
+   "q_max_catalog": 4890,
+   "temperature": "400ºC/2h",
+   "weight_kg": 115.0,
+   "page": "derivada (sin ficha)",
+   "derived_from": "BOX RLF 500 T4 1,5kW (400ºC/2h)",
+   "note": "Curva derivada de la ficha de la BOX RLF 500 T4 1,5kW por semejanza con la BOX RLF 500 (Q ∝ n·D³, p ∝ n²·D²), ajustada al caudal máximo de Casals (4890 m³/h). y a su punto ErP (3243 m³/h, 328 Pa totales). Pida la ficha del selector para confirmarla.",
+   "settings": {
+    "50 Hz": [
+     [
+      566,
+      426.7
+     ],
+     [
+      854,
+      424.3
+     ],
+     [
+      1143,
+      420.2
+     ],
+     [
+      1431,
+      413.7
+     ],
+     [
+      1719,
+      404.3
+     ],
+     [
+      2007,
+      391.8
+     ],
+     [
+      2295,
+      375.9
+     ],
+     [
+      2583,
+      356.5
+     ],
+     [
+      2871,
+      333.6
+     ],
+     [
+      3159,
+      306.4
+     ],
+     [
+      3447,
+      274.7
+     ],
+     [
+      3735,
+      237.5
+     ],
+     [
+      4023,
+      193.4
+     ],
+     [
+      4311,
+      140.8
+     ],
+     [
+      4599,
+      77.2
+     ],
+     [
+      4887,
+      0.0
+     ]
+    ]
+   }
+  },
+  "BOX RLF 450 T4 1,1kW (400ºC/2h)": {
+   "diameter_mm": 450,
+   "motor_kw": {
+    "50 Hz": 1.1
+   },
+   "poles": 4,
+   "rpm_50hz": 1440,
+   "q_max_catalog": 6960,
+   "temperature": "400ºC/2h",
+   "weight_kg": 142.0,
+   "page": "derivada (sin ficha)",
+   "derived_from": "BOX RLF 500 T4 1,5kW (400ºC/2h)",
+   "note": "Curva derivada de la ficha de la BOX RLF 500 T4 1,5kW por semejanza con la BOX RLF 500 (Q ∝ n·D³, p ∝ n²·D²), ajustada al caudal máximo de Casals (6960 m³/h). y a su punto ErP (4608 m³/h, 415 Pa totales). Pida la ficha del selector para confirmarla.",
+   "settings": {
+    "50 Hz": [
+     [
+      806,
+      540.8
+     ],
+     [
+      1216,
+      537.7
+     ],
+     [
+      1626,
+      532.5
+     ],
+     [
+      2036,
+      524.3
+     ],
+     [
+      2446,
+      512.4
+     ],
+     [
+      2856,
+      496.4
+     ],
+     [
+      3266,
+      476.3
+     ],
+     [
+      3676,
+      451.8
+     ],
+     [
+      4086,
+      422.7
+     ],
+     [
+      4496,
+      388.2
+     ],
+     [
+      4906,
+      348.1
+     ],
+     [
+      5316,
+      300.9
+     ],
+     [
+      5726,
+      245.0
+     ],
+     [
+      6136,
+      178.4
+     ],
+     [
+      6546,
+      97.8
+     ],
+     [
+      6956,
+      0.0
+     ]
+    ]
+   }
+  },
+  "BOX RLF 450 T6 0,55kW (400ºC/2h)": {
+   "diameter_mm": 450,
+   "motor_kw": {
+    "50 Hz": 0.55
+   },
+   "poles": 6,
+   "rpm_50hz": 910,
+   "q_max_catalog": 4510,
+   "temperature": "400ºC/2h",
+   "weight_kg": 141.0,
+   "page": "derivada (sin ficha)",
+   "derived_from": "BOX RLF 500 T4 1,5kW (400ºC/2h)",
+   "note": "Curva derivada de la BOX RLF 450 T4 (a su vez de la ficha de la 500 T4) a 910 rpm (Q ∝ n, p ∝ n²), ajustada al caudal máximo de Casals (4510 m³/h). Pida la ficha del selector para confirmarla.",
+   "settings": {
+    "50 Hz": [
+     [
+      522,
+      227.1
+     ],
+     [
+      788,
+      225.8
+     ],
+     [
+      1054,
+      223.6
+     ],
+     [
+      1319,
+      220.1
+     ],
+     [
+      1585,
+      215.1
+     ],
+     [
+      1851,
+      208.5
+     ],
+     [
+      2116,
+      200.0
+     ],
+     [
+      2382,
+      189.7
+     ],
+     [
+      2648,
+      177.5
+     ],
+     [
+      2914,
+      163.0
+     ],
+     [
+      3179,
+      146.1
+     ],
+     [
+      3445,
+      126.3
+     ],
+     [
+      3711,
+      102.9
+     ],
+     [
+      3976,
+      74.9
+     ],
+     [
+      4242,
+      41.1
+     ],
+     [
+      4508,
+      0.0
+     ]
+    ]
+   }
+  },
   "BOX RLF 500 T4 1,5kW (400ºC/2h)": {
    "poles": 4,
    "diameter_mm": 500,
@@ -25,6 +271,238 @@
    ],
    "settings": {
     "50 Hz": [
+     [
+      1105,
+      668.7
+     ],
+     [
+      1667,
+      664.9
+     ],
+     [
+      2229,
+      658.5
+     ],
+     [
+      2791,
+      648.3
+     ],
+     [
+      3353,
+      633.6
+     ],
+     [
+      3915,
+      613.9
+     ],
+     [
+      4477,
+      589.0
+     ],
+     [
+      5039,
+      558.7
+     ],
+     [
+      5601,
+      522.7
+     ],
+     [
+      6163,
+      480.1
+     ],
+     [
+      6725,
+      430.4
+     ],
+     [
+      7287,
+      372.1
+     ],
+     [
+      7849,
+      303.0
+     ],
+     [
+      8411,
+      220.6
+     ],
+     [
+      8973,
+      120.9
+     ],
+     [
+      9535,
+      0.0
+     ]
+    ]
+   }
+  },
+  "BOX RLF 500 T6 0,55kW (400ºC/2h)": {
+   "diameter_mm": 500,
+   "motor_kw": {
+    "50 Hz": 0.55
+   },
+   "poles": 6,
+   "rpm_50hz": 910,
+   "q_max_catalog": 6300,
+   "temperature": "400ºC/2h",
+   "weight_kg": 146.0,
+   "page": "derivada (sin ficha)",
+   "derived_from": "BOX RLF 500 T4 1,5kW (400ºC/2h)",
+   "note": "Curva derivada de la ficha de la BOX RLF 500 T4 1,5kW por misma turbina a 910 rpm (Q ∝ n, p ∝ n²), ajustada al caudal máximo de Casals (6300 m³/h). y a su punto ErP (4107 m³/h, 215 Pa totales). Pida la ficha del selector para confirmarla.",
+   "settings": {
+    "50 Hz": [
+     [
+      730,
+      279.4
+     ],
+     [
+      1101,
+      277.8
+     ],
+     [
+      1472,
+      275.1
+     ],
+     [
+      1843,
+      270.9
+     ],
+     [
+      2214,
+      264.7
+     ],
+     [
+      2585,
+      256.5
+     ],
+     [
+      2957,
+      246.1
+     ],
+     [
+      3328,
+      233.4
+     ],
+     [
+      3699,
+      218.4
+     ],
+     [
+      4070,
+      200.6
+     ],
+     [
+      4441,
+      179.8
+     ],
+     [
+      4812,
+      155.5
+     ],
+     [
+      5183,
+      126.6
+     ],
+     [
+      5554,
+      92.2
+     ],
+     [
+      5926,
+      50.5
+     ],
+     [
+      6297,
+      0.0
+     ]
+    ]
+   }
+  },
+  "BOX RLF 500 T4/T8 1,5/0,3kW (400ºC/2h)": {
+   "diameter_mm": 500,
+   "poles": 4,
+   "two_speed": true,
+   "rpm_50hz": 1425,
+   "q_max_catalog": 9540,
+   "temperature": "400ºC/2h",
+   "weight_kg": 147.0,
+   "page": "derivada (sin ficha)",
+   "derived_from": "BOX RLF 500 T4 1,5kW (400ºC/2h)",
+   "motor_kw": {
+    "Baja (721 rpm)": 0.3,
+    "Alta (1425 rpm)": 1.5
+   },
+   "note": "Dos velocidades (4/8 polos, 400 V). Alta = curva de la ficha de la BOX RLF 500 T4 1,5kW (mismo motor y turbina); baja = la misma por semejanza (Q ∝ n, p ∝ n²). Pida la ficha del selector para confirmarla.",
+   "settings": {
+    "Baja (721 rpm)": [
+     [
+      559,
+      171.2
+     ],
+     [
+      843,
+      170.2
+     ],
+     [
+      1128,
+      168.6
+     ],
+     [
+      1412,
+      166.0
+     ],
+     [
+      1697,
+      162.2
+     ],
+     [
+      1981,
+      157.2
+     ],
+     [
+      2265,
+      150.8
+     ],
+     [
+      2550,
+      143.0
+     ],
+     [
+      2834,
+      133.8
+     ],
+     [
+      3118,
+      122.9
+     ],
+     [
+      3403,
+      110.2
+     ],
+     [
+      3687,
+      95.3
+     ],
+     [
+      3971,
+      77.6
+     ],
+     [
+      4256,
+      56.5
+     ],
+     [
+      4540,
+      31.0
+     ],
+     [
+      4824,
+      0.0
+     ]
+    ],
+    "Alta (1425 rpm)": [
      [
       1105,
       668.7
@@ -177,6 +655,238 @@
     ]
    }
   },
+  "BOX RLF 560 T6 0,75kW (400ºC/2h)": {
+   "diameter_mm": 560,
+   "motor_kw": {
+    "50 Hz": 0.75
+   },
+   "poles": 6,
+   "rpm_50hz": 925,
+   "q_max_catalog": 8680,
+   "temperature": "400ºC/2h",
+   "weight_kg": 176.0,
+   "page": "derivada (sin ficha)",
+   "derived_from": "BOX RLF 560 T4 2,2kW (400ºC/2h)",
+   "note": "Curva derivada de la ficha de la BOX RLF 560 T4 2,2kW por misma turbina a 925 rpm (Q ∝ n, p ∝ n²), ajustada al caudal máximo de Casals (8680 m³/h). y a su punto ErP (5793 m³/h, 270 Pa totales). Pida la ficha del selector para confirmarla.",
+   "settings": {
+    "50 Hz": [
+     [
+      1042,
+      351.3
+     ],
+     [
+      1551,
+      349.1
+     ],
+     [
+      2060,
+      345.4
+     ],
+     [
+      2569,
+      339.8
+     ],
+     [
+      3078,
+      331.9
+     ],
+     [
+      3587,
+      321.4
+     ],
+     [
+      4096,
+      308.3
+     ],
+     [
+      4605,
+      292.4
+     ],
+     [
+      5114,
+      273.5
+     ],
+     [
+      5623,
+      251.2
+     ],
+     [
+      6132,
+      225.1
+     ],
+     [
+      6641,
+      194.5
+     ],
+     [
+      7150,
+      158.2
+     ],
+     [
+      7659,
+      114.9
+     ],
+     [
+      8168,
+      62.6
+     ],
+     [
+      8677,
+      0.0
+     ]
+    ]
+   }
+  },
+  "BOX RLF 560 T4/T8 2,2/0,45kW (400ºC/2h)": {
+   "diameter_mm": 560,
+   "poles": 4,
+   "two_speed": true,
+   "rpm_50hz": 1430,
+   "q_max_catalog": 13400,
+   "temperature": "400ºC/2h",
+   "weight_kg": 187.0,
+   "page": "derivada (sin ficha)",
+   "derived_from": "BOX RLF 560 T4 2,2kW (400ºC/2h)",
+   "motor_kw": {
+    "Baja (720 rpm)": 0.45,
+    "Alta (1430 rpm)": 2.2
+   },
+   "note": "Dos velocidades (4/8 polos, 400 V). Alta = curva de la ficha de la BOX RLF 560 T4 2,2kW (mismo motor y turbina); baja = la misma por semejanza (Q ∝ n, p ∝ n²). Pida la ficha del selector para confirmarla.",
+   "settings": {
+    "Baja (720 rpm)": [
+     [
+      810,
+      212.5
+     ],
+     [
+      1205,
+      211.2
+     ],
+     [
+      1601,
+      209.0
+     ],
+     [
+      1997,
+      205.6
+     ],
+     [
+      2392,
+      200.8
+     ],
+     [
+      2788,
+      194.5
+     ],
+     [
+      3184,
+      186.5
+     ],
+     [
+      3579,
+      176.9
+     ],
+     [
+      3975,
+      165.5
+     ],
+     [
+      4371,
+      152.0
+     ],
+     [
+      4767,
+      136.2
+     ],
+     [
+      5162,
+      117.7
+     ],
+     [
+      5558,
+      95.7
+     ],
+     [
+      5953,
+      69.5
+     ],
+     [
+      6349,
+      37.9
+     ],
+     [
+      6745,
+      0.0
+     ]
+    ],
+    "Alta (1430 rpm)": [
+     [
+      1608,
+      838.3
+     ],
+     [
+      2394,
+      833.1
+     ],
+     [
+      3180,
+      824.3
+     ],
+     [
+      3966,
+      810.9
+     ],
+     [
+      4751,
+      792.0
+     ],
+     [
+      5537,
+      767.1
+     ],
+     [
+      6323,
+      735.8
+     ],
+     [
+      7109,
+      697.9
+     ],
+     [
+      7895,
+      652.8
+     ],
+     [
+      8681,
+      599.6
+     ],
+     [
+      9467,
+      537.3
+     ],
+     [
+      10253,
+      464.1
+     ],
+     [
+      11038,
+      377.5
+     ],
+     [
+      11824,
+      274.1
+     ],
+     [
+      12610,
+      149.4
+     ],
+     [
+      13396,
+      0.0
+     ]
+    ]
+   }
+  },
   "BOX RLF 630 T4 4kW (400ºC/2h)": {
    "poles": 4,
    "diameter_mm": 630,
@@ -257,6 +967,323 @@
      ],
      [
       19073,
+      0.0
+     ]
+    ]
+   }
+  },
+  "BOX RLF 630 T6 1,5kW (400ºC/2h)": {
+   "diameter_mm": 630,
+   "motor_kw": {
+    "50 Hz": 1.5
+   },
+   "poles": 6,
+   "rpm_50hz": 940,
+   "q_max_catalog": 12360,
+   "temperature": "400ºC/2h",
+   "weight_kg": 218.0,
+   "page": "derivada (sin ficha)",
+   "derived_from": "BOX RLF 630 T4 4kW (400ºC/2h)",
+   "note": "Curva derivada de la ficha de la BOX RLF 630 T4 4kW por misma turbina a 940 rpm (Q ∝ n, p ∝ n²), ajustada al caudal máximo de Casals (12360 m³/h). y a su punto ErP (8189 m³/h, 341 Pa totales). Pida la ficha del selector para confirmarla.",
+   "settings": {
+    "50 Hz": [
+     [
+      1483,
+      445.3
+     ],
+     [
+      2208,
+      442.5
+     ],
+     [
+      2933,
+      437.9
+     ],
+     [
+      3657,
+      430.8
+     ],
+     [
+      4382,
+      420.7
+     ],
+     [
+      5107,
+      407.5
+     ],
+     [
+      5832,
+      390.8
+     ],
+     [
+      6557,
+      370.7
+     ],
+     [
+      7281,
+      346.7
+     ],
+     [
+      8006,
+      318.5
+     ],
+     [
+      8731,
+      285.6
+     ],
+     [
+      9456,
+      246.9
+     ],
+     [
+      10181,
+      201.1
+     ],
+     [
+      10906,
+      146.3
+     ],
+     [
+      11631,
+      80.1
+     ],
+     [
+      12355,
+      0.0
+     ]
+    ]
+   }
+  },
+  "BOX RLF 630 T4/T8 4/0,75kW (400ºC/2h)": {
+   "diameter_mm": 630,
+   "poles": 4,
+   "two_speed": true,
+   "rpm_50hz": 1430,
+   "q_max_catalog": 19080,
+   "temperature": "400ºC/2h",
+   "weight_kg": 198.0,
+   "page": "derivada (sin ficha)",
+   "derived_from": "BOX RLF 630 T4 4kW (400ºC/2h)",
+   "motor_kw": {
+    "Baja (721 rpm)": 0.75,
+    "Alta (1430 rpm)": 4.0
+   },
+   "note": "Dos velocidades (4/8 polos, 400 V). Alta = curva de la ficha de la BOX RLF 630 T4 4kW (mismo motor y turbina); baja = la misma por semejanza (Q ∝ n, p ∝ n²). Pida la ficha del selector para confirmarla.",
+   "settings": {
+    "Baja (721 rpm)": [
+     [
+      1154,
+      269.9
+     ],
+     [
+      1718,
+      268.2
+     ],
+     [
+      2282,
+      265.4
+     ],
+     [
+      2847,
+      261.1
+     ],
+     [
+      3411,
+      255.0
+     ],
+     [
+      3975,
+      247.0
+     ],
+     [
+      4539,
+      236.9
+     ],
+     [
+      5103,
+      224.6
+     ],
+     [
+      5667,
+      210.1
+     ],
+     [
+      6231,
+      193.0
+     ],
+     [
+      6796,
+      173.1
+     ],
+     [
+      7360,
+      149.7
+     ],
+     [
+      7924,
+      121.9
+     ],
+     [
+      8488,
+      88.6
+     ],
+     [
+      9052,
+      48.5
+     ],
+     [
+      9617,
+      0.0
+     ]
+    ],
+    "Alta (1430 rpm)": [
+     [
+      2289,
+      1061.7
+     ],
+     [
+      3408,
+      1055.1
+     ],
+     [
+      4527,
+      1044.1
+     ],
+     [
+      5646,
+      1027.1
+     ],
+     [
+      6765,
+      1003.1
+     ],
+     [
+      7884,
+      971.5
+     ],
+     [
+      9003,
+      931.8
+     ],
+     [
+      10122,
+      883.7
+     ],
+     [
+      11240,
+      826.5
+     ],
+     [
+      12359,
+      759.4
+     ],
+     [
+      13478,
+      680.9
+     ],
+     [
+      14597,
+      588.7
+     ],
+     [
+      15716,
+      479.4
+     ],
+     [
+      16835,
+      348.7
+     ],
+     [
+      17954,
+      190.9
+     ],
+     [
+      19073,
+      0.0
+     ]
+    ]
+   }
+  },
+  "BOX RLF 710 T4 7,5kW (400ºC/2h)": {
+   "poles": 4,
+   "diameter_mm": 710,
+   "temperature": "400ºC/2h",
+   "page": "ficha del selector Casals",
+   "motor_kw": {
+    "50 Hz": 7.5
+   },
+   "rpm_50hz": 1453,
+   "weight_kg": 263.0,
+   "q_max_catalog": 27310,
+   "size_mm_ABC": [
+    1000,
+    1000,
+    1000
+   ],
+   "settings": {
+    "50 Hz": [
+     [
+      3271,
+      1347.4
+     ],
+     [
+      4875,
+      1339.4
+     ],
+     [
+      6478,
+      1326.1
+     ],
+     [
+      8082,
+      1305.2
+     ],
+     [
+      9685,
+      1275.3
+     ],
+     [
+      11289,
+      1235.4
+     ],
+     [
+      12892,
+      1185.1
+     ],
+     [
+      14496,
+      1124.0
+     ],
+     [
+      16099,
+      1051.1
+     ],
+     [
+      17703,
+      965.5
+     ],
+     [
+      19306,
+      865.2
+     ],
+     [
+      20910,
+      747.6
+     ],
+     [
+      22513,
+      608.4
+     ],
+     [
+      24117,
+      442.3
+     ],
+     [
+      25720,
+      241.8
+     ],
+     [
+      27324,
       0.0
      ]
     ]
@@ -347,24 +1374,89 @@
     ]
    }
   },
-  "BOX RLF 710 T4 7,5kW (400ºC/2h)": {
-   "poles": 4,
+  "BOX RLF 710 T4/T8 7,5/1,5kW (400ºC/2h)": {
    "diameter_mm": 710,
-   "temperature": "400ºC/2h",
-   "page": "ficha del selector Casals",
-   "motor_kw": {
-    "50 Hz": 7.5
-   },
-   "rpm_50hz": 1453,
-   "weight_kg": 263.0,
+   "poles": 4,
+   "two_speed": true,
+   "rpm_50hz": 1461,
    "q_max_catalog": 27310,
-   "size_mm_ABC": [
-    1000,
-    1000,
-    1000
-   ],
+   "temperature": "400ºC/2h",
+   "weight_kg": 273.0,
+   "page": "derivada (sin ficha)",
+   "derived_from": "BOX RLF 710 T4 7,5kW (400ºC/2h)",
+   "motor_kw": {
+    "Baja (731 rpm)": 1.5,
+    "Alta (1461 rpm)": 7.5
+   },
+   "note": "Dos velocidades (4/8 polos, 400 V). Alta = curva de la ficha de la BOX RLF 710 T4 7,5kW (mismo motor y turbina); baja = la misma por semejanza (Q ∝ n, p ∝ n²). Pida la ficha del selector para confirmarla.",
    "settings": {
-    "50 Hz": [
+    "Baja (731 rpm)": [
+     [
+      1637,
+      337.3
+     ],
+     [
+      2439,
+      335.3
+     ],
+     [
+      3241,
+      332.0
+     ],
+     [
+      4044,
+      326.7
+     ],
+     [
+      4846,
+      319.3
+     ],
+     [
+      5648,
+      309.3
+     ],
+     [
+      6450,
+      296.7
+     ],
+     [
+      7253,
+      281.4
+     ],
+     [
+      8055,
+      263.1
+     ],
+     [
+      8858,
+      241.7
+     ],
+     [
+      9660,
+      216.6
+     ],
+     [
+      10462,
+      187.2
+     ],
+     [
+      11264,
+      152.3
+     ],
+     [
+      12067,
+      110.7
+     ],
+     [
+      12869,
+      60.5
+     ],
+     [
+      13671,
+      0.0
+     ]
+    ],
+    "Alta (1461 rpm)": [
      [
       3271,
       1347.4
