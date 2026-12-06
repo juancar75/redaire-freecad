@@ -690,13 +690,21 @@ class RouteTool:
 ACTIVE = []
 
 
+def _finish_stale(tool, **kw) -> None:
+    """Termina la herramienta anterior; si FreeCAD ya cerró su panel o su documento, solo se olvida."""
+    try:
+        tool.finish(**kw)
+    except (RuntimeError, ReferenceError):
+        pass
+
+
 def start(doc=None, view=None, mode: str = "conducto") -> RouteTool:
     """Arranca la herramienta (termina la anterior si seguía abierta).
 
     ``mode``: ``conducto`` (empieza donde sea) o ``ramal`` (el primer clic tiene que caer sobre un
     conducto, donde saldrá la te)."""
     for t in ACTIVE:
-        t.finish(keep=True)
+        _finish_stale(t, keep=True)
     ACTIVE.clear()
     tool = RouteTool(doc or App.ActiveDocument, view, mode)
     ACTIVE.append(tool)

@@ -84,7 +84,7 @@ def summary_rows(res: Result, settings=None):
             ["Librería de accesorios", res.library],
             ["Caudal total (m3/h)", f"{res.q_total:.0f}"],
             ["ΔP camino crítico (Pa)", _f(res.dp_critical)],
-            ["Terminal crítico", res.critical_terminal or "-"],
+            ["Terminal crítico", critical_name(res) or "-"],
             ["ΔP requerida ventilador (Pa)", _f(res.fan_dp_required)]]
     if res.fan_point:
         rows.append(["Punto de trabajo", f"{res.fan_point[0]:.0f} m3/h a {res.fan_point[1]:.0f} Pa"])
@@ -255,6 +255,12 @@ HANG_HEAD = ["Tramo", "Sección", "L (m)", "Soportes", "Separación (m)", "Varil
              "UNE-EN 12236", "Fuente"]
 
 
+def critical_name(res: Result) -> str:
+    """Marca del terminal crítico como la ve el técnico (RE-15), no su id interno (R5)."""
+    t = (getattr(res, "terminals", None) or {}).get(res.critical_terminal)
+    return (getattr(t, "name", "") or res.critical_terminal or "") if res.critical_terminal else ""
+
+
 def hanger_rows(res: Result):
     """Soportes por tramo: SMACNA (tamaños y separación) + comprobaciones UNE-EN 12236."""
     rows = []
@@ -264,9 +270,14 @@ def hanger_rows(res: Result):
             continue
         chk = i.get("en12236") or {}
         rect = s.section.shape == "rectangular"
-        verdict = "CUMPLE" if chk.get("ok") else "NO CUMPLE: " + "; ".join(chk.get("notes", []))
+        if chk.get("ok"):
+            verdict = "CUMPLE"
+        elif chk.get("notes"):
+            verdict = "NO CUMPLE: " + "; ".join(chk["notes"])
+        else:                                 # sin datos para comprobarlo (p. ej. trapecio sin espesor)
+            verdict = "PENDIENTE"
         detail = "; ".join(x for x in (chk.get("vertical"), chk.get("deflection")) if x)
-        rows.append([s.id, s.section.label(), f"{s.length:.2f}", f"{s.hangers} {'pares' if rect else 'ud'}",
+        rows.append([s.id, s.section.label(), f"{s.length:.2f}", f"{s.hangers} {('par' if s.hangers == 1 else 'pares') if rect else 'ud'}",
                      f"{i.get('spacing', 0):.1f}", str(i.get("rod")), str(i.get("strap") or "-"),
                      (i.get("trapeze") or "PENDIENTE").split(" (")[0] if rect else "-",
                      i.get("strut") or "-", _f(chk.get("load_kg")), _f(chk.get("anchor_kg")),

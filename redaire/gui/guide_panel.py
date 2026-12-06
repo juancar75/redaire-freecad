@@ -42,6 +42,12 @@ def state(doc) -> dict:
         return st
     for k in _MARKS.get(doc.Name, ()):
         st[k] = True
+    try:                                      # garaje: calcular sin repartir el caudal exigido no basta
+        from . import ambientes
+        if ambientes.current(doc) == "garaje":
+            st.setdefault("repartido", False)
+    except Exception:
+        pass
     try:
         from . import floors as fl
         fls = fl.floors(doc)

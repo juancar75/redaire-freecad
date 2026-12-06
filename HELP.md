@@ -301,7 +301,7 @@ Cada red es un circuito. Doble clic en *RedConductos* y rellena:
 - **Planta / zona**: p. ej. *Sótano 1*.
 - **Circuito**: p. ej. *UTA-01* (vacío = nombre de la red; puedes renombrarla en el árbol).
 
-Varios circuitos en el mismo documento: selecciona las líneas de uno y pulsa *Crear red de conductos* (queda con sus líneas); lo que no sea de ninguna red lo recoge una red automática al pulsar *Calcular*. Repite por circuito.
+Varios circuitos en el mismo documento: selecciona las líneas de uno y pulsa *Crear red de conductos* (queda con sus líneas); lo que no sea de ninguna red lo recoge una red automática al pulsar *Calcular*. Repite por circuito. Si un mismo circuito tiene varios ventiladores, cada uno con sus conductos sin unir a los del otro (p. ej. las dos redes de extracción de una planta de garaje), cada uno es su propia red automática; lo que dibujes después unido a una de ellas va a esa red.
 
 En **Mediciones BC3…** van todas las redes del documento: las partidas iguales se juntan y su medición sale **desglosada por circuito** («Impulsión · Sótano 1 · UTA-01»), con subtotal de cada uno.
 

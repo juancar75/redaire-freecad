@@ -96,10 +96,33 @@ def legend_size(tables, h: float) -> Tuple[float, float]:
     w = 0.0
     y = 0.0
     for _, head, rows in tables:
-        widths = [max(len(str(r[k])) for r in [head] + rows) * 0.6 * h + 2 * h for k in range(len(head))]
-        w = max(w, sum(widths))
-        y += h * 2.6 + h * 2.0 * (len(rows) + 1) + h * 2.0
+        cells = [[_wrap(c) for c in r] for r in [head] + rows]
+        w = max(w, sum(_widths(cells, h)))
+        y += h * 2.6 + sum(h * 2.0 * max(len(c) for c in r) for r in cells) + h * 2.0
     return w, y
+
+
+CELL_CHARS = 70                     # una celda más larga (p. ej. la lista de marcas) pasa a varias líneas
+
+
+def _wrap(cell, n: int = CELL_CHARS) -> List[str]:
+    """Líneas de una celda: parte por «, » o espacios para no pasar de ``n`` caracteres."""
+    txt = str(cell)
+    if len(txt) <= n:
+        return [txt]
+    out, cur = [], ""
+    for word in txt.replace(" ", " \u0000").split("\u0000"):
+        if cur and len(cur) + len(word) > n:
+            out.append(cur.rstrip())
+            cur = ""
+        cur += word
+    if cur:
+        out.append(cur.rstrip())
+    return out
+
+
+def _widths(cells, h: float) -> List[float]:
+    return [max(len(line) for r in cells for line in r[k]) * 0.6 * h + 2 * h for k in range(len(cells[0]))]
 
 
 def legend_prims(x0: float, y0: float, h: float, tables) -> List[Prim]:
@@ -107,18 +130,20 @@ def legend_prims(x0: float, y0: float, h: float, tables) -> List[Prim]:
     out: List[Prim] = []
     y = y0
     for title, head, rows in tables:
-        widths = [max(len(str(r[k])) for r in [head] + rows) * 0.6 * h + 2 * h for k in range(len(head))]
+        cells = [[_wrap(c) for c in r] for r in [head] + rows]
+        widths = _widths(cells, h)
         total = sum(widths)
         out.append(Prim("text", "RA_LEYENDA", [(x0, y - h * 1.3)], title.upper(), h * 1.2, 0.0, "l"))
         y -= h * 2.6
         top = y
-        for row in [head] + rows:
+        for row in cells:
             out.append(Prim("line", "RA_LEYENDA", [(x0, y), (x0 + total, y)]))
             x = x0
-            for w, cell in zip(widths, row):
-                out.append(Prim("text", "RA_LEYENDA", [(x + h * 0.5, y - h * 1.0)], str(cell), h, 0.0, "l"))
+            for w, lines in zip(widths, row):
+                for i, line in enumerate(lines):
+                    out.append(Prim("text", "RA_LEYENDA", [(x + h * 0.5, y - h * (1.0 + 2.0 * i))], line, h, 0.0, "l"))
                 x += w
-            y -= h * 2.0
+            y -= h * 2.0 * max(len(c) for c in row)
         out.append(Prim("line", "RA_LEYENDA", [(x0, y), (x0 + total, y)]))
         x = x0
         for w in [0.0] + widths:
@@ -403,7 +428,7 @@ def build(make_items: Callable[[Optional[float]], list], info: Optional[Dict[str
                     prims.append(Prim("text", n.layer, [T(q)], txt, hh / scale, ang, "c"))
     col = max(TITLE_W, lwh[0])
     if tables:
-        lx = W - MARGIN - col
+        lx = W - MARGIN - GAP - col                  # separada del marco, no pegada a él
         prims += legend_prims(lx, H - MARGIN - GAP, th, tables)
         if lwh[1] > H - 2 * MARGIN - TITLE_H - 2 * GAP:
             notes.append(f"La leyenda no cabe en {paper}: se sale por abajo")

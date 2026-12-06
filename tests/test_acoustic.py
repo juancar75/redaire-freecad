@@ -43,3 +43,11 @@ def test_red():
     assert res.segments[t1].section.area_m2 >= free.segments[t1].section.area_m2
     assert any(r[0] == "Criterio acústico" for r in summary_rows(res))
     assert all(r[-1] for r in segment_rows(res))
+
+
+def test_resumen_terminal_critico_por_su_marca():
+    """El resumen da la marca del terminal crítico (la que ve el técnico), no su id interno."""
+    net = _rect_side_grilles()
+    res = solve(net)
+    row = next(r for r in summary_rows(res) if r[0] == "Terminal crítico")
+    assert row[1] == res.terminals[res.critical_terminal].name

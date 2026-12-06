@@ -19,6 +19,9 @@ class Shape:
         self.Edges = edges or []
         self.Placement = Placement()
 
+    def isNull(self):
+        return self.kind == "null"
+
     @property
     def Faces(self):
         """Una «cara» por sólido (bastan para contar caras de cada elemento)."""

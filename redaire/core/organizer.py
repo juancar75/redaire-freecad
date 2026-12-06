@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
+from .report import critical_name
 
 RGB = Tuple[float, float, float]
 
@@ -176,7 +177,7 @@ def network_card(res, label: str, estado: str = "") -> List[Tuple[str, str]]:
     """Datos de una red calculada."""
     out = [("Red", label), ("Estado", estado or "—"), ("Caudal total", _n(res.q_total, unit="m³/h")),
            ("Presión crítica", _n(res.dp_critical, "{:.0f}", "Pa")),
-           ("Terminal crítico", res.critical_terminal or "—"),
+           ("Terminal crítico", critical_name(res) or "—"),
            ("Presión necesaria del ventilador", _n(res.fan_dp_required, "{:.0f}", "Pa")),
            ("Tramos", str(len(res.segments))), ("Terminales", str(len(res.terminals))),
            ("Avisos", str(len(res.warnings)))]
@@ -208,7 +209,7 @@ def report_rows(items) -> Dict[str, List[List[str]]]:
         ks = set(keys) if keys is not None else None
         if ks is None:
             nets.append([label, num(res.q_total, "{:.0f}"), num(res.dp_critical, "{:.0f}"),
-                         res.critical_terminal or "", num(res.fan_dp_required, "{:.0f}")])
+                         critical_name(res), num(res.fan_dp_required, "{:.0f}")])
         for sid, s in sorted(res.segments.items(), key=lambda kv: _natural(kv[0])):
             if ks is not None and ("seg", sid) not in ks:
                 continue

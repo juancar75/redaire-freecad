@@ -1,5 +1,27 @@
 # Cambios de RedAire
 
+## 0.129.0 — 2026-12-06
+
+Revisión a fondo de todo el programa (el proyectista: «somete a test todo el programa»): cada botón pulsado en
+FreeCAD real, cancelando y aceptando, en un documento vacío, en un garaje y en una instalación con recuperador, y
+un garaje completo de principio a fin hecho como lo haría un técnico nuevo siguiendo Pasos. Arreglado:
+
+- **Dos extractores en la misma planta** (dos redes de extracción, obligatorias con 15 plazas o más): cada uno
+  con su conducto dibujado ahora es su propia red. Antes caían en una sola y daban «terminal no conectado al
+  ventilador». Lo que se dibuja después unido a una de ellas va a esa red.
+- **Pasos del garaje**: «Reparte el caudal y calcula» ya no sale hecho solo por haber calculado; hace falta
+  pulsar «Repartir caudal», que es lo que pone el caudal exigido en las rejillas.
+- **Colocar rejillas, Colocar terminales y Dibujar conducto** volvían a fallar si FreeCAD había cerrado su panel
+  (al cerrar el documento con la herramienta abierta): ahora se abren sin error.
+- **Consultar**: con el panel abierto, cerrar el documento daba errores en cada clic posterior.
+- **Láminas**: una lista larga de marcas (TERMINALES) pasa a varias líneas en vez de ensanchar la leyenda (y
+  agrandar el papel); la leyenda ya no toca el marco.
+- **Informe**: el terminal crítico sale con su marca (RE-15), no con el número interno (R5); «1 par» de
+  soportes; soportes sin datos para comprobarlos salen PENDIENTE, no «NO CUMPLE:» en blanco.
+- Pruebas nuevas: todos los botones en cuatro situaciones (tests/test_every_button.py), el garaje de principio a
+  fin (tests/test_garaje_de_principio_a_fin.py) y el barrido con la interfaz real de FreeCAD
+  (tests/freecad_real/gui_sweep.py).
+
 ## 0.128.0 — 2026-12-06
 
 - **Casals BOX-RLF, serie completa** (el proyectista: «¿puedes completar la serie BOX-RLF?»): 16 modelos de 50 Hz.

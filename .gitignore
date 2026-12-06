@@ -9,3 +9,5 @@ build/
 freecad_real_result.txt
 artefactos/
 freecad_bim_result.txt
+gui_sweep_result.txt*
+ejemplo_result.txt

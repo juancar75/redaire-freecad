@@ -600,6 +600,11 @@ class DuctNetwork(_Proxy):
         if not hasattr(obj, "SistemaLineas"):
             obj.addProperty("App::PropertyString", "SistemaLineas", GROUP,
                             "Red automática: circuito de las líneas que toma (vacío = líneas sin circuito)")
+        if not hasattr(obj, "Origen"):
+            obj.addProperty("App::PropertyString", "Origen", GROUP,
+                            "Red automática con varios ventiladores del mismo circuito: nombre del ventilador "
+                            "cuyas líneas (las unidas a él) toma esta red. Vacío = las del circuito")
+            obj.setEditorMode("Origen", 1)
         if not hasattr(obj, "MedidasFijas"):
             obj.addProperty("App::PropertyStringList", "MedidasFijas", GROUP,
                             "Tramos con medida fijada: 'x,y,z;x,y,z=medida' (mm). Se editan en Tramos")
@@ -1945,7 +1950,126 @@ def auto_lines(doc, net_obj=None):
         if not all("Line" in type(getattr(e, "Curve", None)).__name__ for e in edges):
             continue
         out.append(o)
+    if want is not None:
+        out = _own_component(doc, net_obj, out)
     return out
+
+
+# ------------------------------------------------- varias redes de un mismo circuito (un ventilador cada una)
+_JOIN_TOL = 5.0           # mm: extremos que se tocan, o extremo sobre otra línea (te)
+
+
+def _segments(o):
+    out = []
+    for e in getattr(o.Shape, "Edges", []) or []:
+        v = getattr(e, "Vertexes", None)
+        if v:
+            a, b = v[0].Point, v[-1].Point
+            out.append(((a.x, a.y, a.z), (b.x, b.y, b.z)))
+    return out
+
+
+def _on_segment(p, a, b, tol=_JOIN_TOL) -> bool:
+    ab = [y - x for x, y in zip(a, b)]
+    L2 = sum(c * c for c in ab)
+    if L2 < 1e-9:
+        return math.dist(p, a) <= tol
+    t = max(0.0, min(1.0, sum((pc - ac) * c for pc, ac, c in zip(p, a, ab)) / L2))
+    return math.dist(p, tuple(ac + t * c for ac, c in zip(a, ab))) <= tol
+
+
+def line_components(objs) -> list:
+    """Grupos de líneas unidas entre sí (extremo con extremo, o extremo sobre otra línea: una te)."""
+    segs = {o.Name: _segments(o) for o in objs}
+    parent = {o.Name: o.Name for o in objs}
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    names = [o.Name for o in objs]
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            if find(a) == find(b):
+                continue
+            if any(_on_segment(p, *sb) for sa in segs[a] for p in sa for sb in segs[b]) or \
+               any(_on_segment(p, *sa) for sb in segs[b] for p in sb for sa in segs[a]):
+                parent[find(a)] = find(b)
+    groups = {}
+    for o in objs:
+        groups.setdefault(find(o.Name), []).append(o)
+    return list(groups.values())
+
+
+def _source_point(src):
+    p = src.Placement.Base
+    return (p.x, p.y, p.z)
+
+
+def _component_of(src, comps):
+    p = _source_point(src)
+    for c in comps:
+        if any(_on_segment(p, *sg) for o in c for sg in _segments(o)):
+            return c
+    return None
+
+
+def _own_component(doc, net_obj, lines):
+    """Red automática con Origen: solo las líneas unidas a su ventilador. Sin Origen: las que no son de
+    ninguna de las otras redes automáticas de su circuito que tienen Origen."""
+    others = [n for n in doc.Objects if proxy_type(n) == "RedAire_Network" and n is not net_obj
+              and getattr(n, "LineasAuto", False) and getattr(n, "Origen", "")
+              and (getattr(n, "SistemaLineas", "") or "") == (getattr(net_obj, "SistemaLineas", "") or "")]
+    mine = doc.getObject(getattr(net_obj, "Origen", "") or "") if getattr(net_obj, "Origen", "") else None
+    if mine is None and not others:
+        return lines
+    comps = line_components(lines)
+    if mine is not None:
+        c = _component_of(mine, comps)
+        return list(c) if c else []
+    taken = set()
+    for n in others:
+        s = doc.getObject(n.Origen)
+        c = _component_of(s, comps) if s is not None else None
+        if c:
+            taken |= {o.Name for o in c}
+    return [o for o in lines if o.Name not in taken]
+
+
+def split_by_fan(doc, net_obj) -> list:
+    """Si la red automática de un circuito tiene varios grupos de conductos sueltos, cada uno con su
+    ventilador (p. ej. dos redes de extracción en la misma planta de garaje), le da a cada grupo su propia
+    red automática (Origen = su ventilador). Devuelve las redes nuevas."""
+    if not getattr(net_obj, "LineasAuto", False) or getattr(net_obj, "Origen", ""):
+        return []
+    lines = auto_lines(doc, net_obj)
+    comps = line_components(lines)
+    if len(comps) < 2:
+        return []
+    fans = [o for o in doc.Objects if proxy_type(o) in ("RedAire_Source", "RedAire_Recovery")]
+    owned = {getattr(n, "Origen", "") for n in doc.Objects
+             if proxy_type(n) == "RedAire_Network" and getattr(n, "Origen", "")}
+    with_fan = []
+    for c in comps:
+        f = next((s for s in fans if s.Name not in owned and _component_of(s, [c])), None)
+        if f is not None:
+            with_fan.append(f)
+    if len(with_fan) < 2:
+        return []
+    net_obj.Origen = with_fan[0].Name
+    new = []
+    for f in with_fan[1:]:
+        n = make_auto_network(doc, getattr(net_obj, "SistemaLineas", "") or "")
+        n.Origen = f.Name
+        for prop in ("TipoRed", "Forma", "Planta"):
+            if hasattr(net_obj, prop) and hasattr(n, prop):
+                try:
+                    setattr(n, prop, getattr(net_obj, prop))
+                except Exception:
+                    pass
+        new.append(n)
+    return new
 
 
 def sync_network(net):

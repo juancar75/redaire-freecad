@@ -165,3 +165,16 @@ def test_lamina_pdf(tmp_path):
     assert b"(C-01) Tj" in body and b"1:50" in body and "Técnico".encode("cp1252") in body
     # la arquitectura se recorta al hueco del dibujo
     assert all(p.pts[1][0] - p.pts[0][0] < 841 for p in s.prims if p.layer == "RA_ARQ")
+
+
+def test_leyenda_celdas_largas_en_varias_lineas():
+    """Una lista larga de marcas no ensancha la leyenda hasta el marco: pasa a varias líneas (y la leyenda
+    queda separada del marco)."""
+    from redaire.core import sheet as sh
+    marks = ", ".join(f"R1-EX-01-{i}" for i in range(18))
+    tables = [("Terminales", ["Marcas", "Modelo", "Uds."], [[marks, "KOOLAIR 20-DH", "18"]])]
+    w, hgt = sh.legend_size(tables, 2.5)
+    assert w < (sh.CELL_CHARS + 30) * 0.6 * 2.5 + 6 * 2.5
+    texts = [p.text for p in sh.legend_prims(0.0, 0.0, 2.5, tables) if p.kind == "text"]
+    assert sum(1 for t in texts if t.startswith("R1-EX-01")) == 4 and "R1-EX-01-17" in texts[-3]
+    assert hgt == sh.legend_size([("T", ["M", "Mo", "U"], [["x", "y", "z"]])], 2.5)[1] + 3 * 2 * 2.5

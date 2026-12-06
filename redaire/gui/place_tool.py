@@ -364,9 +364,17 @@ class PlaceTool:
 ACTIVE = []
 
 
+def _finish_stale(tool, **kw) -> None:
+    """Termina la herramienta anterior; si FreeCAD ya cerró su panel o su documento, solo se olvida."""
+    try:
+        tool.finish(**kw)
+    except (RuntimeError, ReferenceError):
+        pass
+
+
 def start(doc=None, view=None) -> PlaceTool:
     for t in ACTIVE:
-        t.finish()
+        _finish_stale(t)
     ACTIVE.clear()
     tool = PlaceTool(doc or App.ActiveDocument, view)
     ACTIVE.append(tool)

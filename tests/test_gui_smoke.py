@@ -815,6 +815,23 @@ def test_inspect_panel_and_marks(demo):
     a, b = n_.nodes[s.n_from].xyz, n_.nodes[s.n_to].xyz
     hit = panel.show_at(tuple((x + y) / 2 for x, y in zip(a, b)))
     assert hit[1] in ("seg", "fit")
+    # documento cerrado con el panel abierto: la siguiente selección deja de escucharse, sin error
+    import FreeCADGui as Gui
+    removed = []
+
+    class _Gone:
+        def __getattr__(self, k):
+            raise ReferenceError("Cannot access attribute of deleted object")
+    keep = panel.doc
+    panel.doc = _Gone()
+    orig = Gui.Selection.removeObserver
+    Gui.Selection.removeObserver = lambda o: removed.append(o)
+    try:
+        panel.addSelection("Otro", "X", "", (0, 0, 0))
+    finally:
+        Gui.Selection.removeObserver = orig
+    assert removed == [panel]
+    panel.doc = keep
     panel.accept()
     n = inspect_tool.show_marks(doc, True)
     marks = doc.getObject(inspect_tool.MARKS)

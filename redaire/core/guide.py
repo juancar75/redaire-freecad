@@ -173,7 +173,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
     ln = state.get("lineas", 0) > 0
     te = state.get("tes", 0) > 0
     tm = state.get("terminales", 0) > 0
-    calc = bool(state.get("calculada")) and ln
+    calc = bool(state.get("calculada")) and ln and state.get("repartido", True)   # garaje: tras «Repartir»
     adm = state.get("admision", 0) > 0          # garaje: rejillas naturales o impulsor
     n = lambda k: state.get(k, 0) > 0  # noqa: E731
     return {"equipo": eq, "conducto": ln, "ramales": te, "terminales": tm, "admision": adm,

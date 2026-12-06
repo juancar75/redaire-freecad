@@ -512,6 +512,8 @@ def distribute_garage(doc) -> dict:
         doc.recompute()
         from .commands import auto_calculate
         auto_calculate(doc, show=False)
+        from . import guide_panel
+        guide_panel.mark(doc, "repartido")           # Pasos: «Reparte el caudal y calcula» hecho
     return out
 
 

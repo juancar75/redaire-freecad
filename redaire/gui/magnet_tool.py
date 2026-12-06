@@ -491,7 +491,10 @@ class MagnetTool:
                 Gui.Control.closeDialog()
             except Exception:
                 pass
-        calc = self.panel.calc.isChecked()
+        try:
+            calc = self.panel.calc.isChecked()
+        except RuntimeError:                  # panel ya cerrado por FreeCAD
+            calc = False
         try:
             self.panel.form.deleteLater()
         except Exception:
@@ -504,9 +507,17 @@ class MagnetTool:
 ACTIVE = []
 
 
+def _finish_stale(tool, **kw) -> None:
+    """Termina la herramienta anterior; si FreeCAD ya cerró su panel o su documento, solo se olvida."""
+    try:
+        tool.finish(**kw)
+    except (RuntimeError, ReferenceError):
+        pass
+
+
 def start(doc=None, view=None) -> MagnetTool:
     for t in ACTIVE:
-        t.finish()
+        _finish_stale(t)
     ACTIVE.clear()
     tool = MagnetTool(doc or App.ActiveDocument, view)
     ACTIVE.append(tool)

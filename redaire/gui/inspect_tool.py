@@ -57,6 +57,17 @@ class InspectPanel:
 
     # observador de la selección de FreeCAD
     def addSelection(self, doc, obj, sub, pnt):
+        try:                                  # documento cerrado o panel cerrado por FreeCAD: dejar de escuchar
+            mine = self.doc.Name
+            self.form.isVisible()
+            open_panel = Gui.Control.activeDialog() if hasattr(Gui.Control, "activeDialog") else True
+        except (ReferenceError, RuntimeError):
+            open_panel = False
+        if not open_panel:
+            self._close()
+            return
+        if doc != mine:                       # selección en otro documento abierto
+            return
         d = App.getDocument(doc) if hasattr(App, "getDocument") else self.doc
         o = d.getObject(obj) if d is not None else None
         self.show_at(tuple(pnt), o)

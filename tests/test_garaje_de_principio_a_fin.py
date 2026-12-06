@@ -1,0 +1,224 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Un garaje de principio a fin, como lo haría un técnico nuevo siguiendo Pasos: Inicio → asistente de plantas
+→ datos → zona por clics → extractor → conducto por clics → rejillas por clics → admisión natural → CO →
+cuadros → repartir y calcular → Comprobar CTE → informe, BC3, DXF, IFC y lámina. En cada paso, el panel Pasos
+debe marcarlo hecho y proponer el siguiente."""
+import os
+import sys
+
+import pytest
+
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests", "fake_freecad"))
+
+from PySide6 import QtWidgets  # noqa: E402
+
+APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+class _View:
+    """Vista en planta: 1 píxel = 10 mm."""
+
+    def __init__(self):
+        self.cbs = []
+
+    def getPoint(self, x, y):
+        from FreeCAD import Vector
+        return Vector(x * 10.0, y * 10.0, 10000.0)
+
+    def getViewDirection(self):
+        from FreeCAD import Vector
+        return Vector(0, 0, -1)
+
+    def getCameraNode(self):
+        raise RuntimeError("sin cámara")
+
+    def addEventCallback(self, kind, cb):
+        self.cbs.append(cb)
+        return cb
+
+    def removeEventCallback(self, kind, cb):
+        if cb in self.cbs:
+            self.cbs.remove(cb)
+
+
+def _click(view, x, y):
+    view.cbs[-1]({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN", "Position": (x, y)})
+
+
+def _move(view, x, y):
+    view.cbs[-1]({"Type": "SoLocation2Event", "Position": (x, y)})
+
+
+def _enter(view):
+    view.cbs[-1]({"Type": "SoKeyboardEvent", "State": "DOWN", "Key": "RETURN"})
+
+
+def test_garaje_de_principio_a_fin(monkeypatch, tmp_path):
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.core import guide, plantas
+    from redaire.gui import (ambientes, commands, floor_wizard, floors, guide_panel, objects, place_tool,
+                             route_tool, start, zone_tool)
+    params = {}
+
+    class _P:
+        def __getattr__(self, name):
+            if name.startswith("Get"):
+                return lambda k, d=None: params.get(k, d)
+            if name.startswith("Set"):
+                return lambda k, v: params.__setitem__(k, v)
+            return lambda *a, **k: None
+    monkeypatch.setattr(App, "ParamGet", lambda path: _P(), raising=False)
+
+    def done():
+        return guide.done_steps(guide_panel.state(doc))
+
+    def todo():
+        """Pasos obligatorios que aún faltan, en orden."""
+        d = done()
+        return [s.key for s in guide.steps_for("garaje") if not s.optional and not d.get(s.key)]
+
+    # 1. Inicio: «Ventilación de garajes»
+    doc = start.start(None, "garaje")
+    App.ActiveDocument = doc
+    assert ambientes.current(doc) == "garaje" and todo()[0] == "datos"
+
+    # 2. Asistente de plantas: un sótano de 2,90 m libres bajo la calle
+    rows = plantas.plan(1, 0, baja=False, libre=2900.0)
+    floor_wizard.apply_plan(doc, rows)
+    f = floors.floors(doc)[0]
+    assert float(f.Cota) == pytest.approx(-3200.0) and floors.altura_libre(f) == pytest.approx(2900.0)
+    z_duct = float(f.Cota) + float(getattr(f, "AlturaInstalacion", 2600) or 2600)
+
+    # 3. Datos del garaje: 40 plazas, con control de humo
+    ambientes.apply_garage_rows(doc, {f.Label: {"Plazas": 40}})
+    view = _View()
+
+    # 4. Zona de garaje por clics: 40 x 25 m
+    tool = zone_tool.ZoneTool(doc, f, view)
+    for x, y in ((0, 0), (4000, 0), (4000, 2500), (0, 2500)):
+        _click(view, x, y)
+    _enter(view)
+    assert abs(f.SuperficieUtil - 1000.0) < 0.5
+    assert done()["datos"] and done()["zona"], todo()
+    assert todo()[0] == "equipo"
+
+    # 5-7. Dos redes (40 plazas: ≥ 2 por planta): extractor, conducto por clics y 5 rejillas por clics en cada
+    for k, y in enumerate((750, 1750)):
+        ex = objects.make_source(Vector(500, y * 10, z_duct), doc, "extractor")
+        commands.apply_fan_setup(ex, "S&P CHGT", "300ºC/2h", "colgado del techo")
+        if k == 0:
+            assert done()["equipo"] and todo()[0] == "conducto"
+        tool = route_tool.start(doc, view)
+        _move(view, 50, y)
+        _click(view, 50, y)                              # engancha a la boca del extractor
+        assert tool.route.points[0][:2] == pytest.approx((500, y * 10))
+        _click(view, 3700, y)
+        tool.finish()
+        if k == 0:
+            assert done()["conducto"] and todo()[0] == "terminales"
+        tool = place_tool.start(doc, view)
+        for x in (500, 1300, 2100, 2900, 3650):         # cada 8 m: ninguna a 10 m o más de otra
+            _move(view, x, y + 50)
+            _click(view, x, y + 50)
+        tool.finish()
+    terms = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]
+    assert len(terms) == 10 and done()["terminales"]
+
+    # 8. Admisión natural: 10 persianas KOOLAIR 210-TA (1 por cada 100 m²) en las fachadas
+    for x in (2000, 10000, 18000, 26000, 34000):
+        for y in (0, 25000):
+            objects.make_natural_opening(Vector(x, y, z_duct), doc)
+    assert done()["admision"] and todo()[0] == "co"
+
+    # 9. CO: reparto automático, central; cuadro de mando
+    n = ambientes.auto_detectors(doc, f)
+    assert n >= 5                                        # 1 cada 200 m² en 1000 m²
+    objects.make_co_detector(Vector(1000, 1000, float(f.Cota) + 1500), doc, element="central")
+    objects.make_fan_panel(Vector(1000, 2000, float(f.Cota) + 1500), doc)
+    assert done()["co"] and done()["mando"] and todo()[0] == "calcular"
+
+    # 10. Repartir caudal y calcular
+    out = ambientes.distribute_garage(doc)
+    assert out, "Repartir no ha repartido nada"
+    nets = commands._networks(doc)
+    assert nets and all(n.Name in objects.RESULTS for n in nets), [(n.Label, n.Estado, n.Name in objects.RESULTS) for n in nets]
+    assert done()["calcular"] and todo()[0] == "revisar"
+
+    # 11. Comprobar CTE: nada en NO CUMPLE; el caudal y las aberturas cumplen
+    rep = ambientes.check_garage(doc)[0]
+    bad = [(c.item, c.required, c.actual) for c in rep.checks if c.ok is False]
+    assert not bad, bad
+    by = {c.item: c for c in rep.checks}
+    assert by["Caudal de extracción"].ok and by["Aberturas de extracción"].ok
+    assert by["Separación entre aberturas de extracción más próximas"].ok
+    html = ambientes.report_html(doc, [rep], str(tmp_path / "cte.html"))
+    assert os.path.exists(html)
+    guide_panel.mark(doc, "comprobado")
+    assert done()["revisar"]
+
+    # 12. Informe, BC3, DXF, IFC y lámina
+    from redaire.core import load_config
+    from redaire.core.bc3 import write_bc3
+    from redaire.core.report_html import write_html
+    res = [objects.RESULTS[n.Name] for n in nets]
+    p = tmp_path / "informe.html"
+    write_html([(r_, n.Label) for n, (_n, r_) in zip(nets, res)], str(p), doc.Name)
+    assert p.exists() and "CÁLCULO" in p.read_text(encoding="utf-8")
+    nb = write_bc3([(r_, n_.settings) for n_, r_ in res], str(tmp_path / "garaje.bc3"), "Garaje")
+    assert nb > 0
+    txt = (tmp_path / "garaje.bc3").read_text(encoding="cp1252", errors="replace")
+    assert "PENDIENTE" not in txt.split("~C|RA1")[0] if "~C|RA1" in txt else True
+    assert load_config(objects.CONFIG_PATH)
+
+    # DXF de la planta (capas RA_*), lámina con cajetín y lo que irá al IFC
+    from redaire.gui import export_dialog
+    out = commands.plan_labels(doc, str(tmp_path), open_it=False)
+    dxf = open(out[0], encoding="cp1252").read()
+    for layer in ("RA_ZONA_GARAJE", "RA_DETECCION", "RA_ELECTRICO", "RA_CONDUCTOS"):
+        assert f"\n{layer}\n" in dxf, layer
+    sheets = commands.plan_sheets(doc, str(tmp_path), open_it=False)
+    assert sheets and all(os.path.exists(x) for x in sheets)
+    rows = dict(export_dialog.ifc_counts(doc))
+    assert rows["Zonas de garaje → IfcSpace"] == 1 and rows["Tramos de conducto"] >= 2
+    # al final, todos los pasos obligatorios hechos salvo los que se marcan al pulsar su botón
+    assert set(todo()) <= {"informe", "bc3"}, todo()
+    # dos redes de extracción en la planta, cada una con su ventilador
+    assert len([n for n in nets if (n.TipoRed or "") == "extraccion"]) == 2
+
+
+def test_dos_ventiladores_del_mismo_circuito_dos_redes():
+    """Dos extractores, cada uno con su conducto: dos redes automáticas (una por ventilador). Lo que se dibuja
+    después unido a la segunda va a la segunda."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects
+    doc = App.newDocument("dos_redes")
+
+    def line(a, b, name):
+        o = doc.addObject("Part::Feature", name)
+        o.Shape = Part.LineSegment(Vector(*a), Vector(*b)).toShape()
+        o.addProperty("App::PropertyString", "RedAireCircuito")
+        o.RedAireCircuito = "extraccion"
+        return o
+    for k, y in enumerate((0, 10000)):
+        objects.make_source(Vector(0, y, 2800), doc, "extractor")
+        line((0, y, 2800), (12000, y, 2800), f"Eje{k}")
+        for x in (4000, 8000, 12000):
+            objects.make_terminal(Vector(x, y, 2800), 1000, doc)
+    commands.auto_calculate(doc, show=False)
+    nets = commands._networks(doc)
+    assert len(nets) == 2 and all(n.Estado.startswith("CÁLCULO") for n in nets), [n.Estado for n in nets]
+    assert sorted(len(objects.auto_lines(doc, n)) for n in nets) == [1, 1]
+    # un ramal nuevo desde el segundo conducto: va a la segunda red, sin romper la primera
+    line((6000, 10000, 2800), (6000, 14000, 2800), "Ramal")
+    objects.make_terminal(Vector(6000, 14000, 2800), 1000, doc)
+    commands.auto_calculate(doc, show=False)
+    second = next(n for n in nets if n.Origen and doc.getObject(n.Origen).Placement.Base.y == 10000)
+    assert "Ramal" in [o.Name for o in objects.auto_lines(doc, second)]
+    assert all(n.Estado.startswith("CÁLCULO") for n in commands._networks(doc))

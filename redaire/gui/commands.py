@@ -82,6 +82,8 @@ def _auto_calculate(doc, show=True):
             have |= {own} if own else {"", getattr(n, "TipoRed", "") or ""}
     for tag in sorted({objects.line_system(o) for o in objects.auto_lines(doc)} - have):
         nets.append(objects.make_auto_network(doc, tag))
+    for n in list(nets):                             # dos ventiladores del mismo circuito, cada uno con sus
+        nets += objects.split_by_fan(doc, n)         # conductos (2 redes de extracción por planta): 2 redes
     if not nets:
         return None
     from .floors import name_networks_by_floor
