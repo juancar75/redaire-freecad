@@ -752,6 +752,21 @@ def room_at(doc, x: float, y: float, tol: float = 600.0):
     return best
 
 
+def wall_point(room, x: float, y: float):
+    """El muro es el lado del contorno del local más cercano al clic: (x, y) proyectado sobre ese lado y su ángulo
+    en planta (grados), para que la rejilla quede en el muro y orientada con él."""
+    pl = poly(room)
+    best = None
+    for (ax, ay), (bx, by) in zip(pl, pl[1:] + pl[:1]):
+        dx, dy = bx - ax, by - ay
+        t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / ((dx * dx + dy * dy) or 1.0)))
+        px, py = ax + t * dx, ay + t * dy
+        d = math.hypot(x - px, y - py)
+        if best is None or d < best[0]:
+            best = (d, px, py, math.degrees(math.atan2(dy, dx)))
+    return best[1], best[2], best[3]
+
+
 def make_v60_pair(doc, x: float, y: float):
     """Ventilación natural del local en el punto pinchado (en su muro): rejilla intumescente V60 inferior (a 30 cm
     del suelo) y superior (a 30 cm del techo), con su medida por los cm² exigidos. Pone el local en ventilación
@@ -762,11 +777,13 @@ def make_v60_pair(doc, x: float, y: float):
     if not r.VentilacionNatural:
         r.VentilacionNatural = True
         r.Proxy.execute(r)
+    x, y, ang = wall_point(r, x, y)
     z0 = float(r.Puntos[0].z) - 5.0
     h = _height_mm(doc, r)
     made = []
     for pos, z in (("inferior", z0 + 300.0), ("superior", z0 + h - 300.0)):
         o = objects.make_natural_opening(App.Vector(x, y, z), doc)
+        o.Giro = ang
         o.ModeloRejilla = L.V60
         o.Posicion = pos
         o.Label = f"V60-{'I' if pos == 'inferior' else 'S'}"

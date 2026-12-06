@@ -1,5 +1,10 @@
 # Cambios de RedAire
 
+## 0.142.1 — 2026-12-06
+
+- V60: el muro es el lado del contorno del local más cercano al clic; la rejilla se lleva a ese lado y se gira con
+  él (antes quedaba donde se pinchaba y sin girar).
+
 ## 0.142.0 — 2026-12-06
 
 - **Ventilación natural del local con rejillas intumescentes KOOLAIR V60** (barra Zonas comunes): clic en el muro

@@ -176,7 +176,8 @@ def test_v60_inferior_y_superior_en_el_ct():
     f = floors.make_floor(doc, "Baja", 0.0)
     r = zonas.make_room([(0, 0), (4000, 0), (4000, 3000), (0, 3000)], f, doc, "ct")
     zonas.apply_rows(doc, {r.Name: {"PotenciaTrafoKVA": 160.0, "Altura": 3.0}})
-    room, made = zonas.make_v60_pair(doc, 4000, 1500)            # clic en el muro
+    room, made = zonas.make_v60_pair(doc, 3800, 1500)            # clic junto al muro: va al lado del contorno
+    assert all(abs(o.Placement.Base.x - 4000) < 1e-6 and abs(float(o.Giro) - 90) < 1e-6 for o in made)
     assert room is r and r.VentilacionNatural and len(made) == 2
     need = L.natural_openings_need(zonas.room_data(r))[0]
     assert {o.Posicion for o in made} == {"inferior", "superior"}

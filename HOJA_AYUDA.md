@@ -170,7 +170,8 @@ calderas. A la derecha, al momento: caudal exigido, admisión (4·q cm², tabla 
 HS 3 1.1 remite al RITE y a su reglamento (trafo: pérdidas del Reglamento UE 548/2014, Q = P/(ρ·cp·ΔT) o
 rejillas naturales; bombas PCI: UNE 23500; calderas: UNE 60601 PENDIENTE).
 
-**Ventilación natural del local (V60)**: clic en el muro del local donde va la ventilación: pone una rejilla
+**Ventilación natural del local (V60)**: clic en el muro del local donde va la ventilación (el muro es el lado del
+contorno del local más cercano al clic: la rejilla se lleva a ese lado y se gira con él): pone una rejilla
 intumescente **KOOLAIR V60** (EI 120) a 30 cm del suelo y otra a 30 cm del techo, y marca el local como ventilación
 natural. La medida sale de los cm² exigidos en cada hueco: 4·q (HS 3 tabla 4.1; basuras y trasteros con admisión
 abajo y extracción arriba separadas 1,5 m, 3.1.2 y 3.1.3) o, en el centro de transformación, Sr = P/(0,24·K·√(h·ΔT³))
