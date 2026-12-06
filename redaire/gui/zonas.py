@@ -405,7 +405,28 @@ def setup_dialog(doc, focus=None):
         guide_panel.mark(doc, "locales_datos")
     except Exception:
         pass
+    nxt = next_hint(doc)
+    App.Console.PrintMessage("RedAire: " + nxt + "\n")
+    try:
+        mw.statusBar().showMessage("RedAire: " + nxt, 15000)
+    except Exception:
+        pass
     return out
+
+
+def next_hint(doc) -> str:
+    """Siguiente paso tras los datos, en una frase: natural → V60 en el muro; con extractor → extractor y rejillas."""
+    rs = rooms(doc)
+    nat = [r.Label for r in rs if r.VentilacionNatural]
+    mec = [r.Label for r in rs if not r.VentilacionNatural]
+    parts = []
+    if mec:
+        parts.append(f"con extractor ({', '.join(mec)}): coloca el extractor, dibuja su conducto y pon una rejilla "
+                     "dentro de cada local")
+    if nat:
+        parts.append(f"ventilación natural ({', '.join(nat)}): «Ventilación natural del local (V60)» y clic en su muro")
+    return "Siguiente: " + "; ".join(parts) + ". Al final, «Informe y comprobación CTE»." if parts else \
+        "Siguiente: «Local» (R, 9) para dibujar cada cuarto."
 
 
 def QtGui_color(hexcol):
@@ -506,11 +527,8 @@ def distribute(doc) -> dict:
 def size_v60(rd: L.Room, nats) -> None:
     """Medida de las V60 sin medida del local: los cm² de cada hueco (inferior y superior) repartidos entre las que
     hay en esa posición."""
-    nn = L.natural_openings_need(rd)
-    if nn is None:
-        return
-    need = nn[0]
-    for pos in ("inferior", "superior"):
+    needs = L.v60_need(rd)
+    for pos, need in needs.items():
         group = [o for o in nats if getattr(o, "ModeloRejilla", "") == L.V60 and getattr(o, "Posicion", "") == pos]
         free = [o for o in group if not (getattr(o, "Medida", "") or "").strip()]
         if not free:
@@ -707,6 +725,11 @@ def run_check(doc):
         _wt_message(Gui.getMainWindow(), "RedAire · Comprobar CTE",
                     "No hay locales que comprobar. Siguiente: «Local» (R, 9).", "RedAire_RoomCheck", warning=True)
         return []
+    objects.begin(doc, "Repartir caudal de los locales")
+    try:
+        distribute(doc)                          # el informe reparte y calcula antes: un paso menos para el técnico
+    finally:
+        objects.end(doc)
     checks = check_all(doc)
     path = report_html(doc, checks)
     try:
@@ -752,9 +775,10 @@ def room_at(doc, x: float, y: float, tol: float = 600.0):
     return best
 
 
-def wall_point(room, x: float, y: float):
-    """El muro es el lado del contorno del local más cercano al clic: (x, y) proyectado sobre ese lado y su ángulo
-    en planta (grados), para que la rejilla quede en el muro y orientada con él."""
+def wall_point(room, x: float, y: float, segments=()):
+    """El muro es el lado del contorno del local más cercano al clic. Devuelve (x, y, ángulo en planta, espesor):
+    el punto centrado en el espesor del muro si el DXF tiene su cara exterior (línea paralela a menos de 40 cm);
+    si no, en la cara interior y espesor None."""
     pl = poly(room)
     best = None
     for (ax, ay), (bx, by) in zip(pl, pl[1:] + pl[:1]):
@@ -763,25 +787,55 @@ def wall_point(room, x: float, y: float):
         px, py = ax + t * dx, ay + t * dy
         d = math.hypot(x - px, y - py)
         if best is None or d < best[0]:
-            best = (d, px, py, math.degrees(math.atan2(dy, dx)))
-    return best[1], best[2], best[3]
+            best = (d, px, py, math.degrees(math.atan2(dy, dx)), (ax, ay), (bx, by))
+    _, px, py, ang, a, b = best
+    cx, cy = sum(p[0] for p in pl) / len(pl), sum(p[1] for p in pl) / len(pl)
+    e = L.wall_thickness(a, b, (cx, cy), (px, py), segments) if segments else None
+    if e:
+        ux, uy = (b[0] - a[0]), (b[1] - a[1])
+        n = math.hypot(ux, uy) or 1.0
+        nx, ny = -uy / n, ux / n
+        if (cx - a[0]) * nx + (cy - a[1]) * ny > 0:
+            nx, ny = -nx, -ny
+        px, py = px + nx * e / 2, py + ny * e / 2
+    return px, py, ang, e
 
 
-def make_v60_pair(doc, x: float, y: float):
+def dxf_segments(doc, room):
+    """Segmentos [((x, y), (x, y))] del DXF de la planta del local (todas sus capas visibles)."""
+    try:
+        from .clash_tool import floor_layers
+        fls, _ = floor_layers(doc)
+    except Exception:
+        return []
+    z = float(room.Puntos[0].z)
+    out = []
+    for f, layers, cota, ceiling in fls:
+        if not (cota - 10.0 <= z <= ceiling):
+            continue
+        for pls in layers.values():
+            for pl in pls:
+                out += [((p[0], p[1]), (q[0], q[1])) for p, q in zip(pl, pl[1:])]
+    return out
+
+
+def make_v60_pair(doc, x: float, y: float, segments=None):
     """Ventilación natural del local en el punto pinchado (en su muro): rejilla intumescente V60 inferior (a 30 cm
     del suelo) y superior (a 30 cm del techo), con su medida por los cm² exigidos. Pone el local en ventilación
-    natural. Devuelve (local, [rejillas]) o (None, [])."""
+    natural. Devuelve (local, [rejillas], espesor del muro en mm o None) o (None, [], None)."""
     r = room_at(doc, x, y)
     if r is None:
-        return None, []
-    if not r.VentilacionNatural:
+        return None, [], None
+    mech = bool(contents(doc).get(r.Name, {}).get("ext"))     # con rejillas de extracción: solo la admisión
+    if not mech and not r.VentilacionNatural:
         r.VentilacionNatural = True
         r.Proxy.execute(r)
-    x, y, ang = wall_point(r, x, y)
+    x, y, ang, e = wall_point(r, x, y, dxf_segments(doc, r) if segments is None else segments)
     z0 = float(r.Puntos[0].z) - 5.0
     h = _height_mm(doc, r)
     made = []
-    for pos, z in (("inferior", z0 + 300.0), ("superior", z0 + h - 300.0)):
+    spots = (("inferior", z0 + 300.0),) if mech else (("inferior", z0 + 300.0), ("superior", z0 + h - 300.0))
+    for pos, z in spots:
         o = objects.make_natural_opening(App.Vector(x, y, z), doc)
         o.Giro = ang
         o.ModeloRejilla = L.V60
@@ -793,4 +847,19 @@ def make_v60_pair(doc, x: float, y: float):
     for o in made:
         o.Proxy.execute(o)
     doc.recompute()
-    return r, made
+    return r, made, e
+
+
+def v60_message(r, made, e) -> str:
+    """Lo que ha hecho «Ventilación natural (V60)» y el siguiente paso, para el técnico."""
+    txt = f"{r.Label}: " + ", ".join(f"{o.Label} {o.Medida}" for o in made) + "."
+    txt += (f" Centradas en el muro de {e:.0f} mm (cara exterior leída del DXF)." if e else
+            " No encuentro la cara exterior del muro en el DXF a menos de 40 cm: quedan en la cara interior; "
+            "muévelas si hace falta.")
+    nn = L.natural_openings_need(room_data(r))
+    if nn:
+        txt += f" Ventilación natural: {nn[0]:.0f} cm² abajo y arriba ({nn[1]})."
+    elif len(made) == 1:
+        txt += (f" El local tiene extractor: solo la admisión abajo, {L.v60_need(room_data(r)).get('inferior', 0):.0f}"
+                " cm² (4·q, HS 3 tabla 4.1).")
+    return txt + " Siguiente: otro local, o «Informe y comprobación CTE de los locales»."

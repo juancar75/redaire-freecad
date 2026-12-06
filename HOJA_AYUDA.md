@@ -170,19 +170,21 @@ calderas. A la derecha, al momento: caudal exigido, admisión (4·q cm², tabla 
 HS 3 1.1 remite al RITE y a su reglamento (trafo: pérdidas del Reglamento UE 548/2014, Q = P/(ρ·cp·ΔT) o
 rejillas naturales; bombas PCI: UNE 23500; calderas: UNE 60601 PENDIENTE).
 
-**Ventilación natural del local (V60)**: clic en el muro del local donde va la ventilación (el muro es el lado del
-contorno del local más cercano al clic: la rejilla se lleva a ese lado y se gira con él): pone una rejilla
-intumescente **KOOLAIR V60** (EI 120) a 30 cm del suelo y otra a 30 cm del techo, y marca el local como ventilación
-natural. La medida sale de los cm² exigidos en cada hueco: 4·q (HS 3 tabla 4.1; basuras y trasteros con admisión
+**Ventilación natural del local (V60)**: clic en el muro del local (el muro es el lado del contorno más cercano;
+RedAire busca en el DXF su cara exterior, una línea paralela a menos de 40 cm, y centra la rejilla en el espesor; si
+no la encuentra, lo dice y la deja en la cara interior). Pone una rejilla intumescente **KOOLAIR V60** (EI 120) ya
+con su medida: sin extractor, a 30 cm del suelo y a 30 cm del techo (ventilación natural); si el local ya tiene
+rejillas de extracción, solo la de admisión abajo. La medida sale de los cm² exigidos en cada hueco: 4·q (HS 3 tabla 4.1; basuras y trasteros con admisión
 abajo y extracción arriba separadas 1,5 m, 3.1.2 y 3.1.3) o, en el centro de transformación, Sr = P/(0,24·K·√(h·ΔT³))
 en cada rejilla. Área libre de la V60: 60 % de la nominal (catálogo KOOLAIR serie V), de 100 a 600 mm en pasos de 50;
 si no cabe en una, varias a 200 mm entre ellas. Si la pared pide EI 180, la V60 no vale y el informe lo dice. Salas
 de calderas: aberturas de la UNE 60601 PENDIENTE.
 
 **Repartir caudal de los locales**: el caudal exigido de cada local en las rejillas de extracción que hay dentro
-(una medida para todas) y en sus rejillas de admisión natural; calcula solo.
+(una medida para todas) y en sus rejillas de admisión natural; calcula solo. No hace falta pulsarlo: el informe lo
+hace antes, por eso ya no está en la barra.
 
-**Informe y comprobación CTE de los locales**: informe HTML para la memoria con un resumen por local (planta,
+**Informe y comprobación CTE de los locales**: reparte el caudal, calcula y abre el informe HTML para la memoria con un resumen por local (planta,
 tipo, superficie, criterio y apartado, caudal exigido y de proyecto, extractor, rejillas, aporte, riesgo especial
 y estado) y el detalle: extracción, admisión, conducto exclusivo de basuras (HS 3 3.1.2), compuerta EI t (i↔o) en
 cada paso por las paredes de un local de riesgo especial (DB-SI SI 1, 3) y la nota del DB-HR sobre el ruido del

@@ -1624,9 +1624,9 @@ class CmdRoomVent(_CmdZonas):
     """Zonas comunes: ventilación natural del local con rejillas intumescentes KOOLAIR V60 inferior y superior."""
     ICON = "RedAire_RoomVent.svg"
     MENU = "Ventilación natural del local (V60)"
-    TIP = ("Clic en el muro del local donde va la ventilación: pone una rejilla intumescente KOOLAIR V60 (EI 120) "
-           "abajo y otra arriba, con la medida que dan los cm² exigidos (HS 3 tabla 4.1; en el CT, la fórmula de "
-           "las envolventes). Cuenta en el informe y en el BC3.")
+    TIP = ("Clic en el muro del local: rejilla intumescente KOOLAIR V60 (EI 120) centrada en el muro, con la medida "
+           "de los cm² exigidos. Sin extractor, abajo y arriba (ventilación natural); con extractor, solo la "
+           "admisión abajo (4·q). Cuenta en el informe y en el BC3.")
 
     def Activated(self):
         from .floors import PickPoints
@@ -1640,14 +1640,14 @@ class CmdRoomVent(_CmdZonas):
         def done(pts):
             x, y = pts[0][:2]
             objects.begin(doc, "Ventilación natural del local")
-            r, made = zonas.make_v60_pair(doc, x, y)
+            r, made, e = zonas.make_v60_pair(doc, x, y)
             objects.end(doc)
             if r is None:
                 _warn("Ese punto no está en ningún local ni junto a su muro: pincha dentro del local o en su contorno.")
                 return
-            App.Console.PrintMessage(f"RedAire: {r.Label}: " + ", ".join(f"{o.Label} {o.Medida}" for o in made)
-                                     + f". {zonas.L.natural_grilles_text(zonas.room_data(r))}. Siguiente: "
-                                     "«Informe y comprobación CTE de los locales».\n")
+            msg = zonas.v60_message(r, made, e)
+            App.Console.PrintMessage("RedAire: " + msg + "\n")
+            bar.showMessage("RedAire: " + msg, 15000)
         bar.showMessage("RedAire: clic en el muro del local donde va la ventilación (V60 abajo y arriba; Esc cancela)")
         CmdRoomVent.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, _work_point_z(doc), done,
                                         lambda t: bar.showMessage("RedAire: " + t))
@@ -1670,8 +1670,9 @@ class CmdRoomCheck(_CmdZonas):
     """Zonas comunes: informe de ventilación por local con el criterio aplicado (CTE) y su estado."""
     ICON = "RedAire_RoomCheck.svg"
     MENU = "Informe y comprobación CTE de los locales"
-    TIP = ("Informe para la memoria: por local, superficie, tipo, criterio y apartado del CTE, caudal exigido y de "
-           "proyecto, extractor, rejillas, aporte, riesgo especial del DB-SI y CUMPLE / NO CUMPLE / PENDIENTE.")
+    TIP = ("Reparte el caudal, calcula y abre el informe para la memoria: por local, superficie, tipo, criterio y "
+           "apartado del CTE, caudal exigido y de proyecto, extractor, rejillas, aporte, riesgo especial del DB-SI y "
+           "CUMPLE / NO CUMPLE / PENDIENTE.")
     UNDO = ""
 
     def Activated(self):

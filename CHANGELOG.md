@@ -1,5 +1,15 @@
 # Cambios de RedAire
 
+## 0.143.0 — 2026-12-06
+
+- **Zonas comunes, más simple y guiado**:
+  - V60: RedAire busca en el DXF la cara exterior del muro (línea paralela a menos de 40 cm) y centra la rejilla en
+    el espesor; si no la encuentra, lo dice. Con extractor en el local pone solo la admisión abajo (4·q); sin él,
+    abajo y arriba.
+  - «Informe y comprobación CTE» reparte y calcula antes: «Repartir» sale de la barra y de Pasos.
+  - Pasos: si todos los locales son de ventilación natural, se salta extractor, conducto y rejillas.
+  - Tras «Datos de los locales», el siguiente paso de cada local en la barra de estado.
+
 ## 0.142.1 — 2026-12-06
 
 - V60: el muro es el lado del contorno del local más cercano al clic; la rejilla se lleva a ese lado y se gira con

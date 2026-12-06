@@ -48,7 +48,7 @@ def test_zonas_comunes_de_principio_a_fin(monkeypatch, tmp_path):
     assert ambientes.current(doc) == "zonas_comunes" and params.get("Circuito") == "extraccion"
     assert params.get("Seccion") == "circular"                       # bocas circulares de TD, CAB y CVAB
     vis = toolbars.visible_commands("aire", "zonas_comunes")
-    assert {"RedAire_Room", "RedAire_RoomSetup", "RedAire_RoomDistribute", "RedAire_RoomCheck"} <= set(vis)
+    assert {"RedAire_Room", "RedAire_RoomSetup", "RedAire_RoomVent", "RedAire_RoomCheck"} <= set(vis)
     assert "RedAire_Fancoil" not in vis and commands.COMMANDS["RedAire_Room"].IsActive()
     assert "R, 9" in "Siguiente: dibuja cada local (R, 9)" and "Local (R, 9)" in ambientes.applied_message(doc, "zonas_comunes")
     assert todo()[0] == "locales"
@@ -87,7 +87,7 @@ def test_zonas_comunes_de_principio_a_fin(monkeypatch, tmp_path):
     tool.finish()
     assert todo()[0] == "admision"
     objects.make_natural_opening(Vector(200, 2950, z_duct), doc)
-    assert todo()[0] == "calcular"
+    assert todo()[0] == "revisar"                                   # el informe reparte y calcula: un paso menos
 
     out = zonas.distribute(doc)
     (ne, each, nn, q), = out.values()
@@ -116,6 +116,19 @@ def test_zonas_comunes_de_principio_a_fin(monkeypatch, tmp_path):
     assert room.CaudalExigido == pytest.approx(360)
     chk, = zonas.check_all(doc)
     assert any(i[0] == "Superficie" and "difieren" in i[2] for i in chk.items)
+
+    # con extractor, la V60 es solo la admisión de abajo (4·q) y el local sigue siendo mecánico
+    r_, made, _e = zonas.make_v60_pair(doc, 0, 1500, [])
+    assert r_ is room and len(made) == 1 and made[0].Posicion == "inferior" and not room.VentilacionNatural
+    assert "solo la admisión abajo" in zonas.v60_message(room, made, None)
+
+
+def test_todos_naturales_saltan_la_red():
+    from redaire.core import guide
+    st = {"locales": 2, "locales_datos": True, "admision": 2, "todos_naturales": True}
+    d = guide.done_steps(st)
+    todo = [s.key for s in guide.steps_for("zonas_comunes") if not s.optional and not d.get(s.key)]
+    assert todo[0] == "revisar", todo
 
 
 def test_contorno_mal_dibujado_avisa():
@@ -176,8 +189,13 @@ def test_v60_inferior_y_superior_en_el_ct():
     f = floors.make_floor(doc, "Baja", 0.0)
     r = zonas.make_room([(0, 0), (4000, 0), (4000, 3000), (0, 3000)], f, doc, "ct")
     zonas.apply_rows(doc, {r.Name: {"PotenciaTrafoKVA": 160.0, "Altura": 3.0}})
-    room, made = zonas.make_v60_pair(doc, 3800, 1500)            # clic junto al muro: va al lado del contorno
-    assert all(abs(o.Placement.Base.x - 4000) < 1e-6 and abs(float(o.Giro) - 90) < 1e-6 for o in made)
+    # clic junto al muro: va al lado del contorno, centrada en el muro de 250 mm que dibuja el DXF (cara exterior)
+    dxf = [((4250, -500), (4250, 3500)), ((3000, 1000), (3000, 1200))]   # la 2.ª es otra cosa, dentro del local
+    room, made, e = zonas.make_v60_pair(doc, 3800, 1500, dxf)
+    assert e == pytest.approx(250)
+    assert all(abs(o.Placement.Base.x - 4125) < 1e-6 and abs(float(o.Giro) - 90) < 1e-6 for o in made)
+    assert "Centradas en el muro de 250 mm" in zonas.v60_message(room, made, e)
+    assert "No encuentro la cara exterior" in zonas.v60_message(room, made, None)
     assert room is r and r.VentilacionNatural and len(made) == 2
     need = L.natural_openings_need(zonas.room_data(r))[0]
     assert {o.Posicion for o in made} == {"inferior", "superior"}

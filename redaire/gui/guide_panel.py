@@ -71,6 +71,7 @@ def state(doc) -> dict:
             st["zonas_garaje"] = st.get("zonas_garaje", 0) + 1
         elif t == "RedAire_Room":
             st["locales"] = st.get("locales", 0) + 1
+            st["locales_mec"] = st.get("locales_mec", 0) + (0 if getattr(o, "VentilacionNatural", False) else 1)
             if getattr(o, "Tipo", "") != "Otro local" or float(getattr(o, "Renovaciones", 0) or 0) > 0:
                 st["locales_tipo"] = st.get("locales_tipo", 0) + 1
         elif t == "RedAire_NoisePoint":
@@ -79,8 +80,6 @@ def state(doc) -> dict:
             st["cuadro_bomberos" if getattr(o, "TipoCuadro", "") == "bomberos" else "cuadro_mando"] += 1
         if t == "RedAire_Source" and list(getattr(o, "AccesoriosMontaje", []) or []):
             st["accesorios"] += 1
-        if t == "RedAire_NaturalOpening" and str(getattr(o, "ModeloRejilla", "")).startswith("KOOLAIR V60"):
-            st["v60"] = st.get("v60", 0) + 1
         if t == "RedAire_NaturalOpening" or getattr(o, "FuncionGaraje", "") == "impulsor":
             st["admision"] += 1                 # garaje: admisión natural o impulsor
         if t in _EQUIPOS and getattr(o, "FuncionGaraje", "") != "impulsor":
@@ -94,6 +93,8 @@ def state(doc) -> dict:
                              if getattr(f, "kind", "") == "derivacion")
     if st.get("locales") and st.get("locales_tipo", 0) == st["locales"]:
         st["locales_datos"] = True                # todos los locales con su tipo elegido
+    if st.get("locales") and not st.get("locales_mec"):
+        st["todos_naturales"] = True              # sin extractor en ningún local: no hay red que dibujar
     try:
         from .route_tool import existing_lines
         lns = existing_lines(doc)

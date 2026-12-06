@@ -54,7 +54,7 @@ BY_AMBIENTE = {
                                                          "RedAire_Terminal", "RedAire_GarageNatural",
                                                          "RedAire_Silencer", "RedAire_FanAccessories",
                                                          "RedAire_FittingChoice"]),
-                      ("RedAire · Zonas comunes", ["RedAire_Room", "RedAire_RoomSetup", "RedAire_RoomVent", "RedAire_RoomDistribute",
+                      ("RedAire · Zonas comunes", ["RedAire_Room", "RedAire_RoomSetup", "RedAire_RoomVent",
                                                    "RedAire_RoomCheck"])],
 }
 #: barras que sobran en un ambiente (garaje: sin UTA, fancoils ni recuperadores)

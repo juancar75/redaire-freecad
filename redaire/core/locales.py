@@ -544,3 +544,46 @@ def natural_grilles_text(r: Room) -> str:
     if f.special and f.ei_min > V60_EI:
         txt += f"; la pared pide EI {f.ei_min} y la V60 es EI 120: no vale, ventila con compuerta cortafuegos"
     return txt
+
+
+def wall_thickness(a, b, inside, click, segments, min_mm: float = 40.0, max_mm: float = 400.0) -> Optional[float]:
+    """Espesor del muro del lado a-b del local (cara interior): la línea del DXF paralela a ese lado, por fuera
+    (lejos de ``inside``) y a menos de ``max_mm``, que pasa a la altura del clic. ``segments`` = [((x, y), (x, y))]
+    en mm. None si no hay ninguna (la rejilla se queda en la cara interior)."""
+    ux, uy = b[0] - a[0], b[1] - a[1]
+    ln = math.hypot(ux, uy)
+    if ln <= 0:
+        return None
+    ux, uy = ux / ln, uy / ln
+    nx, ny = -uy, ux
+    if (inside[0] - a[0]) * nx + (inside[1] - a[1]) * ny > 0:      # normal hacia fuera del local
+        nx, ny = -nx, -ny
+    tc = (click[0] - a[0]) * ux + (click[1] - a[1]) * uy
+    best = None
+    for p, q in segments:
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        sl = math.hypot(dx, dy)
+        if sl < 50.0 or abs(dx / sl * uy - dy / sl * ux) > 0.05:      # no paralela (±3°)
+            continue
+        d1 = (p[0] - a[0]) * nx + (p[1] - a[1]) * ny
+        d2 = (q[0] - a[0]) * nx + (q[1] - a[1]) * ny
+        if abs(d1 - d2) > 10.0 or not (min_mm <= (d1 + d2) / 2 <= max_mm):
+            continue
+        t1 = (p[0] - a[0]) * ux + (p[1] - a[1]) * uy
+        t2 = (q[0] - a[0]) * ux + (q[1] - a[1]) * uy
+        if min(t1, t2) - 50.0 <= tc <= max(t1, t2) + 50.0:
+            d = (d1 + d2) / 2
+            best = d if best is None or d < best else best
+    return best
+
+
+def v60_need(r: Room) -> Dict[str, float]:
+    """cm² que tiene que dar cada hueco con V60: natural → inferior y superior; con extractor → solo la admisión
+    abajo (4·q, tabla 4.1). {} si faltan datos."""
+    nn = natural_openings_need(r)
+    if nn is not None:
+        return {"inferior": nn[0], "superior": nn[0]}
+    if r.natural:
+        return {}
+    nd = requirement(r)
+    return {"inferior": nd.adm_cm2} if nd.adm_cm2 else {}

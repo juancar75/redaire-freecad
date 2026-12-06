@@ -181,9 +181,10 @@ STEPS_ZONAS: List[Step] = [
          "Un cuadro con todos: tipo, superficie útil (la del contorno o la tuya), altura, kVA del trafo, calor de "
          "los cuadros… Sale al momento el caudal exigido, la admisión y el riesgo especial del DB-SI.",
          "RedAire_RoomSetup"),
-    Step("equipo", "Coloca el extractor",
+    Step("equipo", "Coloca el extractor (si el local no es de ventilación natural)",
          "Clic donde va: S&P TD, CAB o CVAB ECOWATT en cuartos y trasteros; S&P IRB en el centro de "
-         "transformación. Basuras: con su propio conducto (HS 3, 3.1.2).", "RedAire_Source"),
+         "transformación. Basuras: con su propio conducto (HS 3, 3.1.2). Si todos los locales son de "
+         "ventilación natural, salta al aporte de aire.", "RedAire_Source"),
     Step("conducto", "Dibuja el conducto de extracción",
          "Pincha en la boca del extractor y luego el recorrido hasta cubierta (expulsión a 3 m de ventanas y "
          "tomas, HS 3 3.2.1.4).", "RedAire_Route"),
@@ -193,15 +194,9 @@ STEPS_ZONAS: List[Step] = [
          "La vertical hasta cubierta, enganchada a los conductos de cada planta.", "RedAire_Riser", optional=True),
     Step("terminales", "Pon las rejillas de extracción dentro de cada local",
          "Pincha dentro del local: la rejilla se conecta sola al conducto más cercano.", "RedAire_Place"),
-    Step("admision", "Pon el aporte de aire de cada local",
-         "Rejilla de admisión natural al exterior (o a un patio) dentro del local; con aporte mecánico, su "
-         "impulsor y su red.", "RedAire_GarageNatural"),
-    Step("v60", "Ventilación natural inferior y superior (V60)",
-         "Clic en el muro del local: rejilla intumescente KOOLAIR V60 abajo y arriba, con su medida por los cm² "
-         "exigidos (CT, cuadros, trasteros sin extractor…).", "RedAire_RoomVent", optional=True),
-    Step("calcular", "Reparte el caudal y calcula",
-         "El caudal exigido de cada local en sus rejillas (una medida para todas) y en el aporte; calcula solo.",
-         "RedAire_RoomDistribute"),
+    Step("admision", "Aporte de aire: clic en el muro de cada local",
+         "Rejilla intumescente KOOLAIR V60 centrada en el muro, ya con su medida: sin extractor, abajo y arriba "
+         "(ventilación natural); con extractor, solo la admisión abajo.", "RedAire_RoomVent"),
     Step("silenciador", "Silenciador junto al extractor (opcional)",
          "Pincha el conducto junto al extractor: S&P SIL o Casals SIL-C/SIL-CN.", "RedAire_Silencer", optional=True),
     Step("sectorizacion", "Compuertas cortafuegos en los locales de riesgo especial",
@@ -211,7 +206,7 @@ STEPS_ZONAS: List[Step] = [
          "DB-HR: nivel en los recintos vecinos y al exterior frente al RD 1367/2007.", "RedAire_Noise",
          optional=True),
     Step("revisar", "Informe y comprobación CTE",
-         "Por local: superficie, tipo, criterio y apartado del CTE, caudal exigido y de proyecto, extractor, "
+         "Reparte el caudal, calcula y abre el informe. Por local: superficie, tipo, criterio y apartado del CTE, caudal exigido y de proyecto, extractor, "
          "rejillas, aporte, riesgo especial y CUMPLE / NO CUMPLE / PENDIENTE. Sirve para la memoria.",
          "RedAire_RoomCheck"),
     Step("informe", "Informe de cálculo de la red",
@@ -245,6 +240,8 @@ def done_steps(state: Dict) -> Dict[str, bool]:
     calc = bool(state.get("calculada")) and ln and state.get("repartido", True)   # garaje: tras «Repartir»
     adm = state.get("admision", 0) > 0          # garaje: rejillas naturales o impulsor
     n = lambda k: state.get(k, 0) > 0  # noqa: E731
+    if state.get("todos_naturales"):              # zonas comunes sin extractor: no hay red que dibujar
+        eq = ln = tm = calc = True
     return {"equipo": eq, "conducto": ln, "ramales": te, "terminales": tm, "admision": adm,
             "calcular": calc, "revisar": bool(state.get("comprobado")),
             "datos": bool(state.get("garaje_datos")), "silenciador": n("silenciadores"),
@@ -256,7 +253,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "equilibrar": bool(state.get("equilibrar")), "sectorizacion": bool(state.get("sectorizacion")),
             "interferencias": bool(state.get("interferencias")), "planos": bool(state.get("planos")),
             "ifc": bool(state.get("ifc")), "ruido": n("ruido"), "simular": bool(state.get("simular")),
-            "termico": bool(state.get("termico")), "locales": n("locales"), "v60": n("v60"),
+            "termico": bool(state.get("termico")), "locales": n("locales"),
             "locales_datos": bool(state.get("locales_datos"))}
 
 
