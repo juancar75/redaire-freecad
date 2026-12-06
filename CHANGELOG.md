@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.137.0 — 2026-12-06
+
+- **Pérdidas térmicas del conducto** (R, 8, barra Climatización): temperatura del aire en cada boca con el
+  aislamiento de la red, calor perdido frente al 4 % del RITE (IT 1.2.4.2.1.1), comparación con el aislamiento
+  mínimo (IT 1.2.4.2.2, más de 70 kW) y aviso de los tramos que condensan. Botones «Verano» e «Invierno».
+
 ## 0.136.0 — 2026-12-06
 
 - **Simular con el ventilador real** (R, 7, barra Climatización): con las medidas fijadas, corta la curva del

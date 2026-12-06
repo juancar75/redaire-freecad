@@ -72,6 +72,9 @@ STEPS: List[Step] = [
     Step("simular", "Simular con el ventilador real (opcional)",
          "Caudal real en cada rejilla con la curva del ventilador elegido, sin equilibrar y equilibrada; marca las "
          "que se salen del ±10 %.", "RedAire_Simulate", optional=True),
+    Step("termico", "Pérdidas térmicas del conducto (opcional)",
+         "Temperatura del aire en cada boca y calor perdido por el camino frente al 4 % del RITE; avisa de los "
+         "tramos que condensan.", "RedAire_Thermal", optional=True),
     Step("ruido", "Ruido en locales y vecinos (opcional)",
          "Pincha las rejillas de un local y dónde se escucha, o el ventilador y la ventana del vecino: nivel "
          "frente al RD 1367/2007 y, si no cumple, el silenciador que lo arregla.", "RedAire_Noise", optional=True),
@@ -195,7 +198,8 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "estructura": n("estructura"), "montante": n("montantes"), "plantas": n("plantas"),
             "equilibrar": bool(state.get("equilibrar")), "sectorizacion": bool(state.get("sectorizacion")),
             "interferencias": bool(state.get("interferencias")), "planos": bool(state.get("planos")),
-            "ifc": bool(state.get("ifc")), "ruido": n("ruido"), "simular": bool(state.get("simular"))}
+            "ifc": bool(state.get("ifc")), "ruido": n("ruido"), "simular": bool(state.get("simular")),
+            "termico": bool(state.get("termico"))}
 
 
 def next_step(state: Dict, ambiente: str = "") -> Step:

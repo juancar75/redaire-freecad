@@ -68,6 +68,13 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                   "ventilador con la red completa (criterio RedAire, método clásico de redes en árbol).",
                                   "Tolerancia por rejilla ±10 % del caudal de proyecto (criterio RedAire: VERIFICAR con "
                                   "la que pida la recepción)."]),
+        "RedAire_Thermal": ([], ["RITE IT 1.2.4.2.1.1: pérdidas térmicas de las conducciones ≤ 4 % de la potencia "
+                                 "transportada; IT 1.2.4.2.2: con más de 70 kW, no perder más que con los espesores "
+                                 "mínimos (30 mm interior, 50 mm exterior a λ 0,040).",
+                                 "Pared: convección interior (Dittus-Boelter), aislante (cilíndrica en circular; plana "
+                                 "con perímetro medio en rectangular, Guía IDAE de aislamiento) y superficie exterior "
+                                 "(h = 1,74·ΔT^(1/3) + radiación; al exterior 25 W/m²K, Rse 0,04 del CTE).",
+                                 "Condensación: superficie por debajo del punto de rocío del ambiente (Magnus)."]),
         "RedAire_Noise": ([], ["Límites: RD 1367/2007, anexo III tablas B1 (exterior) y B2 (colindantes) y anexo II "
                                "tabla B (interior), a los que remite el DB-HR.",
                                "Exterior: Lp = Lw − 20·lg r − 11 + D_c (ISO 9613-2), sin absorción ni pantallas. "

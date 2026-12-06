@@ -59,6 +59,7 @@ Preferencias → Draft → Cuadrícula.
 | Cálculo | Ver resultados | R, V |
 | Cálculo | Ruido (vecinos y locales) | R, 6 |
 | Climatización | Simular con el ventilador real | R, 7 |
+| Climatización | Pérdidas térmicas del conducto | R, 8 |
 | Cálculo | Consultar (clic en un elemento) | R, S |
 | Cálculo | Mostrar/ocultar avisos | R, W |
 | Documentos | Calcular e informe | R, C |
@@ -344,6 +345,23 @@ con su caudal de proyecto, el real y la desviación, en rojo si pasa del ±10 %.
 cambiar el ajuste del ventilador o el modelo. Usa la curva del modelo de catálogo elegido o la curva que hayas
 escrito en el ventilador (CurvaCaudal y CurvaPresion); sin curva, te dice cómo ponerla. Hipótesis: pérdidas
 cuadráticas con el caudal (error del 1-2 % en el reparto) y piezas con su coeficiente de proyecto.
+
+## Pérdidas térmicas del conducto (R, 8)
+
+**Pérdidas térmicas del conducto** (barra Climatización), guiado: no hay que seleccionar nada. Eliges la red y
+pulsas **Verano** o **Invierno** (rellena aire tratado, ambiente del recorrido, local y humedad; cámbialos si tu
+caso es otro). RedAire usa el aislamiento de la red (TipoConducto, MaterialAislamiento y EspesorAislamiento, o el
+panel CLIMAVER) y da:
+
+- la temperatura a la que llega el aire a cada boca y la parte de su potencia que se pierde por el camino (en rojo
+  si pasa del 4 %); en retorno y extracción, la temperatura a la que llega al equipo;
+- la pérdida de toda la red frente al 4 % de la potencia que transporta (RITE IT 1.2.4.2.1.1) y la que tendría
+  con el aislamiento mínimo del RITE (con más de 70 kW no puede ser mayor, IT 1.2.4.2.2);
+- los tramos cuya cara exterior queda por debajo del punto de rocío del ambiente: condensan.
+
+Si no cumple, el paso te dice qué cambiar (tipo de conducto o espesor). Hipótesis: régimen permanente, aire a
+20 °C en el interior, piezas y rejillas sin pérdidas propias, y emisividad 0,05 en aluminio y 0,25 en chapa
+galvanizada (VERIFICAR con la ficha).
 
 ## Más herramientas
 

@@ -467,6 +467,20 @@ class CmdSimulate(_Cmd):
         start(App.ActiveDocument)
 
 
+class CmdThermal(_Cmd):
+    """Pérdidas térmicas del conducto: temperatura en cada boca, % perdido frente al RITE y condensaciones."""
+    ICON = "RedAire_Thermal.svg"
+    MENU = "Pérdidas térmicas del conducto"
+    ACCEL = "R, 8"
+    TIP = ("Con el aislamiento de la red, a qué temperatura llega el aire a cada boca, cuánto calor se pierde "
+           "frente al 4 % del RITE (IT 1.2.4.2.1.1), la comparación con el aislamiento mínimo y los tramos que "
+           "condensan. Botones «Verano» e «Invierno». No hay que seleccionar nada.")
+
+    def Activated(self):
+        from .thermal_tool import start
+        start(App.ActiveDocument)
+
+
 class CmdFlex(_Cmd):
     """Conexión flexible a difusores: activa o quita en las redes seleccionadas (o en todas)."""
     ICON = "RedAire_Flex.svg"
@@ -2645,6 +2659,7 @@ COMMANDS = {
     "RedAire_LockSize": CmdLockSize(),
     "RedAire_Noise": CmdNoise(),
     "RedAire_Simulate": CmdSimulate(),
+    "RedAire_Thermal": CmdThermal(),
     "RedAire_CutLine": CmdCutLine(),
     "RedAire_Flex": CmdFlex(),
     "RedAire_ExportView": CmdExportView(),
