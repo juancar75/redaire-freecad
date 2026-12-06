@@ -1,5 +1,17 @@
 # Cambios de RedAire
 
+## 0.140.0 — 2026-12-06
+
+- **Ventiladores S&P IRB e IRT** (in-line de bajo perfil para conducto rectangular, el del centro de
+  transformación): las 11 IRB (230, 180, 140 y 100 V) y las 9 IRT (400 a 160 V) del catálogo, con potencia,
+  medidas, boca rectangular y espectro LwA de cada punto marcado; y el **IRB-355 ECOWATT** de su ficha EasyVent
+  (4, 6, 8 y 9,8 V; pasa por el punto de la ficha, 4.924 m³/h a 80 Pa).
+- Las TD EVO, CAB y CVAB ECOWATT eligen ahora la **menor tensión que cumple** (antes tomaban siempre 10 V).
+- **Zonas comunes, cálculo por local con el CTE como criterio principal** (base del nuevo ambiente): caudal de
+  HS 3 (tabla 2.2, 3.1.2 y 3.1.3) en basuras y trasteros, y RITE más su reglamento en el resto (HS 3, 1.1);
+  riesgo especial del DB-SI (tablas 2.1 y 2.2: EI 90/120/180, puertas, vestíbulo) con la compuerta EI t (i↔o)
+  en cada conducto que cruce (SI 1, 3); y aviso del DB-HR para el ruido del extractor.
+
 ## 0.139.0 — 2026-12-06
 
 - **Catálogo para la ventilación de zonas comunes** (fichas EasyVent y Casals que subió el proyectista):

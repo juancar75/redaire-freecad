@@ -51,6 +51,7 @@ SRC_TD_ECO = ("S&P TD-SILENT ECOWATT, catálogo p. 37 (Dimensiones) y p. 33 (cue
 SRC_FICHA = ("S&P, ficha del selector EasyVent (Dimensiones: largo, ancho y alto de la caja y Ø de las bocas; "
              "VERIFICAR la orientación con el dibujo de la ficha)")
 SRC_CHGT = "S&P CHGT, catálogo p. 329 (Dimensiones) y p. 327 (puertas de inspección a ambos lados)"
+SRC_IRB = "S&P IRB/IRT, catálogo: tabla de dimensiones (A1 x A2 boca, L largo, H2 ancho, H1 alto)"
 
 
 @dataclass
@@ -115,6 +116,16 @@ def fan_box(family: str, model: str, data: Optional[dict] = None) -> Optional[Fa
         return FanBox(family, model, L, W, H, (d, d, 0.0), (d, d, 0.0), ("bajo",), None,
                       "desmontaje del cuerpo-motor sin tocar los conductos (acceso desde abajo)", src,
                       "zona = planta del ventilador: el cuerpo-motor sale sin tocar los conductos")
+    if fam.startswith("S&P IRB") or fam.startswith("S&P IRT"):
+        size, duct = (data or {}).get("size_mm"), (data or {}).get("duct_mm")
+        if not size or not duct:
+            return None
+        L, W, H = (float(v) for v in size)
+        a, b = (float(v) for v in duct)
+        src = SRC_FICHA if "ECOWATT" in fam else SRC_IRB
+        return FanBox(family, model, L, W, H, (a, b, 0.0), (a, b, 0.0), ("bajo",), None,
+                      "tapa de inspección y limpieza (acceso desde abajo)", src,
+                      "in-line de bajo perfil: boca rectangular centrada en las dos caras (VERIFICAR la tapa en obra)")
     if "CHGT" in fam:
         d = (data or {}).get("diameter_mm")
         if d is None:

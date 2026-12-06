@@ -1,0 +1,445 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Ventilación de zonas comunes de edificios de viviendas: el caudal que exige cada local técnico y de dónde sale.
+
+Sin FreeCAD. El criterio principal de cada local es el CTE (solo valores y apartados de las normas):
+
+* **DB-HS 3, 1.1**: en edificios de viviendas la sección se aplica a los almacenes de residuos, los trasteros (y
+  sus zonas comunes) y los aparcamientos; para el resto de locales se cumple la exigencia si se observa el RITE,
+  y además rige su reglamento propio (centro de transformación, cuadros, telecomunicaciones, PCI, calderas).
+* **DB-SI SI 1, 2 (tabla 2.1)**: clasifica el local como de riesgo especial bajo, medio o alto; la tabla 2.2 da
+  la resistencia de paredes y techos (EI 90/120/180) y puertas, y el apartado 2 pide que la ventilación que exige
+  su reglamentación se resuelva de forma compatible con la compartimentación. **SI 1, 3**: donde un conducto
+  atraviesa esas paredes, compuerta cortafuegos automática EI t (i↔o) o conducto EI t (i↔o), con t la del
+  elemento atravesado (salvo pasos de 50 cm² o menos).
+* **DB-HR**: el recinto con el extractor es un recinto de instalaciones: aislamiento DnT,A ≥ 55 dBA con los
+  recintos protegidos colindantes (2.1.1) y potencia acústica de los equipos tal que se cumplan los niveles de
+  inmisión del RD 1367/2007 en los recintos vecinos (3.3.3.1); se calcula con el botón «Ruido».
+
+Por tipo de local:
+
+* **Almacén de residuos (basuras)**: 10 l/s por m² útil (CTE DB-HS 3, tabla 2.2). Natural, híbrida o mecánica
+  (3.1.2); en híbrida o mecánica la admisión comunica directamente con el exterior y los conductos de extracción
+  no se comparten con locales de otro uso (3.1.2). Expulsión en cubierta, a 3 m de tomas, ventanas y zonas de
+  uso habitual (3.2.1.4).
+* **Trasteros y sus zonas comunes**: 0,7 l/s por m² útil (HS 3, tabla 2.2). 3.1.3: natural con aberturas mixtas
+  en la zona común y ningún punto a más de 15 m de la más próxima; híbrida o mecánica con la extracción en la zona
+  común, admisión de cada trastero al exterior y aberturas de paso separadas 1,5 m en vertical.
+* **Centro de transformación**: el calor de los transformadores (pérdidas en vacío P0 + en carga Pk) sale del
+  Reglamento (UE) 548/2014, anexo I, tablas I.1 (en líquido) e I.2 (secos), fase 2 (desde el 1-7-2021) o fase 1;
+  entre potencias, interpolación lineal (lo que dice el reglamento). Forzada: Q = P / (ρ·cp·ΔT). Natural: área de
+  cada rejilla Sr = P / (0,24·K·√(h·ΔT³)) (m², P en kW; expresión de los fabricantes de envolventes, K 0,35-0,40).
+  ITC-RAT 14 apdo. 4.4 y el proyecto tipo de la compañía distribuidora (i-DE, UFD o e-distribución): VERIFICAR.
+* **CGBT, cuadros y cuarto de contadores**: por el calor que disipan los cuadros (W, de su fabricante): Q = P/(ρ·cp·ΔT).
+  La ITC-BT-16 (2.2.1) solo pide «ventilación suficiente»: sin calor conocido, 2 renovaciones/hora (criterio
+  RedAire, VERIFICAR con la compañía).
+* **RITI / RITS / RITU** (telecomunicaciones): 2 renovaciones/hora (RD 346/2011, anexo IV: VERIFICAR el apartado).
+* **Sala de bombas contra incendios**: UNE 23500:2021, 6.4.5 y 6.4.7 (6.5.3 en bombas verticales): sala entre
+  4 °C (motor eléctrico) o 10 °C (diésel) y 40 °C; ventilación calculada según el fabricante del motor. Se calcula
+  con el calor que disipa (W) y, en diésel, el aire de combustión y de refrigeración del radiador (m³/h).
+* **Sala de calderas**: RITE IT 1.3.4.1.2 y UNE 60601 (gas): PENDIENTE de la norma; de momento, por el calor y el
+  aire de combustión que dé el fabricante.
+* **Grupo electrógeno**: aire de refrigeración del radiador + aire de combustión del fabricante (m³/h).
+* **Genérico**: renovaciones/hora, l/s por m² o calor a disipar.
+
+Aberturas de admisión de aire exterior: área efectiva ≥ 4·q cm² (q en l/s, HS 3 tabla 4.1); en los locales sin
+caudal de la tabla 2.2 se usa el mismo criterio (≈ 2,5 m/s de paso, criterio RedAire).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional
+
+RHO = 1.20
+CP = 1005.0
+
+SRC_T22 = "CTE DB-HS 3, tabla 2.2"
+SRC_T41 = "CTE DB-HS 3, tabla 4.1 (admisión ≥ 4·q cm²)"
+SRC_RES = "CTE DB-HS 3, 3.1.2 (almacén de residuos) y 3.2.1.4 (expulsión en cubierta a 3 m)"
+SRC_TRA = "CTE DB-HS 3, 3.1.3 (trasteros: extracción en la zona común, paso separado 1,5 m, natural a ≤ 15 m)"
+SRC_HS31 = ("CTE DB-HS 3, 1.1: fuera de su tabla 2.2; se cumple observando el RITE, además del reglamento propio "
+            "del local")
+SRC_SI = "CTE DB-SI, SI 1, tablas 2.1 y 2.2"
+SRC_SI3 = "CTE DB-SI, SI 1, 3 (paso de instalaciones: compuerta EI t (i↔o) o conducto EI t (i↔o))"
+SRC_HR = ("CTE DB-HR, 2.1.1 (DnT,A ≥ 55 dBA con recintos protegidos colindantes) y 3.3.3.1 (inmisión del "
+          "RD 1367/2007)")
+SRC_548 = "Reglamento (UE) 548/2014, anexo I, tablas I.1 (en líquido) e I.2 (secos)"
+SRC_RAT = "ITC-RAT 14, apdo. 4.4, y proyecto tipo de la compañía distribuidora (VERIFICAR)"
+SRC_CT_NAT = "Sr = P/(0,24·K·√(h·ΔT³)): expresión de los fabricantes de envolventes de CT (K 0,35-0,40)"
+SRC_BT16 = "ITC-BT-16, 2.2.1 («ventilación suficiente»)"
+SRC_ICT = "RD 346/2011 (ICT), anexo IV: 2 renovaciones/hora (VERIFICAR el apartado)"
+SRC_23500 = "UNE 23500:2021, 6.4.5 y 6.4.7: sala de 4 °C (eléctrico) o 10 °C (diésel) a 40 °C, según el fabricante del motor"
+SRC_RITE = "RITE IT 1.3.4.1.2 y UNE 60601 (salas de calderas de gas): PENDIENTE de la norma"
+SRC_FAB = "datos del fabricante del equipo (aire de refrigeración y de combustión)"
+SRC_HEAT = "Q = P/(ρ·cp·ΔT), ρ = 1,2 kg/m³, cp = 1005 J/(kg·K)"
+
+#: tipo → (nombre, criterio por defecto, ΔT por defecto o None, fuente principal)
+TYPES: Dict[str, tuple] = {
+    "basuras": ("Almacén de residuos (basuras)", "l/s·m²", None, SRC_T22),
+    "trasteros": ("Trasteros y su zona común", "l/s·m²", None, SRC_T22),
+    "ct": ("Centro de transformación", "trafo", 15.0, SRC_548),
+    "cgbt": ("CGBT / cuadros eléctricos", "calor", 10.0, SRC_BT16),
+    "contadores": ("Cuarto de contadores", "ren/h", None, SRC_BT16),
+    "riti": ("RITI / RITS / RITU (telecomunicaciones)", "ren/h", None, SRC_ICT),
+    "bombas": ("Sala de bombas contra incendios", "calor", 5.0, SRC_23500),
+    "calderas": ("Sala de calderas", "calor", 10.0, SRC_RITE),
+    "grupo": ("Grupo electrógeno", "fabricante", None, SRC_FAB),
+    "generico": ("Otro local", "ren/h", None, "criterio del proyectista"),
+}
+RATE_LS_M2 = {"basuras": 10.0, "trasteros": 0.7}       # HS 3 tabla 2.2
+ACH = {"contadores": 2.0, "riti": 2.0, "generico": 2.0}
+
+# Reglamento (UE) 548/2014: kVA → (Pk fase 1, P0 fase 1, Pk fase 2, P0 fase 2) en W
+TRAFO_LIQUID = {
+    25: (900, 70, 600, 63), 50: (1100, 90, 750, 81), 100: (1750, 145, 1250, 130), 160: (2350, 210, 1750, 189),
+    250: (3250, 300, 2350, 270), 315: (3900, 360, 2800, 324), 400: (4600, 430, 3250, 387),
+    500: (5500, 510, 3900, 459), 630: (6500, 600, 4600, 540), 800: (8400, 650, 6000, 585),
+    1000: (10500, 770, 7600, 693), 1250: (11000, 950, 9500, 855), 1600: (14000, 1200, 12000, 1080),
+    2000: (18000, 1450, 15000, 1305), 2500: (22000, 1750, 18500, 1575), 3150: (27500, 2200, 23000, 1980),
+}
+TRAFO_DRY = {
+    50: (1700, 200, 1500, 180), 100: (2050, 280, 1800, 252), 160: (2900, 400, 2600, 360),
+    250: (3800, 520, 3400, 468), 400: (5500, 750, 4500, 675), 630: (7600, 1100, 7100, 990),
+    800: (8000, 1300, 8000, 1170), 1000: (9000, 1550, 9000, 1395), 1250: (11000, 1800, 11000, 1620),
+    1600: (13000, 2200, 13000, 1980), 2000: (16000, 2600, 16000, 2340), 2500: (19000, 3100, 19000, 2790),
+    3150: (22000, 3800, 22000, 3420),
+}
+CT_K = 0.40
+CT_H = 2.0          # m entre rejillas, por defecto (VERIFICAR con el plano)
+
+
+def trafo_losses(kva: float, kind: str = "aceite", tier: int = 2):
+    """(P0 W, Pk W, fuente) máximas del Reglamento 548/2014; interpolación lineal entre potencias."""
+    tab = TRAFO_DRY if kind == "seco" else TRAFO_LIQUID
+    ks = sorted(tab)
+    i0, i1 = (0, 1) if tier == 1 else (2, 3)
+    kva = min(max(kva, ks[0]), ks[-1])
+    for a, b in zip(ks, ks[1:]):
+        if a <= kva <= b:
+            t = (kva - a) / (b - a)
+            pk = tab[a][i0] + t * (tab[b][i0] - tab[a][i0])
+            p0 = tab[a][i1] + t * (tab[b][i1] - tab[a][i1])
+            break
+    tbl = "I.2 (secos)" if kind == "seco" else "I.1 (en líquido)"
+    return p0, pk, f"Reglamento (UE) 548/2014, tabla {tbl}, fase {tier}: P0 {p0:.0f} W, Pk {pk:.0f} W a {kva:g} kVA"
+
+
+def heat_flow_m3h(p_w: float, dt: float) -> float:
+    """Caudal (m³/h) que se lleva p_w vatios calentando el aire dt kelvin."""
+    return p_w / (RHO * CP * dt) * 3600 if dt > 0 else 0.0
+
+
+def ct_natural_area(p_kw: float, h: float = CT_H, dt: float = 15.0, k: float = CT_K) -> float:
+    """Área (m²) de cada rejilla de un CT con ventilación natural."""
+    return p_kw / (0.24 * k * math.sqrt(h * dt ** 3)) if h > 0 and dt > 0 else float("inf")
+
+
+@dataclass
+class Room:
+    """Datos de un local (lo que el técnico rellena; el área sale de su contorno)."""
+    name: str
+    kind: str = "generico"
+    area: float = 0.0                 # m² útiles
+    height: float = 0.0               # m (volumen = área · altura)
+    natural: bool = False             # ventilación natural (sin extractor)
+    ach: float = 0.0                  # ren/h (0 = la del tipo)
+    rate: float = 0.0                 # l/s·m² (0 = la del tipo)
+    heat_w: float = 0.0               # W a disipar (CGBT, bombas, calderas, genérico)
+    dt: float = 0.0                   # K de calentamiento admisible (0 = el del tipo)
+    kva: float = 0.0                  # CT: potencia de cada transformador
+    n_trafos: int = 1
+    trafo_kind: str = "aceite"        # aceite | seco
+    tier: int = 2
+    h_grilles: float = CT_H           # CT natural: distancia vertical entre rejillas (m)
+    k_grille: float = CT_K
+    air_m3h: float = 0.0              # grupo / diésel / calderas: aire de refrigeración + combustión (m³/h)
+    boiler_kw: float = 0.0            # calderas: potencia útil nominal total (DB-SI tabla 2.1)
+
+
+@dataclass
+class Need:
+    """Lo que exige el local."""
+    q_m3h: Optional[float] = None     # caudal de extracción mecánica exigido
+    adm_cm2: Optional[float] = None   # área efectiva de admisión exigida (cm²)
+    grille_m2: Optional[float] = None  # CT natural: área de cada rejilla (entrada y salida)
+    heat_w: Optional[float] = None
+    how: str = ""                     # cómo sale, en una línea
+    sources: List[str] = field(default_factory=list)
+    notes: List[str] = field(default_factory=list)
+    cte: str = ""                     # criterio principal del CTE para este local
+    fire: Optional["FireRisk"] = None
+
+    @property
+    def status(self) -> str:
+        return "PENDIENTE" if self.q_m3h is None and self.grille_m2 is None else "OK"
+
+
+@dataclass
+class FireRisk:
+    """Clasificación del local según el CTE DB-SI, SI 1, tabla 2.1, y lo que exige su tabla 2.2."""
+    level: str                        # "" (no es de riesgo especial) | bajo | medio | alto | PENDIENTE
+    why: str
+    walls: str = ""                   # EI de paredes y techos (tabla 2.2)
+    doors: str = ""
+    vestibule: bool = False
+    ei_min: int = 0                   # minutos del EI de las paredes: la compuerta o el conducto que las cruza
+
+    @property
+    def special(self) -> bool:
+        return self.level in ("bajo", "medio", "alto")
+
+
+#: DB-SI tabla 2.2: nivel → (EI paredes y techos, puertas, vestíbulo de independencia)
+SI_T22 = {"bajo": (90, "EI2 45-C5", False), "medio": (120, "2 × EI2 30-C5", True),
+          "alto": (180, "2 × EI2 45-C5", True)}
+
+
+def _by(x: float, limits, unit: str, what: str):
+    """Nivel según umbrales (bajo_desde, medio_desde, alto_desde) con «mayor que»."""
+    lo, mid, hi = limits
+    if x > hi:
+        return "alto", f"{what} {x:g} {unit} > {hi:g}"
+    if x > mid:
+        return "medio", f"{what} {x:g} {unit}: {mid:g} < · ≤ {hi:g}"
+    if x > lo:
+        return "bajo", f"{what} {x:g} {unit}: {lo:g} < · ≤ {mid:g}"
+    return "", f"{what} {x:g} {unit} ≤ {lo:g}: no es local de riesgo especial"
+
+
+def fire_risk(r: Room) -> FireRisk:
+    """Riesgo especial del local según el CTE DB-SI, SI 1, tabla 2.1 (edificio de viviendas)."""
+    k = r.kind
+    if k == "basuras":
+        if r.area <= 0:
+            return FireRisk("PENDIENTE", "falta la superficie del almacén")
+        lv, why = _by(r.area, (5, 15, 30), "m²", "almacén de residuos de")
+    elif k == "trasteros":
+        if r.area <= 0:
+            return FireRisk("PENDIENTE", "falta la superficie de los trasteros")
+        lv, why = _by(r.area, (50, 100, 500), "m²", "trasteros de")
+    elif k == "ct":
+        if r.trafo_kind == "seco":
+            lv, why = "bajo", "centro de transformación con aparatos secos o punto de inflamación > 300 °C: en todo caso"
+        elif r.kva <= 0:
+            return FireRisk("PENDIENTE", "falta la potencia del transformador")
+        else:
+            tot = r.kva * max(r.n_trafos, 1)
+            a = _by(tot, (0, 2520, 4000), "kVA", "potencia total")
+            b = _by(r.kva, (0, 630, 1000), "kVA", "por transformador")
+            order = ["bajo", "medio", "alto"]
+            lv = max(a[0] or "bajo", b[0] or "bajo", key=order.index)
+            why = f"centro de transformación en aceite (punto de inflamación ≤ 300 °C): {a[1]}; {b[1]}"
+    elif k == "calderas":
+        if r.boiler_kw <= 0:
+            return FireRisk("PENDIENTE", "falta la potencia útil nominal de las calderas (kW)")
+        lv, why = _by(r.boiler_kw, (70, 200, 600), "kW", "salas de calderas de")
+    elif k in ("cgbt", "contadores"):
+        lv, why = "bajo", "local de contadores de electricidad y de cuadros generales de distribución: en todo caso"
+    elif k == "grupo":
+        lv, why = "bajo", "grupo electrógeno: en todo caso"
+    elif k == "riti":
+        lv, why = "", "los recintos de telecomunicaciones no figuran en la tabla 2.1"
+    elif k == "bombas":
+        lv, why = "", "la sala de bombas no figura en la tabla 2.1 (su sector y protección: UNE 23500)"
+    else:
+        lv, why = "", "sin clasificar: compruébalo con la tabla 2.1 (p. ej. salas de climatización: en todo caso)"
+    f = FireRisk(lv, why)
+    if lv in SI_T22:
+        ei, f.doors, f.vestibule = SI_T22[lv]
+        f.walls, f.ei_min = f"EI {ei}", ei
+    return f
+
+
+def requirement(r: Room) -> Need:
+    """Caudal (o área de rejilla) que exige el local ``r`` y de dónde sale."""
+    n = Need()
+    name, crit, dt0, src = TYPES.get(r.kind, TYPES["generico"])
+    if r.kind == "basuras":
+        n.cte = "CTE DB-HS 3: tabla 2.2 (10 l/s·m²), 3.1.2 y 3.2.1.4"
+    elif r.kind == "trasteros":
+        n.cte = "CTE DB-HS 3: tabla 2.2 (0,7 l/s·m²) y 3.1.3"
+    else:
+        n.cte = SRC_HS31
+    n.fire = fire_risk(r)
+    if n.fire.special:
+        n.notes.append(f"Riesgo especial {n.fire.level} ({SRC_SI}): paredes y techos {n.fire.walls}, puertas "
+                       f"{n.fire.doors}; cada conducto que las cruce lleva compuerta cortafuegos EI {n.fire.ei_min} "
+                       f"(i↔o) o es EI {n.fire.ei_min} (i↔o) (SI 1, 3); la ventilación se resuelve compatible con "
+                       "esa compartimentación")
+    dt = r.dt or dt0 or 10.0
+    vol = r.area * r.height
+    if r.kind in RATE_LS_M2 or (r.kind == "generico" and r.rate > 0):
+        rate = r.rate or RATE_LS_M2.get(r.kind, 0.0)
+        if r.area <= 0:
+            n.notes.append("Falta el área del local: dibuja su contorno")
+            return n
+        qls = rate * r.area
+        n.q_m3h = qls * 3.6
+        n.how = f"{rate:g} l/s·m² × {r.area:.1f} m² = {qls:.0f} l/s"
+        n.sources.append(SRC_T22 if r.kind in RATE_LS_M2 else "criterio del proyectista")
+        if r.kind == "basuras":
+            n.sources.append(SRC_RES)
+            n.notes.append("Conducto de extracción exclusivo del almacén (3.1.2) y expulsión en cubierta a 3 m de "
+                           "tomas, ventanas y terrazas (3.2.1.4)")
+        if r.kind == "trasteros":
+            n.sources.append(SRC_TRA)
+            n.notes.append("Extracción en la zona común y aberturas de paso de cada trastero separadas 1,5 m en "
+                           "vertical; en natural, ningún punto a más de 15 m de la abertura mixta (3.1.3)")
+    elif r.kind == "ct":
+        if r.kva <= 0:
+            n.notes.append("Falta la potencia del transformador (kVA)")
+            return n
+        p0, pk, s = trafo_losses(r.kva, r.trafo_kind, r.tier)
+        p = (p0 + pk) * max(r.n_trafos, 1)
+        n.heat_w = p
+        n.sources += [s, SRC_RAT]
+        if r.natural:
+            a = ct_natural_area(p / 1000, r.h_grilles, dt, r.k_grille)
+            n.grille_m2 = a
+            n.how = (f"{max(r.n_trafos, 1)} × {r.kva:g} kVA {r.trafo_kind}: {p / 1000:.2f} kW → rejilla de entrada y "
+                     f"de salida de {a:.2f} m² libres cada una (h {r.h_grilles:g} m, ΔT {dt:g} K, K {r.k_grille:g})")
+            n.sources.append(SRC_CT_NAT)
+            n.notes.append("Entrada abajo y salida arriba, en lados opuestos si se puede; la salida puede ser hasta "
+                           "un 10 % mayor que la entrada")
+            return n
+        n.q_m3h = heat_flow_m3h(p, dt)
+        n.how = (f"{max(r.n_trafos, 1)} × {r.kva:g} kVA {r.trafo_kind}: P0 + Pk = {p:.0f} W, ΔT {dt:g} K → "
+                 f"{n.q_m3h:.0f} m³/h")
+        n.sources.append(SRC_HEAT)
+    elif crit == "calor" or (r.kind == "generico" and r.heat_w > 0):
+        extra = r.air_m3h if r.kind in ("bombas", "calderas") else 0.0
+        if r.heat_w <= 0 and extra <= 0:
+            if r.kind == "cgbt" and vol > 0:
+                n.q_m3h = 2.0 * vol
+                n.how = f"sin calor de los cuadros: 2 ren/h × {vol:.1f} m³ (criterio RedAire, VERIFICAR)"
+                n.sources.append(SRC_BT16)
+                n.notes.append("Pon el calor que disipan los cuadros (W, de su fabricante) para calcularlo bien")
+                return n
+            n.notes.append("Falta el calor a disipar (W) del fabricante" + (" y el aire de combustión" if extra == 0
+                                                                           and r.kind != "cgbt" else ""))
+            return n
+        q_heat = heat_flow_m3h(r.heat_w, dt)
+        n.heat_w = r.heat_w
+        n.q_m3h = q_heat + extra
+        n.how = (f"{r.heat_w:.0f} W con ΔT {dt:g} K = {q_heat:.0f} m³/h"
+                 + (f" + aire de combustión/refrigeración {extra:.0f} m³/h" if extra > 0 else ""))
+        n.sources += [src, SRC_HEAT]
+        if r.kind == "bombas":
+            n.notes.append("ΔT = 40 °C (máximo de la sala) − temperatura exterior de proyecto en verano: VERIFICAR; "
+                           "con motor diésel suma el aire de combustión y del radiador")
+        if r.kind == "calderas":
+            n.notes.append("Sala de calderas: falta comprobar las aberturas de la UNE 60601 (PENDIENTE)")
+    elif r.kind == "grupo":
+        if r.air_m3h <= 0:
+            n.notes.append("Falta el aire de refrigeración y de combustión del grupo (m³/h, de su fabricante)")
+            return n
+        n.q_m3h = r.air_m3h
+        n.how = f"aire del fabricante: {r.air_m3h:.0f} m³/h"
+        n.sources.append(SRC_FAB)
+    else:                                                  # renovaciones por hora
+        ach = r.ach or ACH.get(r.kind, 2.0)
+        if vol <= 0:
+            n.notes.append("Falta el volumen del local: dibuja su contorno y pon su altura")
+            return n
+        n.q_m3h = ach * vol
+        n.how = f"{ach:g} ren/h × {vol:.1f} m³ = {n.q_m3h:.0f} m³/h"
+        n.sources.append(src)
+    if n.q_m3h is not None:
+        n.adm_cm2 = 4.0 * n.q_m3h / 3.6
+        n.sources.append(SRC_T41)
+        if r.natural and r.kind != "ct":
+            n.notes.append("Ventilación natural: aberturas mixtas de 8·q cm² en dos lados opuestos o admisión y "
+                           "extracción al exterior separadas 1,5 m en vertical (HS 3, 3.1.2 y tabla 4.1)")
+            n.adm_cm2 = 8.0 * n.q_m3h / 3.6
+    return n
+
+
+@dataclass
+class Check:
+    """Comprobación de un local con lo dibujado."""
+    room: str
+    kind: str
+    need: Need
+    q_ext: float = 0.0                # m³/h de las rejillas o bocas de extracción del local
+    adm_cm2: float = 0.0              # cm² efectivos de las rejillas de admisión del local
+    items: List[tuple] = field(default_factory=list)    # (qué, CUMPLE/NO CUMPLE/PENDIENTE, detalle, fuente)
+
+    @property
+    def status(self) -> str:
+        st = [i[1] for i in self.items if i[1] != "NOTA"]
+        if "NO CUMPLE" in st:
+            return "NO CUMPLE"
+        return "PENDIENTE" if "PENDIENTE" in st or not st else "CUMPLE"
+
+
+def _fire_noise(c: Check, crossings: Optional[int], dampers: int, has_fan: bool) -> None:
+    """Partidas del DB-SI (compartimentación) y del DB-HR (ruido del equipo) del local."""
+    f = c.need.fire
+    if f is not None and f.special:
+        if crossings is None:
+            c.items.append(("Paso de conductos por paredes EI", "NOTA",
+                            f"riesgo especial {f.level}: cada conducto que cruce las paredes {f.walls} lleva compuerta "
+                            f"cortafuegos EI {f.ei_min} (i↔o) o es EI {f.ei_min} (i↔o)", SRC_SI3))
+        elif crossings > dampers:
+            c.items.append(("Paso de conductos por paredes EI", "NO CUMPLE",
+                            f"{crossings} paso(s) por las paredes {f.walls} y {dampers} compuerta(s) EI {f.ei_min}",
+                            SRC_SI3))
+        else:
+            c.items.append(("Paso de conductos por paredes EI", "CUMPLE",
+                            f"{crossings} paso(s) con compuerta EI {f.ei_min} (i↔o)", SRC_SI3))
+    elif f is not None and f.level == "PENDIENTE":
+        c.items.append(("Riesgo especial (DB-SI)", "PENDIENTE", f.why, SRC_SI))
+    if has_fan:
+        c.items.append(("Ruido del extractor", "NOTA",
+                        "recinto de instalaciones: DnT,A ≥ 55 dBA con los recintos protegidos colindantes y nivel "
+                        "de inmisión en los vecinos; compruébalo con «Ruido»", SRC_HR))
+
+
+def check(name: str, r: Room, q_ext: float, adm_cm2: float, shared_duct: bool = False,
+          n_ext: int = 0, n_adm: int = 0, crossings: Optional[int] = None, dampers: int = 0,
+          has_fan: bool = False) -> Check:
+    """Compara lo exigido con lo dibujado: caudal de extracción, área de admisión, en basuras el conducto propio, y
+    la compartimentación (DB-SI) y el ruido (DB-HR). Las partidas «NOTA» informan y no cambian el resultado."""
+    nd = requirement(r)
+    c = Check(name, r.kind, nd, q_ext, adm_cm2)
+    c.items.append(("Criterio principal", "NOTA", nd.cte, "CTE"))
+    f = nd.fire
+    if f is not None and f.level != "PENDIENTE":
+        c.items.append(("Riesgo especial (DB-SI)", "NOTA",
+                        f"{f.why}" + (f" → {f.level}: paredes y techos {f.walls}, puertas {f.doors}"
+                                      + (", vestíbulo de independencia" if f.vestibule else "") if f.special else ""),
+                        SRC_SI))
+    if nd.grille_m2 is not None:                           # CT natural: dos rejillas
+        have = adm_cm2 / 1e4
+        ok = n_adm >= 1 and have >= nd.grille_m2 - 1e-9
+        c.items.append(("Rejillas de ventilación natural", "CUMPLE" if ok else ("PENDIENTE" if n_adm == 0 else "NO CUMPLE"),
+                        f"{have:.2f} m² frente a {nd.grille_m2:.2f} m² exigidos" if n_adm else
+                        f"pon las rejillas de entrada y salida ({nd.grille_m2:.2f} m² libres cada una)", nd.sources[-1]))
+        _fire_noise(c, crossings, dampers, False)
+        return c
+    if nd.q_m3h is None:
+        c.items.append(("Caudal exigido", "PENDIENTE", "; ".join(nd.notes) or "faltan datos",
+                        nd.sources[0] if nd.sources else ""))
+        _fire_noise(c, crossings, dampers, has_fan)
+        return c
+    if not r.natural:
+        if n_ext == 0:
+            c.items.append(("Extracción", "PENDIENTE", f"pon rejillas o bocas de extracción ({nd.q_m3h:.0f} m³/h)",
+                            nd.sources[0]))
+        else:
+            ok = q_ext >= nd.q_m3h * 0.999
+            c.items.append(("Extracción", "CUMPLE" if ok else "NO CUMPLE",
+                            f"{q_ext:.0f} m³/h frente a {nd.q_m3h:.0f} m³/h ({nd.how})", nd.sources[0]))
+    if n_adm == 0:
+        c.items.append(("Admisión de aire", "PENDIENTE",
+                        f"pon rejillas de aporte con {nd.adm_cm2:.0f} cm² efectivos", SRC_T41))
+    else:
+        ok = adm_cm2 >= nd.adm_cm2 * 0.999
+        c.items.append(("Admisión de aire", "CUMPLE" if ok else "NO CUMPLE",
+                        f"{adm_cm2:.0f} cm² frente a {nd.adm_cm2:.0f} cm²", SRC_T41))
+    if r.kind == "basuras" and not r.natural:
+        c.items.append(("Conducto de extracción exclusivo", "NO CUMPLE" if shared_duct else "CUMPLE",
+                        "la red del almacén da servicio a otros locales" if shared_duct else
+                        "la red solo da servicio al almacén", "CTE DB-HS 3, 3.1.2"))
+    _fire_noise(c, crossings, dampers, has_fan and not r.natural)
+    return c

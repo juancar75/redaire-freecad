@@ -103,3 +103,35 @@ def test_fichas_easyvent_zonas_comunes_pasan_por_su_punto_erp():
             assert md["sound"][0]["lwa"]["descarga"]
             n += 1
     assert n == 4
+
+
+def test_serie_irb_irt_del_catalogo_y_irb_355_ecowatt():
+    """IRB/IRT (catálogo S&P, ventilador del centro de transformación): la curva más alta llega al caudal máximo
+    de la tabla del catálogo (±2 %) y la potencia máxima coincide (±1,5 %). El IRB-355 ECOWATT pasa a 9,8 V por el
+    punto de su ficha (4.924 m³/h a 80 Pa) y la selección automática toma la menor tensión que cumple."""
+    from redaire.core import equipment as eq
+    from redaire.core import fan_geom as fg
+    table = {"IRB/2-180": (510, 63), "IRB/4-355": (5600, 845), "IRB/6-450": (8930, 1416),
+             "IRT/4-315 A": (2550, 244), "IRT/4-400 B": (9580, 2142), "IRT/4-450": (10720, 2379)}
+    fams = eq.families()
+    assert len(fams["S&P IRB"]["models"]) == 11 and len(fams["S&P IRT"]["models"]) == 9
+    for model, (qmax, w) in table.items():
+        md = fams["S&P " + model[:3]]["models"][model]
+        top = list(md["settings"])[-1]
+        assert abs(md["q_free"][top] / qmax - 1) < 0.02, model
+        assert abs(md["motor_kw"][top] * 1000 / w - 1) < 0.015, model
+        assert len(md["sound"]) in (9, 12)
+    cur = sorted(fan_chart.model_curves("S&P IRB ECOWATT", "IRB-355 ECOWATT", "9,8 V")["9,8 V"])
+    p = next(p0 + (p1 - p0) * (4924 - q0) / (q1 - q0) for (q0, p0), (q1, p1) in zip(cur, cur[1:]) if q0 <= 4924 <= q1)
+    assert abs(p - 80) < 12
+    fs = eq.check_fan("S&P IRB ECOWATT", "IRB-355 ECOWATT", "auto", 3000, 150)
+    assert fs.setting == "6 V" and fs.status == "CUMPLE"
+    md = fams["S&P IRB"]["models"]["IRB/4-355"]
+    box = fg.fan_box("S&P IRB", "IRB/4-355", md)
+    assert box.outlet[:2] == (700.0, 400.0) and box.L == 790.0
+
+
+def test_ecowatt_eligen_la_menor_tension_que_cumple():
+    from redaire.core import equipment as eq
+    fs = eq.check_fan("S&P CVAB ECOWATT", "CVAB-315 ECOWATT 4-2450", "auto", 500, 50)
+    assert fs.setting == "4 V"
