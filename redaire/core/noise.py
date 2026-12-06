@@ -70,6 +70,58 @@ ROOM_PLACES = {"techo o pared": 2.0, "encuentro techo-pared": 4.0, "rincón": 8.
 T_DEFAULT = 0.6
 
 
+#: UNE-EN 12354-6:2004, tabla B.1: coeficientes de absorción típicos (mínimos), 125-4000 Hz (solo valores)
+SRC_ABS = "UNE-EN 12354-6:2004, 4.3-4.4 y tablas B.1, C.1 y 1"
+MATERIALS: Dict[str, Tuple[float, ...]] = {
+    "Hormigón, ladrillo guarnecido o yeso": (0.01, 0.01, 0.01, 0.02, 0.02, 0.03),
+    "Ladrillo visto sin guarnecer": (0.02, 0.02, 0.03, 0.04, 0.05, 0.07),
+    "Pavimento reflectante (PVC, parquet pegado)": (0.02, 0.03, 0.04, 0.05, 0.05, 0.06),
+    "Pavimento absorbente ≤ 5 mm (moqueta fina)": (0.02, 0.03, 0.06, 0.15, 0.30, 0.40),
+    "Pavimento absorbente ≥ 10 mm (moqueta gruesa)": (0.04, 0.08, 0.15, 0.30, 0.45, 0.55),
+    "Suelo de madera sobre rastreles": (0.12, 0.10, 0.06, 0.05, 0.05, 0.06),
+    "Ventanas, fachada acristalada": (0.12, 0.08, 0.05, 0.04, 0.03, 0.02),
+    "Puertas de madera": (0.14, 0.10, 0.08, 0.08, 0.08, 0.08),
+}
+#: material con el α de la ficha del fabricante (falso techo acústico, panel…), igual en todas las bandas
+OWN_ALPHA = "Falso techo o panel acústico (α de la ficha)"
+#: tabla C.1: una persona sentada en un grupo (1 cada 6 m²), mínimo típico, m²
+PERSON_SEATED = (0.12, 0.45, 0.80, 0.90, 0.95, 1.00)
+#: tabla 1: atenuación en el aire, 20 °C y 50-70 % de humedad, 10⁻³ Np/m (125-4000 Hz)
+AIR_M = (0.1, 0.3, 0.6, 1.0, 1.7, 4.1)
+
+
+def _six_to_eight(v: Sequence[float]) -> List[float]:
+    """125-4000 Hz → 63-8000 Hz (63 = 125 y 8000 = 4000, criterio RedAire: la norma calcula de 125 a 4000)."""
+    return [v[0]] + list(v) + [v[-1]]
+
+
+def absorption(area_m2: float, height_m: float, floor: str, walls: str, ceiling: str,
+               own_alpha: float = 0.0, people: int = 0) -> List[float]:
+    """Área de absorción equivalente A por banda (63-8000 Hz), m²: superficies (tabla B.1 o α de la ficha),
+    personas (tabla C.1) y aire (tabla 1; despreciable en locales pequeños pero se suma igual)."""
+    side = math.sqrt(max(area_m2, 0.01))
+    s_walls = 4 * side * height_m
+    v = area_m2 * height_m
+
+    def alpha(name):
+        if name == OWN_ALPHA:
+            return (float(own_alpha),) * 6
+        return MATERIALS.get(name, MATERIALS["Hormigón, ladrillo guarnecido o yeso"])
+
+    a6 = []
+    for i in range(6):
+        a = area_m2 * alpha(floor)[i] + area_m2 * alpha(ceiling)[i] + s_walls * alpha(walls)[i]
+        a += people * PERSON_SEATED[i] + 4 * AIR_M[i] * 1e-3 * v
+        a6.append(a)
+    return _six_to_eight(a6)
+
+
+def reverberation(area_m2: float, height_m: float, a_bands: Sequence[float]) -> List[float]:
+    """T por banda (s), fórmula 5 con 55,3/c₀ = 0,16."""
+    v = area_m2 * height_m
+    return [0.16 * v / max(a, 0.01) for a in a_bands]
+
+
 def limit(kind: str, use: str, period: str) -> Tuple[Optional[float], str]:
     """(dBA, fuente) del límite para el tipo de comprobación, uso y periodo."""
     row = TABLES.get(kind, {}).get(use)
@@ -137,19 +189,31 @@ def lpa(lp: Sequence[float]) -> float:
     return total([v + a for v, a in zip(lp, A_WEIGHT)])
 
 
-def in_room(sources: Sequence[Source], area_m2: float, height_m: float, t60: float = T_DEFAULT) -> Level:
-    """Nivel en un punto de un local con varias bocas."""
-    rc = room_constant(area_m2, height_m, t60)
+def in_room(sources: Sequence[Source], area_m2: float, height_m: float, t60: float = T_DEFAULT,
+            a_bands: Optional[Sequence[float]] = None) -> Level:
+    """Nivel en un punto de un local con varias bocas. Con ``a_bands`` (absorción por banda, UNE-EN 12354-6)
+    la constante del local va por bandas; si no, sale del tiempo de reverberación ``t60``."""
+    s_tot = surface(area_m2, height_m)
+    if a_bands:
+        rcs = [a / (1 - min(a / s_tot, 0.99)) for a in a_bands]
+    else:
+        rcs = [room_constant(area_m2, height_m, t60)] * len(BANDS)
+    rc = rcs[BANDS.index(1000)]
     rows, parts = [], []
     for s in sources:
         r = max(s.r, 0.5)
-        k = 10 * math.log10(s.directivity / (4 * math.pi * r * r) + 4 / rc)
-        lp = [v + k for v in s.lw]
+        lp = [v + 10 * math.log10(s.directivity / (4 * math.pi * r * r) + 4 / rcb) for v, rcb in zip(s.lw, rcs)]
         rows.append(lp)
         parts.append((s.name, lpa(lp)))
     lp = _sum_bands(rows) if rows else [0.0] * len(BANDS)
     out = Level(lp, lpa(lp) if rows else 0.0, parts)
-    out.notes.append(f"Local de {area_m2:.0f} m² × {height_m:.2f} m, T = {t60:.1f} s: R = {rc:.0f} m² (Sabine)")
+    if a_bands:
+        t = reverberation(area_m2, height_m, a_bands)
+        tm = (t[BANDS.index(500)] + t[BANDS.index(1000)]) / 2
+        out.notes.append(f"Local de {area_m2:.0f} m² × {height_m:.2f} m: absorción por bandas ({SRC_ABS}), "
+                         f"T(500-1000 Hz) = {tm:.2f} s, R(1 kHz) = {rc:.0f} m²")
+    else:
+        out.notes.append(f"Local de {area_m2:.0f} m² × {height_m:.2f} m, T = {t60:.1f} s: R = {rc:.0f} m² (Sabine)")
     return out
 
 

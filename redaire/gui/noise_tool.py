@@ -7,7 +7,8 @@
   vecino (ventana más cercana). Sale el nivel en ese punto frente al límite del RD 1367/2007 (anexo III,
   tabla B1) para el área acústica y el periodo, y si no cumple, el silenciador S&P que lo arregla.
 * **Rejillas en un local** (climatización): 1. pincha las rejillas o difusores del local; 2. pincha dónde está
-  quien escucha; 3. di el área, la altura y la reverberación. Sale el nivel por el ruido propio de las bocas
+  quien escucha; 3. di el área, la altura y los materiales de suelo, paredes y techo (la reverberación sale por
+  bandas con la UNE-EN 12354-6). Sale el nivel por el ruido propio de las bocas
   (LwA del catálogo) más el del ventilador que llega por el conducto (core/duct_noise.py, UNE-EN 12354-5),
   frente al objetivo del anexo II o al límite de la tabla B2. «Guardar en el plano» deja un punto RU-… con el resultado: sale en el
 DXF de la planta (capa RA_RUIDO) y en las láminas; como las cotas y los textos, no va al IFC (es una
@@ -156,7 +157,7 @@ def exterior_silencer(snd, side, place, r_m, area, period, q):
 
 
 def room(terms, ear, area_m2: float, height_m: float, t60: float, place: str, kind: str, use: str,
-         period: str) -> nz.Level:
+         period: str, a_bands=None) -> nz.Level:
     """Nivel en el oyente por el ruido propio de las bocas elegidas (LwA total del catálogo)."""
     from ..core import duct_noise as dn
     srcs, missing = [], []
@@ -175,7 +176,7 @@ def room(terms, ear, area_m2: float, height_m: float, t60: float, place: str, ki
             srcs.append(nz.Source(name, lw, r, q))
         if name in paths:
             srcs.append(nz.Source(f"{name} (ventilador)", paths[name].lw_room, r, q))
-    lev = nz.check(nz.in_room(srcs, area_m2, height_m, t60), kind, use, period)
+    lev = nz.check(nz.in_room(srcs, area_m2, height_m, t60, a_bands), kind, use, period)
     lev.notes.append("Rejillas y difusores: su ruido propio (LwA del catálogo a su caudal)")
     if paths:
         steps = next(iter(paths.values())).steps
@@ -331,13 +332,36 @@ class NoisePanel:
         self.t60.setSuffix(" s")
         self.t60.setToolTip("Tiempo de reverberación. 0,6 s = local amueblado (criterio RedAire); aulas vacías "
                             "≤ 0,7 s según el DB-HR")
+        self.calc_t = QtWidgets.QCheckBox("Calcular la reverberación con los materiales (UNE-EN 12354-6)")
+        self.calc_t.setChecked(True)
+        mats = list(nz.MATERIALS) + [nz.OWN_ALPHA]
+        self.floor_mat = _combo(mats, "Pavimento reflectante (PVC, parquet pegado)")
+        self.wall_mat = _combo(mats, "Hormigón, ladrillo guarnecido o yeso")
+        self.ceil_mat = _combo(mats, nz.OWN_ALPHA)
+        self.own_alpha = QtWidgets.QDoubleSpinBox()
+        self.own_alpha.setRange(0.0, 1.0)
+        self.own_alpha.setSingleStep(0.05)
+        self.own_alpha.setValue(0.60)
+        self.own_alpha.setToolTip("α (o αw) de la ficha del falso techo o panel acústico; se toma igual en todas "
+                                  "las bandas")
+        self.people = QtWidgets.QSpinBox()
+        self.people.setRange(0, 2000)
+        self.people.setToolTip("Personas sentadas en el local (UNE-EN 12354-6, tabla C.1, mínimo típico)")
         self.room_place = _combo(nz.ROOM_PLACES, "techo o pared")
         self.kind = _combo(["interior: objetivo de calidad (anexo II, tabla B)",
                             "colindante: límite de actividades (anexo III, tabla B2)"])
         self.use = _combo(nz.INTERIOR_B)
         f.addRow("Área", self.room_area)
         f.addRow("Altura", self.room_h)
-        f.addRow("Reverberación T", self.t60)
+        f.addRow(self.calc_t)
+        f.addRow("Suelo", self.floor_mat)
+        f.addRow("Paredes", self.wall_mat)
+        f.addRow("Techo", self.ceil_mat)
+        f.addRow("α de la ficha", self.own_alpha)
+        f.addRow("Personas", self.people)
+        f.addRow("Reverberación T (sin materiales)", self.t60)
+        self.calc_t.toggled.connect(lambda on: (self.t60.setEnabled(not on), tool.update()))
+        self.t60.setEnabled(False)
         f.addRow("Bocas en", self.room_place)
         f.addRow("Límite", self.kind)
         f.addRow("Uso y recinto", self.use)
@@ -361,9 +385,10 @@ class NoisePanel:
         self.save = QtWidgets.QPushButton("Guardar en el plano")
         self.save.clicked.connect(tool.save_point)
         lay.addWidget(self.save)
-        for wdg in (self.side, self.place, self.area, self.period, self.room_place, self.kind, self.use):
+        for wdg in (self.side, self.place, self.area, self.period, self.room_place, self.kind, self.use,
+                    self.floor_mat, self.wall_mat, self.ceil_mat):
             wdg.currentIndexChanged.connect(lambda *_: tool.update())
-        for wdg in (self.dist, self.room_area, self.room_h, self.t60):
+        for wdg in (self.dist, self.room_area, self.room_h, self.t60, self.own_alpha, self.people):
             wdg.valueChanged.connect(lambda *_: tool.update())
 
     def _fill_uses(self, *_):
@@ -435,8 +460,11 @@ class NoiseTool:
             p.terms_info.setText("Bocas: " + ", ".join(names) if names else "")
             if self.terms and self.ear is not None:
                 side, place, area, period, kind, use = p.values()
+                a = (nz.absorption(p.room_area.value(), p.room_h.value(), p.floor_mat.currentText(),
+                                   p.wall_mat.currentText(), p.ceil_mat.currentText(), p.own_alpha.value(),
+                                   p.people.value()) if p.calc_t.isChecked() else None)
                 self.level = room(self.terms, self.ear, p.room_area.value(), p.room_h.value(), p.t60.value(),
-                                  p.room_place.currentText(), kind, use, period)
+                                  p.room_place.currentText(), kind, use, period, a_bands=a)
         p.result.setText(self._result_html())
         p.save.setEnabled(self.level is not None)
         show_step(p.step, (done + " " if done else "") + STEPS[self.step_key()])

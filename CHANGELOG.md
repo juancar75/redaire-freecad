@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.133.0 — 2026-12-06
+
+- **Ruido en un local: reverberación con los materiales** (UNE-EN 12354-6:2004, que subió el proyectista; solo
+  valores de sus tablas B.1, C.1 y 1): eliges suelo, paredes y techo (o el α de la ficha del falso techo
+  acústico) y las personas, y la absorción del local va por bandas. Antes se suponía T = 0,6 s.
+
 ## 0.132.0 — 2026-12-06
 
 - **Ruido del ventilador por el conducto** (UNE-EN 12354-5:2024, que subió el proyectista; solo se citan sus

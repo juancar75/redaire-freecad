@@ -101,3 +101,21 @@ def test_reflexion_final_une_en_12354_5():
     # boca en el centro del recinto (4π): más reflexión que en una pared
     assert dn.end_reflection(0.0625, 4 * math.pi)[1] > d[1]
     assert dn.fan_side("impulsion") == "descarga" and dn.fan_side("extraccion") == "aspiracion"
+
+
+def test_absorcion_y_reverberacion_une_en_12354_6():
+    a = nz.absorption(20.0, 2.7, "Pavimento reflectante (PVC, parquet pegado)",
+                      "Hormigón, ladrillo guarnecido o yeso", "Hormigón, ladrillo guarnecido o yeso")
+    assert len(a) == 8
+    # 1 kHz: 20·0,05 + 20·0,02 + paredes 4·√20·2,7·0,02 + aire 4·1,0e-3·54
+    assert a[4] == pytest.approx(20 * 0.05 + 20 * 0.02 + 4 * math.sqrt(20) * 2.7 * 0.02 + 4e-3 * 54, rel=1e-6)
+    t = nz.reverberation(20.0, 2.7, a)
+    assert t[4] > 3                                           # local desnudo: muy reverberante
+    a2 = nz.absorption(20.0, 2.7, "Pavimento reflectante (PVC, parquet pegado)",
+                       "Hormigón, ladrillo guarnecido o yeso", nz.OWN_ALPHA, own_alpha=0.7, people=3)
+    assert nz.reverberation(20.0, 2.7, a2)[4] < 0.6
+    lw = [-99.0] * 8
+    lw[4] = 40.0
+    hard = nz.in_room([nz.Source("d", lw, 2.0, 2.0)], 20.0, 2.7, a_bands=a)
+    soft = nz.in_room([nz.Source("d", lw, 2.0, 2.0)], 20.0, 2.7, a_bands=a2)
+    assert hard.lpa > soft.lpa + 3 and "UNE-EN 12354-6" in soft.notes[0]

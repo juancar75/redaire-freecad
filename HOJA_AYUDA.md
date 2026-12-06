@@ -313,7 +313,9 @@ en la celda Sección `500x?` (ancho), `?x300` (alto), `500x300` o `Ø250`. Un Ct
   más cercana. Sale el nivel en ese punto frente al límite del RD 1367/2007 (anexo III, tabla B1). Si no cumple,
   RedAire propone el silenciador S&P SIL-CZ/CZO más corto que lo arregla, con su ΔP.
 - **Rejillas en un local** (climatización): pincha las rejillas o difusores del local (Retroceso quita la última),
-  luego dónde se escucha, y pon área, altura y reverberación. Sale el nivel por el ruido propio de las bocas (su
+  luego dónde se escucha, y pon área, altura y materiales de suelo, paredes y techo (con «Falso techo o panel
+  acústico» escribes el α de su ficha) y las personas: la reverberación sale por bandas con la UNE-EN 12354-6
+  (tablas B.1 y C.1); si lo desmarcas, pones tú el tiempo de reverberación. Sale el nivel por el ruido propio de las bocas (su
   LwA de catálogo) más el del ventilador que llega por el conducto, frente al objetivo del anexo II (tabla B) o
   al límite de la tabla B2. El camino sigue la UNE-EN 12354-5:2024 (6.2.2.2 y anexo E): potencia del ventilador
   en el conducto, menos los silenciadores, el reparto en cada derivación y la reflexión final de la boca.
