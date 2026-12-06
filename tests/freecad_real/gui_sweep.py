@@ -164,11 +164,12 @@ def run():
     LOG.append(f"{n_press} pulsaciones")
 
 
-try:
-    run()
-except Exception:
-    FAIL.append("excepción del barrido:\n" + traceback.format_exc())
-with open(OUTF, "w", encoding="utf-8") as fh:
-    fh.write("\n".join(LOG + ["FALLO " + f for f in FAIL] + ["RESULTADO: " + ("TODO OK" if not FAIL else f"FALLOS {len(FAIL)}")]))
-    fh.write("\n")
-os._exit(0)
+if not os.environ.get("REDAIRE_SWEEP_LIB"):      # zonas_sweep.py usa estas funciones sin barrer todo
+    try:
+        run()
+    except Exception:
+        FAIL.append("excepción del barrido:\n" + traceback.format_exc())
+    with open(OUTF, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(LOG + ["FALLO " + f for f in FAIL] + ["RESULTADO: " + ("TODO OK" if not FAIL else f"FALLOS {len(FAIL)}")]))
+        fh.write("\n")
+    os._exit(0)
