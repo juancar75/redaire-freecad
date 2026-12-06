@@ -90,3 +90,17 @@ def test_cuadro_guiado_con_la_oficina():
     dlg.preset("Invierno")
     assert dlg.t_sup.value() == 35 and dlg.result.t_supply == 35
     dlg.close()
+
+
+def test_ambiente_climatizacion_enseña_simular_y_perdidas():
+    """Juancar: «Pérdidas térmicas no está en este ambiente»: los ambientes de climatización se pueden elegir y
+    su barra lleva los dos botones; en un garaje no salen."""
+    from redaire.gui import toolbars
+    sys.path.insert(0, os.path.join(ROOT, "tests", "fake_freecad"))
+    from redaire.gui import ambientes
+    for k in ("clima_oficinas", "clima_residencias", "clima_viviendas"):
+        assert ambientes.AMBIENTES[k][2]
+        vis = toolbars.visible_commands("aire", k)
+        assert "RedAire_Simulate" in vis and "RedAire_Thermal" in vis
+    assert "RedAire_Thermal" in toolbars.hidden_commands("aire", "garaje")
+    assert "RedAire_Thermal" in toolbars.visible_commands("aire", "")

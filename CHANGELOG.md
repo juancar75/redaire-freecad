@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.138.0 — 2026-12-06
+
+- **Ambiente climatización** (oficinas, residencias y viviendas, RITE): ya se puede elegir (antes ponía «en
+  preparación»). Deja el circuito en impulsión y enseña la barra Climatización con «Simular con el ventilador
+  real» y «Pérdidas térmicas del conducto», que no salían si el proyecto no tenía ese ambiente.
+
 ## 0.137.0 — 2026-12-06
 
 - **Pérdidas térmicas del conducto** (R, 8, barra Climatización): temperatura del aire en cada boca con el

@@ -143,6 +143,12 @@ EI t (i↔o) en cada cruce (CTE DB-SI, SI 1-3). Pon la ΔP de su ficha: sin ella
 
 Al activar RedAire pregunta **¿Qué vas a hacer?**: elige el tipo de proyecto y lo prepara. Otra vez: botón *Nuevo proyecto* (barra Perfil).
 
+## Ambiente climatización (barra Edificio → Ambiente del proyecto)
+
+**Climatización de oficinas, residencias o viviendas** (RITE): deja el circuito de trazado en impulsión y enseña
+la barra **RedAire · Climatización** con difusores, flexibles, fancoils, recuperadores, «Simular con el ventilador
+real» (R, 7) y «Pérdidas térmicas del conducto» (R, 8). En un garaje esa barra no sale.
+
 ## Ambiente garaje (barra Edificio → Ambiente del proyecto)
 
 **Modo guiado**: al elegir el garaje se abre el panel **Pasos** con el flujo completo (datos del garaje →

@@ -2,8 +2,11 @@
 """Ambientes de proyecto: plantillas por tipo de instalación que dejan el proyecto preparado (circuito por
 defecto, sección, datos que pide la normativa en cada planta) y añaden sus comprobaciones.
 
-Ambientes previstos: ventilación de garajes (hecho), ventilación de viviendas, climatización de oficinas,
-de residencias y de viviendas (pendientes).
+Ambientes: ventilación de garajes y climatización de oficinas, residencias y viviendas (hechos); ventilación
+de viviendas (pendiente).
+
+Climatización (RITE): circuito de trazado «impulsión» y la barra «RedAire · Climatización» con difusores,
+fancoils, recuperadores, «Simular con el ventilador real» y «Pérdidas térmicas del conducto».
 
 Garaje (core/garage.py, CTE DB-HS HS 3 3.1.4.2 y DB-SI SI 3-8):
   - Al aplicarlo: circuito de trazado «extracción», sección rectangular, y en cada planta el grupo «Garaje»
@@ -38,9 +41,9 @@ PARAMS = "User parameter:BaseApp/Preferences/Mod/RedAire"
 AMBIENTES = {
     "garaje": ("Ventilación de garajes", "CTE DB-HS HS 3 (3.1.4.2) y DB-SI SI 3 apdo. 8", True),
     "ventilacion_viviendas": ("Ventilación de viviendas", "CTE DB-HS HS 3", False),
-    "clima_oficinas": ("Climatización de oficinas", "RITE", False),
-    "clima_residencias": ("Climatización de residencias", "RITE", False),
-    "clima_viviendas": ("Climatización de viviendas", "RITE", False),
+    "clima_oficinas": ("Climatización de oficinas", "RITE", True),
+    "clima_residencias": ("Climatización de residencias", "RITE", True),
+    "clima_viviendas": ("Climatización de viviendas", "RITE", True),
 }
 G = "Garaje"
 
@@ -127,7 +130,9 @@ def apply(doc, key: str) -> str:
         p = App.ParamGet(PARAMS)
         p.SetString("Circuito", "extraccion")
         p.SetString("Seccion", "rectangular")
-    try:                                           # barras del ambiente (Garaje sí, Climatización no)
+    elif key.startswith("clima_"):
+        App.ParamGet(PARAMS).SetString("Circuito", "impulsion")
+    try:                                           # barras del ambiente
         from . import profiles
         profiles.apply(ambiente=key)
     except Exception:
@@ -849,6 +854,11 @@ def applied_message(doc, key: str) -> str:
         else:
             msg += ("\nSiguiente: crea las plantas (R, P) con su DXF; luego, los datos del garaje (plazas, "
                     "superficie útil, altura libre…) en un solo cuadro.")
+    elif key.startswith("clima_"):
+        msg += ("\n\n· Circuito de trazado: impulsión."
+                "\n· Barra «RedAire · Climatización»: difusores, flexibles, fancoils, recuperadores, «Simular con el "
+                "ventilador real» (R, 7) y «Pérdidas térmicas del conducto» (R, 8)."
+                "\n\nSiguiente: dibuja la red con su ventilador o UTA (panel «Pasos») y pulsa «Calcular».")
     return msg
 
 
