@@ -71,6 +71,10 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                    "SRC_HR"), ["Las filas NOTA informan y no cambian el resultado."]),
         "RedAire_Structure": (_src("structure", "SRC_SUA"),
                               ["Salto bajo viga: 300 mm antes y después, holgura 50 mm (criterio RedAire)."]),
+        "RedAire_RoofRiser": (_src("riser", "SRC_ROOF", "SRC_SHAFT"),
+                              ["Cubierta = suelo de la planta más alta + su altura libre + 300 mm de forjado; la "
+                               "altura de la boca de 3.2.1.5 (híbrida) se aplica también a la mecánica (criterio "
+                               "RedAire). Solo ve las tomas dibujadas: ventanas y terrazas, en el plano."]),
         "RedAire_Riser": ([], ["Se engancha a un conducto de la misma cota (±300 mm) a menos de 400 mm en planta, "
                                "o a su final si está a menos de 600 mm."]),
         "RedAire_CopyArea": ([], ["Se coge con la red cada rejilla o equipo a menos de 600 mm en planta (y 1,5 m en "

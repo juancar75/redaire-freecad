@@ -782,6 +782,21 @@ def report_html(doc, checks, path=None) -> str:
         if nd.notes:
             parts.append("<ul>" + "".join(f"<li>{e(n)}</li>" for n in nd.notes) + "</ul>")
         parts.append("<p style='font-size:12px;color:#555'>Fuentes del caudal: " + e("; ".join(nd.sources)) + "</p>")
+    from .riser_tool import roof_verticals
+    from ..core import riser as rcore
+    vs = roof_verticals(doc)
+    if vs:
+        parts.append("<h2>Verticales hasta cubierta</h2><table><tr><th>Vertical</th><th>Del pie a la boca</th>"
+                     "<th>Forjados que cruza</th><th>Boca</th></tr>")
+        for v in vs:
+            z = sorted(p_.Point.z for p_ in (v.Shape.Vertexes if hasattr(v.Shape, "Vertexes") else []))
+            tramo = f"{z[0]:.0f} → {z[-1]:.0f} mm" if z else "-"
+            up = (z[-1] - float(v.CotaCubierta)) if z else 0.0
+            parts.append(f"<tr><td>{e(v.Label)}</td><td>{e(tramo)}</td><td>{e(v.Forjados)}: patinillo EI, conducto "
+                         f"EI t (i↔o) o compuerta en cada uno</td><td>{up:.0f} mm sobre la cubierta"
+                         f"{' transitable' if v.CubiertaTransitable else ''}; ≥ 3 m de tomas, ventanas y puertas"
+                         "</td></tr>")
+        parts.append(f"</table><p style='font-size:12px;color:#555'>{e(rcore.SRC_ROOF)}; {e(rcore.SRC_SHAFT)}</p>")
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(parts))
     return path

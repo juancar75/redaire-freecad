@@ -1,5 +1,13 @@
 # Cambios de RedAire
 
+## 0.148.0 — 2026-12-06
+
+- **Vertical hasta cubierta** (zonas comunes, guiada): eliges la planta del local y si la cubierta es transitable;
+  el recuadro dice qué forjados cruza con las cotas de las plantas. Clic en el patinillo: se engancha al conducto y
+  sube a la boca de expulsión (1 m sobre la cubierta, 2 m transitable; HS 3, 3.2.1.5), avisa de tomas a menos de
+  3 m (3.2.1.4) y de la sectorización en cada forjado (3.2.3.5 → DB-SI SI 1, 3). Paso propio en Pasos y tabla en
+  el informe de los locales.
+
 ## 0.147.1 — 2026-12-06
 
 - **KOOLAIR 25-H-MI** (con malla antiinsectos): la ficha no da el efecto de la malla; RedAire usa la 25-H con la ΔP

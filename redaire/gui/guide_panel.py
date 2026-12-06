@@ -84,6 +84,8 @@ def state(doc) -> dict:
             st["accesorios"] += 1
         if t == "RedAire_NaturalOpening" or getattr(o, "FuncionGaraje", "") == "impulsor":
             st["admision"] += 1                 # garaje: admisión natural o impulsor
+        if hasattr(o, "Forjados") and hasattr(o, "CotaCubierta"):
+            st["verticales"] = st.get("verticales", 0) + 1
         if t == "RedAire_Recovery":
             st["recuperadores"] = st.get("recuperadores", 0) + 1
         if t in _EQUIPOS and getattr(o, "FuncionGaraje", "") != "impulsor":

@@ -2710,6 +2710,20 @@ class CmdRiser(_Cmd):
         riser_tool.start(App.ActiveDocument)
 
 
+class CmdRoofRiser(_CmdZonas):
+    """Zonas comunes: vertical desde el conducto del local hasta la boca de expulsión en cubierta."""
+    ICON = "RedAire_RoofRiser.svg"
+    MENU = "Vertical hasta cubierta"
+    TIP = ("Eliges la planta del local y si la cubierta es transitable; RedAire te dice los forjados que cruza. Clic en "
+           "el patinillo junto al conducto: sube hasta la boca de expulsión (1 m sobre la cubierta, 2 m si es "
+           "transitable), avisa de tomas a menos de 3 m (HS 3, 3.2.1.4) y de la sectorización de cada forjado.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import riser_tool
+        riser_tool.start_roof(App.ActiveDocument)
+
+
 class CmdWhatsThis(_Cmd):
     """«?»: ayuda de cualquier herramienta sin salir de RedAire (señalar un botón, buscar o elegir en la lista)."""
     ICON = "RedAire_WhatsThis.svg"
@@ -2766,6 +2780,7 @@ COMMANDS = {
     "RedAire_Network": CmdNetwork(),
     "RedAire_WhatsThis": CmdWhatsThis(),
     "RedAire_Riser": CmdRiser(),
+    "RedAire_RoofRiser": CmdRoofRiser(),
     "RedAire_Source": CmdSource(),
     "RedAire_Route": CmdRoute(),
     "RedAire_Branch": CmdBranch(),

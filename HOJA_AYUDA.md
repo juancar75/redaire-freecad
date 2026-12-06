@@ -189,6 +189,14 @@ a ΔT 10 K, con un mínimo de 2 ren/h (criterio RedAire). En la sala de ACS (bom
 potencia térmica: si pasa de 70 kW es sala de máquinas (RITE IT 1.3.4.1.2) y riesgo especial bajo; con
 «Refrigerante en sala (kg)», RedAire añade la extracción de emergencia de la UNE-EN 378-3 (0,014·m^(2/3) m³/s).
 
+**Vertical hasta cubierta** (barra Trazado zonas comunes): eliges la planta del local y si la cubierta es
+transitable, y el recuadro amarillo dice de qué cota a qué cota sube y qué forjados cruza (con las cotas de las
+plantas: cubierta = suelo de la más alta + su altura libre + 300 mm). Clic en el patinillo junto al conducto del
+local: se engancha a él y sube hasta la boca de expulsión, a 1 m sobre la cubierta (2 m si es transitable; HS 3,
+3.2.1.5). Avisa si hay alguna toma o rejilla de admisión dibujada a menos de 3 m de la boca (HS 3, 3.2.1.4) y te
+recuerda que cada forjado es un paso de compartimentación: patinillo EI, conducto EI t (i↔o) o compuerta en cada
+uno (HS 3, 3.2.3.5 → DB-SI SI 1, 3). Sale en Pasos, en el informe de los locales y en el BC3 como un tramo más.
+
 **Rejillas de ventilación del local (V60, 210-TA, 25-H)**: primero eliges la rejilla: **V60** intumescente
 (EI 120) para la pared del local de riesgo especial con la zona común; **210-TA** (toma de aire exterior) o **25-H**
 (rejilla exterior de lamas a 45°, opción **-MI con malla antiinsectos**) para el muro de fachada; estas dos no son

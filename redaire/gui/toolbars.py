@@ -51,7 +51,8 @@ BY_AMBIENTE = {
     # zonas comunes de viviendas: locales (basuras, trasteros, CT, CGBT…) con su extractor, rejillas y aporte
     "zonas_comunes": [("RedAire · Trazado zonas comunes", ["RedAire_Guide", "RedAire_Source", "RedAire_Recovery",
                                                          "RedAire_Route",
-                                                         "RedAire_Branch", "RedAire_Riser", "RedAire_Place",
+                                                         "RedAire_Branch", "RedAire_RoofRiser", "RedAire_Riser",
+                                                         "RedAire_Place",
                                                          "RedAire_Terminal", "RedAire_GarageNatural",
                                                          "RedAire_Silencer", "RedAire_FanAccessories",
                                                          "RedAire_FittingChoice"]),

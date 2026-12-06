@@ -190,3 +190,159 @@ def start(doc=None):
                     "engancha a él). Esc cancela.")
     STATE["pick"] = PickPoints(Gui.ActiveDocument.ActiveView, 1, z0, done,
                                lambda t: bar.showMessage("RedAire · Montante: " + t))
+
+
+# ------------------------------------------------------------------ vertical hasta cubierta (zonas comunes)
+def _floor_rows(doc):
+    from . import floors as fl
+    return [(f.Label, float(f.Cota), fl.altura_libre(f)) for f in fl.floors(doc)]
+
+
+def _openings_xy(doc, z_min: float):
+    """Tomas y aberturas de admisión dibujadas por encima de z_min (para la distancia de 3 m de la boca)."""
+    out = []
+    for o in doc.Objects:
+        t = objects.proxy_type(o)
+        if t == "RedAire_NaturalOpening" or (t == "RedAire_Terminal" and getattr(o, "Tipo", "") == "toma"):
+            b = o.Placement.Base
+            if b.z >= z_min:
+                out.append((o.Label, b.x, b.y))
+    return out
+
+
+def roof_hint(doc, floor, h: float, walkable: bool = False) -> str:
+    """Recuadro amarillo antes del clic: de dónde a dónde va y qué forjados cruza."""
+    from ..core.plantas import FORJADO
+    rows = _floor_rows(doc)
+    p = rcore.roof_plan(rows, float(floor.Cota) + h, FORJADO, walkable)
+    return (f"Vertical hasta cubierta: de {floor.Label} (cota {p.z0:.0f}) a la boca de expulsión (cota {p.z_top:.0f}, "
+            f"{p.z_top - p.z_roof:.0f} mm sobre la cubierta). Cruza {len(p.slabs)} forjado(s): "
+            f"{', '.join(n for n, _c in p.slabs)}. Haz clic en el patinillo, junto al conducto de la planta para que "
+            "se enganche a él.")
+
+
+def make_roof(doc, floor, h: float, xy, walkable: bool = False, circuit: str = "extraccion"):
+    """Crea la vertical desde el conducto de ``floor`` (a h mm sobre su suelo) hasta la boca en cubierta.
+    Devuelve (objeto, RoofRiser, texto para el técnico)."""
+    import Part
+    from ..core.plantas import FORJADO
+    from .route_tool import adopt_lines, existing_lines, save_circuit
+    rows = _floor_rows(doc)
+    p = rcore.roof_plan(rows, float(floor.Cota) + h, FORJADO, walkable)
+    lines_objs = objects.lines_for_system(existing_lines(doc), circuit)
+    s0 = rcore.snap(xy, p.z0, [ln for ln, _o in lines_objs])
+    x, y = (s0.point[0], s0.point[1]) if s0.kind != "libre" else xy
+    z0 = s0.point[2] if s0.kind != "libre" else p.z0
+    p = rcore.roof_plan(rows, z0, FORJADO, walkable)
+    o = doc.addObject("Part::Feature", "VerticalCubierta")
+    o.Shape = Part.LineSegment(App.Vector(x, y, z0), App.Vector(x, y, p.z_top)).toShape()
+    objects.tag_line(o, circuit)
+    g = "Vertical hasta cubierta"
+    o.addProperty("App::PropertyString", "Forjados", g, "Forjados que atraviesa (sectorización)")
+    o.Forjados = ", ".join(n for n, _c in p.slabs)
+    o.addProperty("App::PropertyFloat", "CotaCubierta", g, "Cara superior de la cubierta (mm)")
+    o.CotaCubierta = p.z_roof
+    o.addProperty("App::PropertyBool", "CubiertaTransitable", g, "Boca a 2 m sobre la cubierta (HS 3, 3.2.1.5)")
+    o.CubiertaTransitable = bool(walkable)
+    if s0.index is not None:
+        adopt_lines(doc, [o], lines_objs[s0.index][1])
+    save_circuit(circuit)
+    near = rcore.expulsion_clearance((x, y), _openings_xy(doc, p.z_roof - 500.0))
+    txt = (f"Vertical de {floor.Label} a cubierta: {p.z_top - z0:.0f} mm, "
+           + ("enganchada al conducto" if s0.kind != "libre" else "sin conducto al pie: llévalo hasta ella")
+           + f"; boca a {p.z_top - p.z_roof:.0f} mm sobre la cubierta. Cruza {len(p.slabs)} forjado(s) "
+           f"({o.Forjados}): patinillo EI, conducto EI o compuerta en cada forjado (DB-SI SI 1, 3).")
+    if near:
+        txt += " ⚠ A menos de 3 m de la boca: " + ", ".join(f"{n} ({d / 1000:.1f} m)" for n, d in near) + \
+               " (HS 3, 3.2.1.4): mueve la vertical."
+    else:
+        txt += " Ninguna toma dibujada a menos de 3 m (comprueba ventanas, puertas y terrazas del plano)."
+    txt += (" Siguiente: el extractor en cubierta (S&P CVAB / CAB ECOWATT) en la boca, o, si va en el local, "
+            "deja aquí la descarga.")
+    return o, p, txt
+
+
+def roof_verticals(doc):
+    return [o for o in doc.Objects if hasattr(o, "Forjados") and hasattr(o, "CotaCubierta")]
+
+
+def start_roof(doc=None):
+    """Herramienta guiada: planta de origen y cubierta transitable, clic en el patinillo, crear y calcular."""
+    from . import floors as fl
+    from .floors import PickPoints
+    doc = doc or App.ActiveDocument
+    fls = fl.floors(doc)
+    if not fls:
+        _wt_message(Gui.getMainWindow(), "RedAire · Vertical hasta cubierta",
+                    "Crea antes las plantas (botón Plantas): la vertical sube de una planta a la cubierta y RedAire "
+                    "cuenta los forjados con sus cotas.", "RedAire_RoofRiser", warning=True)
+        return
+    dlg = QtWidgets.QDialog(Gui.getMainWindow())
+    dlg.setWindowTitle("RedAire · Vertical hasta cubierta")
+    lay = QtWidgets.QVBoxLayout(dlg)
+    info = QtWidgets.QLabel()
+    info.setWordWrap(True)
+    info.setStyleSheet(YELLOW)
+    lay.addWidget(info)
+    form = QtWidgets.QFormLayout()
+    lay.addLayout(form)
+    cb = QtWidgets.QComboBox()
+    cb.addItems([f"{f.Label} (suelo {f.Cota:.0f} mm)" for f in fls])
+    names = [f.Label for f in fls]
+    act = fl._active_label()
+    cb.setCurrentIndex(names.index(act) if act in names else 0)
+    form.addRow("Planta del local (pie)", cb)
+    walk = QtWidgets.QCheckBox("Cubierta transitable (boca a 2 m)")
+    form.addRow(walk)
+
+    def update(*_):
+        f = fls[cb.currentIndex()]
+        try:
+            info.setText(roof_hint(doc, f, float(getattr(f, "AlturaInstalacion", 2500.0) or 2500.0),
+                                   walk.isChecked()))
+            ok.setEnabled(True)
+        except ValueError as e:
+            info.setText(f"⚠ {e}")
+            ok.setEnabled(False)
+
+    bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    ok = bb.button(QtWidgets.QDialogButtonBox.Ok)
+    from .whatsthis import add_help
+    add_help(bb, "RedAire_RoofRiser")
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    lay.addWidget(bb)
+    cb.currentIndexChanged.connect(update)
+    walk.toggled.connect(update)
+    update()
+    if not (dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()):
+        return
+    f = fls[cb.currentIndex()]
+    h = float(getattr(f, "AlturaInstalacion", 2500.0) or 2500.0)
+    walkable = walk.isChecked()
+    bar = Gui.getMainWindow().statusBar()
+
+    def done(pts):
+        STATE["pick"] = None
+        from .commands import auto_calculate
+        with objects.undo_step(doc, "Vertical hasta cubierta"):
+            _o, _p, txt = make_roof(doc, f, h, pts[0][:2], walkable)
+            auto_calculate(doc)
+        try:
+            from . import guide_panel
+            guide_panel.refresh()
+        except Exception:
+            pass
+        App.Console.PrintMessage("RedAire: " + txt + "\n")
+        bar.showMessage("RedAire: " + txt, 20000)
+        _wt_message(Gui.getMainWindow(), "RedAire · Vertical hasta cubierta", txt, "RedAire_RoofRiser",
+                    warning="⚠" in txt)
+
+    try:
+        fl.activate(f)
+    except Exception:
+        pass
+    bar.showMessage(f"RedAire · Vertical hasta cubierta: clic en el patinillo de {f.Label} (junto al conducto). "
+                    "Esc cancela.")
+    STATE["pick"] = PickPoints(Gui.ActiveDocument.ActiveView, 1, float(f.Cota) + h, done,
+                               lambda t: bar.showMessage("RedAire · Vertical hasta cubierta: " + t))

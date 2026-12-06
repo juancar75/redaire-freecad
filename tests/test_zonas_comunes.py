@@ -269,3 +269,41 @@ def test_25h_con_malla_antiinsectos():
     assert b == pytest.approx(a / 1.17 ** 0.5, rel=0.01)                        # área efectiva −7,5 %
     s, m = tcat.select(L.H25, 400, "400x300"), tcat.select(L.H25MI, 400, "400x300")
     assert m.dp == pytest.approx(s.dp * 1.17, rel=0.02) and "Greenheck" in tcat.catalogs()[L.H25MI]["source"]
+
+
+def test_vertical_hasta_cubierta_guiada(monkeypatch, tmp_path):
+    import FreeCAD as App
+    import Part
+    from redaire.core import guide, plantas
+    from redaire.gui import floor_wizard, floors, guide_panel, objects, riser_tool, start, zonas
+    monkeypatch.setattr(App, "ParamGet", lambda path: type("P", (), {"__getattr__": lambda s, n: (
+        lambda *a, **k: (a[1] if len(a) > 1 else None))})(), raising=False)
+    doc = start.start(None, "zonas_comunes")
+    App.ActiveDocument = doc
+    floor_wizard.apply_plan(doc, plantas.plan(1, 2, baja=True, libre=2500.0))
+    fls = floors.floors(doc)
+    sot = fls[0]
+    assert len(fls) == 4
+    h = float(sot.AlturaInstalacion)
+    z = float(sot.Cota) + h
+    ln = doc.addObject("Part::Feature", "Linea")
+    ln.Shape = Part.LineSegment(App.Vector(0, 0, z), App.Vector(3000, 0, z)).toShape()
+    objects.tag_line(ln, "extraccion")
+    hint = riser_tool.roof_hint(doc, sot, h)
+    assert "Cruza 4 forjado(s)" in hint and "Cubierta" in hint
+    # una toma dibujada en cubierta a 2 m de la boca: avisa (HS 3, 3.2.1.4)
+    top = fls[-1]
+    zr = float(top.Cota) + floors.altura_libre(top) + plantas.FORJADO
+    toma = objects.make_natural_opening(App.Vector(3000, 2000, zr + 500), doc)
+    toma.Label = "TA-cubierta"
+    o, p, txt = riser_tool.make_roof(doc, sot, h, (2900, 100))
+    v = o.Shape.Vertexes
+    assert (v[0].Point.x, v[0].Point.y) == pytest.approx((3000, 0))          # enganchada al final del conducto
+    assert v[0].Point.z == pytest.approx(z) and v[-1].Point.z == pytest.approx(zr + 1000)
+    assert o.Forjados.split(", ")[-1] == "Cubierta" and "TA-cubierta" in txt and "3.2.1.4" in txt
+    assert guide.done_steps(guide_panel.state(doc))["vertical"]
+    path = zonas.report_html(doc, [], str(tmp_path / "v.html"))
+    assert "Verticales hasta cubierta" in open(path, encoding="utf-8").read()
+    # cubierta transitable: boca a 2 m
+    _o2, p2, _t2 = riser_tool.make_roof(doc, sot, h, (9000, 9000), walkable=True)
+    assert p2.z_top - p2.z_roof == pytest.approx(2000)

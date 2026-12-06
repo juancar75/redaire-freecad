@@ -87,3 +87,60 @@ def describe(floor0: str, floor1: str, a: P3, b: P3, s0: Snap, s1: Snap) -> str:
     if s0.kind == "libre":
         txt += f" En {floor0}, lleva el conducto hasta su pie."
     return txt
+
+
+# ------------------------------------------------------------------ vertical hasta cubierta (zonas comunes)
+#: CTE DB-HS 3, 3.2.1.4: boca de expulsión en la cubierta, a 3 m como mínimo de tomas, aberturas de admisión,
+#: puertas y ventanas exteriores y de zonas con personas de forma habitual (terrazas, galerías, balcones).
+#: 3.2.1.5 (ventilación híbrida): boca a 1 m sobre la cubierta como mínimo, 2 m si es transitable; RedAire usa
+#: esas alturas también para la expulsión mecánica (criterio RedAire). 3.2.3.5 / 3.2.4.5: un conducto que
+#: atraviese elementos de compartimentación cumple DB-SI, SI 1, 3.
+SRC_ROOF = ("CTE DB-HS 3, 3.2.1.4 (expulsión en cubierta a ≥ 3 m de tomas, ventanas, puertas y zonas con personas) y "
+            "3.2.1.5 (boca a ≥ 1 m sobre la cubierta, 2 m si es transitable)")
+SRC_SHAFT = "CTE DB-HS 3, 3.2.3.5 y 3.2.4.5 → DB-SI, SI 1, 3 (paso por elementos de compartimentación)"
+ROOF_UP = 1000.0
+ROOF_UP_WALK = 2000.0
+EXPULSION_GAP = 3000.0
+
+
+@dataclass
+class RoofRiser:
+    z0: float                        # pie (cota del conducto en la planta de origen)
+    z_roof: float                    # cara superior de la cubierta
+    z_top: float                     # boca de expulsión
+    slabs: list                      # [(planta encima del forjado, cota del forjado)] que atraviesa
+    notes: list
+
+
+def roof_level(floors: Sequence[Tuple[str, float, float]], forjado: float) -> float:
+    """Cota de la cubierta: suelo de la planta más alta + su altura libre + canto de forjado. ``floors`` =
+    [(nombre, cota de suelo, altura libre)] de abajo arriba."""
+    name, cota, libre = floors[-1]
+    return cota + (libre or 2700.0) + forjado
+
+
+def roof_plan(floors: Sequence[Tuple[str, float, float]], z0: float, forjado: float,
+              walkable: bool = False) -> RoofRiser:
+    """Vertical desde la cota z0 hasta la boca de expulsión en cubierta, con los forjados que atraviesa."""
+    zr = roof_level(floors, forjado)
+    if z0 >= zr:
+        raise ValueError("El pie está por encima de la cubierta: elige una planta más baja")
+    slabs = [(n, c) for n, c, _l in floors if z0 < c < zr] + [("Cubierta", zr)]
+    top = zr + (ROOF_UP_WALK if walkable else ROOF_UP)
+    notes = [f"Boca de expulsión a {top - zr:.0f} mm sobre la cubierta{' transitable' if walkable else ''} y a "
+             f"≥ 3 m de tomas de aire, ventanas, puertas y zonas con personas ({SRC_ROOF})",
+             f"Atraviesa {len(slabs)} forjado(s): {', '.join(n for n, _c in slabs)}. Cada paso por un elemento de "
+             "compartimentación va en patinillo EI con la resistencia del sector, con conducto EI t (i↔o) o con "
+             f"compuerta cortafuegos en cada forjado ({SRC_SHAFT})",
+             "Hueco de paso por forjado con holgura perimetral de 20 mm rellena de aislante (HS 3, 6.1.2)"]
+    return RoofRiser(z0, zr, top, slabs, notes)
+
+
+def expulsion_clearance(top_xy: Tuple[float, float], openings: Sequence[Tuple[str, float, float]]) -> list:
+    """[(nombre, distancia mm)] de las tomas/aberturas dibujadas a menos de 3 m en planta de la boca."""
+    out = []
+    for name, x, y in openings:
+        d = math.hypot(x - top_xy[0], y - top_xy[1])
+        if d < EXPULSION_GAP:
+            out.append((name, d))
+    return sorted(out, key=lambda t: t[1])

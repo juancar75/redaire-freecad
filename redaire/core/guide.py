@@ -194,8 +194,10 @@ STEPS_ZONAS: List[Step] = [
          "tomas, HS 3 3.2.1.4).", "RedAire_Route"),
     Step("ramales", "Saca los ramales",
          "Pincha sobre un conducto: ahí sale la te. Luego los puntos del ramal.", "RedAire_Branch", optional=True),
-    Step("montante", "Montantes entre plantas",
-         "La vertical hasta cubierta, enganchada a los conductos de cada planta.", "RedAire_Riser", optional=True),
+    Step("vertical", "Vertical hasta cubierta",
+         "Clic en el patinillo junto al conducto del local: sube a la boca de expulsión, cuenta los forjados que "
+         "cruza (patinillo EI, conducto EI o compuerta) y avisa si hay tomas a menos de 3 m (HS 3, 3.2.1.4).",
+         "RedAire_RoofRiser", optional=True),
     Step("terminales", "Pon las rejillas de extracción dentro de cada local",
          "Pincha dentro del local: la rejilla se conecta sola al conducto más cercano.", "RedAire_Place"),
     Step("admision", "Aporte de aire: clic en el muro de cada local",
@@ -247,7 +249,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
     if state.get("todos_naturales"):              # zonas comunes sin extractor: no hay red que dibujar
         eq = ln = tm = calc = True
     return {"equipo": eq, "conducto": ln, "ramales": te, "terminales": tm, "admision": adm,
-            "calcular": calc, "recuperador": n("recuperadores") or not n("locales_rec"), "revisar": bool(state.get("comprobado")),
+            "calcular": calc, "vertical": n("verticales"), "recuperador": n("recuperadores") or not n("locales_rec"), "revisar": bool(state.get("comprobado")),
             "datos": bool(state.get("garaje_datos")), "silenciador": n("silenciadores"),
             "accesorios": n("accesorios"), "co": n("co_detectores") and n("co_central"),
             "mando": n("cuadro_mando"), "bomberos": n("cuadro_bomberos"),
