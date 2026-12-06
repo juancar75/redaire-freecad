@@ -86,7 +86,7 @@ def _table(x0: float, y0: float, h: float, tables) -> List[str]:
 
 
 def write(path: str, items: Iterable, to_dxf: Optional[Callable[[Pt], Pt]] = None,
-          scale: float = 1.0, angle_deg: float = 0.0, legend=None, extras=None) -> str:
+          scale: float = 1.0, angle_deg: float = 0.0, legend=None, extras=None, notes=None) -> str:
     """Escribe el DXF de las etiquetas (``labels.Label``) con ejes, contornos y símbolos.
 
     ``scale`` y ``angle_deg`` son los de la colocación de la planta: los tamaños se dividen por la
@@ -95,8 +95,20 @@ def write(path: str, items: Iterable, to_dxf: Optional[Callable[[Pt], Pt]] = Non
     T = to_dxf or (lambda p: p)
     items = list(items)
     extras = list(extras or [])
+    notes = list(notes or [])
     ents: List[str] = []
     layers = dict(LAYERS)
+    if notes:                                          # textos libres y cotas (core/annot)
+        from . import annot
+        layers.update(annot.LAYERS)
+        hm = items[0].height if items else 150.0       # altura de texto en mm de modelo
+        for n in notes:
+            lns, txs = annot.geometry(n, hm)
+            for a, b in lns:
+                ents += _line(n.layer, T(a), T(b))
+            for q, txt, hh, ang in txs:
+                if txt:
+                    ents += _text(n.layer, T(q), hh / (scale or 1.0), _ascii(txt), ang - angle_deg)
     if extras:                                         # garaje, estructura, detección, cuadros… (core/plan_extras)
         from . import plan_extras as px
         layers.update(px.layers_used(extras))

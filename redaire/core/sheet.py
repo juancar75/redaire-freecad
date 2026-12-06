@@ -38,7 +38,7 @@ DEFAULT = {"papel": "auto", "escala": 0, "texto_mm": 2.5, "escala_max_preferida"
 LAYERS = {"RA_MARCO": 7, "RA_CAJETIN": 7, "RA_ARQ": 8, "RA_EJES": 8, "RA_CONDUCTOS": 4, "RA_EQUIPOS": 6,
           "RA_AISLAMIENTO": 4, "RA_REGISTROS": 6, "RA_MANTENIMIENTO": 30, "RA_MANT_RAYADO": 30,
           "RA_PUERTOS_AGUA": 5, "RA_PUERTOS_COND": 4, "RA_PUERTOS_FRIG": 32, "RA_PUERTOS_ELEC": 1,
-          "RA_TERMINALES": 3, "RA_ETIQUETAS": 7, "RA_FLECHAS": 5, "RA_LEYENDA": 7}
+          "RA_TERMINALES": 3, "RA_ETIQUETAS": 7, "RA_FLECHAS": 5, "RA_LEYENDA": 7, "RA_TEXTOS": 7, "RA_COTAS": 2}
 
 
 @dataclass
@@ -270,7 +270,7 @@ def port_prims(ports, T, th: float) -> List[Prim]:
 def build(make_items: Callable[[Optional[float]], list], info: Optional[Dict[str, str]] = None,
           arch: Sequence[Sequence[Pt]] = (), cfg: Optional[dict] = None, legend: bool = True,
           equip: Sequence[Sequence[Pt]] = (), cad: Sequence[Tuple[str, Sequence[Pt]]] = (),
-          zones: Sequence = (), ports: Sequence = (), extra_tables: Sequence = ()) -> Sheet:
+          zones: Sequence = (), ports: Sequence = (), extra_tables: Sequence = (), notes: Sequence = ()) -> Sheet:
     """Lámina de una planta. ``make_items(altura_texto_modelo)`` da las etiquetas de ``labels.py`` con
     esa altura de texto (None: la de la configuración); ``arch``: polilíneas de arquitectura en mm de
     modelo; ``equip``: contornos en planta de los equipos (recuperadores); ``cad``: el dibujo «como en
@@ -279,9 +279,11 @@ def build(make_items: Callable[[Optional[float]], list], info: Optional[Dict[str
     el contorno simplificado de las etiquetas. ``zones``: zonas de mantenimiento (``service.Zone``),
     rayadas en la capa RA_MANTENIMIENTO con su marca y su tabla en la leyenda. ``ports``: conexiones
     de agua, condensados, refrigerante y eléctrica de los equipos (``equip_ports.EqPort``), con su
-    símbolo y código en las capas RA_PUERTOS_* y su tabla en la leyenda. ``info``: campos del cajetín (obra, plano, numero,
+    símbolo y código en las capas RA_PUERTOS_* y su tabla en la leyenda. ``notes``: textos libres y cotas
+    (``annot.Note``), en las capas RA_TEXTOS y RA_COTAS. ``info``: campos del cajetín (obra, plano, numero,
     empresa, autor, titulacion, fecha)."""
     from .labels import arrow_shape, legend as mk_legend
+    annots = list(notes)                            # («notes» se usa luego para los avisos de la lámina)
     c = _cfg(cfg)
     th = float(c["texto_mm"])
     items0 = make_items(None)
@@ -296,7 +298,9 @@ def build(make_items: Callable[[Optional[float]], list], info: Optional[Dict[str
         tables = list(extra_tables) + tables
     lwh = legend_size(tables, th)
     gb = geom_bbox(items0)
-    for poly in list(equip) + [pl for _, pl in cad] + [z.poly for z in zones] + [[p.point[:2]] for p in ports]:
+    npts = [[q] for n in annots for q in ([n.at] if n.kind == "texto" else [n.p1, n.p2]) if q is not None]
+    for poly in (list(equip) + [pl for _, pl in cad] + [z.poly for z in zones] + [[p.point[:2]] for p in ports]
+                 + npts):
         gb = (min([gb[0]] + [p[0] for p in poly]), min([gb[1]] + [p[1] for p in poly]),
               max([gb[2]] + [p[0] for p in poly]), max([gb[3]] + [p[1] for p in poly]))
     env = float(c.get("entorno_mm", 2000.0))
@@ -388,6 +392,15 @@ def build(make_items: Callable[[Optional[float]], list], info: Optional[Dict[str
         for k, ln in enumerate(lines):
             o = ((len(lines) - 1) / 2 - k) * h * 1.5
             prims.append(Prim("text", "RA_ETIQUETAS", [(p[0] + nx * o, p[1] + ny * o)], ln, h, it.angle, "c"))
+    if annots:                                        # textos libres y cotas
+        from .annot import geometry
+        for n in annots:
+            lns, txs = geometry(n, th * scale)
+            for a, b in lns:
+                prims.append(Prim("line", n.layer, [T(a), T(b)]))
+            for q, txt, hh, ang in txs:
+                if txt:
+                    prims.append(Prim("text", n.layer, [T(q)], txt, hh / scale, ang, "c"))
     col = max(TITLE_W, lwh[0])
     if tables:
         lx = W - MARGIN - col

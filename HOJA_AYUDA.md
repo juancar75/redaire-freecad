@@ -60,6 +60,8 @@ Preferencias → Draft → Cuadrícula.
 | Cálculo | Mostrar/ocultar avisos | R, W |
 | Documentos | Calcular e informe | R, C |
 | Documentos | Etiquetas y plano DXF | R, E |
+| Documentos | Texto en el plano | R, 3 |
+| Documentos | Medir y acotar | R, 4 |
 | Documentos | Planos con cajetín (PDF) | R, M |
 | Documentos | Despiece de taller y materiales | R, F |
 | Documentos | Exportar vista (DXF) | R, Z |
@@ -274,6 +276,19 @@ estructura) y si quieres las zonas de garaje como **IfcSpace** y las vigas y pil
 tomados del modelo BIM no se duplican). Al aceptar calcula, genera el modelo BIM y exporta IFC4 con un sistema por
 circuito; cada tramo lleva caudal, medida, «Bloqueo», «Pantalon» y «Montante», y el ventilador su clase de
 humos (F300 60…), montaje, ubicación y accesorios. Ya no hace falta pulsar antes «Generar modelo BIM».
+
+## Texto y cotas en el plano (R, 3 · R, 4)
+
+**Texto en el plano** (R, 3, barra Documentos), como «Insertar texto» de EasyDuct: escribe el texto (Intro = otra
+línea), elige tamaño (normal, grande o muy grande, sobre la altura de las etiquetas) y giro, y pincha dónde va (su
+centro); cada clic pone otro igual y Esc termina. Sale en la vista, en el DXF de su planta (capa RA_TEXTOS) y en las
+láminas con cajetín. Cada texto es un Ctrl+Z.
+
+**Medir y acotar** (R, 4, barra Documentos), como «Medir» y «Poner cota» de EasyDuct: pincha el primer punto y el
+segundo (se enganchan a las esquinas de la plantilla) y RedAire dice la distancia en el panel; el tercer clic coloca
+la línea de cota a ese lado. Marca «Solo medir» para no dejar cota. Unidad de la cota: m (5,23), mm o cm. Cota de
+arquitectura con trazos a 45°; sale en la vista, en el DXF de su planta (capa RA_COTAS) y en las láminas con
+cajetín. Retroceso quita el último punto, Esc termina, Ctrl+Z quita la última cota.
 
 ## Bloquear ancho o alto (R, 2)
 

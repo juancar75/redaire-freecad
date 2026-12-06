@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.126.0 — 2026-12-06
+
+- **Texto en el plano** (R, 3; el proyectista: «7. texto libre», de lo que faltaba frente a EasyDuct): guiado,
+  escribe el texto, tamaño y giro, y pincha dónde va (cada clic, otro igual). En la vista, en el DXF de la planta
+  (capa RA_TEXTOS) y en las láminas con cajetín.
+- **Medir y acotar** (R, 4; «5. medir y acotar en plano»): dos clics dan la distancia (y el desnivel); el tercero
+  coloca la cota (trazos a 45°, en m, mm o cm). «Solo medir» no deja cota. En la vista, en el DXF de la planta
+  (capa RA_COTAS) y en las láminas con cajetín.
+
 ## 0.125.0 — 2026-12-06
 
 - **Serie S&P CHAT-N completa** (catálogo «Cajas de ventilación autolimpiantes desenfumage serie CHAT-N» que pasó el

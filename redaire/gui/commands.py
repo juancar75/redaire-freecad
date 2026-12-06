@@ -366,6 +366,33 @@ class CmdSheet(_Cmd):
             _warn("No hay ninguna red calculada: dibuja la ruta y coloca los terminales.")
 
 
+class CmdText(_Cmd):
+    """Texto libre en el plano (como «Insertar texto» de EasyDuct), guiado."""
+    ICON = "RedAire_Text.svg"
+    MENU = "Texto en el plano"
+    ACCEL = "R, 3"
+    TIP = ("Escribe el texto (varias líneas), elige tamaño y giro y pincha dónde va; cada clic pone otro igual, Esc "
+           "termina. Sale en la vista, en el DXF de la planta (capa RA_TEXTOS) y en las láminas con cajetín.")
+
+    def Activated(self):
+        from .annot_tool import start_text
+        start_text(App.ActiveDocument)
+
+
+class CmdDimension(_Cmd):
+    """Medir y acotar en el plano (como «Medir» y «Poner cota» de EasyDuct), guiado."""
+    ICON = "RedAire_Dimension.svg"
+    MENU = "Medir y acotar"
+    ACCEL = "R, 4"
+    TIP = ("Pincha dos puntos (se enganchan a la plantilla) y RedAire te dice la distancia; el tercer clic coloca "
+           "la línea de cota. «Solo medir» no deja cota. Las cotas salen en la vista, en el DXF de la planta (capa "
+           "RA_COTAS) y en las láminas con cajetín.")
+
+    def Activated(self):
+        from .annot_tool import start_dim
+        start_dim(App.ActiveDocument)
+
+
 class CmdCopyArea(_Cmd):
     """Copiar o mover una red (o parte), guiado paso a paso, en la misma planta o a otra (como EasyDuct)."""
     ICON = "RedAire_CopyArea.svg"
@@ -621,9 +648,12 @@ def plan_labels(doc, folder=None, open_it=True, texts=True, files=True, recalc=T
         auto_calculate(doc, show=False)
     from . import plan_extras
     from ..core import plan_extras as px
+    from . import annot_tool
+    from ..core import annot
     nets = [n for n in _networks(doc) if n.Name in RESULTS]
     extras = plan_extras.collect(doc, layers) if files else []
-    if not nets and not extras:
+    notes = annot_tool.collect(doc) if files else []
+    if not nets and not extras and not notes:
         return None
     cfg = load_config(CONFIG_PATH)
     items, _ = _label_items(doc, nets, cfg) if nets else ([], None)
@@ -640,10 +670,11 @@ def plan_labels(doc, folder=None, open_it=True, texts=True, files=True, recalc=T
     fls = fl.floors(doc)
     groups = labels.by_floor(items, [(f.Label, f.Cota) for f in fls])
     xgroups = px.by_floor(extras, [(f.Label, f.Cota) for f in fls])
+    ngroups = annot.by_floor(notes, [(f.Label, f.Cota) for f in fls])
     out = []
-    for name in list(dict.fromkeys(list(groups) + list(xgroups))):
-        its, xs = groups.get(name, []), xgroups.get(name, [])
-        if (not its and not xs) or (only_floors is not None and name not in only_floors):
+    for name in list(dict.fromkeys(list(groups) + list(xgroups) + list(ngroups))):
+        its, xs, ns = groups.get(name, []), xgroups.get(name, []), ngroups.get(name, [])
+        if (not its and not xs and not ns) or (only_floors is not None and name not in only_floors):
             continue
         f = next((x for x in fls if x.Label == name), None)
         slug = re.sub(r"[^\w-]+", "_", name).strip("_") or "red"
@@ -651,9 +682,9 @@ def plan_labels(doc, folder=None, open_it=True, texts=True, files=True, recalc=T
         if f is not None:
             args = fl.placement_args(f)
             dxf_out.write(path, its, lambda q, a=args: dxf.unplace_point(q, **a), args["scale"],
-                          args["angle_deg"], legend=labels.legend(its) if legend else None, extras=xs)
+                          args["angle_deg"], legend=labels.legend(its) if legend else None, extras=xs, notes=ns)
         else:
-            dxf_out.write(path, its, legend=labels.legend(its) if legend else None, extras=xs)
+            dxf_out.write(path, its, legend=labels.legend(its) if legend else None, extras=xs, notes=ns)
         out.append(path)
     App.Console.PrintMessage(f"RedAire: {len(items)} etiquetas; DXF: {', '.join(out)}\n")
     if open_it and App.GuiUp and out:
@@ -1168,8 +1199,15 @@ def plan_sheets(doc, folder=None, open_it=True, scenes=None):
                 extra.append(t)
         except Exception as e:
             App.Console.PrintWarning(f"RedAire: cuadro del ambiente no disponible ({e})\n")
+        try:
+            from . import annot_tool
+            from ..core import annot
+            nts = annot.by_floor(annot_tool.collect(doc), cotas).get(name, []) if fls else annot_tool.collect(doc)
+        except Exception as e:
+            App.Console.PrintWarning(f"RedAire: textos y cotas no disponibles ({e})\n")
+            nts = []
         sh = sheet.build(make, info, _arch_polys(f), cfg, equip=boxes, cad=cad, zones=zs, ports=ps,
-                         extra_tables=extra)
+                         extra_tables=extra, notes=nts)
         slug = re.sub(r"[^\w-]+", "_", slug_src).strip("_") or "red"
         base = os.path.join(folder, f"{doc.Label}_lamina_{slug}")
         out.append(pdf_out.write(sh, base + ".pdf", sh.info["plano"]))
@@ -2553,6 +2591,8 @@ COMMANDS = {
     "RedAire_Labels": CmdLabels(),
     "RedAire_Sheet": CmdSheet(),
     "RedAire_CopyArea": CmdCopyArea(),
+    "RedAire_Text": CmdText(),
+    "RedAire_Dimension": CmdDimension(),
     "RedAire_LockSize": CmdLockSize(),
     "RedAire_CutLine": CmdCutLine(),
     "RedAire_Flex": CmdFlex(),

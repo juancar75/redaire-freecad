@@ -2140,3 +2140,59 @@ def test_anadir_planta_y_cargar_dxf_guiados(monkeypatch, tmp_path):
     assert opts["cota"] == -3000 - floors.FORJADO - opts["libre"]
     pick = floors.import_floor_dialog(floors.floors(doc), s1)
     assert pick == (s1, -3000)
+
+
+def test_texto_y_cotas_en_el_plano(tmp_path):
+    """Texto libre y cotas (como EasyDuct), guiados: en la vista, en el DXF de la planta y en la lámina."""
+    import FreeCAD as App
+    from redaire.core import annot, dxf_out, sheet
+    from redaire.gui import annot_tool, floors
+    # núcleo: medida, desfase y cota legible
+    assert annot.fmt(5230) == "5,23" and annot.fmt(5230, "mm") == "5230" and annot.fmt(5230, "cm") == "523"
+    assert annot.offset_for((0, 0), (1000, 0), (500, 400)) == 400
+    lines, txs = annot.geometry(annot.Note("cota", 0, p1=(1000, 0), p2=(0, 0), offset=-400), 150)
+    assert len(lines) == 5 and txs[0][1] == "1,00" and txs[0][3] == 0.0        # de derecha a izquierda: legible
+    doc = App.newDocument("anotaciones")
+    s1 = floors.make_floor(doc, "Sótano 1", -3000)
+    view = _FakeView()
+    click = lambda x, y: view.cbs[-1]({"Type": "SoMouseButtonEvent", "Button": "BUTTON1", "State": "DOWN",  # noqa
+                                      "Position": (x, y)})
+    # texto: sin texto pide escribirlo; luego cada clic pone uno
+    tt = annot_tool.start_text(doc, view)
+    assert "Paso 1" in tt.panel.step.text()
+    click(100, 100)
+    assert "Falta el texto" in tt.panel.step.text() and not tt.placed
+    tt.panel.text.setPlainText("Sala de ventiladores\nVer detalle 3")
+    assert "Paso 2" in tt.panel.step.text()
+    tt.panel.size.setCurrentText("grande")
+    click(100, 100)
+    assert len(tt.placed) == 1 and tt.placed[0].Punto.z == s1.Cota + 10.0
+    tt.finish()
+    assert not view.cbs
+    # medir y acotar: 2 clics = distancia; el tercero, la cota
+    dt = annot_tool.start_dim(doc, view)
+    assert "Paso 1 de 3" in dt.panel.step.text()
+    click(0, 0)
+    click(523, 0)
+    assert "5,23 m" in dt.panel.result.text() and "Paso 3" in dt.panel.step.text()
+    click(200, 50)
+    assert len(dt.made) == 1 and dt.made[0].Label == "Cota 5,23 m" and dt.made[0].Desfase == 500
+    dt.panel.only.setChecked(True)                    # solo medir: no deja cota
+    click(0, 0)
+    click(0, 300)
+    assert len(dt.made) == 1 and "3,00 m" in dt.panel.result.text() and not dt.pts
+    dt.finish()
+    notes = annot_tool.collect(doc)
+    assert sorted(n.kind for n in notes) == ["cota", "texto"]
+    assert any("Texto en el plano" in str(u) for u in doc.undo) and any("Cota" == str(u) for u in doc.undo)
+    # DXF de la planta (sin redes: solo anotaciones) con sus capas
+    from redaire.gui import commands
+    out = commands.plan_labels(doc, folder=str(tmp_path), open_it=False, texts=False, recalc=False)
+    txt = open(out[0], encoding="cp1252").read()
+    assert "RA_TEXTOS" in txt and "RA_COTAS" in txt and "Sala de ventiladores" in txt and "5,23" in txt
+    # lámina: textos y cotas en papel
+    sh = sheet.build(lambda hm: [], {"obra": "x"}, notes=notes)
+    assert any(p.layer == "RA_COTAS" and p.kind == "text" and p.text == "5,23" for p in sh.prims)
+    assert any(p.layer == "RA_TEXTOS" and p.text == "Ver detalle 3" for p in sh.prims)
+    path = dxf_out.write(str(tmp_path / "solo.dxf"), [], notes=notes)
+    assert "RA_COTAS" in open(path, encoding="cp1252").read()

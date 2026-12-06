@@ -34,6 +34,8 @@ STYLE: Dict[str, Tuple[float, Tuple[float, float, float], object]] = {
     "RA_ETIQUETAS": (0.18, (0, 0, 0), None),
     "RA_FLECHAS": (0.25, (0.05, 0.25, 0.65), None),
     "RA_LEYENDA": (0.18, (0, 0, 0), None),
+    "RA_TEXTOS": (0.18, (0, 0, 0), None),
+    "RA_COTAS": (0.13, (0.10, 0.10, 0.10), None),
 }
 
 
