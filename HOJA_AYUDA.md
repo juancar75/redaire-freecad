@@ -169,6 +169,10 @@ ficha (con radiador remoto, el calor irradiado). A la derecha, al momento: cauda
 (tabla 2.1: EI 90/120/180) y el criterio CTE. Basuras y trasteros: HS 3 tabla 2.2, 3.1.2 y 3.1.3; el resto:
 HS 3 1.1 remite al RITE y a su reglamento (trafo: pérdidas del Reglamento UE 548/2014, Q = P/(ρ·cp·ΔT) o
 rejillas naturales; bombas PCI: UNE 23500).
+En el CT, **Compañía** (i-DE, UFD o e-distribución) añade el criterio de su proyecto tipo (i-DE MT 2.11.03, 6.1.4:
+ventilación natural, Cr 0,4, ΔT 15 °C, H entre ejes de rejillas) y avisa si esa compañía la exige natural; en
+**Pérdidas CT (kW)** escribe las pérdidas de la placa del trafo más las del cuadro de BT y RedAire usa esas en vez
+de las del Reglamento 548/2014.
 
 **Ventilación natural del local (V60)**: clic en el muro del local (el muro es el lado del contorno más cercano;
 RedAire busca en el DXF su cara exterior, una línea paralela a menos de 40 cm, y centra la rejilla en el espesor; si

@@ -1,5 +1,12 @@
 # Cambios de RedAire
 
+## 0.145.0 — 2026-12-06
+
+- **CT: proyecto tipo de la compañía**. Nuevas columnas «Compañía» y «Pérdidas CT (kW)» en «Datos de los locales».
+  i-DE MT 2.11.03, 6.1.4 (natural, Cr 0,4, t 15 °C; comprobado con su ejemplo: 630 kVA, 7,5 kW, H 2,2 m →
+  0,91 m² por rejilla); e-distribución: preferente natural, forzada con estudio (FYZ30000); UFD: VERIFICAR.
+  Los ficheros antiguos ganan las propiedades al abrirse.
+
 ## 0.144.0 — 2026-12-06
 
 - Zonas comunes: fuera las salas de calderas (no son de este ambiente).

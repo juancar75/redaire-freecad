@@ -48,6 +48,9 @@ class Room(objects._Proxy):
         super().__init__(obj)
         ensure_props(obj)
 
+    def onDocumentRestored(self, obj):
+        ensure_props(obj)
+
     def execute(self, obj):
         ensure_props(obj)
         pts = list(obj.Puntos)
@@ -72,6 +75,7 @@ class Room(objects._Proxy):
 def ensure_props(obj) -> None:
     """Propiedades del local (también en ficheros de versiones anteriores)."""
     if hasattr(obj, "Tipo"):
+        _upgrade(obj)
         return
     add = obj.addProperty
     add("App::PropertyVectorList", "Puntos", G, "Esquinas del contorno (cerrado)")
@@ -99,6 +103,10 @@ def ensure_props(obj) -> None:
     obj.TipoTrafo = ["aceite", "seco"]
     add("App::PropertyEnumeration", "FaseEcodiseno", d, "Reglamento (UE) 548/2014: fase 2 (desde 2021) o fase 1")
     obj.FaseEcodiseno = ["2", "1"]
+    add("App::PropertyEnumeration", "Compania", d, "CT: compañía distribuidora (su proyecto tipo)")
+    obj.Compania = [c or "-" for c in L.COMPANIES]
+    add("App::PropertyFloat", "PerdidasKW", d,
+        "CT: pérdidas totales de la norma de la compañía (kW, trafo + cuadro BT); 0 = Reglamento (UE) 548/2014")
     add("App::PropertyFloat", "AlturaRejillas", d, "CT con ventilación natural: distancia vertical entre rejillas (m)")
     obj.AlturaRejillas = L.CT_H
     add("App::PropertyFloat", "AireCombustion", d, "Grupo electrógeno: aire de combustión del motor (m³/h, ficha)")
@@ -118,6 +126,20 @@ def ensure_props(obj) -> None:
     obj.RedAirePlantilla = True
 
 
+def _upgrade(obj) -> None:
+    """Propiedades que llegaron después (ficheros de la 0.141 a la 0.144)."""
+    d = "Datos del local"
+    if not hasattr(obj, "SuperficieUtil"):
+        obj.addProperty("App::PropertyFloat", "SuperficieUtil", G, "Superficie útil que manda (m²): 0 = la del contorno")
+    if not hasattr(obj, "AireCombustion"):
+        obj.addProperty("App::PropertyFloat", "AireCombustion", d, "Grupo electrógeno: aire de combustión (m³/h)")
+    if not hasattr(obj, "Compania"):
+        obj.addProperty("App::PropertyEnumeration", "Compania", d, "CT: compañía distribuidora (su proyecto tipo)")
+        obj.Compania = [c or "-" for c in L.COMPANIES]
+        obj.addProperty("App::PropertyFloat", "PerdidasKW", d,
+                        "CT: pérdidas totales de la norma de la compañía (kW); 0 = Reglamento (UE) 548/2014")
+
+
 def kind_of(obj) -> str:
     return LABEL_KIND.get(str(getattr(obj, "Tipo", "") or ""), "generico")
 
@@ -130,7 +152,9 @@ def room_data(obj) -> L.Room:
                   rate=v("CaudalM2"), heat_w=v("CalorW"), dt=v("SaltoTermico"), kva=v("PotenciaTrafoKVA"),
                   n_trafos=int(getattr(obj, "NumTrafos", 1) or 1), trafo_kind=str(getattr(obj, "TipoTrafo", "aceite")),
                   tier=int(str(getattr(obj, "FaseEcodiseno", "2") or "2")), h_grilles=v("AlturaRejillas") or L.CT_H,
-                  air_m3h=v("AireFabricante"), comb_m3h=v("AireCombustion"))
+                  air_m3h=v("AireFabricante"), comb_m3h=v("AireCombustion"),
+                  company="" if str(getattr(obj, "Compania", "-")) == "-" else str(getattr(obj, "Compania", "")),
+                  losses_kw=v("PerdidasKW"))
 
 
 def rooms(doc):
@@ -266,7 +290,8 @@ def start(doc=None, view=None):
 COLS = [("Tipo", "Tipo de local", "kind"), ("SuperficieUtil", "Sup. útil (m², 0 = contorno)", float),
         ("Altura", "Altura (m)", float),
         ("VentilacionNatural", "Natural", bool), ("PotenciaTrafoKVA", "kVA/trafo", float),
-        ("NumTrafos", "Nº trafos", int), ("TipoTrafo", "Trafo", "trafo"), ("CalorW", "Calor (W)", float),
+        ("NumTrafos", "Nº trafos", int), ("TipoTrafo", "Trafo", "trafo"), ("Compania", "Compañía (CT)", "comp"),
+        ("PerdidasKW", "Pérdidas CT (kW, 0 = UE 548)", float), ("CalorW", "Calor (W)", float),
         ("AireFabricante", "Aire radiador/fab. (m³/h)", float),
         ("AireCombustion", "Aire combustión (m³/h)", float),
         ("Renovaciones", "ren/h", float)]
@@ -339,7 +364,7 @@ def setup_dialog(doc, focus=None):
         o = rs[i]
         vals = {}
         for j, (p, _, typ) in enumerate(COLS):
-            if typ in ("kind", "trafo"):
+            if typ in ("kind", "trafo", "comp"):
                 txt = t.cellWidget(i, j).currentText()
                 vals[p] = LABEL_KIND.get(txt, txt) if typ == "kind" else txt
             elif typ is bool:
@@ -359,6 +384,8 @@ def setup_dialog(doc, focus=None):
         r.kva, r.n_trafos, r.trafo_kind = v["PotenciaTrafoKVA"], max(v["NumTrafos"], 1), v["TipoTrafo"]
         r.heat_w, r.air_m3h, r.ach = v["CalorW"], v["AireFabricante"], v["Renovaciones"]
         r.comb_m3h = v["AireCombustion"]
+        r.company = "" if v["Compania"] == "-" else v["Compania"]
+        r.losses_kw = v["PerdidasKW"]
         for k, txt in enumerate(summary_row(r)):
             it = QtWidgets.QTableWidgetItem(txt)
             it.setFlags(it.flags() & ~QtCore.Qt.ItemIsEditable)
@@ -368,9 +395,10 @@ def setup_dialog(doc, focus=None):
 
     for i, o in enumerate(rs):
         for j, (p, _, typ) in enumerate(COLS):
-            if typ in ("kind", "trafo"):
+            if typ in ("kind", "trafo", "comp"):
                 cb = QtWidgets.QComboBox()
-                cb.addItems(list(KIND_LABELS.values()) if typ == "kind" else ["aceite", "seco"])
+                cb.addItems(list(KIND_LABELS.values()) if typ == "kind" else ["aceite", "seco"] if typ == "trafo"
+                            else [c or "-" for c in L.COMPANIES])
                 cb.setCurrentText(str(getattr(o, p)))
                 cb.currentIndexChanged.connect(lambda _x, i=i: refresh(i))
                 t.setCellWidget(i, j, cb)

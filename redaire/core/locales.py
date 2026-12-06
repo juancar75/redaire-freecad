@@ -103,6 +103,17 @@ TRAFO_DRY = {
     1600: (13000, 2200, 13000, 1980), 2000: (16000, 2600, 16000, 2340), 2500: (19000, 3100, 19000, 2790),
     3150: (22000, 3800, 22000, 3420),
 }
+#: proyecto tipo de la compañía distribuidora para el CT en edificio de otros usos (solo apartados y valores)
+COMPANIES = ["", "i-DE", "UFD", "e-distribución"]
+CT_COMPANY = {
+    "i-DE": ("i-DE MT 2.11.03 (ed. 8, mayo 2019), 6.1.4: ventilación natural; S = P/(0,24·Cr·√(H·t³)) por rejilla, "
+             "Cr 0,4, t 15 °C, P = pérdidas asignadas del trafo (NI 72.30.00) + las del cuadro de BT; rejilla de "
+             "entrada en la puerta del trafo y de salida encima; 6.1.2.1: sin ventanas a menos de 1,5 m de la "
+             "proyección vertical de las rejillas en fachada", True),
+    "e-distribución": ("e-distribución: ITC-RAT 14 apdo. 4.4, preferentemente ventilación natural; con forzada, "
+                       "estudio específico (FYZ30000, apdo. 18); CT interior FYZ10000: VERIFICAR", False),
+    "UFD": ("UFD (Naturgy): proyecto tipo de CT en edificio no localizado: VERIFICAR con la compañía", False),
+}
 CT_K = 0.40
 CT_H = 2.0          # m entre rejillas, por defecto (VERIFICAR con el plano)
 
@@ -150,6 +161,8 @@ class Room:
     trafo_kind: str = "aceite"        # aceite | seco
     tier: int = 2
     h_grilles: float = CT_H           # CT natural: distancia vertical entre rejillas (m)
+    company: str = ""                 # CT: i-DE | UFD | e-distribución
+    losses_kw: float = 0.0            # CT: pérdidas totales de la compañía (kW); 0 = las del Reglamento 548/2014
     k_grille: float = CT_K
     air_m3h: float = 0.0              # grupo: aire del radiador; bomba diésel: aire de refrigeración (m³/h)
     comb_m3h: float = 0.0             # grupo: aire de combustión del motor (m³/h)
@@ -286,8 +299,15 @@ def requirement(r: Room) -> Need:
             return n
         p0, pk, s = trafo_losses(r.kva, r.trafo_kind, r.tier)
         p = (p0 + pk) * max(r.n_trafos, 1)
+        if r.losses_kw > 0:                                # pérdidas que da la norma de la compañía (y cuadro BT)
+            p, s = r.losses_kw * 1000.0, f"pérdidas de la compañía: {r.losses_kw:g} kW (dato del proyecto)"
         n.heat_w = p
         n.sources += [s, SRC_RAT]
+        comp = CT_COMPANY.get(r.company)
+        if comp:
+            n.sources.append(comp[0])
+            if comp[1] and not r.natural:
+                n.notes.append(f"{r.company} pide ventilación natural en el CT en edificio: marca «Natural»")
         if r.natural:
             a = ct_natural_area(p / 1000, r.h_grilles, dt, r.k_grille)
             n.grille_m2 = a

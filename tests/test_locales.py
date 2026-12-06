@@ -84,3 +84,14 @@ def test_grupo_electrogeno_radiador_mas_combustion():
     n = L.requirement(L.Room("GE", "grupo", air_m3h=9000))
     assert n.q_m3h is None and "aire de combustión" in n.notes[-1]
     assert L.fire_risk(L.Room("GE", "grupo")).level == "bajo"
+
+
+def test_ct_con_proyecto_tipo_de_la_compania():
+    """i-DE MT 2.11.03 6.1.4: 630 kVA a 24 kV, 7,496 kW y H 2,2 m → unos 0,91 m² por rejilla (ejemplo de la norma)."""
+    r = L.Room("CT", "ct", kva=630, natural=True, company="i-DE", losses_kw=7.496, h_grilles=2.2)
+    n = L.requirement(r)
+    assert n.grille_m2 == pytest.approx(0.91, abs=0.01)
+    assert any("MT 2.11.03" in s for s in n.sources)
+    n = L.requirement(L.Room("CT", "ct", kva=630, company="i-DE"))
+    assert any("pide ventilación natural" in x for x in n.notes)
+    assert any(s.startswith("UFD") for s in L.requirement(L.Room("CT", "ct", kva=630, company="UFD")).sources)
