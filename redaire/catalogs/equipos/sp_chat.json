@@ -2018,7 +2018,47 @@
     1090,
     1084
    ],
-   "note": "Curvas de 25-40 Hz: con variador de frecuencia (compruebe que el conjunto está certificado para humos)."
+   "note": "Curvas de 25-40 Hz: con variador de frecuencia (compruebe que el conjunto está certificado para humos).",
+   "sound": [
+    {
+     "setting": "50 Hz",
+     "q": 11282,
+     "ps": 359,
+     "lwa": {
+      "aspiracion": [
+       58,
+       75,
+       78,
+       78,
+       80,
+       81,
+       76,
+       70
+      ],
+      "descarga": [
+       62,
+       73,
+       73,
+       78,
+       84,
+       83,
+       77,
+       70
+      ],
+      "radiado": [
+       48,
+       66,
+       63,
+       62,
+       66,
+       61,
+       55,
+       48
+      ]
+     },
+     "source": "Ficha del selector EasyVent de S&P (LwA por banda de octava 63-8000 Hz)"
+    }
+   ]
   },
   "CHAT/4/8-630-N 3/0,55kW (400ºC/2h)": {
    "poles": 4,
@@ -3028,7 +3068,47 @@
     1310,
     1304
    ],
-   "note": "Curvas de 25-40 Hz: con variador de frecuencia (compruebe que el conjunto está certificado para humos)."
+   "note": "Curvas de 25-40 Hz: con variador de frecuencia (compruebe que el conjunto está certificado para humos).",
+   "sound": [
+    {
+     "setting": "50 Hz",
+     "q": 12879,
+     "ps": 424,
+     "lwa": {
+      "aspiracion": [
+       50,
+       67,
+       71,
+       71,
+       73,
+       74,
+       68,
+       65
+      ],
+      "descarga": [
+       55,
+       66,
+       67,
+       73,
+       78,
+       73,
+       68,
+       63
+      ],
+      "radiado": [
+       37,
+       60,
+       60,
+       55,
+       58,
+       55,
+       50,
+       46
+      ]
+     },
+     "source": "Ficha del selector EasyVent de S&P (LwA por banda de octava 63-8000 Hz)"
+    }
+   ]
   }
  }
 }

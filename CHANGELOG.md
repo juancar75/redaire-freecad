@@ -1,5 +1,20 @@
 # Cambios de RedAire
 
+## 0.131.0 — 2026-12-06
+
+- **Ruido (R, 6, barra Cálculo; paso opcional de Pasos)** (el proyectista: «necesito cálculos acústicos»), guiado:
+  - *Ventilador al exterior*: pincha el ventilador y la ventana del vecino. Nivel de la descarga, la aspiración o
+    el radiado frente al RD 1367/2007, anexo III, tabla B1 (área acústica y periodo; de noche manda) y, si no
+    cumple, el silenciador S&P SIL-CZ/CZO más corto que lo arregla.
+  - *Rejillas en un local*: pincha las rejillas o difusores y dónde se escucha. Nivel por su ruido propio frente
+    al anexo II (tabla B) o a la tabla B2. Sin LwA de catálogo queda PENDIENTE, nunca «cumple».
+  - «Guardar en el plano»: punto RU-… en el DXF (capa RA_RUIDO) y en las láminas.
+- **Potencia sonora de los ventiladores por bandas (63-8000 Hz)**: las 6 fichas EasyVent (CHGT y CHAT) en el
+  catálogo; otros modelos de la serie, estimados por semejanza (ESTIMADO); los que no traen datos (Casals) piden
+  el espectro de la ficha (propiedad *EspectroLwA*). Sale en el informe y en el IFC del ventilador.
+- Pendiente: el ruido del ventilador que llega por el conducto a los locales (atenuación de la red por bandas),
+  a la espera de la UNE-EN 12354-5.
+
 ## 0.130.0 — 2026-12-06
 
 - **Clase de presión de cada red según su ventilador** (decisión del proyectista): la clase SMACNA de construcción

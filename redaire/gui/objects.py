@@ -245,6 +245,21 @@ def proxy_type(obj) -> str:
 
 
 # ----------------------------------------------------------------- Ventilador
+def fan_sound_of(src, res):
+    """Potencia sonora por bandas del ventilador de la red en su punto (core/fan_sound.py), o None."""
+    if src is None:
+        return None
+    from ..core import fan_sound as fsnd
+    own = fsnd.from_user(list(getattr(src, "EspectroLwA", []) or []))
+    if own is not None:
+        return own
+    fs = getattr(res, "fan_selection", None)
+    if fs is None or not fs.model:
+        return None
+    p = fs.available if fs.available is not None else fs.required
+    return fsnd.from_catalog(fs.family, fs.model, fs.setting, fs.q, p or 0.0)
+
+
 MOUNTINGS = ["colgado del techo", "apoyado en el suelo", "en pared o cubierta"]
 LOCATIONS = ("inmerso en la zona de riesgo", "fuera de la zona de riesgo")
 
@@ -280,6 +295,10 @@ class Source(_Proxy):
                             "(sala de ventiladores sectorizada, cubierta)? Fija la clase de humos exigida: UNE "
                             "100166 6.8-6.9 (la aportación fuera de la zona de riesgo no la necesita)")
             obj.Ubicacion = list(LOCATIONS)
+        if not hasattr(obj, "EspectroLwA"):
+            obj.addProperty("App::PropertyFloatList", "EspectroLwA", GROUP,
+                            "Potencia sonora LwA de la ficha por banda de octava, 63-8000 Hz (8 valores). Vacío = "
+                            "la del catálogo o estimada. La usa «Ruido»")
         if hasattr(obj, "Catalogo"):
             return
         from ..core import equipment as eq
@@ -824,6 +843,7 @@ class DuctNetwork(_Proxy):
             res.fan_selection = eq.check_fan(src.Catalogo, src.ModeloVentilador, src.Ajuste, res.q_total,
                                              res.fan_dp_required, src.TemperaturaHumos)
         res = self._auto_pressure_class(obj, net, cfg, res, src, warnings)
+        res.fan_sound = fan_sound_of(src, res)
         fs_ = getattr(res, "fan_selection", None)
         if src is not None and fs_ is not None and fs_.model:   # accesorios: avisos (boca libre, ΔP sin dato)
             try:

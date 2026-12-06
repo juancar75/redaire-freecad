@@ -120,6 +120,7 @@ class Result:
     fan_dp_required: Optional[float] = None
     fan_point: Optional[tuple] = None
     fan_selection: Optional[object] = None   # core.equipment.FanSelection si hay ventilador de catálogo
+    fan_sound: Optional[object] = None       # core.fan_sound.FanSound: potencia sonora del ventilador por bandas
     fan_power_w: Optional[float] = None      # W absorbidos (dato del usuario): SFP de la UNE-EN 16798-3
     warnings: List[str] = field(default_factory=list)
     library: str = ""

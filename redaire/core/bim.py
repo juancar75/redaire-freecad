@@ -264,6 +264,13 @@ def fan_element(res, settings, label: str) -> BimElement:
                       "Ajuste": ("IfcLabel", fs.setting or "-"), "P_disponible_Pa": _num(fs.available),
                       "Margen_Pa": _num(fs.margin), "Motor_kW": _num(fs.motor_kw),
                       "Comprobacion": ("IfcLabel", fs.status)})
+    snd = getattr(res, "fan_sound", None)
+    if snd is not None and snd.lwa:
+        for side, vals in snd.lwa.items():
+            key = {"aspiracion": "Aspiracion", "descarga": "Descarga", "radiado": "Radiado"}.get(side, side)
+            props[f"LwA_{key}_dBA"] = _num(round(snd.total_a(side), 1))
+            props[f"LwA_{key}_63_8000Hz"] = ("IfcLabel", "/".join(f"{v:.0f}" for v in vals))
+        props["Ruido_fuente"] = ("IfcLabel", f"{snd.status}: {snd.source}")
     fc = getattr(res, "fancoil", None)
     c = getattr(fc, "cooling", None) if fc is not None else None
     if c:                                         # frío del fancoil al caudal de la red (tablas del fabricante)

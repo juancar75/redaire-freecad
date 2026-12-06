@@ -57,6 +57,7 @@ Preferencias → Draft → Cuadrícula.
 | Cálculo | Calcular red | R, D |
 | Cálculo | Actualizar resultados (sin redimensionar) | R, A |
 | Cálculo | Ver resultados | R, V |
+| Cálculo | Ruido (vecinos y locales) | R, 6 |
 | Cálculo | Consultar (clic en un elemento) | R, S |
 | Cálculo | Mostrar/ocultar avisos | R, W |
 | Documentos | Calcular e informe | R, C |
@@ -299,6 +300,27 @@ del **diámetro**, escribe la medida y pulsa **Aplicar y recalcular**: RedAire c
 **Liberar** los devuelve al dimensionado automático. En Consultar, en la tabla de resultados y en el BC3/informe
 sale «alto bloqueado», «ancho bloqueado» o «medida bloqueada». En la tabla de resultados también puedes escribir
 en la celda Sección `500x?` (ancho), `?x300` (alto), `500x300` o `Ø250`. Un Ctrl+Z quita el bloqueo y su cálculo.
+
+## Ruido (R, 6)
+
+**Ruido (vecinos y locales)** (barra Cálculo), guiado. Arriba eliges qué compruebas:
+
+- **Ventilador al exterior** (el caso del garaje): pincha el ventilador. RedAire enseña su potencia sonora LwA
+  por banda (63-8000 Hz) en aspiración, descarga y radiado, y de dónde sale: la ficha EasyVent del catálogo
+  (FICHA), la estimada con las fichas de la serie (ESTIMADO) o la que escribas tú (8 valores de la ficha y «Usar
+  este espectro»; se guarda en el ventilador, propiedad *EspectroLwA*). Elige qué boca da al exterior y dónde
+  está (fachada, cubierta, rincón), el área acústica del vecino y el periodo (de noche manda), y pincha la ventana
+  más cercana. Sale el nivel en ese punto frente al límite del RD 1367/2007 (anexo III, tabla B1). Si no cumple,
+  RedAire propone el silenciador S&P SIL-CZ/CZO más corto que lo arregla, con su ΔP.
+- **Rejillas en un local** (climatización): pincha las rejillas o difusores del local (Retroceso quita la última),
+  luego dónde se escucha, y pon área, altura y reverberación. Sale el nivel por el ruido propio de las bocas (su
+  LwA de catálogo) frente al objetivo del anexo II (tabla B) o al límite de la tabla B2.
+
+**Guardar en el plano** deja un punto RU-… con el nivel, el límite y CUMPLE / NO CUMPLE: sale en el DXF de su
+planta (capa RA_RUIDO) y en las láminas. La potencia sonora de cada ventilador sale también en el informe y en
+el IFC. Hipótesis: divergencia geométrica (ISO 9613-2) sin absorción del aire, del suelo ni pantallas; local con
+campo directo y reverberado (Sabine); sin correcciones por tonos ni bajas frecuencias. El ruido del ventilador que
+llega por el conducto a un local queda PENDIENTE (atenuación de la red por bandas).
 
 ## Más herramientas
 

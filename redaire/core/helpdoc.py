@@ -63,6 +63,12 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                   "altura) de sus conductos. En otra planta conserva la altura sobre el suelo."]),
         "RedAire_LockSize": ([], ["Con una cota bloqueada, la otra sale del dimensionado de la red (velocidad o "
                                   "pérdida unitaria y relación de aspecto máxima)."]),
+        "RedAire_Noise": ([], ["Límites: RD 1367/2007, anexo III tablas B1 (exterior) y B2 (colindantes) y anexo II "
+                               "tabla B (interior), a los que remite el DB-HR.",
+                               "Exterior: Lp = Lw − 20·lg r − 11 + D_c (ISO 9613-2), sin absorción ni pantallas. "
+                               "Local: Lp = Lw + 10·lg(Q/4πr² + 4/R), Sabine.",
+                               "Espectro del ventilador: ficha EasyVent; sin ficha del modelo, nivel específico "
+                               "medio de la serie (ESTIMADO)."]),
         "RedAire_Silencer": ([], ["ΔP de la ficha del fabricante al caudal (S&P SIL-CZ / SIL-CZO)."]),
         "RedAire_Calculate": ([], ["Pérdidas de las piezas con las tablas SMACNA; pantalón: K de la Y como "
                                    "HIPÓTESIS."]),

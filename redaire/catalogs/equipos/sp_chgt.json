@@ -2504,7 +2504,27 @@
      "p_total_opt": 293,
      "rpm": 1461
     }
-   }
+   },
+   "sound": [
+    {
+     "setting": "14°",
+     "q": 3240,
+     "ps": 248,
+     "lwa": {
+      "aspiracion": [
+       45,
+       61,
+       71,
+       78,
+       79,
+       76,
+       70,
+       62
+      ]
+     },
+     "source": "Ficha del selector EasyVent de S&P (LwA por banda de octava 63-8000 Hz)"
+    }
+   ]
   },
   "CHGT/4-630-6 (300ºC/2h - 400ºC/2h)": {
    "poles": 4,
@@ -4736,7 +4756,45 @@
      "p_total_opt": 352,
      "rpm": 1472
     }
-   }
+   },
+   "sound": [
+    {
+     "setting": "18°",
+     "q": 8937,
+     "ps": 279,
+     "lwa": {
+      "aspiracion": [
+       50,
+       66,
+       76,
+       83,
+       84,
+       81,
+       75,
+       67
+      ]
+     },
+     "source": "Ficha del selector EasyVent de S&P (LwA por banda de octava 63-8000 Hz)"
+    },
+    {
+     "setting": "20°",
+     "q": 10950,
+     "ps": 280,
+     "lwa": {
+      "aspiracion": [
+       49,
+       65,
+       75,
+       82,
+       83,
+       80,
+       74,
+       66
+      ]
+     },
+     "source": "Ficha del selector EasyVent de S&P (LwA por banda de octava 63-8000 Hz)"
+    }
+   ]
   },
   "CHGT/4-710-6 (300ºC/2h)": {
    "poles": 4,
@@ -7440,7 +7498,27 @@
      "p_total_opt": 315,
      "rpm": 1473
     }
-   }
+   },
+   "sound": [
+    {
+     "setting": "24°",
+     "q": 19440,
+     "ps": 247,
+     "lwa": {
+      "aspiracion": [
+       69,
+       70,
+       78,
+       84,
+       84,
+       82,
+       76,
+       69
+      ]
+     },
+     "source": "Ficha del selector EasyVent de S&P (LwA por banda de octava 63-8000 Hz)"
+    }
+   ]
   },
   "CHGT/4-800-6 (300ºC/2h)": {
    "poles": 4,

@@ -172,6 +172,42 @@ def test_garaje_de_principio_a_fin(monkeypatch, tmp_path):
     guide_panel.mark(doc, "comprobado")
     assert done()["revisar"]
 
+    # 11 bis. Ruido del extractor en la ventana del vecino (paso opcional de Pasos)
+    from redaire.gui import noise_tool
+    r0 = objects.RESULTS[nets[0].Name][1]
+    assert r0.fan_sound is not None and r0.fan_sound.lwa.get("descarga"), "sin potencia sonora del extractor"
+    from redaire.core.report import summary_rows
+    rows_ = summary_rows(r0)
+    assert any("LwA" in str(r[0]) for r in rows_), rows_
+    nt = noise_tool.NoiseTool(doc, view)
+    assert "VENTILADOR" in nt.panel.step.text()
+    _click(view, 3000, 2400)                             # lejos de todo: avisa y sigue en el paso 1
+    assert nt.fan is None and "ningún ventilador" in nt.panel.step.text()
+    _click(view, 50, 750)                                # el extractor de la primera red
+    assert nt.fan is not None and "VECINO" in nt.panel.step.text()
+    _click(view, 50, 450)                                # ventana a ~3 m
+    lev = nt.level
+    assert lev is not None and lev.limit == 45.0 and nt.panel.dist.value() > 2.5   # residencial, de noche
+    assert lev.status in ("CUMPLE", "NO CUMPLE")
+    if lev.status == "NO CUMPLE":
+        assert "silenciador" in lev.notes[0].lower()
+    pt = nt.save_point()
+    assert pt is not None and pt.Label == "RU-01" and done()["ruido"]
+    nt.finish()
+    nt = noise_tool.NoiseTool(doc, view)                 # rejillas en un local (aquí, las del garaje)
+    nt.panel.r_room.setChecked(True)
+    assert "REJILLAS" in nt.panel.step.text()
+    _click(view, 500, 800)
+    _click(view, 1300, 800)
+    assert len(nt.terms) == 2 and "QUIEN ESCUCHA" in nt.panel.step.text()
+    _click(view, 900, 1000)
+    lev = nt.level                                       # rejillas manuales sin LwA: PENDIENTE, nunca «cumple»
+    assert lev is not None and lev.limit is not None
+    assert (lev.status == "PENDIENTE" and "PENDIENTE" in nt.panel.result.text()) if not lev.parts else lev.lpa > 0
+    view.cbs[-1]({"Type": "SoKeyboardEvent", "State": "DOWN", "Key": "BACKSPACE"})   # quita el oyente
+    assert nt.ear is None and nt.level is None
+    nt.finish()
+
     # 12. Informe, BC3, DXF, IFC y lámina
     from redaire.core import load_config
     from redaire.core.bc3 import write_bc3
@@ -190,7 +226,7 @@ def test_garaje_de_principio_a_fin(monkeypatch, tmp_path):
     from redaire.gui import export_dialog
     out = commands.plan_labels(doc, str(tmp_path), open_it=False)
     dxf = open(out[0], encoding="cp1252").read()
-    for layer in ("RA_ZONA_GARAJE", "RA_DETECCION", "RA_ELECTRICO", "RA_CONDUCTOS"):
+    for layer in ("RA_ZONA_GARAJE", "RA_DETECCION", "RA_ELECTRICO", "RA_CONDUCTOS", "RA_RUIDO"):
         assert f"\n{layer}\n" in dxf, layer
     sheets = commands.plan_sheets(doc, str(tmp_path), open_it=False)
     assert sheets and all(os.path.exists(x) for x in sheets)

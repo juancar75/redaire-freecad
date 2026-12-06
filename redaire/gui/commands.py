@@ -439,6 +439,20 @@ class CmdLockSize(_Cmd):
         start(App.ActiveDocument)
 
 
+class CmdNoise(_Cmd):
+    """Ruido, guiado: el ventilador en la ventana del vecino y las rejillas en un local, con su límite legal."""
+    ICON = "RedAire_Noise.svg"
+    MENU = "Ruido (vecinos y locales)"
+    ACCEL = "R, 6"
+    TIP = ("Pincha el ventilador y el punto del vecino: nivel de su descarga, aspiración o radiado frente al "
+           "RD 1367/2007 (área acústica y periodo) y el silenciador que lo arregla. O pincha las rejillas de un "
+           "local y dónde se escucha: nivel por su ruido propio. «Guardar en el plano» deja el punto RU-….")
+
+    def Activated(self):
+        from .noise_tool import start
+        start(App.ActiveDocument)
+
+
 class CmdFlex(_Cmd):
     """Conexión flexible a difusores: activa o quita en las redes seleccionadas (o en todas)."""
     ICON = "RedAire_Flex.svg"
@@ -2615,6 +2629,7 @@ COMMANDS = {
     "RedAire_Library": CmdLibrary(),
     "RedAire_Dimension": CmdDimension(),
     "RedAire_LockSize": CmdLockSize(),
+    "RedAire_Noise": CmdNoise(),
     "RedAire_CutLine": CmdCutLine(),
     "RedAire_Flex": CmdFlex(),
     "RedAire_ExportView": CmdExportView(),

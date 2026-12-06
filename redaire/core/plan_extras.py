@@ -32,6 +32,7 @@ KINDS: Dict[str, Tuple[str, int, str, str]] = {
     "silenciador": ("RA_ACCESORIOS", 5, "Accesorios", "Silenciador"),
     "compuerta": ("RA_ACCESORIOS", 5, "Accesorios", "Compuerta / pérdida adicional"),
     "pieza": ("RA_ACCESORIOS", 5, "Accesorios", "Pieza especial"),
+    "ruido": ("RA_RUIDO", 1, "Ruido", "Punto de comprobación de ruido"),
     "cfd": ("RA_CFD", 9, "CFD", "Resultado CFD (velocidad a 1,7 m, flechas, líneas de corriente)"),
 }
 #: capas que el cuadro ofrece, en orden, con su nombre para el técnico (CFD apagada por defecto)
@@ -39,7 +40,8 @@ LAYER_CHOICES: List[Tuple[str, str, bool]] = [
     ("RA_ZONA_GARAJE", "Zona de garaje", True), ("RA_ESTRUCTURA", "Vigas y pilares", True),
     ("RA_EQUIPOS", "Ventiladores", True), ("RA_ACCESORIOS", "Silenciadores, compuertas y piezas", True),
     ("RA_ADMISION_NATURAL", "Admisión natural", True), ("RA_DETECCION", "Detección CO / NO₂", True),
-    ("RA_ELECTRICO", "Cuadros eléctricos", True), ("RA_ZONAS_EXTRACCION", "Zonas de extracción (Voronoi)", False),
+    ("RA_ELECTRICO", "Cuadros eléctricos", True), ("RA_RUIDO", "Puntos de ruido", True),
+    ("RA_ZONAS_EXTRACCION", "Zonas de extracción (Voronoi)", False),
     ("RA_ZONAS_DETECCION", "Cobertura de detectores (Voronoi)", False), ("RA_CFD", "Resultado CFD", False),
 ]
 SYMBOL = 300.0          # mm: tamaño de los símbolos (como el de las rejillas)
@@ -86,6 +88,8 @@ def symbol(kind: str, c: Pt, scale: float = 1.0) -> List[List[Pt]]:
              (c[0] + r * 1.6, c[1] + r * 0.6), (c[0] - r * 1.6, c[1] + r * 0.6)]
         return [b] + ([[(c[0] - r * 1.6, c[1] - r * 0.6), (c[0] + r * 1.6, c[1] + r * 0.6)]]
                       if kind == "bomberos" else [])
+    if kind == "ruido":
+        return [circle(c, r), circle(c, r * 0.5)]
     if kind == "natural":
         return [[(c[0] - r * 1.5, c[1] - r * 0.3), (c[0] + r * 1.5, c[1] - r * 0.3),
                  (c[0] + r * 1.5, c[1] + r * 0.3), (c[0] - r * 1.5, c[1] + r * 0.3)]]

@@ -85,6 +85,12 @@ def collect(doc, layers=None, scale: float = 1.0):
                 kind = "silenciador" if sil else "compuerta"
                 add(px.Extra(kind, z, px.symbol(kind, c, scale), at=c, mark=o.Label,
                              data=_data(getattr(o, "Silenciador", "") if sil else "")))
+            elif t == "RedAire_NoisePoint":
+                c, z = _xy(o)
+                lim = float(getattr(o, "LimiteDBA", 0) or 0)
+                add(px.Extra("ruido", z, px.symbol("ruido", c, scale), at=c, mark=o.Label,
+                             data=_data(f"{getattr(o, 'NivelDBA', 0):.0f} dB(A)"
+                                        + (f" / límite {lim:.0f}" if lim else ""), getattr(o, "Estado", ""))))
             elif t == "RedAire_FittingChoice":
                 c, z = _xy(o)
                 add(px.Extra("pieza", z, px.symbol("pieza", c, scale), at=c, mark=o.Label,

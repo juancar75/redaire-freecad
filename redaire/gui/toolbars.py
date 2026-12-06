@@ -31,7 +31,8 @@ BY_PROFILE = {
         # difusores, flexibles, fancoils y recuperadores: climatización (no salen en un garaje)
         ("RedAire · Climatización", ["RedAire_Diffuser", "RedAire_Flex", "RedAire_Fancoil", "RedAire_Recovery"]),
         ("RedAire · Cálculo", ["RedAire_Calculate", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Results",
-                               "RedAire_Query", "RedAire_Warnings", "RedAire_Balance", "RedAire_Clash", "RedAire_FireDampers"]),
+                               "RedAire_Query", "RedAire_Warnings", "RedAire_Balance", "RedAire_Clash", "RedAire_FireDampers",
+                               "RedAire_Noise"]),
     ],
     "agua": [],
     "gas": [],

@@ -93,6 +93,15 @@ def summary_rows(res: Result, settings=None):
     if getattr(res, "fan_selection", None) is not None:
         from .equipment import fan_rows
         rows += fan_rows(res.fan_selection)
+    snd = getattr(res, "fan_sound", None)
+    if snd is not None:
+        from .fan_sound import SIDE_LABELS
+        if snd.lwa:
+            for side, vals in snd.lwa.items():
+                rows.append([f"Ventilador: LwA {SIDE_LABELS.get(side, side)} 63-8000 Hz (dB(A))",
+                             "/".join(f"{v:.0f}" for v in vals) + f" · total {snd.total_a(side):.0f} dB(A) ({snd.status})"])
+            rows.append(["Ventilador: fuente del ruido", snd.source])
+        rows += [["Ventilador: nota (ruido)", n] for n in snd.notes]
     if getattr(res, "fan_power_w", None):
         from .une_en16798 import sfp, sfp_category
         p = sfp(res.q_total, res.fan_power_w)

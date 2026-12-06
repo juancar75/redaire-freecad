@@ -69,6 +69,9 @@ STEPS: List[Step] = [
     Step("interferencias", "Interferencias y pasos de muro (opcional)",
          "Cruza los conductos con otras redes, estructura y otros oficios; marca los choques y lista los huecos.",
          "RedAire_Clash", optional=True),
+    Step("ruido", "Ruido en locales y vecinos (opcional)",
+         "Pincha las rejillas de un local y dónde se escucha, o el ventilador y la ventana del vecino: nivel "
+         "frente al RD 1367/2007 y, si no cumple, el silenciador que lo arregla.", "RedAire_Noise", optional=True),
     Step("planos", "Plano DXF por planta (opcional)",
          "Cuadro guiado: plantas, capas y carpeta; marcas cortas y leyenda aparte.", "RedAire_Labels",
          optional=True),
@@ -132,6 +135,9 @@ STEPS_GARAJE: List[Step] = [
          "Sin salir de RedAire: el cuadro instala OpenFOAM si falta, monta el caso de la planta (zona, vigas, "
          "rejillas con su alcance, admisión), lo calcula con su avance y dibuja velocidad, flechas, cortes y "
          "líneas de corriente.", "RedAire_GarageCFD", optional=True),
+    Step("ruido", "Ruido del extractor en el vecino (opcional)",
+         "Pincha el extractor y la ventana más cercana: nivel de la descarga al exterior frente al RD 1367/2007 "
+         "(de noche manda) y, si no cumple, el silenciador S&P que lo arregla.", "RedAire_Noise", optional=True),
     Step("revisar", "Comprueba el CTE",
          "Informe por planta: CUMPLE / NO CUMPLE / PENDIENTE (HS 3 y SI 3), con su fuente.",
          "RedAire_GarageCheck"),
@@ -186,7 +192,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "estructura": n("estructura"), "montante": n("montantes"), "plantas": n("plantas"),
             "equilibrar": bool(state.get("equilibrar")), "sectorizacion": bool(state.get("sectorizacion")),
             "interferencias": bool(state.get("interferencias")), "planos": bool(state.get("planos")),
-            "ifc": bool(state.get("ifc"))}
+            "ifc": bool(state.get("ifc")), "ruido": n("ruido")}
 
 
 def next_step(state: Dict, ambiente: str = "") -> Step:

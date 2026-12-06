@@ -69,6 +69,8 @@ def state(doc) -> dict:
             st["estructura"] = st.get("estructura", 0) + 1
         elif t == "RedAire_GarageZone":
             st["zonas_garaje"] = st.get("zonas_garaje", 0) + 1
+        elif t == "RedAire_NoisePoint":
+            st["ruido"] = st.get("ruido", 0) + 1
         elif t == "RedAire_FanPanel":
             st["cuadro_bomberos" if getattr(o, "TipoCuadro", "") == "bomberos" else "cuadro_mando"] += 1
         if t == "RedAire_Source" and list(getattr(o, "AccesoriosMontaje", []) or []):
