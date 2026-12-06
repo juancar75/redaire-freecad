@@ -52,6 +52,13 @@ def collect(doc, layers=None, scale: float = 1.0):
             if t == "RedAire_GarageZone" and len(getattr(o, "Puntos", []) or []) >= 3:
                 pts = [(v.x, v.y) for v in o.Puntos]
                 add(px.Extra("zona", float(o.Puntos[0].z), [pts], data=f"{getattr(o, 'Area', 0):.0f} m²"))
+            elif t == "RedAire_Room" and len(getattr(o, "Puntos", []) or []) >= 3:
+                pts = [(v.x, v.y) for v in o.Puntos]
+                cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+                add(px.Extra("local", float(o.Puntos[0].z), [pts], at=(cx, cy), mark=o.Label,
+                             data=_data(getattr(o, "Tipo", ""), f"{getattr(o, 'Area', 0):.1f} m²",
+                                        f"{getattr(o, 'CaudalExigido', 0):.0f} m³/h"
+                                        if getattr(o, "CaudalExigido", 0) else "")))
             elif t == "RedAire_Structure" and len(getattr(o, "Puntos", []) or []) >= 3:
                 kind = "pilar" if getattr(o, "Tipo", "viga") == "pilar" else "viga"
                 add(px.Extra(kind, float(getattr(o, "Suelo", 0.0)), [[(v.x, v.y) for v in o.Puntos]]))

@@ -61,6 +61,11 @@ def find(doc):
         for lay, pls in layers.items():
             if fire.is_sector_layer(lay, listed):
                 walls += [(lay, pl, cota, ceiling, rating) for pl in pls]
+    try:                                           # locales de riesgo especial (zonas comunes): son sector
+        from .zonas import sector_walls
+        walls += sector_walls(doc)
+    except Exception:
+        pass
     slabs = [(f.Label, float(f.Cota), getattr(f, "ResistenciaSector", "") or "")
              for f in fl.floors(doc) if getattr(f, "ForjadoSectoriza", False)]
     if not walls and not slabs:

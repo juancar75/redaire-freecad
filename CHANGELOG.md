@@ -1,5 +1,20 @@
 # Cambios de RedAire
 
+## 0.141.0 — 2026-12-06
+
+- **Ambiente «Ventilación de zonas comunes»** (edificios de viviendas): basuras, trasteros, centro de
+  transformación, CGBT, contadores, RITI, bombas PCI, calderas y grupo electrógeno. Aprovecha las plantas y DXF
+  del proyecto. Conducto circular por defecto (bocas de TD, CAB y CVAB). Panel **Pasos** de principio a fin.
+- **Local** (R, 9): contorno por clics sobre el DXF (cara interior de los muros) o de una polilínea cerrada; mientras
+  dibujas, los m² y el caudal orientativo, y aviso si el contorno se cruza o no cuadra. La superficie útil es la del
+  contorno salvo que escribas otra.
+- **Datos de los locales**: todos en un cuadro, con el caudal exigido, la admisión y el riesgo especial del DB-SI
+  al momento. **Repartir caudal de los locales** y **Informe y comprobación CTE de los locales** (resumen para la
+  memoria: superficie, criterio y apartado, caudal exigido y de proyecto, extractor, rejillas, aporte, riesgo
+  especial y estado).
+- Los locales de riesgo especial cuentan como sector en «Compuertas cortafuegos»; salen en el DXF (capa
+  RA_LOCALES) y en el IFC (IfcSpace con su caudal exigido).
+
 ## 0.140.0 — 2026-12-06
 
 - **Ventiladores S&P IRB e IRT** (in-line de bajo perfil para conducto rectangular, el del centro de

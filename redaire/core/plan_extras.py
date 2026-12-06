@@ -18,6 +18,7 @@ Pt = Tuple[float, float]
 #: tipo → (capa, color ACI, grupo de la leyenda, descripción)
 KINDS: Dict[str, Tuple[str, int, str, str]] = {
     "zona": ("RA_ZONA_GARAJE", 1, "Garaje", "Zona de garaje (contorno)"),
+    "local": ("RA_LOCALES", 5, "Zonas comunes", "Local de zonas comunes (tipo, m² y caudal exigido)"),
     "viga": ("RA_ESTRUCTURA", 8, "Estructura", "Viga (descuelgue)"),
     "pilar": ("RA_ESTRUCTURA", 8, "Estructura", "Pilar"),
     "zona_extraccion": ("RA_ZONAS_EXTRACCION", 6, "Garaje", "Zona de extracción de cada rejilla (Voronoi)"),
@@ -37,7 +38,7 @@ KINDS: Dict[str, Tuple[str, int, str, str]] = {
 }
 #: capas que el cuadro ofrece, en orden, con su nombre para el técnico (CFD apagada por defecto)
 LAYER_CHOICES: List[Tuple[str, str, bool]] = [
-    ("RA_ZONA_GARAJE", "Zona de garaje", True), ("RA_ESTRUCTURA", "Vigas y pilares", True),
+    ("RA_ZONA_GARAJE", "Zona de garaje", True), ("RA_LOCALES", "Locales de zonas comunes", True), ("RA_ESTRUCTURA", "Vigas y pilares", True),
     ("RA_EQUIPOS", "Ventiladores", True), ("RA_ACCESORIOS", "Silenciadores, compuertas y piezas", True),
     ("RA_ADMISION_NATURAL", "Admisión natural", True), ("RA_DETECCION", "Detección CO / NO₂", True),
     ("RA_ELECTRICO", "Cuadros eléctricos", True), ("RA_RUIDO", "Puntos de ruido", True),

@@ -44,7 +44,7 @@ def state(doc) -> dict:
         st[k] = True
     try:                                      # garaje: calcular sin repartir el caudal exigido no basta
         from . import ambientes
-        if ambientes.current(doc) == "garaje":
+        if ambientes.current(doc) in ("garaje", "zonas_comunes"):
             st.setdefault("repartido", False)
     except Exception:
         pass
@@ -69,6 +69,10 @@ def state(doc) -> dict:
             st["estructura"] = st.get("estructura", 0) + 1
         elif t == "RedAire_GarageZone":
             st["zonas_garaje"] = st.get("zonas_garaje", 0) + 1
+        elif t == "RedAire_Room":
+            st["locales"] = st.get("locales", 0) + 1
+            if getattr(o, "Tipo", "") != "Otro local" or float(getattr(o, "Renovaciones", 0) or 0) > 0:
+                st["locales_tipo"] = st.get("locales_tipo", 0) + 1
         elif t == "RedAire_NoisePoint":
             st["ruido"] = st.get("ruido", 0) + 1
         elif t == "RedAire_FanPanel":
@@ -86,6 +90,8 @@ def state(doc) -> dict:
             res = objects.RESULTS[o.Name][1]
             st["tes"] += sum(1 for f in getattr(res, "fittings", {}).values()
                              if getattr(f, "kind", "") == "derivacion")
+    if st.get("locales") and st.get("locales_tipo", 0) == st["locales"]:
+        st["locales_datos"] = True                # todos los locales con su tipo elegido
     try:
         from .route_tool import existing_lines
         lns = existing_lines(doc)

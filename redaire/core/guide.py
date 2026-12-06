@@ -167,9 +167,63 @@ STEPS_GARAJE: List[Step] = [
 ]
 
 
+#: pasos de la ventilación de zonas comunes (ambiente «zonas_comunes»): locales sobre el DXF, sus datos, el
+#: extractor, las rejillas y el aporte, repartir, informe con el criterio CTE
+STEPS_ZONAS: List[Step] = [
+    Step("plantas", "Plantas y plantilla DXF",
+         "Si ya están (de otro ambiente del mismo proyecto), se aprovechan tal cual. Si no, el asistente: plantas, "
+         "cota, altura libre y DXF de cada una.", "RedAire_Floors", optional=True),
+    Step("locales", "Dibuja cada local",
+         "Pincha las esquinas del cuarto sobre el DXF por la cara interior de los muros (ves los m² mientras "
+         "dibujas), o selecciona su polilínea cerrada: basuras, trasteros, CT, CGBT, contadores, RITI, bombas, "
+         "calderas, grupo.", "RedAire_Room"),
+    Step("locales_datos", "Tipo y datos de cada local",
+         "Un cuadro con todos: tipo, superficie útil (la del contorno o la tuya), altura, kVA del trafo, calor de "
+         "los cuadros… Sale al momento el caudal exigido, la admisión y el riesgo especial del DB-SI.",
+         "RedAire_RoomSetup"),
+    Step("equipo", "Coloca el extractor",
+         "Clic donde va: S&P TD, CAB o CVAB ECOWATT en cuartos y trasteros; S&P IRB en el centro de "
+         "transformación. Basuras: con su propio conducto (HS 3, 3.1.2).", "RedAire_Source"),
+    Step("conducto", "Dibuja el conducto de extracción",
+         "Pincha en la boca del extractor y luego el recorrido hasta cubierta (expulsión a 3 m de ventanas y "
+         "tomas, HS 3 3.2.1.4).", "RedAire_Route"),
+    Step("ramales", "Saca los ramales",
+         "Pincha sobre un conducto: ahí sale la te. Luego los puntos del ramal.", "RedAire_Branch", optional=True),
+    Step("montante", "Montantes entre plantas",
+         "La vertical hasta cubierta, enganchada a los conductos de cada planta.", "RedAire_Riser", optional=True),
+    Step("terminales", "Pon las rejillas de extracción dentro de cada local",
+         "Pincha dentro del local: la rejilla se conecta sola al conducto más cercano.", "RedAire_Place"),
+    Step("admision", "Pon el aporte de aire de cada local",
+         "Rejilla de admisión natural al exterior (o a un patio) dentro del local; con aporte mecánico, su "
+         "impulsor y su red.", "RedAire_GarageNatural"),
+    Step("calcular", "Reparte el caudal y calcula",
+         "El caudal exigido de cada local en sus rejillas (una medida para todas) y en el aporte; calcula solo.",
+         "RedAire_RoomDistribute"),
+    Step("silenciador", "Silenciador junto al extractor (opcional)",
+         "Pincha el conducto junto al extractor: S&P SIL o Casals SIL-C/SIL-CN.", "RedAire_Silencer", optional=True),
+    Step("sectorizacion", "Compuertas cortafuegos en los locales de riesgo especial",
+         "Los locales de riesgo especial son sector: dibuja la compuerta EI t (i↔o) en cada paso de conducto por "
+         "sus paredes (DB-SI SI 1, 3).", "RedAire_FireDampers", optional=True),
+    Step("ruido", "Ruido del extractor (opcional)",
+         "DB-HR: nivel en los recintos vecinos y al exterior frente al RD 1367/2007.", "RedAire_Noise",
+         optional=True),
+    Step("revisar", "Informe y comprobación CTE",
+         "Por local: superficie, tipo, criterio y apartado del CTE, caudal exigido y de proyecto, extractor, "
+         "rejillas, aporte, riesgo especial y CUMPLE / NO CUMPLE / PENDIENTE. Sirve para la memoria.",
+         "RedAire_RoomCheck"),
+    Step("informe", "Informe de cálculo de la red",
+         "Tramos, piezas, presiones y ventilador, con la fuente de cada dato.", "RedAire_Report"),
+    Step("bc3", "Mediciones BC3", "Mediciones para Presto por circuito y planta.", "RedAire_ExportBC3"),
+    Step("planos", "Plano DXF por planta (opcional)",
+         "Los locales salen en su capa con tipo, m² y caudal.", "RedAire_Labels", optional=True),
+    Step("ifc", "Exportar IFC (opcional)", "Cada local va como IfcSpace con su caudal exigido.", "RedAire_IFC",
+         optional=True),
+]
+
+
 def steps_for(ambiente: str = "") -> List[Step]:
     """Pasos del modo guiado según el ambiente del proyecto ("" = red de aire general)."""
-    return STEPS_GARAJE if ambiente == "garaje" else STEPS
+    return STEPS_GARAJE if ambiente == "garaje" else STEPS_ZONAS if ambiente == "zonas_comunes" else STEPS
 
 
 def done_steps(state: Dict) -> Dict[str, bool]:
@@ -199,7 +253,8 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "equilibrar": bool(state.get("equilibrar")), "sectorizacion": bool(state.get("sectorizacion")),
             "interferencias": bool(state.get("interferencias")), "planos": bool(state.get("planos")),
             "ifc": bool(state.get("ifc")), "ruido": n("ruido"), "simular": bool(state.get("simular")),
-            "termico": bool(state.get("termico"))}
+            "termico": bool(state.get("termico")), "locales": n("locales"),
+            "locales_datos": bool(state.get("locales_datos"))}
 
 
 def next_step(state: Dict, ambiente: str = "") -> Step:

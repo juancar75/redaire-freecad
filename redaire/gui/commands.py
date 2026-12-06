@@ -1585,6 +1585,67 @@ class CmdGarageCheck(_CmdGarage):
         ambientes.run_check(App.ActiveDocument)
 
 
+class _CmdZonas(_Cmd):
+    """Base de los botones de zonas comunes: activos solo con el ambiente «zonas_comunes»."""
+
+    def IsActive(self):
+        from . import ambientes
+        doc = App.ActiveDocument
+        return doc is not None and ambientes.current(doc) == "zonas_comunes"
+
+
+class CmdRoom(_CmdZonas):
+    """Zonas comunes: dibujar un local (basuras, trasteros, CT, CGBT…) por clics o de una polilínea del DXF."""
+    ICON = "RedAire_Room.svg"
+    MENU = "Local"
+    ACCEL = "R, 9"
+    TIP = ("Pincha las esquinas del cuarto sobre el DXF (enganchan a sus esquinas; Enter o la primera esquina "
+           "cierra), o selecciona su polilínea cerrada. Mientras dibujas ves los m² y el caudal orientativo; al "
+           "cerrar eliges el tipo de local y sus datos y sale el caudal exigido por el CTE.")
+
+    def Activated(self):
+        from . import zonas
+        zonas.start(App.ActiveDocument)
+
+
+class CmdRoomSetup(_CmdZonas):
+    """Zonas comunes: cuadro con el tipo y los datos de todos los locales."""
+    ICON = "RedAire_RoomSetup.svg"
+    MENU = "Datos de los locales"
+    TIP = ("Tipo de cada local, superficie útil (la del contorno o la que escribas), altura, potencia del trafo, "
+           "calor de los cuadros… con el caudal exigido, la admisión y el riesgo especial del DB-SI al momento.")
+
+    def Activated(self):
+        from . import zonas
+        zonas.setup_dialog(App.ActiveDocument)
+
+
+class CmdRoomDistribute(_CmdZonas):
+    """Zonas comunes: el caudal exigido de cada local en sus rejillas de extracción y de admisión natural."""
+    ICON = "RedAire_RoomDistribute.svg"
+    MENU = "Repartir caudal de los locales"
+    TIP = ("Pone en las rejillas de extracción de cada local su caudal exigido repartido (una medida para todas, "
+           "HS 3 tabla 4.1) y en sus rejillas de admisión natural su caudal y medida. Calcula solo.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import zonas
+        zonas.run_distribute(App.ActiveDocument)
+
+
+class CmdRoomCheck(_CmdZonas):
+    """Zonas comunes: informe de ventilación por local con el criterio aplicado (CTE) y su estado."""
+    ICON = "RedAire_RoomCheck.svg"
+    MENU = "Informe y comprobación CTE de los locales"
+    TIP = ("Informe para la memoria: por local, superficie, tipo, criterio y apartado del CTE, caudal exigido y de "
+           "proyecto, extractor, rejillas, aporte, riesgo especial del DB-SI y CUMPLE / NO CUMPLE / PENDIENTE.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import zonas
+        zonas.run_check(App.ActiveDocument)
+
+
 class CmdConnect(_Cmd):
     """Conectar al conducto los terminales seleccionados que estén fuera de la ruta."""
     ICON = "RedAire_Connect.svg"
@@ -2703,6 +2764,10 @@ COMMANDS = {
     "RedAire_FirePanel": CmdFirePanel(),
     "RedAire_FittingChoice": CmdFittingChoice(),
     "RedAire_GarageCheck": CmdGarageCheck(),
+    "RedAire_Room": CmdRoom(),
+    "RedAire_RoomSetup": CmdRoomSetup(),
+    "RedAire_RoomDistribute": CmdRoomDistribute(),
+    "RedAire_RoomCheck": CmdRoomCheck(),
     "RedAire_Update": CmdUpdate(),
     "RedAire_Profile": CmdProfile(),
     "RedAire_Profile_aire": CmdProfileKey("aire"),

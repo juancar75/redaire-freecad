@@ -363,6 +363,7 @@ class Check:
     q_ext: float = 0.0                # m³/h de las rejillas o bocas de extracción del local
     adm_cm2: float = 0.0              # cm² efectivos de las rejillas de admisión del local
     items: List[tuple] = field(default_factory=list)    # (qué, CUMPLE/NO CUMPLE/PENDIENTE, detalle, fuente)
+    need_area: float = 0.0            # superficie útil usada (m²)
 
     @property
     def status(self) -> str:
@@ -401,7 +402,7 @@ def check(name: str, r: Room, q_ext: float, adm_cm2: float, shared_duct: bool = 
     """Compara lo exigido con lo dibujado: caudal de extracción, área de admisión, en basuras el conducto propio, y
     la compartimentación (DB-SI) y el ruido (DB-HR). Las partidas «NOTA» informan y no cambian el resultado."""
     nd = requirement(r)
-    c = Check(name, r.kind, nd, q_ext, adm_cm2)
+    c = Check(name, r.kind, nd, q_ext, adm_cm2, need_area=r.area)
     c.items.append(("Criterio principal", "NOTA", nd.cte, "CTE"))
     f = nd.fire
     if f is not None and f.level != "PENDIENTE":
@@ -443,3 +444,39 @@ def check(name: str, r: Room, q_ext: float, adm_cm2: float, shared_duct: bool = 
                         "la red solo da servicio al almacén", "CTE DB-HS 3, 3.1.2"))
     _fire_noise(c, crossings, dampers, has_fan and not r.natural)
     return c
+
+
+def contour_warnings(pts) -> List[str]:
+    """Avisos del contorno dibujado [(x, y)] en mm: lados que se cruzan, local diminuto o muy estrecho."""
+    out: List[str] = []
+    n = len(pts)
+    if n < 3:
+        return ["Faltan esquinas: hacen falta al menos 3"]
+
+    def cross(a, b, c, d):
+        def o(p, q, r):
+            return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+        return o(a, b, c) * o(a, b, d) < 0 and o(c, d, a) * o(c, d, b) < 0
+    for i in range(n):
+        for j in range(i + 2, n):
+            if i == 0 and j == n - 1:
+                continue
+            if cross(pts[i], pts[(i + 1) % n], pts[j], pts[(j + 1) % n]):
+                out.append(f"El contorno se cruza (lados {i + 1} y {j + 1}): el área no vale; repasa las esquinas")
+                break
+        if out:
+            break
+    area = abs(sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))) / 2e6
+    per = sum(math.hypot(pts[(i + 1) % n][0] - pts[i][0], pts[(i + 1) % n][1] - pts[i][1]) for i in range(n)) / 1e3
+    if area < 1.0:
+        out.append(f"Local de {area:.2f} m²: ¿está dibujado en mm sobre el DXF a escala?")
+    elif per > 0 and area / per < 0.25:
+        out.append(f"Local muy estrecho ({area:.1f} m² con {per:.1f} m de perímetro): ¿has seguido la cara de "
+                   "un solo muro?")
+    return out
+
+
+def quick_flows(area_m2: float) -> str:
+    """Caudal orientativo mientras se dibuja (antes de elegir el tipo)."""
+    return (f"basuras {RATE_LS_M2['basuras'] * area_m2 * 3.6:.0f} m³/h · trasteros "
+            f"{RATE_LS_M2['trasteros'] * area_m2 * 3.6:.0f} m³/h (HS 3 tabla 2.2)")

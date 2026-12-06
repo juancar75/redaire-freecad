@@ -112,17 +112,17 @@ class ZonePanel:
 
     def helpRequested(self):
         from .whatsthis import show
-        show("RedAire_GarageArea")
+        show(getattr(self.tool, "HELP", "RedAire_GarageArea"))
 
     def __init__(self, tool):
         self.tool = tool
         self.form = w = QtWidgets.QWidget()
-        w.setWindowTitle("RedAire · zona de garaje")
+        w.setWindowTitle(getattr(tool, "TITLE", "RedAire · zona de garaje"))
         lay = QtWidgets.QVBoxLayout(w)
         self.step = step_label()
         lay.addWidget(self.step)
         lay.addWidget(keys_label("Teclas: Retroceso deshace la última esquina · Enter termina · Esc cancela"))
-        b = QtWidgets.QPushButton("✔ Terminar la zona")
+        b = QtWidgets.QPushButton(getattr(tool, "FINISH", "✔ Terminar la zona"))
         b.setMinimumHeight(30)
         b.clicked.connect(tool.finish)
         lay.addWidget(b)

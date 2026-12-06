@@ -60,6 +60,7 @@ Preferencias → Draft → Cuadrícula.
 | Cálculo | Ruido (vecinos y locales) | R, 6 |
 | Climatización | Simular con el ventilador real | R, 7 |
 | Climatización | Pérdidas térmicas del conducto | R, 8 |
+| Zonas comunes | Local (basuras, trasteros, CT, CGBT…) | R, 9 |
 | Cálculo | Consultar (clic en un elemento) | R, S |
 | Cálculo | Mostrar/ocultar avisos | R, W |
 | Documentos | Calcular e informe | R, C |
@@ -148,6 +149,35 @@ Al activar RedAire pregunta **¿Qué vas a hacer?**: elige el tipo de proyecto y
 **Climatización de oficinas, residencias o viviendas** (RITE): deja el circuito de trazado en impulsión y enseña
 la barra **RedAire · Climatización** con difusores, flexibles, fancoils, recuperadores, «Simular con el ventilador
 real» (R, 7) y «Pérdidas térmicas del conducto» (R, 8). En un garaje esa barra no sale.
+
+## Ambiente zonas comunes (barra Edificio → Ambiente del proyecto)
+
+*Ventilación de zonas comunes* de edificios de viviendas: cuarto de basuras, trasteros, centro de
+transformación, CGBT, contadores, RITI, sala de bombas PCI, sala de calderas y grupo electrógeno. Se aprovechan
+las plantas y sus DXF del mismo proyecto (no se borra nada). El panel **Pasos** acompaña de principio a fin:
+plantas → locales → datos → extractor → conducto → rejillas → aporte → repartir → compuertas → informe.
+
+**Local** (R, 9, barra Zonas comunes): pincha las esquinas del cuarto sobre el DXF por la **cara interior de los
+muros** (se enganchan a las esquinas del dibujo; Enter o la primera esquina cierra), o selecciona antes su
+polilínea cerrada. Mientras dibujas, el recuadro amarillo da los **m²** y el caudal orientativo (basuras 10 l/s·m²,
+trasteros 0,7 l/s·m²) y avisa si el contorno se cruza. Al cerrarlo se abre «Datos de los locales». El área es la
+del contorno; si la superficie útil del proyecto es otra, escríbela en «Sup. útil» y manda esa.
+
+**Datos de los locales**: un cuadro con todos los locales: tipo, superficie útil, altura, ventilación natural,
+kVA y número de trafos (aceite o seco), calor de los cuadros o del motor, aire del fabricante, potencia de
+calderas. A la derecha, al momento: caudal exigido, admisión (4·q cm², tabla 4.1), riesgo especial del DB-SI
+(tabla 2.1: EI 90/120/180) y el criterio CTE. Basuras y trasteros: HS 3 tabla 2.2, 3.1.2 y 3.1.3; el resto:
+HS 3 1.1 remite al RITE y a su reglamento (trafo: pérdidas del Reglamento UE 548/2014, Q = P/(ρ·cp·ΔT) o
+rejillas naturales; bombas PCI: UNE 23500; calderas: UNE 60601 PENDIENTE).
+
+**Repartir caudal de los locales**: el caudal exigido de cada local en las rejillas de extracción que hay dentro
+(una medida para todas) y en sus rejillas de admisión natural; calcula solo.
+
+**Informe y comprobación CTE de los locales**: informe HTML para la memoria con un resumen por local (planta,
+tipo, superficie, criterio y apartado, caudal exigido y de proyecto, extractor, rejillas, aporte, riesgo especial
+y estado) y el detalle: extracción, admisión, conducto exclusivo de basuras (HS 3 3.1.2), compuerta EI t (i↔o) en
+cada paso por las paredes de un local de riesgo especial (DB-SI SI 1, 3) y la nota del DB-HR sobre el ruido del
+extractor. Los locales de riesgo especial cuentan como sector en «Compuertas cortafuegos».
 
 ## Ambiente garaje (barra Edificio → Ambiente del proyecto)
 

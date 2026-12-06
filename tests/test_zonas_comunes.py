@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Ambiente «Ventilación de zonas comunes» de principio a fin, como un técnico siguiendo Pasos: plantas → local
+por clics (con los m² en vivo) → datos → extractor TD → conducto → rejilla → admisión natural → repartir →
+informe y comprobación CTE; y el CT como local de riesgo especial que pide compuerta EI."""
+import os
+import sys
+
+import pytest
+
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests", "fake_freecad"))
+
+from PySide6 import QtWidgets  # noqa: E402
+
+APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+from test_garaje_de_principio_a_fin import _View, _click, _enter, _move  # noqa: E402
+
+
+def test_zonas_comunes_de_principio_a_fin(monkeypatch, tmp_path):
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.core import guide, plantas
+    from redaire.gui import (ambientes, commands, fire_tool, floor_wizard, floors, guide_panel, objects,
+                             place_tool, route_tool, start, toolbars, zonas)
+    params = {}
+
+    class _P:
+        def __getattr__(self, name):
+            if name.startswith("Get"):
+                return lambda k, d=None: params.get(k, d)
+            if name.startswith("Set"):
+                return lambda k, v: params.__setitem__(k, v)
+            return lambda *a, **k: None
+    monkeypatch.setattr(App, "ParamGet", lambda path: _P(), raising=False)
+    opened = []
+    monkeypatch.setattr(zonas, "setup_dialog", lambda doc, focus=None: opened.append(focus))
+
+    def todo():
+        d = guide.done_steps(guide_panel.state(doc))
+        return [s.key for s in guide.steps_for("zonas_comunes") if not s.optional and not d.get(s.key)]
+
+    doc = start.start(None, "zonas_comunes")
+    App.ActiveDocument = doc
+    assert ambientes.current(doc) == "zonas_comunes" and params.get("Circuito") == "extraccion"
+    assert params.get("Seccion") == "circular"                       # bocas circulares de TD, CAB y CVAB
+    vis = toolbars.visible_commands("aire", "zonas_comunes")
+    assert {"RedAire_Room", "RedAire_RoomSetup", "RedAire_RoomDistribute", "RedAire_RoomCheck"} <= set(vis)
+    assert "RedAire_Fancoil" not in vis and commands.COMMANDS["RedAire_Room"].IsActive()
+    assert "R, 9" in "Siguiente: dibuja cada local (R, 9)" and "Local (R, 9)" in ambientes.applied_message(doc, "zonas_comunes")
+    assert todo()[0] == "locales"
+
+    floor_wizard.apply_plan(doc, plantas.plan(1, 0, baja=False, libre=2900.0))
+    f = floors.floors(doc)[0]
+    z_duct = float(f.Cota) + 2400.0
+
+    # local por clics: 4 x 3 m; el recuadro da los m² y el caudal orientativo mientras se dibuja
+    view = _View()
+    tool = zonas._tool_class()(doc, f, view)
+    for x, y in ((0, 0), (400, 0), (400, 300), (0, 300)):
+        _click(view, x, y)
+    assert "12.0 m²" in tool.panel.step.text() and "basuras 432 m³/h" in tool.panel.step.text()
+    _enter(view)
+    room = zonas.rooms(doc)[0]
+    assert room.Area == pytest.approx(12.0) and opened == [room]       # al cerrar, su cuadro de datos
+    assert room.Altura == pytest.approx(2.9)
+    assert todo()[0] == "locales_datos"
+    zonas.apply_rows(doc, {room.Name: {"Tipo": "basuras"}})
+    assert room.CaudalExigido == pytest.approx(432) and room.RiesgoEspecial.startswith("bajo")
+    assert todo()[0] == "equipo"
+
+    # extractor TD EVO, conducto que entra en el local y una rejilla dentro
+    ex = objects.make_source(Vector(6000, 1500, z_duct), doc)
+    if "S&P TD EVO ECOWATT" in (ex.getEnumerationsOfProperty("Catalogo") or []):
+        ex.Catalogo = "S&P TD EVO ECOWATT"
+    tool = route_tool.start(doc, view)
+    _move(view, 600, 150)
+    _click(view, 600, 150)
+    _click(view, 100, 150)
+    tool.finish()
+    tool = place_tool.start(doc, view)
+    _move(view, 200, 160)
+    _click(view, 200, 160)
+    tool.finish()
+    assert todo()[0] == "admision"
+    objects.make_natural_opening(Vector(200, 2950, z_duct), doc)
+    assert todo()[0] == "calcular"
+
+    out = zonas.distribute(doc)
+    (ne, each, nn, q), = out.values()
+    assert ne == 1 and each == pytest.approx(440) and nn == 1 and q == pytest.approx(432)
+    assert todo()[0] == "revisar"
+
+    chk, = zonas.check_all(doc)
+    st = {i[0]: i[1] for i in chk.items}
+    assert st["Extracción"] == "CUMPLE", chk.items
+    assert st["Conducto de extracción exclusivo"] == "CUMPLE"
+    assert st["Paso de conductos por paredes EI"] == "NO CUMPLE"    # riesgo bajo: EI 90 y sin compuerta
+    # «Compuertas cortafuegos» ve el local como sector y la pone; entonces cumple
+    cs, _notes = fire_tool.find(doc)
+    assert any("local" in c.element and c.rating == "EI 90" for c in cs)
+    fire_tool.apply(doc, cs)
+    commands.auto_calculate(doc, show=False)
+    chk, = zonas.check_all(doc)
+    st = {i[0]: i[1] for i in chk.items}
+    assert st["Paso de conductos por paredes EI"] == "CUMPLE", chk.items
+    path = zonas.report_html(doc, [chk], str(tmp_path / "zc.html"))
+    txt = open(path, encoding="utf-8").read()
+    assert "Resumen (para la memoria)" in txt and "tabla 2.2" in txt and "EI 90" in txt
+
+    # superficie útil escrita a mano: manda sobre la del contorno y el informe lo dice
+    zonas.apply_rows(doc, {room.Name: {"SuperficieUtil": 10.0}})
+    assert room.CaudalExigido == pytest.approx(360)
+    chk, = zonas.check_all(doc)
+    assert any(i[0] == "Superficie" and "difieren" in i[2] for i in chk.items)
+
+
+def test_contorno_mal_dibujado_avisa():
+    from redaire.core import locales as L
+    assert any("cruza" in w for w in L.contour_warnings([(0, 0), (4000, 3000), (4000, 0), (0, 3000)]))
+    assert not L.contour_warnings([(0, 0), (4000, 0), (4000, 3000), (0, 3000)])
+    assert any("estrecho" in w for w in L.contour_warnings([(0, 0), (20000, 0), (20000, 150), (0, 150)]))
+    assert any("1 m²" in w or "escala" in w for w in L.contour_warnings([(0, 0), (40, 0), (40, 30)]))
+
+
+def test_conducto_circular_y_extractor_td(monkeypatch):
+    """En zonas comunes el conducto sale circular (bocas de TD, CAB y CVAB) y el TD EVO se elige solo."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects, route_tool, start
+    params = {}
+
+    class _P:
+        def __getattr__(self, name):
+            if name.startswith("Get"):
+                return lambda k, d=None: params.get(k, d)
+            if name.startswith("Set"):
+                return lambda k, v: params.__setitem__(k, v)
+            return lambda *a, **k: None
+    monkeypatch.setattr(App, "ParamGet", lambda path: _P(), raising=False)
+    doc = start.start(None, "zonas_comunes")
+    App.ActiveDocument = doc
+    ex = objects.make_source(Vector(6000, 1500, 2400), doc)
+    ex.Catalogo = "S&P TD EVO ECOWATT"
+    view = _View()
+    tool = route_tool.start(doc, view)
+    _move(view, 600, 150)
+    _click(view, 600, 150)
+    _click(view, 100, 150)
+    tool.finish()
+    from redaire.gui import place_tool
+    tool = place_tool.start(doc, view)
+    _move(view, 200, 160)
+    _click(view, 200, 160)
+    tool.finish()
+    commands.auto_calculate(doc, show=False)
+    net = commands._networks(doc)[0]
+    _n, res = objects.RESULTS[net.Name]
+    shapes = {s.section.shape for s in res.segments.values() if s.section is not None}
+    assert shapes == {"circular"}, shapes
+    assert res.fan_selection is not None and res.fan_selection.family == "S&P TD EVO ECOWATT"

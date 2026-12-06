@@ -41,6 +41,7 @@ PARAMS = "User parameter:BaseApp/Preferences/Mod/RedAire"
 AMBIENTES = {
     "garaje": ("Ventilación de garajes", "CTE DB-HS HS 3 (3.1.4.2) y DB-SI SI 3 apdo. 8", True),
     "ventilacion_viviendas": ("Ventilación de viviendas", "CTE DB-HS HS 3", False),
+    "zonas_comunes": ("Ventilación de zonas comunes", "CTE DB-HS 3, DB-SI, DB-HR y RITE", True),
     "clima_oficinas": ("Climatización de oficinas", "RITE", True),
     "clima_residencias": ("Climatización de residencias", "RITE", True),
     "clima_viviendas": ("Climatización de viviendas", "RITE", True),
@@ -132,6 +133,10 @@ def apply(doc, key: str) -> str:
         p.SetString("Seccion", "rectangular")
     elif key.startswith("clima_"):
         App.ParamGet(PARAMS).SetString("Circuito", "impulsion")
+    elif key == "zonas_comunes":                     # TD, CAB y CVAB tienen bocas circulares: helicoidal
+        p = App.ParamGet(PARAMS)
+        p.SetString("Circuito", "extraccion")
+        p.SetString("Seccion", "circular")
     try:                                           # barras del ambiente
         from . import profiles
         profiles.apply(ambiente=key)
@@ -854,6 +859,17 @@ def applied_message(doc, key: str) -> str:
         else:
             msg += ("\nSiguiente: crea las plantas (R, P) con su DXF; luego, los datos del garaje (plazas, "
                     "superficie útil, altura libre…) en un solo cuadro.")
+    elif key == "zonas_comunes":
+        msg += ("\n\n· Las plantas y sus DXF se aprovechan tal cual (no se borra nada)."
+                "\n· Circuito de trazado: extracción, conducto circular (helicoidal: bocas de TD, CAB y CVAB); "
+                "el del trafo con IRB, rectangular (cámbialo en la red: Sección)."
+                "\n· Barra «Trazado zonas comunes»: extractor (S&P TD, CAB, CVAB; IRB para el trafo), conductos, "
+                "rejillas y rejillas de admisión natural."
+                "\n· Barra «RedAire · Zonas comunes»: Local (R, 9), Datos de los locales, Repartir caudal e Informe y "
+                "comprobación CTE."
+                "\n\nTe acompaña el panel «Pasos» de la derecha: pulsa el paso resaltado.")
+        msg += ("\nSiguiente: dibuja cada local (R, 9) sobre el DXF." if fl.floors(doc) else
+                "\nSiguiente: crea las plantas (R, P) con su DXF; luego dibuja cada local (R, 9).")
     elif key.startswith("clima_"):
         msg += ("\n\n· Circuito de trazado: impulsión."
                 "\n· Barra «RedAire · Climatización»: difusores, flexibles, fancoils, recuperadores, «Simular con el "

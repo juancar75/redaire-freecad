@@ -1,0 +1,675 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Ambiente «Ventilación de zonas comunes» (edificios de viviendas): locales técnicos y de servicio dibujados
+sobre las plantas y su DXF, con su caudal según el CTE (core/locales.py), el reparto en sus rejillas y la
+comprobación por local.
+
+- **Local** (R, 9): contorno por clics o de una polilínea cerrada del DXF; al cerrarlo se eligen tipo y datos.
+- **Datos de los locales**: un cuadro con todos los locales (tipo, altura, trafo, calor…), con el caudal, la
+  admisión y el riesgo especial (DB-SI) al momento.
+- **Repartir caudal**: el caudal exigido de cada local en sus rejillas de extracción (una medida para todas) y en
+  sus rejillas de admisión natural.
+- **Comprobar CTE**: informe HTML por local (CUMPLE / NO CUMPLE / PENDIENTE con su fuente).
+
+Los locales de riesgo especial son además muros de sector para «Compuertas cortafuegos» (gui/fire_tool.py).
+"""
+from __future__ import annotations
+
+import html
+import math
+import os
+
+import FreeCAD as App
+import Part
+
+from ..core import garage as gar
+from ..core import locales as L
+from ..core.clash import point_in_poly
+from . import objects
+
+TYPE = "RedAire_Room"
+G = "Local"
+KIND_LABELS = {k: v[0] for k, v in L.TYPES.items()}
+LABEL_KIND = {v: k for k, v in KIND_LABELS.items()}
+CMD = "RedAire_Room"
+
+
+def _wt_message(parent, title, text, command="", warning=False):
+    from .whatsthis import message
+    return message(parent, title, text, command or CMD, warning)
+
+
+class Room(objects._Proxy):
+    """Local de zonas comunes: contorno, tipo y datos; calcula su caudal exigido, su admisión y su riesgo
+    especial (solo lectura) con core/locales.py."""
+    TYPE = TYPE
+
+    def __init__(self, obj):
+        super().__init__(obj)
+        ensure_props(obj)
+
+    def execute(self, obj):
+        ensure_props(obj)
+        pts = list(obj.Puntos)
+        if len(pts) < 3:
+            return
+        obj.Area = round(gar.polygon_area([(p.x, p.y) for p in pts]) / 1e6, 2)
+        w = Part.makePolygon(pts + [pts[0]])
+        try:
+            obj.Shape = Part.Face(w)
+        except Exception:
+            obj.Shape = w
+        nd = L.requirement(room_data(obj))
+        obj.CaudalExigido = round(nd.q_m3h or 0.0, 0)
+        obj.AdmisionExigida = round(nd.adm_cm2 or 0.0, 0)
+        obj.RejillaCTNatural = round(nd.grille_m2 or 0.0, 3)
+        obj.Criterio = nd.how or "; ".join(nd.notes)[:200]
+        f = nd.fire
+        obj.RiesgoEspecial = (f"{f.level} ({f.walls})" if f.special else
+                              ("PENDIENTE" if f.level == "PENDIENTE" else "no")) if f else ""
+
+
+def ensure_props(obj) -> None:
+    """Propiedades del local (también en ficheros de versiones anteriores)."""
+    if hasattr(obj, "Tipo"):
+        return
+    add = obj.addProperty
+    add("App::PropertyVectorList", "Puntos", G, "Esquinas del contorno (cerrado)")
+    add("App::PropertyString", "Planta", G, "Planta a la que pertenece")
+    add("App::PropertyFloat", "Area", G, "Área del contorno dibujado (m²): cara interior de los muros")
+    add("App::PropertyFloat", "SuperficieUtil", G,
+        "Superficie útil que manda (m²): 0 = la del contorno; escríbela si la del proyecto es otra (descontando "
+        "pilares, conductos…)")
+    add("App::PropertyEnumeration", "Tipo", G, "Tipo de local: fija el criterio de caudal y su norma")
+    obj.Tipo = list(KIND_LABELS.values())
+    obj.Tipo = KIND_LABELS["generico"]
+    add("App::PropertyFloat", "Altura", G, "Altura libre del local (m): volumen para las renovaciones/hora")
+    add("App::PropertyBool", "VentilacionNatural", G,
+        "Ventilación natural (sin extractor): aberturas mixtas 8·q (HS 3) o rejillas de CT por la fórmula natural")
+    d = "Datos del local"
+    add("App::PropertyFloat", "Renovaciones", d, "Renovaciones/hora (0 = las del tipo)")
+    add("App::PropertyFloat", "CaudalM2", d, "l/s por m² (0 = el del tipo: HS 3 tabla 2.2)")
+    add("App::PropertyFloat", "CalorW", d, "Calor a disipar (W): cuadros, motor de bombas, calderas…")
+    add("App::PropertyFloat", "SaltoTermico", d, "Calentamiento admisible del aire (K; 0 = el del tipo)")
+    add("App::PropertyFloat", "PotenciaTrafoKVA", d, "Centro de transformación: potencia de cada transformador (kVA)")
+    add("App::PropertyInteger", "NumTrafos", d, "Centro de transformación: número de transformadores")
+    obj.NumTrafos = 1
+    add("App::PropertyEnumeration", "TipoTrafo", d,
+        "aceite (punto de inflamación ≤ 300 °C) o seco: pérdidas (Reglamento 548/2014) y riesgo (DB-SI)")
+    obj.TipoTrafo = ["aceite", "seco"]
+    add("App::PropertyEnumeration", "FaseEcodiseno", d, "Reglamento (UE) 548/2014: fase 2 (desde 2021) o fase 1")
+    obj.FaseEcodiseno = ["2", "1"]
+    add("App::PropertyFloat", "AlturaRejillas", d, "CT con ventilación natural: distancia vertical entre rejillas (m)")
+    obj.AlturaRejillas = L.CT_H
+    add("App::PropertyFloat", "AireFabricante", d,
+        "Aire de refrigeración y combustión del fabricante (m³/h): grupo electrógeno, diésel, calderas")
+    add("App::PropertyFloat", "PotenciaCalderasKW", d, "Salas de calderas: potencia útil nominal total (kW, DB-SI)")
+    r = "Resultado"
+    for p, desc in (("CaudalExigido", "Caudal de extracción exigido (m³/h)"),
+                    ("AdmisionExigida", "Área efectiva de admisión exigida (cm²)"),
+                    ("RejillaCTNatural", "CT natural: área libre de cada rejilla (m²)")):
+        add("App::PropertyFloat", p, r, desc)
+        obj.setEditorMode(p, 1)
+    add("App::PropertyString", "Criterio", r, "Cómo sale el caudal")
+    add("App::PropertyString", "RiesgoEspecial", r, "Riesgo especial (CTE DB-SI, SI 1 tabla 2.1)")
+    for p in ("Area", "Criterio", "RiesgoEspecial"):
+        obj.setEditorMode(p, 1)
+    add("App::PropertyBool", "RedAirePlantilla", "RedAire", "Dibujo auxiliar (no es eje)")
+    obj.RedAirePlantilla = True
+
+
+def kind_of(obj) -> str:
+    return LABEL_KIND.get(str(getattr(obj, "Tipo", "") or ""), "generico")
+
+
+def room_data(obj) -> L.Room:
+    """core.locales.Room del objeto local."""
+    v = lambda p: float(getattr(getattr(obj, p, 0), "Value", getattr(obj, p, 0)) or 0)  # noqa: E731
+    return L.Room(obj.Label, kind_of(obj), area=v("SuperficieUtil") or v("Area"), height=v("Altura"),
+                  natural=bool(getattr(obj, "VentilacionNatural", False)), ach=v("Renovaciones"),
+                  rate=v("CaudalM2"), heat_w=v("CalorW"), dt=v("SaltoTermico"), kva=v("PotenciaTrafoKVA"),
+                  n_trafos=int(getattr(obj, "NumTrafos", 1) or 1), trafo_kind=str(getattr(obj, "TipoTrafo", "aceite")),
+                  tier=int(str(getattr(obj, "FaseEcodiseno", "2") or "2")), h_grilles=v("AlturaRejillas") or L.CT_H,
+                  air_m3h=v("AireFabricante"), boiler_kw=v("PotenciaCalderasKW"))
+
+
+def rooms(doc):
+    return [o for o in (doc.Objects if doc else []) if objects.proxy_type(o) == TYPE]
+
+
+def poly(obj):
+    return [(p.x, p.y) for p in obj.Puntos]
+
+
+def _height_mm(doc, obj) -> float:
+    from . import floors as fl
+    h = float(getattr(obj, "Altura", 0) or 0) * 1000
+    if h > 0:
+        return h
+    f = fl.floor_for_z(doc, float(obj.Puntos[0].z) + 1.0) if obj.Puntos else None
+    return (fl.altura_libre(f) if f is not None else 0.0) or 3000.0
+
+
+def make_room(points, floor=None, doc=None, kind: str = "generico"):
+    """Local con sus esquinas [(x, y)] a la cota del suelo de ``floor``; altura = la libre de la planta."""
+    from . import floors as fl
+    doc = doc or App.ActiveDocument
+    z = float(floor.Cota) + 5.0 if floor is not None else 0.0
+    obj = doc.addObject("Part::FeaturePython", "Local")
+    Room(obj)
+    obj.Puntos = [App.Vector(x, y, z) for x, y in points]
+    obj.Planta = floor.Label if floor is not None else ""
+    obj.Tipo = KIND_LABELS.get(kind, KIND_LABELS["generico"])
+    if floor is not None and fl.altura_libre(floor) > 0:
+        obj.Altura = round(fl.altura_libre(floor) / 1000.0, 2)
+    obj.Label = f"{KIND_LABELS.get(kind, 'Local')} {obj.Planta}".strip() if kind != "generico" else \
+        f"Local {obj.Planta}".strip()
+    try:
+        obj.ViewObject.ShapeColor = (0.55, 0.75, 0.95)
+        obj.ViewObject.Transparency = 70
+        obj.ViewObject.LineColor = (0.1, 0.35, 0.75)
+        obj.ViewObject.LineWidth = 3.0
+    except Exception:
+        pass
+    obj.Proxy.execute(obj)
+    doc.recompute()
+    return obj
+
+
+# ------------------------------------------------------------------ dibujo por clics (como la zona de garaje)
+def room_hint(n_points: int, area_m2: float = 0.0) -> str:
+    """Frase del recuadro amarillo de *Local* según las esquinas pinchadas."""
+    if n_points == 0:
+        return ("1 · Pincha las esquinas del local sobre el DXF (cuarto de basuras, trasteros, CT, CGBT…). "
+                "O cancela, selecciona una polilínea cerrada del DXF y vuelve a pulsar «Local».")
+    if n_points < 3:
+        return f"2 · Sigue por el contorno: {n_points} esquina(s). Hacen falta al menos 3."
+    return (f"3 · {n_points} esquinas: {area_m2:.1f} m² (cara interior de los muros). Con esta superficie: "
+            f"{L.quick_flows(area_m2)}. Pincha la primera esquina o Enter para cerrar: luego eliges el tipo y sus "
+            "datos.")
+
+
+def _tool_class():
+    from . import zone_tool
+
+    class RoomTool(zone_tool.ZoneTool):
+        """Contorno del local por clics en la planta activa; al cerrar, el cuadro de datos."""
+        TITLE = "RedAire · local de zonas comunes"
+        HELP = CMD
+        FINISH = "✔ Cerrar el local"
+
+        def hint(self):
+            from .route_tool import show_step
+            area = gar.polygon_area(self.pts) / 1e6 if len(self.pts) >= 3 else 0.0
+            txt = room_hint(len(self.pts), area)
+            if len(self.pts) >= 4:
+                w = [x for x in L.contour_warnings(self.pts) if "cruza" in x]
+                txt += ("\n⚠ " + w[0]) if w else ""
+            show_step(self.panel.step, txt)
+
+        def finish(self):
+            from .route_tool import show_step
+            if len(self.pts) < 3:
+                show_step(self.panel.step, "Faltan esquinas: pincha al menos 3 (o Esc para salir).")
+                return None
+            w = [x for x in L.contour_warnings(self.pts) if "cruza" in x]
+            if w:
+                show_step(self.panel.step, "⚠ " + w[0] + " (Retroceso quita la última esquina).")
+                return None
+            self._stop()
+            objects.begin(self.doc, "Local")
+            self.result = make_room(self.pts, self.floor, self.doc)
+            objects.end(self.doc)
+            after_draw(self.doc, self.result)
+            return self.result
+    return RoomTool
+
+
+def after_draw(doc, obj) -> None:
+    """Tras dibujar un local: avisos del contorno, su cuadro de datos (con interfaz) y el siguiente paso."""
+    App.Console.PrintMessage(f"RedAire: {obj.Label}: {obj.Area:.1f} m² del contorno ({L.quick_flows(obj.Area)}). "
+                             "Elige su tipo y sus datos; siguiente: otro local (R, 9) o el extractor y sus rejillas.\n")
+    for w in L.contour_warnings(poly(obj)):
+        App.Console.PrintWarning(f"RedAire: {obj.Label}: {w}\n")
+    try:
+        import FreeCADGui as Gui
+        if Gui.getMainWindow() is not None:
+            setup_dialog(doc, focus=obj)
+    except Exception:
+        pass
+    try:
+        from . import guide_panel
+        guide_panel.refresh()
+    except Exception:
+        pass
+
+
+def start(doc=None, view=None):
+    """Local de la planta activa: de la polilínea cerrada seleccionada o por clics."""
+    from . import floors as fl
+    from . import zone_tool
+    doc = doc or App.ActiveDocument
+    fls = fl.floors(doc)
+    floor = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+    pts = zone_tool.selected_closed_wire()
+    if pts:
+        objects.begin(doc, "Local")
+        r = make_room(pts, floor, doc)
+        objects.end(doc)
+        after_draw(doc, r)
+        return r
+    return _tool_class()(doc, floor, view)
+
+
+# ------------------------------------------------------------------ cuadro de datos
+#: columnas editables: (propiedad, título, tipo)
+COLS = [("Tipo", "Tipo de local", "kind"), ("SuperficieUtil", "Sup. útil (m², 0 = contorno)", float),
+        ("Altura", "Altura (m)", float),
+        ("VentilacionNatural", "Natural", bool), ("PotenciaTrafoKVA", "kVA/trafo", float),
+        ("NumTrafos", "Nº trafos", int), ("TipoTrafo", "Trafo", "trafo"), ("CalorW", "Calor (W)", float),
+        ("AireFabricante", "Aire fab. (m³/h)", float), ("PotenciaCalderasKW", "Calderas (kW)", float),
+        ("Renovaciones", "ren/h", float)]
+OUT_COLS = ["Área usada (m²)", "Caudal exigido", "Admisión", "Riesgo DB-SI", "Criterio CTE"]
+
+
+def summary_row(r: L.Room):
+    """Textos de las columnas de resultado de un local (para el cuadro)."""
+    nd = L.requirement(r)
+    if nd.grille_m2 is not None:
+        q = f"natural: 2 rejillas de {nd.grille_m2:.2f} m²"
+    else:
+        q = f"{nd.q_m3h:.0f} m³/h" if nd.q_m3h is not None else "PENDIENTE: " + ("; ".join(nd.notes)[:60])
+    adm = f"{nd.adm_cm2:.0f} cm²" if nd.adm_cm2 else "-"
+    f = nd.fire
+    risk = (f"{f.level} · {f.walls}" if f.special else ("PENDIENTE" if f.level == "PENDIENTE" else "no")) if f else ""
+    return [f"{r.area:.1f}", q, adm, risk, nd.cte]
+
+
+@objects.undoable("Datos de los locales")
+def apply_rows(doc, rows: dict) -> int:
+    """Escribe {nombre interno: {propiedad: valor}} en los locales."""
+    n = 0
+    for o in rooms(doc):
+        if o.Name not in rows:
+            continue
+        for p, v in rows[o.Name].items():
+            if p == "Tipo":
+                v = KIND_LABELS.get(v, v)
+            setattr(o, p, v)
+        o.Proxy.execute(o)
+        n += 1
+    doc.recompute()
+    return n
+
+
+def setup_dialog(doc, focus=None):
+    """Datos de todos los locales en un cuadro, con el caudal exigido, la admisión y el riesgo al momento."""
+    import FreeCADGui as Gui
+    from .qt import QtWidgets
+    from . import floors as fl
+    mw = Gui.getMainWindow()
+    if not fl.floors(doc):
+        from . import floor_wizard
+        if floor_wizard.run(doc, mw) is None or not fl.floors(doc):
+            return None
+    rs = rooms(doc)
+    if not rs:
+        _wt_message(mw, "RedAire · Datos de los locales",
+                    "Aún no hay locales. Siguiente: «Local» (R, 9): pincha las esquinas de cada cuarto sobre el DXF "
+                    "(basuras, trasteros, CT, CGBT, bombas…) o selecciona su polilínea cerrada.", warning=True)
+        return None
+    dlg = QtWidgets.QDialog(mw)
+    dlg.setWindowTitle("RedAire · Datos de los locales")
+    lay = QtWidgets.QVBoxLayout(dlg)
+    info = QtWidgets.QLabel("Elige el tipo de cada local y rellena sus datos: el caudal sale del CTE DB-HS 3 "
+                            "(basuras, trasteros) o del calor que hay que sacar (CT, cuadros, bombas, calderas); "
+                            "a la derecha, el caudal, la admisión y el riesgo especial del DB-SI al momento.")
+    info.setWordWrap(True)
+    info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
+    lay.addWidget(info)
+    t = QtWidgets.QTableWidget(len(rs), len(COLS) + len(OUT_COLS))
+    t.setHorizontalHeaderLabels([c[1] for c in COLS] + OUT_COLS)
+    t.setVerticalHeaderLabels([o.Label for o in rs])
+    from .ambientes import QtCore_checked
+    from .qt import QtCore
+
+    def read_row(i):
+        o = rs[i]
+        vals = {}
+        for j, (p, _, typ) in enumerate(COLS):
+            if typ in ("kind", "trafo"):
+                txt = t.cellWidget(i, j).currentText()
+                vals[p] = LABEL_KIND.get(txt, txt) if typ == "kind" else txt
+            elif typ is bool:
+                vals[p] = t.item(i, j).checkState() == QtCore_checked(True)
+            else:
+                try:
+                    vals[p] = typ(float(t.item(i, j).text().replace(",", ".") or 0))
+                except (ValueError, AttributeError):
+                    vals[p] = getattr(o, p)
+        return vals
+
+    def refresh(i):
+        v = read_row(i)
+        r = room_data(rs[i])
+        r.kind, r.height, r.natural = v["Tipo"], v["Altura"], v["VentilacionNatural"]
+        r.area = v["SuperficieUtil"] or float(rs[i].Area or 0)
+        r.kva, r.n_trafos, r.trafo_kind = v["PotenciaTrafoKVA"], max(v["NumTrafos"], 1), v["TipoTrafo"]
+        r.heat_w, r.air_m3h, r.boiler_kw, r.ach = v["CalorW"], v["AireFabricante"], v["PotenciaCalderasKW"], \
+            v["Renovaciones"]
+        for k, txt in enumerate(summary_row(r)):
+            it = QtWidgets.QTableWidgetItem(txt)
+            it.setFlags(it.flags() & ~QtCore.Qt.ItemIsEditable)
+            if txt.startswith("PENDIENTE"):
+                it.setForeground(QtGui_color("#b06000"))
+            t.setItem(i, len(COLS) + k, it)
+
+    for i, o in enumerate(rs):
+        for j, (p, _, typ) in enumerate(COLS):
+            if typ in ("kind", "trafo"):
+                cb = QtWidgets.QComboBox()
+                cb.addItems(list(KIND_LABELS.values()) if typ == "kind" else ["aceite", "seco"])
+                cb.setCurrentText(str(getattr(o, p)))
+                cb.currentIndexChanged.connect(lambda _x, i=i: refresh(i))
+                t.setCellWidget(i, j, cb)
+                continue
+            val = getattr(o, p)
+            it = QtWidgets.QTableWidgetItem("" if typ is bool else f"{float(val):g}")
+            if typ is bool:
+                it.setCheckState(QtCore_checked(bool(val)))
+            t.setItem(i, j, it)
+        refresh(i)
+    t.cellChanged.connect(lambda i, j: refresh(i) if j < len(COLS) else None)
+    if focus is not None and focus in rs:
+        t.selectRow(rs.index(focus))
+    lay.addWidget(t)
+    bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    from .whatsthis import add_help
+    add_help(bb, "RedAire_RoomSetup")
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    lay.addWidget(bb)
+    dlg.resize(1200, 170 + 30 * len(rs))
+    ok = dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()
+    if not ok:
+        return None
+    out = {}
+    for i, o in enumerate(rs):
+        v = read_row(i)
+        v["Tipo"] = KIND_LABELS.get(v["Tipo"], v["Tipo"])
+        out[o.Name] = v
+    apply_rows(doc, out)
+    try:
+        from . import guide_panel
+        guide_panel.mark(doc, "locales_datos")
+    except Exception:
+        pass
+    return out
+
+
+def QtGui_color(hexcol):
+    from .qt import QtGui
+    return QtGui.QBrush(QtGui.QColor(hexcol))
+
+
+# ------------------------------------------------------------------ lo dibujado dentro de cada local
+def _terminals(doc):
+    """[(objeto terminal o None, nombre, sistema, (x, y, z), q, Ak cm², red)] de las redes calculadas."""
+    from .ambientes import _ak
+    by_label = {o.Label: o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"}
+    out = []
+    for n in doc.Objects:
+        if objects.proxy_type(n) != "RedAire_Network" or n.Name not in objects.RESULTS:
+            continue
+        net, res = objects.RESULTS[n.Name]
+        sysk = getattr(n, "TipoRed", "") or net.settings.system
+        for tm in res.terminals.values():
+            nd = net.nodes.get(tm.node) if hasattr(net.nodes, "get") else None
+            if nd is None:
+                continue
+            out.append((by_label.get(tm.name), tm.name, sysk, tuple(nd.xyz), float(tm.q or 0.0), _ak(tm), n))
+    return out
+
+
+def _in_room(doc, room, xyz) -> bool:
+    z0 = float(room.Puntos[0].z) - 10.0
+    return z0 <= xyz[2] <= z0 + _height_mm(doc, room) + 600.0 and point_in_poly((xyz[0], xyz[1]), poly(room))
+
+
+def _naturals(doc):
+    return [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_NaturalOpening"]
+
+
+def contents(doc):
+    """{local: dict(ext=[...], sup=[...], nat=[objetos], nets=set)} de lo dibujado dentro de cada local."""
+    terms = _terminals(doc)
+    nats = _naturals(doc)
+    out = {}
+    for r in rooms(doc):
+        if len(r.Puntos) < 3:
+            continue
+        ext = [t for t in terms if t[2] == "extraccion" and _in_room(doc, r, t[3])]
+        sup = [t for t in terms if t[2] != "extraccion" and _in_room(doc, r, t[3])]
+        nat = [o for o in nats if _in_room(doc, r, tuple(o.Placement.Base))]
+        out[r.Name] = dict(room=r, ext=ext, sup=sup, nat=nat, nets={t[6].Name for t in ext})
+    return out
+
+
+def distribute(doc) -> dict:
+    """Caudal exigido de cada local en sus rejillas de extracción (una medida para todas: tabla 4.1) y en sus
+    rejillas de admisión natural. Devuelve {local: (n extracción, m³/h cada una, n admisión, exigido m³/h)}."""
+    from .ambientes import _same_size, _size_naturals
+    from .commands import auto_calculate
+    if not any(objects.proxy_type(n) == "RedAire_Network" and n.Name in objects.RESULTS for n in doc.Objects):
+        auto_calculate(doc, show=False)
+    out = {}
+    for name, c in contents(doc).items():
+        r = c["room"]
+        nd = L.requirement(room_data(r))
+        if nd.q_m3h is None:
+            out[r.Label] = (len(c["ext"]), 0.0, len(c["nat"]), None)
+            continue
+        ext = [t[0] for t in c["ext"] if t[0] is not None]
+        each = math.ceil(nd.q_m3h / len(ext) / 10.0) * 10.0 if ext else 0.0
+        for o in ext:
+            o.Caudal = each
+        if ext:
+            _same_size(ext, each)
+        if c["nat"] and not c["sup"]:
+            _size_naturals(c["nat"], math.ceil(nd.q_m3h / len(c["nat"]) / 10.0) * 10.0)
+        out[r.Label] = (len(ext), each, len(c["nat"]), nd.q_m3h)
+    if out:
+        doc.recompute()
+        auto_calculate(doc, show=False)
+        from . import guide_panel
+        guide_panel.mark(doc, "repartido")
+    return out
+
+
+@objects.undoable("Repartir caudal de los locales")
+def run_distribute(doc):
+    import FreeCADGui as Gui
+    if not rooms(doc):
+        _wt_message(Gui.getMainWindow(), "RedAire · Repartir caudal",
+                    "No hay locales. Siguiente: «Local» (R, 9) para dibujar cada cuarto.", "RedAire_RoomDistribute",
+                    warning=True)
+        return {}
+    out = distribute(doc)
+    lines = []
+    for k, (ne, q, nn, qt) in out.items():
+        if qt is None:
+            lines.append(f"{k}: PENDIENTE (faltan datos del local: «Datos de los locales»)")
+        elif ne == 0:
+            lines.append(f"{k}: sin rejillas de extracción dentro ({qt:.0f} m³/h exigidos): ponlas con «Rejilla»")
+        else:
+            lines.append(f"{k}: {ne} rejilla(s) × {q:.0f} m³/h (exigido {qt:.0f} m³/h)"
+                         + (f"; {nn} rejilla(s) de admisión natural" if nn else ""))
+    lines.append("\nSiguiente: «Comprobar CTE» de los locales.")
+    _wt_message(Gui.getMainWindow(), "RedAire · Repartir caudal", "\n".join(lines), "RedAire_RoomDistribute")
+    return out
+
+
+# ------------------------------------------------------------------ comprobación
+def _crossings(doc, room, fire_risk):
+    """(cruces de conductos con las paredes del local, compuertas cortafuegos junto a ellos)."""
+    from ..core import fire
+    from .fire_tool import NEAR_MM, _ducts, _existing
+    pl = poly(room) + [poly(room)[0]]
+    z0 = float(room.Puntos[0].z) - 5.0
+    cs = fire.crossings(_ducts(doc), [(f"local {room.Label}", pl, z0, z0 + _height_mm(doc, room),
+                                       f"EI {fire_risk.ei_min}")], [])
+    have = [o.Placement.Base for o in _existing(doc)]
+    ok = sum(1 for c in cs if any((App.Vector(*c.point) - h).Length <= NEAR_MM for h in have))
+    return len(cs), ok
+
+
+def check_all(doc):
+    """[core.locales.Check] de cada local con lo dibujado."""
+    out = []
+    for name, c in contents(doc).items():
+        r = c["room"]
+        rd = room_data(r)
+        nd = L.requirement(rd)
+        q_ext = sum(t[4] for t in c["ext"])
+        adm = sum((t[5] or 0.0) for t in c["sup"])
+        for o in c["nat"]:
+            a = o.Proxy.area(o)
+            adm += (a or 0.0) * 1e4
+        nets = [n for n in doc.Objects if n.Name in c["nets"]]
+        shared = False
+        for n in nets:
+            net, res = objects.RESULTS[n.Name]
+            for tm in res.terminals.values():
+                nd_ = net.nodes.get(tm.node) if hasattr(net.nodes, "get") else None
+                if nd_ is not None and not _in_room(doc, r, nd_.xyz):
+                    shared = True
+        has_fan = any(getattr(getattr(n, "Proxy", None), "_source_obj", None) is not None for n in nets)
+        crossings = dampers = None
+        if nd.fire is not None and nd.fire.special:
+            crossings, dampers = _crossings(doc, r, nd.fire)
+        ck = L.check(r.Label, rd, q_ext, adm, shared, len(c["ext"]), len(c["sup"]) + len(c["nat"]),
+                     crossings, dampers or 0, has_fan)
+        su, ar = float(getattr(r, "SuperficieUtil", 0) or 0), float(r.Area or 0)
+        ck.items.insert(1, ("Superficie", "NOTA", (f"útil {su:.1f} m² escrita a mano; contorno {ar:.1f} m²"
+                                                    + (" (difieren más de un 15 %: revísala)" if ar and abs(su / ar - 1) > 0.15 else ""))
+                            if su > 0 else f"{ar:.1f} m² del contorno dibujado (cara interior de los muros)", "RedAire"))
+        for w in L.contour_warnings(poly(r)):
+            ck.items.append(("Contorno del local", "NOTA" if "estrecho" in w else "PENDIENTE", w, "RedAire"))
+        ck.extra = _memory_extra(doc, r, c, nets, adm)
+        out.append(ck)
+    return out
+
+
+def _memory_extra(doc, r, c, nets, adm_cm2) -> dict:
+    """Datos del local para la memoria: planta, superficie, extractor, rejillas y aberturas de aporte."""
+    fans = []
+    for n in nets:
+        res = objects.RESULTS[n.Name][1]
+        fs = getattr(res, "fan_selection", None)
+        src = getattr(getattr(n, "Proxy", None), "_source_obj", None)
+        model = (getattr(fs, "model", "") if fs is not None else "") or getattr(src, "ModeloVentilador", "") or ""
+        fam = getattr(fs, "family", "") if fs is not None else ""
+        st = getattr(fs, "setting", "") if fs is not None else ""
+        fans.append(" ".join(x for x in (fam, model, st) if x).strip() or (src.Label if src is not None else n.Label))
+    groups: dict = {}
+    for t in c["ext"]:
+        o = t[0]
+        key = (getattr(o, "Modelo", "") or "rejilla", getattr(o, "Medida", "") or "") if o is not None else (t[1], "")
+        groups[key] = groups.get(key, 0) + 1
+    grilles = ", ".join(f"{n} × {m} {d}".strip() for (m, d), n in groups.items())
+    nat = ", ".join(f"{getattr(o, 'ModeloRejilla', '')} {getattr(o, 'Medida', '')}".strip() for o in c["nat"])
+    sup = ", ".join(t[1] for t in c["sup"])
+    return dict(planta=getattr(r, "Planta", ""), fans="; ".join(dict.fromkeys(fans)) or "-", grilles=grilles or "-",
+                admission=", ".join(x for x in (nat, sup) if x) or "-", adm_cm2=adm_cm2)
+
+
+COLOR = {"CUMPLE": "#2a9d4b", "NO CUMPLE": "#d62828", "PENDIENTE": "#e9a01a", "NOTA": "#555"}
+
+
+def report_html(doc, checks, path=None) -> str:
+    import tempfile
+    if path is None:
+        folder = os.path.dirname(doc.FileName) if getattr(doc, "FileName", "") else tempfile.gettempdir()
+        path = os.path.join(folder, f"{doc.Label}_zonas_comunes_CTE.html")
+    e = html.escape
+    parts = [f"<!doctype html><meta charset='utf-8'><title>{e(doc.Label)} · zonas comunes</title>",
+             "<style>body{font-family:sans-serif;margin:24px}table{border-collapse:collapse;width:100%}"
+             "td,th{border:1px solid #ccc;padding:4px 6px;font-size:13px;vertical-align:top}th{background:#eef}"
+             "</style>", f"<h1>{e(doc.Label)} · Ventilación de zonas comunes: informe y criterio aplicado</h1>",
+             f"<p>Criterio principal: {e(L.SRC_T22)} y {e(L.SRC_HS31)}. Riesgo especial: {e(L.SRC_SI)}. "
+             f"Ruido: {e(L.SRC_HR)}. Las filas «NOTA» informan y no cambian el resultado.</p>"]
+    parts.append("<h2>Resumen (para la memoria)</h2><table><tr><th>Local</th><th>Planta</th><th>Tipo</th>"
+                 "<th>Superficie</th><th>Criterio y norma</th><th>Caudal exigido</th><th>Caudal de proyecto</th>"
+                 "<th>Extractor</th><th>Rejillas de extracción</th><th>Aporte (exigido / proyecto)</th>"
+                 "<th>Riesgo especial (DB-SI)</th><th>Estado</th></tr>")
+    for c in checks:
+        nd, x = c.need, getattr(c, "extra", {}) or {}
+        f = nd.fire
+        risk = (f"{f.level}: {f.walls}, puertas {f.doors}" if f and f.special else
+                ("PENDIENTE" if f and f.level == "PENDIENTE" else "no"))
+        q = (f"{nd.q_m3h:.0f} m³/h" if nd.q_m3h is not None else
+             (f"natural: 2 × {nd.grille_m2:.2f} m²" if nd.grille_m2 is not None else "PENDIENTE"))
+        adm = (f"{nd.adm_cm2:.0f} / {x.get('adm_cm2', 0):.0f} cm²" if nd.adm_cm2 else "-")
+        parts.append(f"<tr><td>{e(c.room)}</td><td>{e(x.get('planta', ''))}</td>"
+                     f"<td>{e(L.TYPES.get(c.kind, L.TYPES['generico'])[0])}</td><td>{c.need_area:.1f} m²</td>"
+                     f"<td>{e(nd.how)}<br><small>{e(nd.cte)}</small></td><td>{e(q)}</td>"
+                     f"<td>{c.q_ext:.0f} m³/h</td><td>{e(x.get('fans', '-'))}</td><td>{e(x.get('grilles', '-'))}</td>"
+                     f"<td>{e(adm)}<br><small>{e(x.get('admission', '-'))}</small></td><td>{e(risk)}</td>"
+                     f"<td style='color:{COLOR[c.status]};font-weight:bold'>{c.status}</td></tr>")
+    parts.append("</table><h2>Detalle por local</h2>")
+    for c in checks:
+        st = c.status
+        nd = c.need
+        q = (f"{nd.q_m3h:.0f} m³/h" if nd.q_m3h is not None else
+             (f"2 rejillas de {nd.grille_m2:.2f} m²" if nd.grille_m2 is not None else "PENDIENTE"))
+        parts.append(f"<h2>{e(c.room)} — <span style='color:{COLOR[st]}'>{st}</span></h2>"
+                     f"<p>{e(L.TYPES.get(c.kind, L.TYPES['generico'])[0])} · exigido {e(q)}"
+                     + (f" ({e(nd.how)})" if nd.how else "") + "</p>")
+        parts.append("<table><tr><th>Comprobación</th><th>Estado</th><th>Detalle</th><th>Fuente</th></tr>")
+        for what, s, det, src in c.items:
+            parts.append(f"<tr><td>{e(what)}</td><td style='color:{COLOR.get(s, '#000')};font-weight:bold'>{s}</td>"
+                         f"<td>{e(det)}</td><td>{e(src)}</td></tr>")
+        parts.append("</table>")
+        if nd.notes:
+            parts.append("<ul>" + "".join(f"<li>{e(n)}</li>" for n in nd.notes) + "</ul>")
+        parts.append("<p style='font-size:12px;color:#555'>Fuentes del caudal: " + e("; ".join(nd.sources)) + "</p>")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(parts))
+    return path
+
+
+def run_check(doc):
+    """Botón Comprobar CTE de los locales: informe HTML y lo abre."""
+    import FreeCADGui as Gui
+    from .qt import QtCore, QtGui
+    if not rooms(doc):
+        _wt_message(Gui.getMainWindow(), "RedAire · Comprobar CTE",
+                    "No hay locales que comprobar. Siguiente: «Local» (R, 9).", "RedAire_RoomCheck", warning=True)
+        return []
+    checks = check_all(doc)
+    path = report_html(doc, checks)
+    try:
+        from . import guide_panel
+        guide_panel.mark(doc, "informe_locales")
+    except Exception:
+        pass
+    try:
+        from . import guide_panel
+        guide_panel.mark(doc, "comprobado")
+    except Exception:
+        pass
+    QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path))
+    return checks
+
+
+def sector_walls(doc):
+    """Muros de sector de los locales de riesgo especial para «Compuertas cortafuegos»:
+    [(capa, polilínea, z0, z1, resistencia)]."""
+    out = []
+    for r in rooms(doc):
+        if len(r.Puntos) < 3:
+            continue
+        f = L.fire_risk(room_data(r))
+        if f.special:
+            z0 = float(r.Puntos[0].z) - 5.0
+            out.append((f"local {r.Label}", poly(r) + [poly(r)[0]], z0, z0 + _height_mm(doc, r), f"EI {f.ei_min}"))
+    return out

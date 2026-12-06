@@ -55,6 +55,17 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
         "RedAire_GarageCheck": (_src("garage", "SRC_T22", "SRC_3142", "SRC_SI3", "SRC_T41", "SRC_OCAS_CO",
                                      "SRC_UNE"), []),
         "RedAire_FirePanel": (_src("garage", "SRC_SI3"), []),
+        "RedAire_Room": (_src("locales", "SRC_T22", "SRC_HS31"),
+                         ["Área = la del contorno dibujado (cara interior de los muros); manda la superficie útil "
+                          "escrita si la hay.", "Aviso si el contorno se cruza, si mide menos de 1 m² o si es muy "
+                          "estrecho (criterio RedAire)."]),
+        "RedAire_RoomSetup": (_src("locales", "SRC_T22", "SRC_TRA", "SRC_RES", "SRC_HS31", "SRC_548", "SRC_23500",
+                                   "SRC_SI"), ["CT natural: Sr = P/(0,24·K·√(h·ΔT³)), K 0,40 y h 2 m por defecto."]),
+        "RedAire_RoomDistribute": (_src("locales", "SRC_T22", "SRC_T41"),
+                                   ["Reparto a partes iguales entre las rejillas de extracción del local, "
+                                    "redondeado a 10 m³/h por arriba."]),
+        "RedAire_RoomCheck": (_src("locales", "SRC_T22", "SRC_RES", "SRC_TRA", "SRC_HS31", "SRC_SI", "SRC_SI3",
+                                   "SRC_HR"), ["Las filas NOTA informan y no cambian el resultado."]),
         "RedAire_Structure": (_src("structure", "SRC_SUA"),
                               ["Salto bajo viga: 300 mm antes y después, holgura 50 mm (criterio RedAire)."]),
         "RedAire_Riser": ([], ["Se engancha a un conducto de la misma cota (±300 mm) a menos de 400 mm en planta, "
