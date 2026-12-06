@@ -44,11 +44,8 @@ def test_ct_perdidas_548_y_caudal():
     assert "RITE" in n.cte                                       # HS 3, 1.1: fuera de la tabla 2.2
 
 
-def test_calderas_por_potencia():
-    assert L.fire_risk(L.Room("c", "calderas", boiler_kw=60)).level == ""
-    assert L.fire_risk(L.Room("c", "calderas", boiler_kw=150)).level == "bajo"
-    assert L.fire_risk(L.Room("c", "calderas", boiler_kw=700)).level == "alto"
-    assert L.fire_risk(L.Room("c", "calderas")).level == "PENDIENTE"
+def test_sin_salas_de_calderas():
+    assert "calderas" not in L.TYPES                               # no son de este ambiente
 
 
 def test_en_todo_caso_y_no_listados():
@@ -76,3 +73,14 @@ def test_notas_no_cambian_el_resultado():
     c = L.check("Trasteros", L.Room("T", "trasteros", area=60.0), 0, 0)
     assert c.status == "PENDIENTE"
     assert any(i[1] == "NOTA" and "3.1.3" in i[2] for i in c.items)
+
+
+def test_grupo_electrogeno_radiador_mas_combustion():
+    n = L.requirement(L.Room("GE", "grupo", air_m3h=9000, comb_m3h=600))
+    assert n.q_m3h == pytest.approx(9600) and "radiador" in n.how and "combustión" in n.how
+    assert any("gases de escape" in x for x in n.notes)
+    n = L.requirement(L.Room("GE", "grupo", heat_w=12000, comb_m3h=600))           # radiador remoto
+    assert n.q_m3h == pytest.approx(12000 / (1.2 * 1005 * 10) * 3600 + 600)
+    n = L.requirement(L.Room("GE", "grupo", air_m3h=9000))
+    assert n.q_m3h is None and "aire de combustión" in n.notes[-1]
+    assert L.fire_risk(L.Room("GE", "grupo")).level == "bajo"

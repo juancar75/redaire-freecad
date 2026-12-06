@@ -1,5 +1,12 @@
 # Cambios de RedAire
 
+## 0.144.0 — 2026-12-06
+
+- Zonas comunes: fuera las salas de calderas (no son de este ambiente).
+- **Grupo electrógeno** completo: entrada de aire = aire del radiador + aire de combustión de la ficha (con
+  radiador remoto, el calor irradiado a ΔT 10 K), aviso de qué dato falta, nota de la salida del radiador
+  conducida y de los gases por su chimenea, y riesgo especial bajo «en todo caso» (DB-SI tabla 2.1).
+
 ## 0.143.0 — 2026-12-06
 
 - **Zonas comunes, más simple y guiado**:

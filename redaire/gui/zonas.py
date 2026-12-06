@@ -89,7 +89,7 @@ def ensure_props(obj) -> None:
     d = "Datos del local"
     add("App::PropertyFloat", "Renovaciones", d, "Renovaciones/hora (0 = las del tipo)")
     add("App::PropertyFloat", "CaudalM2", d, "l/s por m² (0 = el del tipo: HS 3 tabla 2.2)")
-    add("App::PropertyFloat", "CalorW", d, "Calor a disipar (W): cuadros, motor de bombas, calderas…")
+    add("App::PropertyFloat", "CalorW", d, "Calor a disipar (W): cuadros, motor de bombas…")
     add("App::PropertyFloat", "SaltoTermico", d, "Calentamiento admisible del aire (K; 0 = el del tipo)")
     add("App::PropertyFloat", "PotenciaTrafoKVA", d, "Centro de transformación: potencia de cada transformador (kVA)")
     add("App::PropertyInteger", "NumTrafos", d, "Centro de transformación: número de transformadores")
@@ -101,9 +101,9 @@ def ensure_props(obj) -> None:
     obj.FaseEcodiseno = ["2", "1"]
     add("App::PropertyFloat", "AlturaRejillas", d, "CT con ventilación natural: distancia vertical entre rejillas (m)")
     obj.AlturaRejillas = L.CT_H
+    add("App::PropertyFloat", "AireCombustion", d, "Grupo electrógeno: aire de combustión del motor (m³/h, ficha)")
     add("App::PropertyFloat", "AireFabricante", d,
-        "Aire de refrigeración y combustión del fabricante (m³/h): grupo electrógeno, diésel, calderas")
-    add("App::PropertyFloat", "PotenciaCalderasKW", d, "Salas de calderas: potencia útil nominal total (kW, DB-SI)")
+        "Aire de refrigeración y combustión del fabricante (m³/h): grupo electrógeno (radiador) o bomba diésel")
     r = "Resultado"
     for p, desc in (("CaudalExigido", "Caudal de extracción exigido (m³/h)"),
                     ("AdmisionExigida", "Área efectiva de admisión exigida (cm²)"),
@@ -130,7 +130,7 @@ def room_data(obj) -> L.Room:
                   rate=v("CaudalM2"), heat_w=v("CalorW"), dt=v("SaltoTermico"), kva=v("PotenciaTrafoKVA"),
                   n_trafos=int(getattr(obj, "NumTrafos", 1) or 1), trafo_kind=str(getattr(obj, "TipoTrafo", "aceite")),
                   tier=int(str(getattr(obj, "FaseEcodiseno", "2") or "2")), h_grilles=v("AlturaRejillas") or L.CT_H,
-                  air_m3h=v("AireFabricante"), boiler_kw=v("PotenciaCalderasKW"))
+                  air_m3h=v("AireFabricante"), comb_m3h=v("AireCombustion"))
 
 
 def rooms(doc):
@@ -267,7 +267,8 @@ COLS = [("Tipo", "Tipo de local", "kind"), ("SuperficieUtil", "Sup. útil (m², 
         ("Altura", "Altura (m)", float),
         ("VentilacionNatural", "Natural", bool), ("PotenciaTrafoKVA", "kVA/trafo", float),
         ("NumTrafos", "Nº trafos", int), ("TipoTrafo", "Trafo", "trafo"), ("CalorW", "Calor (W)", float),
-        ("AireFabricante", "Aire fab. (m³/h)", float), ("PotenciaCalderasKW", "Calderas (kW)", float),
+        ("AireFabricante", "Aire radiador/fab. (m³/h)", float),
+        ("AireCombustion", "Aire combustión (m³/h)", float),
         ("Renovaciones", "ren/h", float)]
 OUT_COLS = ["Área usada (m²)", "Caudal exigido", "Admisión", "Riesgo DB-SI", "Natural: rejillas V60",
             "Criterio CTE"]
@@ -323,7 +324,7 @@ def setup_dialog(doc, focus=None):
     dlg.setWindowTitle("RedAire · Datos de los locales")
     lay = QtWidgets.QVBoxLayout(dlg)
     info = QtWidgets.QLabel("Elige el tipo de cada local y rellena sus datos: el caudal sale del CTE DB-HS 3 "
-                            "(basuras, trasteros) o del calor que hay que sacar (CT, cuadros, bombas, calderas); "
+                            "(basuras, trasteros) o del calor que hay que sacar (CT, cuadros, bombas); "
                             "a la derecha, el caudal, la admisión y el riesgo especial del DB-SI al momento.")
     info.setWordWrap(True)
     info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
@@ -356,8 +357,8 @@ def setup_dialog(doc, focus=None):
         r.kind, r.height, r.natural = v["Tipo"], v["Altura"], v["VentilacionNatural"]
         r.area = v["SuperficieUtil"] or float(rs[i].Area or 0)
         r.kva, r.n_trafos, r.trafo_kind = v["PotenciaTrafoKVA"], max(v["NumTrafos"], 1), v["TipoTrafo"]
-        r.heat_w, r.air_m3h, r.boiler_kw, r.ach = v["CalorW"], v["AireFabricante"], v["PotenciaCalderasKW"], \
-            v["Renovaciones"]
+        r.heat_w, r.air_m3h, r.ach = v["CalorW"], v["AireFabricante"], v["Renovaciones"]
+        r.comb_m3h = v["AireCombustion"]
         for k, txt in enumerate(summary_row(r)):
             it = QtWidgets.QTableWidgetItem(txt)
             it.setFlags(it.flags() & ~QtCore.Qt.ItemIsEditable)
@@ -631,9 +632,6 @@ def check_all(doc):
                 ok = nd.fire.ei_min <= L.V60_EI
                 ck.items.append(("Rejillas intumescentes", "CUMPLE" if ok else "NO CUMPLE",
                                  f"V60 EI {L.V60_EI} en pared EI {nd.fire.ei_min}", L.SRC_V60))
-        elif rd.natural and rd.kind == "calderas":
-            ck.items.append(("Ventilación natural", "PENDIENTE", "salas de calderas: aberturas de la UNE 60601",
-                             L.SRC_RITE))
         ck.extra = _memory_extra(doc, r, c, nets, adm)
         out.append(ck)
     return out

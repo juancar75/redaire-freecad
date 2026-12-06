@@ -176,7 +176,7 @@ STEPS_ZONAS: List[Step] = [
     Step("locales", "Dibuja cada local",
          "Pincha las esquinas del cuarto sobre el DXF por la cara interior de los muros (ves los m² mientras "
          "dibujas), o selecciona su polilínea cerrada: basuras, trasteros, CT, CGBT, contadores, RITI, bombas, "
-         "calderas, grupo.", "RedAire_Room"),
+         "grupo electrógeno.", "RedAire_Room"),
     Step("locales_datos", "Tipo y datos de cada local",
          "Un cuadro con todos: tipo, superficie útil (la del contorno o la tuya), altura, kVA del trafo, calor de "
          "los cuadros… Sale al momento el caudal exigido, la admisión y el riesgo especial del DB-SI.",

@@ -153,7 +153,7 @@ real» (R, 7) y «Pérdidas térmicas del conducto» (R, 8). En un garaje esa ba
 ## Ambiente zonas comunes (barra Edificio → Ambiente del proyecto)
 
 *Ventilación de zonas comunes* de edificios de viviendas: cuarto de basuras, trasteros, centro de
-transformación, CGBT, contadores, RITI, sala de bombas PCI, sala de calderas y grupo electrógeno. Se aprovechan
+transformación, CGBT, contadores, RITI, sala de bombas PCI y grupo electrógeno. Se aprovechan
 las plantas y sus DXF del mismo proyecto (no se borra nada). El panel **Pasos** acompaña de principio a fin:
 plantas → locales → datos → extractor → conducto → rejillas → aporte → repartir → compuertas → informe.
 
@@ -164,11 +164,11 @@ trasteros 0,7 l/s·m²) y avisa si el contorno se cruza. Al cerrarlo se abre «D
 del contorno; si la superficie útil del proyecto es otra, escríbela en «Sup. útil» y manda esa.
 
 **Datos de los locales**: un cuadro con todos los locales: tipo, superficie útil, altura, ventilación natural,
-kVA y número de trafos (aceite o seco), calor de los cuadros o del motor, aire del fabricante, potencia de
-calderas. A la derecha, al momento: caudal exigido, admisión (4·q cm², tabla 4.1), riesgo especial del DB-SI
+kVA y número de trafos (aceite o seco), calor de los cuadros o del motor, y en el grupo electrógeno el aire del radiador y el de combustión de su
+ficha (con radiador remoto, el calor irradiado). A la derecha, al momento: caudal exigido, admisión (4·q cm², tabla 4.1), riesgo especial del DB-SI
 (tabla 2.1: EI 90/120/180) y el criterio CTE. Basuras y trasteros: HS 3 tabla 2.2, 3.1.2 y 3.1.3; el resto:
 HS 3 1.1 remite al RITE y a su reglamento (trafo: pérdidas del Reglamento UE 548/2014, Q = P/(ρ·cp·ΔT) o
-rejillas naturales; bombas PCI: UNE 23500; calderas: UNE 60601 PENDIENTE).
+rejillas naturales; bombas PCI: UNE 23500).
 
 **Ventilación natural del local (V60)**: clic en el muro del local (el muro es el lado del contorno más cercano;
 RedAire busca en el DXF su cara exterior, una línea paralela a menos de 40 cm, y centra la rejilla en el espesor; si
@@ -177,8 +177,7 @@ con su medida: sin extractor, a 30 cm del suelo y a 30 cm del techo (ventilació
 rejillas de extracción, solo la de admisión abajo. La medida sale de los cm² exigidos en cada hueco: 4·q (HS 3 tabla 4.1; basuras y trasteros con admisión
 abajo y extracción arriba separadas 1,5 m, 3.1.2 y 3.1.3) o, en el centro de transformación, Sr = P/(0,24·K·√(h·ΔT³))
 en cada rejilla. Área libre de la V60: 60 % de la nominal (catálogo KOOLAIR serie V), de 100 a 600 mm en pasos de 50;
-si no cabe en una, varias a 200 mm entre ellas. Si la pared pide EI 180, la V60 no vale y el informe lo dice. Salas
-de calderas: aberturas de la UNE 60601 PENDIENTE.
+si no cabe en una, varias a 200 mm entre ellas. Si la pared pide EI 180, la V60 no vale y el informe lo dice.
 
 **Repartir caudal de los locales**: el caudal exigido de cada local en las rejillas de extracción que hay dentro
 (una medida para todas) y en sus rejillas de admisión natural; calcula solo. No hace falta pulsarlo: el informe lo

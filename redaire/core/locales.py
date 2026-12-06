@@ -5,7 +5,7 @@ Sin FreeCAD. El criterio principal de cada local es el CTE (solo valores y apart
 
 * **DB-HS 3, 1.1**: en edificios de viviendas la sección se aplica a los almacenes de residuos, los trasteros (y
   sus zonas comunes) y los aparcamientos; para el resto de locales se cumple la exigencia si se observa el RITE,
-  y además rige su reglamento propio (centro de transformación, cuadros, telecomunicaciones, PCI, calderas).
+  y además rige su reglamento propio (centro de transformación, cuadros, telecomunicaciones, PCI). Las salas de calderas no son de este ambiente.
 * **DB-SI SI 1, 2 (tabla 2.1)**: clasifica el local como de riesgo especial bajo, medio o alto; la tabla 2.2 da
   la resistencia de paredes y techos (EI 90/120/180) y puertas, y el apartado 2 pide que la ventilación que exige
   su reglamentación se resuelva de forma compatible con la compartimentación. **SI 1, 3**: donde un conducto
@@ -36,9 +36,10 @@ Por tipo de local:
 * **Sala de bombas contra incendios**: UNE 23500:2021, 6.4.5 y 6.4.7 (6.5.3 en bombas verticales): sala entre
   4 °C (motor eléctrico) o 10 °C (diésel) y 40 °C; ventilación calculada según el fabricante del motor. Se calcula
   con el calor que disipa (W) y, en diésel, el aire de combustión y de refrigeración del radiador (m³/h).
-* **Sala de calderas**: RITE IT 1.3.4.1.2 y UNE 60601 (gas): PENDIENTE de la norma; de momento, por el calor y el
-  aire de combustión que dé el fabricante.
-* **Grupo electrógeno**: aire de refrigeración del radiador + aire de combustión del fabricante (m³/h).
+* **Grupo electrógeno**: aire del radiador (el que mueve su ventilador) + aire de combustión, de la ficha del
+  fabricante (m³/h); con radiador fuera de la sala, el calor que irradian motor y alternador (W) a ΔT 10 K. La
+  salida del aire del radiador va conducida al exterior y los gases de escape por su propia chimenea (no se mezclan
+  con la ventilación). Riesgo especial bajo «en todo caso» (DB-SI tabla 2.1).
 * **Genérico**: renovaciones/hora, l/s por m² o calor a disipar.
 
 Aberturas de admisión de aire exterior: área efectiva ≥ 4·q cm² (q en l/s, HS 3 tabla 4.1); en los locales sin
@@ -69,7 +70,6 @@ SRC_CT_NAT = "Sr = P/(0,24·K·√(h·ΔT³)): expresión de los fabricantes de 
 SRC_BT16 = "ITC-BT-16, 2.2.1 («ventilación suficiente»)"
 SRC_ICT = "RD 346/2011 (ICT), anexo IV: 2 renovaciones/hora (VERIFICAR el apartado)"
 SRC_23500 = "UNE 23500:2021, 6.4.5 y 6.4.7: sala de 4 °C (eléctrico) o 10 °C (diésel) a 40 °C, según el fabricante del motor"
-SRC_RITE = "RITE IT 1.3.4.1.2 y UNE 60601 (salas de calderas de gas): PENDIENTE de la norma"
 SRC_FAB = "datos del fabricante del equipo (aire de refrigeración y de combustión)"
 SRC_HEAT = "Q = P/(ρ·cp·ΔT), ρ = 1,2 kg/m³, cp = 1005 J/(kg·K)"
 
@@ -82,8 +82,7 @@ TYPES: Dict[str, tuple] = {
     "contadores": ("Cuarto de contadores", "ren/h", None, SRC_BT16),
     "riti": ("RITI / RITS / RITU (telecomunicaciones)", "ren/h", None, SRC_ICT),
     "bombas": ("Sala de bombas contra incendios", "calor", 5.0, SRC_23500),
-    "calderas": ("Sala de calderas", "calor", 10.0, SRC_RITE),
-    "grupo": ("Grupo electrógeno", "fabricante", None, SRC_FAB),
+    "grupo": ("Grupo electrógeno", "fabricante", 10.0, SRC_FAB),
     "generico": ("Otro local", "ren/h", None, "criterio del proyectista"),
 }
 RATE_LS_M2 = {"basuras": 10.0, "trasteros": 0.7}       # HS 3 tabla 2.2
@@ -144,7 +143,7 @@ class Room:
     natural: bool = False             # ventilación natural (sin extractor)
     ach: float = 0.0                  # ren/h (0 = la del tipo)
     rate: float = 0.0                 # l/s·m² (0 = la del tipo)
-    heat_w: float = 0.0               # W a disipar (CGBT, bombas, calderas, genérico)
+    heat_w: float = 0.0               # W a disipar (CGBT, bombas, genérico)
     dt: float = 0.0                   # K de calentamiento admisible (0 = el del tipo)
     kva: float = 0.0                  # CT: potencia de cada transformador
     n_trafos: int = 1
@@ -152,8 +151,8 @@ class Room:
     tier: int = 2
     h_grilles: float = CT_H           # CT natural: distancia vertical entre rejillas (m)
     k_grille: float = CT_K
-    air_m3h: float = 0.0              # grupo / diésel / calderas: aire de refrigeración + combustión (m³/h)
-    boiler_kw: float = 0.0            # calderas: potencia útil nominal total (DB-SI tabla 2.1)
+    air_m3h: float = 0.0              # grupo: aire del radiador; bomba diésel: aire de refrigeración (m³/h)
+    comb_m3h: float = 0.0             # grupo: aire de combustión del motor (m³/h)
 
 
 @dataclass
@@ -229,10 +228,6 @@ def fire_risk(r: Room) -> FireRisk:
             order = ["bajo", "medio", "alto"]
             lv = max(a[0] or "bajo", b[0] or "bajo", key=order.index)
             why = f"centro de transformación en aceite (punto de inflamación ≤ 300 °C): {a[1]}; {b[1]}"
-    elif k == "calderas":
-        if r.boiler_kw <= 0:
-            return FireRisk("PENDIENTE", "falta la potencia útil nominal de las calderas (kW)")
-        lv, why = _by(r.boiler_kw, (70, 200, 600), "kW", "salas de calderas de")
     elif k in ("cgbt", "contadores"):
         lv, why = "bajo", "local de contadores de electricidad y de cuadros generales de distribución: en todo caso"
     elif k == "grupo":
@@ -307,7 +302,7 @@ def requirement(r: Room) -> Need:
                  f"{n.q_m3h:.0f} m³/h")
         n.sources.append(SRC_HEAT)
     elif crit == "calor" or (r.kind == "generico" and r.heat_w > 0):
-        extra = r.air_m3h if r.kind in ("bombas", "calderas") else 0.0
+        extra = r.air_m3h if r.kind == "bombas" else 0.0
         if r.heat_w <= 0 and extra <= 0:
             if r.kind == "cgbt" and vol > 0:
                 n.q_m3h = 2.0 * vol
@@ -327,15 +322,22 @@ def requirement(r: Room) -> Need:
         if r.kind == "bombas":
             n.notes.append("ΔT = 40 °C (máximo de la sala) − temperatura exterior de proyecto en verano: VERIFICAR; "
                            "con motor diésel suma el aire de combustión y del radiador")
-        if r.kind == "calderas":
-            n.notes.append("Sala de calderas: falta comprobar las aberturas de la UNE 60601 (PENDIENTE)")
     elif r.kind == "grupo":
-        if r.air_m3h <= 0:
-            n.notes.append("Falta el aire de refrigeración y de combustión del grupo (m³/h, de su fabricante)")
+        cool = r.air_m3h if r.air_m3h > 0 else (heat_flow_m3h(r.heat_w, dt) if r.heat_w > 0 else 0.0)
+        if cool <= 0 or r.comb_m3h <= 0:
+            n.notes.append("Faltan datos de la ficha del grupo: " + " y ".join(
+                x for x, ok in (("aire del radiador (m³/h) o calor irradiado (W)", cool > 0),
+                                ("aire de combustión (m³/h)", r.comb_m3h > 0)) if not ok))
             return n
-        n.q_m3h = r.air_m3h
-        n.how = f"aire del fabricante: {r.air_m3h:.0f} m³/h"
+        n.q_m3h = cool + r.comb_m3h
+        n.heat_w = r.heat_w or None
+        n.how = ((f"radiador {r.air_m3h:.0f} m³/h" if r.air_m3h > 0 else
+                  f"calor irradiado {r.heat_w:.0f} W a ΔT {dt:g} K = {cool:.0f} m³/h")
+                 + f" + combustión {r.comb_m3h:.0f} m³/h = {n.q_m3h:.0f} m³/h de entrada de aire")
         n.sources.append(SRC_FAB)
+        n.notes.append("Grupo: el aire del radiador sale conducido al exterior por su propio hueco (marco con lona y "
+                       "rejilla, sección de la ficha) y los gases de escape por su chimenea, aparte de la "
+                       "ventilación; la entrada de aire, abajo y en el lado opuesto al radiador")
     else:                                                  # renovaciones por hora
         ach = r.ach or ACH.get(r.kind, 2.0)
         if vol <= 0:
@@ -520,8 +522,6 @@ def natural_openings_need(r: Room):
         return nd.grille_m2 * 1e4, f"Sr = P/(0,24·K·√(h·ΔT³)) = {nd.grille_m2:.3f} m² libres en cada una", SRC_CT_NAT
     if nd.q_m3h is None:
         return None
-    if r.kind == "calderas":
-        return None                                                 # UNE 60601: PENDIENTE de la norma
     qls = nd.q_m3h / 3.6
     if r.kind in RATE_LS_M2:
         return (4.0 * qls, f"admisión abajo y extracción arriba separadas ≥ 1,5 m: 4·q = 4 × {qls:.0f} l/s cada una",
@@ -534,7 +534,7 @@ def natural_grilles_text(r: Room) -> str:
     """«inferior y superior: V60 LxH (Ak cm²)» para el cuadro y el informe; "" si no aplica."""
     nn = natural_openings_need(r)
     if nn is None:
-        return "calderas: UNE 60601 PENDIENTE" if r.natural and r.kind == "calderas" else ""
+        return ""
     need, _how, _src = nn
     n, L, H, ak = v60_select(need)
     txt = f"inferior y superior: {n} × V60 {L}x{H} ({ak:.0f} cm² libres c/u; exigido {need:.0f} cm²)"
