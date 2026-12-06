@@ -426,6 +426,26 @@ def check_fan(family: str, model: Optional[str], setting: Optional[str], q: floa
     return last
 
 
+def fan_max_pressure(family: str, model: Optional[str], setting: Optional[str]) -> Optional[float]:
+    """Presión estática máxima (Pa) de la curva del ventilador elegido (a caudal nulo o el primer punto dibujado):
+    la mayor que puede ver la red, para elegir su clase de presión de construcción. Sin ajuste conocido, la
+    mayor de todas sus curvas (del lado seguro). None si no hay datos."""
+    md = ((families().get(family) or {}).get("models") or {}).get(model or "")
+    if not md:
+        return None
+    if (families().get(family) or {}).get("adjust") == "rpm":
+        try:
+            n = float(str(setting).split()[0])
+        except (TypeError, ValueError):
+            n = float(md.get("rpm_range", [0, md.get("rpm_ref", 0)])[1] or md.get("rpm_ref", 0))
+        drawn = {float(k): v for k, v in md.get("rpm_curves", {}).items()} or {float(md["rpm_ref"]): md["curve"]}
+        n0 = min(drawn, key=lambda k: abs(k - n))
+        return max(p for _q, p in drawn[n0]) * (n / n0) ** 2
+    curves = md.get("settings", {})
+    pts = curves.get(setting) if setting in curves else [x for c in curves.values() for x in c]
+    return max((p for _q, p in pts), default=None)
+
+
 def fan_rows(fs: FanSelection) -> List[List[str]]:
     """Filas (concepto, valor) del ventilador de catálogo para el Resumen."""
     def f(x):

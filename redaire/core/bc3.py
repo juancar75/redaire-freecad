@@ -360,6 +360,9 @@ def _add_network(res, settings, chapters, index, tarifa=None, recursos=None) -> 
         t = seg.thickness if seg else None
         e_ins = seg.insulation_mm if seg else 0.0
         esp = f"e={t:.2f} mm".replace(".", ",") if t is not None else "espesor PENDIENTE"
+        rc = getattr(seg, "reinforcement_code", "") if seg else ""
+        if rc and t is not None:
+            esp += f" con refuerzo SMACNA clase {rc}"          # partida aparte: lleva perfiles de refuerzo
         ei = f"{e_ins:g}".replace(".", ",")
         # tipo de conducto en la partida (lo ve el cliente: sin notas internas)
         if dtype == "doble_pared":
@@ -379,7 +382,7 @@ def _add_network(res, settings, chapters, index, tarifa=None, recursos=None) -> 
                " (mínimo 1 ml UNE)" if pc.unit == "ml" and pc.s > pc.s_formula + 1e-9 else ""
         comment = f"{pc.ref} {pc.kind} {pc.size} L={pc.length:.2f} m{note}".replace(".", ",")
         if pc.unit == "m2":
-            p = partida("RA1", ("R", mat, t, crit) + tkey, "m2",
+            p = partida("RA1", ("R", mat, t, rc, crit) + tkey, "m2",
                         f"Conducto rectangular{kind_s} chapa {mat} {esp}",
                         f"Conducto rectangular{kind_t} de chapa {mat}, {esp}, medido por piezas según "
                         f"UNE 100716:2012 (S = 2(A+B)·(L+UT), mínimo 1 m² por pieza), incluso "

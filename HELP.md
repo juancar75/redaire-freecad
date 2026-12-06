@@ -292,6 +292,8 @@ Se cambian en la configuración (`colores`, RGB de 0 a 1).
 - Selecciona una rejilla y cambia en *Propiedades*: **Caudal**, **Modelo** (catálogo KOOLAIR o *manual*), **Medida** (vacío = automática) y **LwAMax**.
 - Doble clic en *RedConductos* abre los criterios: tipo de red (impulsión / retorno / extracción), forma (circular / rectangular / oval), método (fricción o velocidad), Pa/m, velocidades máximas, altura fija, material, clase de presión y estanquidad, cuelgues.
 - Al cambiar una propiedad, FreeCAD recalcula. *Calcular* fuerza el cálculo y recoge líneas y rejillas nuevas.
+- **Clase de presión según el ventilador**: con *ClasePresionAuto* marcada (por defecto), cada red toma la clase de construcción SMACNA (125, 250, 500, 750, 1000, 1500 o 2500 Pa) que cubre la presión máxima de la curva de su ventilador. El informe dice de dónde sale. Desmárcala para fijar la clase a mano.
+- **Rectangulares grandes con refuerzo**: si la tabla 2-47M del SMACNA (2005) no da espesor sin refuerzo, RedAire toma el espesor y la clase de refuerzo de las tablas 1-3M a 1-9M del SMACNA (1995), con la separación entre uniones del sistema elegido. En el presupuesto sale como partida aparte «con refuerzo SMACNA clase X». Si el conducto se sale de la tabla, queda «VERIFICAR».
 
 ## Circuitos y plantas (desglose de mediciones)
 

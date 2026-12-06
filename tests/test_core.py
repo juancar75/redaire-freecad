@@ -184,9 +184,10 @@ def test_reinforcement_flag_reaches_result():
     for t in net.terminals.values():
         t.flow = 3000
     res = solve(net)
-    issues = res.fabrication_issues
     big = [s for s in res.segments.values() if s.section.major_mm > 450]
-    assert big and len(issues) >= len(big)
+    assert big                                     # 1000 Pa sin refuerzo solo hasta 450 mm (2-47M): con refuerzo
+    assert all(s.thickness and s.reinforcement_code and "1-7M" in s.thickness_src for s in big)
+    assert not res.fabrication_issues
 
 
 # --------------------------------------------------------------- SMACNA Duct Design 1990
@@ -1129,3 +1130,17 @@ def test_franja_de_planta_para_el_corte():
     assert floor_slab(cs, "Baja") == (-50.0, 3499.0)
     assert floor_slab(cs, "Primera") == (3450.0, 6999.0)
     assert floor_slab(cs, "Nada") is None
+
+
+def test_rectangular_con_refuerzo_smacna_1995():
+    """Cuando la tabla sin refuerzo (2-47M) no da espesor, el de las tablas de refuerzo (SMACNA 1995, 1-3M a 1-9M)
+    con uniones cada pieza recta; fuera de tabla, VERIFICAR."""
+    from redaire.core.smacna_reinf import T, reinforced
+    assert set(T) == {125, 250, 500, 750, 1000, 1500, 2500}
+    assert all(len(r[2]) == 8 for rows in T.values() for r in rows)
+    t, code, src = reinforced(1000, -500, 1.25)                     # tabla 1-5M, 901-1000, columna 1,5 m
+    assert (t, code) == (1.00, "G") and "1-5M" in src and "1,5 m" in src
+    assert reinforced(1200, 500, 1.36)[:2] == (1.00, "H")
+    t, code, src = reinforced(2000, 500, 1.25)                      # 1,5 m sin diseñar: 1,2 m con intermedio
+    assert (t, code) == (1.31, "J") and "intermedios" in src
+    assert reinforced(3500, 500, 1.25)[0] is None

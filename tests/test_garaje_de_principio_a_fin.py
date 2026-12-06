@@ -149,6 +149,17 @@ def test_garaje_de_principio_a_fin(monkeypatch, tmp_path):
     assert nets and all(n.Name in objects.RESULTS for n in nets), [(n.Label, n.Estado, n.Name in objects.RESULTS) for n in nets]
     assert done()["calcular"] and todo()[0] == "revisar"
 
+    # clase de presión de construcción según el ventilador elegido (presión máxima de su curva)
+    from redaire.core import equipment as eq
+    for n in nets:
+        net_, r_ = objects.RESULTS[n.Name]
+        fs = r_.fan_selection
+        pmax = eq.fan_max_pressure(fs.family, fs.model, fs.setting)
+        assert n.ClasePresionAuto and n.ClasePresion >= pmax and n.ClasePresion < 500, (n.ClasePresion, pmax)
+        assert "según el ventilador" in r_.pressure_class_src
+        assert all(s.thickness is not None for s in r_.segments.values() if s.section is not None), \
+            [(s.id, s.section, s.thickness_src) for s in r_.segments.values() if s.thickness is None]
+
     # 11. Comprobar CTE: nada en NO CUMPLE; el caudal y las aberturas cumplen
     rep = ambientes.check_garage(doc)[0]
     bad = [(c.item, c.required, c.actual) for c in rep.checks if c.ok is False]

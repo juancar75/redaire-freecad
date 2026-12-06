@@ -1,5 +1,15 @@
 # Cambios de RedAire
 
+## 0.130.0 — 2026-12-06
+
+- **Clase de presión de cada red según su ventilador** (decisión del proyectista): la clase SMACNA de construcción
+  es la menor que cubre la presión máxima de la curva del ventilador elegido (modelo y ajuste). Antes todas las
+  redes iban a 500 Pa. Propiedad *ClasePresionAuto* (desmárcala para fijarla a mano); el informe dice de dónde sale.
+- **Espesor de rectangulares grandes**: cuando la tabla 2-47M (sin refuerzo) no da valor, se toman el espesor y la
+  clase de refuerzo de las tablas 1-3M a 1-9M del SMACNA (2.ª ed. 1995), con la separación entre uniones del
+  sistema de unión. Ya no salen «espesor PENDIENTE». Solo valores y cita de tabla; ningún texto del libro.
+- Presupuesto (BC3): los conductos con refuerzo van en partida aparte («con refuerzo SMACNA clase X»).
+
 ## 0.129.0 — 2026-12-06
 
 Revisión a fondo de todo el programa (el proyectista: «somete a test todo el programa»): cada botón pulsado en

@@ -122,6 +122,17 @@ def round_thickness(d_mm: float, pressure: float, spiral: bool = True) -> Tuple[
     return None, f"REQUIERE RIGIDIZADORES (Tabla {table}, -{cls} Pa)"
 
 
+SMACNA_CLASSES = (125, 250, 500, 750, 1000, 1500, 2500)     # Pa, clases de presión de construcción SMACNA
+
+
+def class_for(p_max: float) -> int:
+    """Clase de presión SMACNA (Pa) para una presión de diseño de funcionamiento ``p_max``: la menor que la cubre."""
+    for c in SMACNA_CLASSES:
+        if abs(p_max) <= c + 1e-6:
+            return c
+    return SMACNA_CLASSES[-1]
+
+
 def rect_thickness(major_mm: float, pressure: float) -> Tuple[Optional[float], str]:
     """Espesor nominal (mm) de rectangular sin refuerzo por lado mayor y clase (Tabla 2-47M).
 

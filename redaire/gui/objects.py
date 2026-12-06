@@ -9,6 +9,7 @@ import FreeCAD as App
 import Part
 
 from ..core import Network, NetworkError, Settings, load_config, solve
+from ..core import fabrication as fab
 from ..core.geom import duct_frame
 from ..core.model import POSITIVE_SYSTEMS, SHAPES, SYSTEM_LABELS, SYSTEM_VELOCITIES
 
@@ -600,6 +601,11 @@ class DuctNetwork(_Proxy):
         if not hasattr(obj, "SistemaLineas"):
             obj.addProperty("App::PropertyString", "SistemaLineas", GROUP,
                             "Red automática: circuito de las líneas que toma (vacío = líneas sin circuito)")
+        if not hasattr(obj, "ClasePresionAuto"):
+            obj.addProperty("App::PropertyBool", "ClasePresionAuto", GROUP,
+                            "Clase de presión de construcción según la presión máxima de la curva del ventilador "
+                            "(SMACNA: la menor clase que la cubre). Desactívala para fijar ClasePresion a mano"
+                            ).ClasePresionAuto = True
         if not hasattr(obj, "Origen"):
             obj.addProperty("App::PropertyString", "Origen", GROUP,
                             "Red automática con varios ventiladores del mismo circuito: nombre del ventilador "
@@ -752,6 +758,46 @@ class DuctNetwork(_Proxy):
                                    "'Colocar ventilador' o pon rejillas en los que sobran")
         return net, warnings
 
+    # ---------------------------------------------------------- clase de presión según el ventilador
+    @staticmethod
+    def fan_pressure_max(src, res):
+        """(Pa, de dónde sale) presión estática máxima que puede dar el ventilador de la red; (None, '') sin datos."""
+        if src is None:
+            return None, ""
+        fs = getattr(res, "fan_selection", None)
+        if fs is not None and fs.model:
+            from ..core import equipment as eq
+            p = eq.fan_max_pressure(fs.family, fs.model, fs.setting)
+            if p:
+                return p, f"{fs.model} {fs.setting or ''}".strip()
+        curve = [float(x) for x in (getattr(src, "CurvaPresion", None) or []) if x is not None]
+        if curve and max(curve) > 0:
+            return max(curve), "curva del ventilador"
+        return None, ""
+
+    def _auto_pressure_class(self, obj, net, cfg, res, src, warnings):
+        """ClasePresionAuto: la clase SMACNA de construcción (espesores, estanquidad) es la menor que cubre la
+        presión máxima de la curva del ventilador (presión de diseño de funcionamiento). Recalcula si cambia."""
+        if not getattr(obj, "ClasePresionAuto", False):
+            return res
+        p_max, what = self.fan_pressure_max(src, res)
+        if p_max is None:
+            res.pressure_class_src = "fijada en la red (sin curva del ventilador)"
+            return res
+        cls = float(fab.class_for(p_max))
+        if abs(cls - net.settings.pressure_class) > 0.5:
+            fs = getattr(res, "fan_selection", None)
+            net.settings.pressure_class = cls
+            res = solve(net, cfg)
+            res.warnings[:0] = warnings
+            if fs is not None:
+                res.fan_selection = fs
+        res.pressure_class_src = (f"según el ventilador: presión máxima de su curva {p_max:.0f} Pa ({what}) → "
+                                  f"clase SMACNA {cls:.0f} Pa")
+        if abs(float(getattr(obj, "ClasePresion", 0) or 0) - cls) > 0.5:
+            obj.ClasePresion = cls
+        return res
+
     # ---------------------------------------------------------- recálculo
     def execute(self, obj):
         """Recalcula (FreeCAD lo llama al cambiar algo enlazado): resuelve, guarda resultados y dibuja 3D."""
@@ -777,6 +823,7 @@ class DuctNetwork(_Proxy):
             from ..core import equipment as eq
             res.fan_selection = eq.check_fan(src.Catalogo, src.ModeloVentilador, src.Ajuste, res.q_total,
                                              res.fan_dp_required, src.TemperaturaHumos)
+        res = self._auto_pressure_class(obj, net, cfg, res, src, warnings)
         fs_ = getattr(res, "fan_selection", None)
         if src is not None and fs_ is not None and fs_.model:   # accesorios: avisos (boca libre, ΔP sin dato)
             try:

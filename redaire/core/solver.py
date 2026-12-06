@@ -46,6 +46,7 @@ class SegmentResult:
     thickness: Optional[float] = None       # espesor comercial adoptado (mm)
     thickness_nominal: Optional[float] = None  # espesor nominal SMACNA (mm)
     thickness_src: str = ""
+    reinforcement_code: str = ""          # rectangular con refuerzo: clase SMACNA (A…L) en las uniones
     hangers: Optional[int] = None
     hanger_rod: object = None
     hanger_info: Optional[dict] = None     # soportes: tabla SMACNA, perfil, comprobaciones UNE-EN 12236
@@ -822,6 +823,12 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                 sr.thickness_nominal, sr.thickness_src = fab.oval_thickness(sec.major_mm, p, spiral=True)
             else:
                 sr.thickness_nominal, sr.thickness_src = fab.rect_thickness(sec.major_mm, p)
+                if sr.thickness_nominal is None and sr.thickness_src.startswith("REQUIERE REFUERZO"):
+                    from .measure_une import piece_length       # uniones cada pieza recta (UNE 100716)
+                    from .smacna_reinf import reinforced
+                    t_r, sr.reinforcement_code, src_r = reinforced(sec.major_mm, p, piece_length(cfg))
+                    if t_r is not None:
+                        sr.thickness_nominal, sr.thickness_src = t_r, src_r
             sr.thickness = fab.commercial(sr.thickness_nominal, sheet["commercial_thickness"])
             sup = cfg.get("soportes", {})
             extra = float(sup.get("carga_adicional_kg", 0.0) or 0.0)

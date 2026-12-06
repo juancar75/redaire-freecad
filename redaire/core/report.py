@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 from collections import defaultdict
 
+from .model import SYSTEM_LABELS
 from .solver import Result
 
 
@@ -79,7 +80,8 @@ def summary_rows(res: Result, settings=None):
     st = getattr(res, "settings", None)
     rows = [["Estado", res.status],
             ["Circuito (desglose de mediciones)", getattr(st, "circuit_label", "") or "-"],
-            ["Tipo de red / clase de presión", f"{res.system} / {res.pressure:+.0f} Pa"],
+            ["Tipo de red / clase de presión", f"{SYSTEM_LABELS.get(res.system, res.system)} / {res.pressure:+.0f} Pa"
+             + (f" ({res.pressure_class_src})" if getattr(res, "pressure_class_src", "") else "")],
             ["Clase de sellado (SMACNA C-1)", res.seal_class],
             ["Librería de accesorios", res.library],
             ["Caudal total (m3/h)", f"{res.q_total:.0f}"],
