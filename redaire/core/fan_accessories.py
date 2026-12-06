@@ -360,7 +360,8 @@ def mouth_section(box, accs: List[Accessory], positive: bool) -> Tuple[str, floa
     su conducto rectangular) o la de la caja (TD: circular Ø; cajas: rectangular)."""
     side = connected_side(positive)
     w, h, _ = box.outlet if side == "imp" else box.inlet
-    out = ("circular", w, 0.0) if "TD-SILENT" in box.family.upper() else ("rectangular", w, h)
+    fam = box.family.upper()
+    out = ("circular", w, 0.0) if ("TD-SILENT" in fam or "TD EVO" in fam or "CAB" in fam) else ("rectangular", w, h)
     order = sorted((a for a in accs if a.side == side and a.role in INLINE and a.role != "transicion"),
                    key=lambda a: a.role in ("adaptador_asp", "adaptador_imp"))
     for a in order:

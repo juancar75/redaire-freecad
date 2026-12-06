@@ -48,6 +48,8 @@ SRC_TD = ("S&P TD-SILENT, catálogo p. 24 (Dimensiones) y pp. 20-21 (cuerpo-moto
           "conductos; caja de bornes orientable 360°)")
 SRC_TD_ECO = ("S&P TD-SILENT ECOWATT, catálogo p. 37 (Dimensiones) y p. 33 (cuerpo-motor desmontable abriendo las "
               "bridas de ambas bocas)")
+SRC_FICHA = ("S&P, ficha del selector EasyVent (Dimensiones: largo, ancho y alto de la caja y Ø de las bocas; "
+             "VERIFICAR la orientación con el dibujo de la ficha)")
 SRC_CHGT = "S&P CHGT, catálogo p. 329 (Dimensiones) y p. 327 (puertas de inspección a ambos lados)"
 
 
@@ -103,13 +105,13 @@ def fan_box(family: str, model: str, data: Optional[dict] = None) -> Optional[Fa
         return FanBox("S&P CVHT", model, B, A, C, (D, E, z_out), (G, G, 0.0), ("+Y",), None,
                       "transmisión: motor y correa", SRC_CVHT,
                       "aspiración centrada en la cara trasera: VERIFICAR (el catálogo da G x H sin situarla)")
-    if "TD-SILENT" in fam:
+    if "TD-SILENT" in fam or "TD EVO" in fam or "CAB" in fam:
         size = (data or {}).get("size_mm")
         if not size:
             return None
         L, W, H = (float(v) for v in size)
         d = float((data or {}).get("diameter_mm") or 0.0)
-        src = SRC_TD_ECO if "ECOWATT" in fam else SRC_TD
+        src = SRC_TD_ECO if "TD-SILENT ECOWATT" in fam else SRC_TD if "TD-SILENT" in fam else SRC_FICHA
         return FanBox(family, model, L, W, H, (d, d, 0.0), (d, d, 0.0), ("bajo",), None,
                       "desmontaje del cuerpo-motor sin tocar los conductos (acceso desde abajo)", src,
                       "zona = planta del ventilador: el cuerpo-motor sale sin tocar los conductos")

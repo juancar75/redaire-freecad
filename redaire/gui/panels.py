@@ -506,8 +506,7 @@ def bc3_equipment(done):
     for n in done:                                   # silenciadores de catálogo (RA5, ud, sin precio)
         res = RESULTS[n.Name][1]
         for fit in getattr(res, "fittings", {}).values():
-            if fit.kind == "adicional" and "SIL-CZ" in (fit.detail or "") \
-                    and (fit.source or "").startswith("S&P"):
+            if fit.kind == "adicional" and sil_.attenuation_text((fit.detail or "").split(": ")[-1]):
                 lab = fit.detail.split(": ")[-1]
                 equip.append((silencer_item(lab, sil_.attenuation_text(lab)), n.Label))
     equip += garage_equipment(doc)

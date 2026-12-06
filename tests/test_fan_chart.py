@@ -86,3 +86,20 @@ def test_casals_box_rlf_serie_completa():
     assert abs(lo[0][0] - hi[0][0] * k) <= 1 and abs(lo[0][1] - hi[0][1] * k * k) <= 0.2
     fs = equipment.check_fan("Casals BOX-RLF", "BOX RLF 560 T6 0,75kW (400ºC/2h)", "50 Hz", 5793, 230)
     assert fs.status == "CUMPLE"
+
+
+def test_fichas_easyvent_zonas_comunes_pasan_por_su_punto_erp():
+    """TD EVO 150/200, CAB-150 y CVAB-315 ECOWATT (fichas EasyVent que subió el proyectista): a 10 V la curva
+    pasa por el punto ErP de la ficha (±6 %: la CAB-150 da Qnom redondeado a 0,07 m³/s)."""
+    from redaire.core import equipment as eq
+    from redaire.core import fan_chart
+    n = 0
+    for fam in ("S&P TD EVO ECOWATT", "S&P CAB ECOWATT", "S&P CVAB ECOWATT"):
+        for model, md in eq.families()[fam]["models"].items():
+            cur = sorted(fan_chart.model_curves(fam, model, "10 V")["10 V"])
+            q, ps = md["erp"]["q_nom_m3h"], md["erp"]["ps"]
+            p = next(p0 + (p1 - p0) * (q - q0) / (q1 - q0) for (q0, p0), (q1, p1) in zip(cur, cur[1:]) if q0 <= q <= q1)
+            assert abs(p / ps - 1) < 0.06, (model, p, ps)
+            assert md["sound"][0]["lwa"]["descarga"]
+            n += 1
+    assert n == 4

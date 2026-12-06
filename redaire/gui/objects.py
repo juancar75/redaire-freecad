@@ -447,13 +447,13 @@ class ExtraLoss(_Proxy):
             from ..core import silencers as sil
             g = "Silenciador"
             obj.addProperty("App::PropertyEnumeration", "Silenciador", g,
-                            "Silenciador circular de catálogo (S&P SIL-CZ / SIL-CZO): su ΔP sale de la ficha al "
+                            "Silenciador circular de catálogo (S&P SIL-CZ / SIL-CZO, Casals SIL-C / SIL-CN): su ΔP sale de la ficha al "
                             "caudal del tramo; «no» = pérdida fija (Perdida)")
             obj.Silenciador = ["no"] + sil.families()
             obj.addProperty("App::PropertyEnumeration", "SilDiametro", g,
                             "Ø del silenciador; auto = el menor hasta el punto de 10 m/s de la ficha y no menor "
                             "que el conducto")
-            obj.SilDiametro = ["auto"] + [str(d) for d in sil.sizes(sil.families()[0])]
+            obj.SilDiametro = ["auto"] + [str(d) for d in sil.all_sizes()]
             obj.addProperty("App::PropertyEnumeration", "SilLongitud", g, "Longitud L = 1, 1,5 o 2 veces el Ø")
             obj.SilLongitud = ["1,5·D", "1·D", "2·D"]
 

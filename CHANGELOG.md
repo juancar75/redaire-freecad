@@ -1,5 +1,13 @@
 # Cambios de RedAire
 
+## 0.139.0 — 2026-12-06
+
+- **Catálogo para la ventilación de zonas comunes** (fichas EasyVent y Casals que subió el proyectista):
+  extractores en línea S&P **TD EVO-150 y TD EVO-200 ECOWATT** y cajas **CAB-150 ECOWATT** y **CVAB-315
+  ECOWATT** (curvas a 4, 6, 8 y 10 V, potencia y espectro LwA por bandas; a 10 V pasan por el punto ErP de la
+  ficha), y silenciadores **Casals SIL-C y SIL-CN** (Ø 250-1250, atenuación por bandas con L = 1; 1,5 y 2·Ø,
+  pérdida de carga por metro según la velocidad frontal). Salen en Silenciador, en Ruido y en el BC3.
+
 ## 0.138.0 — 2026-12-06
 
 - **Ambiente climatización** (oficinas, residencias y viviendas, RITE): ya se puede elegir (antes ponía «en

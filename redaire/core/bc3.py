@@ -59,7 +59,7 @@ class EquipItem:
 def silencer_item(label: str, attenuation: str = "") -> EquipItem:
     """Partida de un silenciador circular de catálogo («S&P SIL-CZ 630 L=945»), en ud y sin precio."""
     att = f", atenuación por inserción {attenuation} dB (125-8000 Hz)" if attenuation else ""
-    text = (f"Silenciador circular {label} mm, envolvente de chapa galvanizada y lana de roca con velo, según "
+    text = (f"Silenciador circular {label} mm, envolvente de chapa y lana de roca, según "
             f"catálogo del fabricante{att}, incluso bridas, juntas y montaje.")
     return EquipItem("silenciador", label, f"Silenciador {label}"[:60], text, 1.0)
 

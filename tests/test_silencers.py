@@ -15,7 +15,7 @@ from redaire.core.model import Settings  # noqa: E402
 
 
 def test_catalogo_y_seleccion():
-    assert sil.families() == ["S&P SIL-CZ", "S&P SIL-CZO"]
+    assert sil.families() == ["S&P SIL-CZ", "S&P SIL-CZO", "Casals SIL-C", "Casals SIL-CN"]
     s = sil.select("S&P SIL-CZ", 8100)
     assert s.dn == 630 and s.length == pytest.approx(945) and 10 < s.dp < 20
     assert s.label == "S&P SIL-CZ 630 L=945" and len(s.attenuation) == 7
@@ -50,3 +50,16 @@ def test_partida_bc3():
 def test_atenuacion_por_etiqueta():
     assert sil.attenuation_text("S&P SIL-CZ 630 L=945") == "2/7/20/14/12/8/6"
     assert sil.attenuation_text("otra cosa") == ""
+
+
+def test_casals_sil_c_y_sil_cn():
+    """Fichas Casals SIL-C / SIL-CN que subió el proyectista: atenuación por L/D y ΔP por metro según la velocidad."""
+    assert sil.sizes("Casals SIL-C")[0] == 250 and sil.sizes("Casals SIL-CN")[0] == 315
+    s = sil.select("Casals SIL-CN", 2000, dn=315, ld=1.5)
+    assert s.attenuation[1000] == 23 and s.length == pytest.approx(472.5)
+    v = sil.face_velocity(315, 2000)                       # 7,1 m/s
+    assert 7.0 < v < 7.2
+    assert s.dp == pytest.approx(0.4725 * 10.2, rel=0.08)  # ≈ 10 Pa/m a 7,1 m/s
+    assert sil.select("Casals SIL-C", 2000).dn == 315      # automático: el menor con v ≤ 10 m/s
+    assert sil.dp_at("Casals SIL-C", 250, 5000)[0] is None  # 28 m/s: fuera de la gráfica
+    assert sil.attenuation_text("Casals SIL-C 630 L=1260") == "2/9/25/17/14/10/7"
