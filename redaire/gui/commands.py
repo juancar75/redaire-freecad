@@ -1630,7 +1630,8 @@ class CmdRoomVent(_CmdZonas):
            "(ventilación natural); con extractor, solo la admisión abajo (4·q). Cuenta en el informe y en el BC3.")
     CHOICES = (("V60 intumescente (pared interior EI)", "KOOLAIR V60 (intumescente EI 120)"),
                ("210-TA toma exterior (fachada)", "KOOLAIR 210-TA"),
-               ("25-H exterior / malla antiinsectos -MI", "KOOLAIR 25-H"))
+               ("25-H exterior", "KOOLAIR 25-H"),
+               ("25-H-MI con malla antiinsectos", "KOOLAIR 25-H-MI"))
     last = "KOOLAIR V60 (intumescente EI 120)"
 
     def Activated(self):

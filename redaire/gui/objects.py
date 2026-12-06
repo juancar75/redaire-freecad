@@ -1594,7 +1594,7 @@ def make_source(point, doc=None, role: str = ""):
 
 
 # ----------------------------------------------------------------- Rejilla de admisión natural (garaje)
-NATURAL_MODELS = ["KOOLAIR 210-TA", "KOOLAIR V60 (intumescente EI 120)", "KOOLAIR 25-H", "manual"]
+NATURAL_MODELS = ["KOOLAIR 210-TA", "KOOLAIR V60 (intumescente EI 120)", "KOOLAIR 25-H", "KOOLAIR 25-H-MI", "manual"]
 V60 = "KOOLAIR V60 (intumescente EI 120)"
 
 
@@ -1660,10 +1660,10 @@ class NaturalOpening(_Proxy):
                 return louver_area(med) if med else None
             except (ValueError, IndexError):
                 return None
-        if getattr(obj, "ModeloRejilla", "") == "KOOLAIR 25-H":   # Ak de su tabla de selección
+        if getattr(obj, "ModeloRejilla", "") in ("KOOLAIR 25-H", "KOOLAIR 25-H-MI"):   # Ak de su tabla
             from ..core.locales import h25_sizes
             med = (getattr(obj, "Medida", "") or "").strip().replace(" ", "")
-            ak = dict(h25_sizes()).get(med)
+            ak = dict(h25_sizes(obj.ModeloRejilla)).get(med)
             return ak / 1e4 if ak else None
         if getattr(obj, "ModeloRejilla", "") == V60:              # KOOLAIR serie V: libre = 60 % nominal
             from ..core.locales import V60_FREE
@@ -1692,7 +1692,7 @@ class NaturalOpening(_Proxy):
                 sel = None
             obj.VelocidadFrontal = round(sel.vk, 2) if sel is not None and sel.vk is not None else 0.0
             obj.PerdidaCarga = round(sel.dp, 1) if sel is not None else 0.0
-        elif obj.ModeloRejilla in (V60, "KOOLAIR 25-H") and med:
+        elif obj.ModeloRejilla in (V60, "KOOLAIR 25-H", "KOOLAIR 25-H-MI") and med:
             from ..core.terminals import parse_size
             try:
                 L, H = parse_size(med)

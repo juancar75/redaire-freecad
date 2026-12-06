@@ -649,16 +649,16 @@ def v60_select(need_cm2: float):
 
 #: rejillas para ventilar un local por su muro: V60 (pared interior EI), 210-TA (toma en fachada), 25-H (rejilla
 #: exterior de lamas a 45°, opción -MI con malla antiinsectos)
-TA210, H25 = "KOOLAIR 210-TA", "KOOLAIR 25-H"
-WALL_GRILLES = (V60, TA210, H25)
+TA210, H25, H25MI = "KOOLAIR 210-TA", "KOOLAIR 25-H", "KOOLAIR 25-H-MI"
+WALL_GRILLES = (V60, TA210, H25, H25MI)
 
 
-def h25_sizes():
+def h25_sizes(model: str = H25):
     """[(medida, Ak cm²)] de la KOOLAIR 25-H: área efectiva Ak = Q/Vk de su tabla de selección (media de sus 3
     puntos), de menor a mayor."""
     from .terminals import catalogs
     out = []
-    for g in catalogs()[H25]["groups"]:
+    for g in catalogs()[model]["groups"]:
         ak = sum(q / 3600 / v for q, v in zip(g["q"], g["vk"])) / len(g["q"]) * 1e4
         out += [(s, ak) for s in g["sizes"]]
     return sorted(out, key=lambda x: (x[1], x[0]))
@@ -680,7 +680,7 @@ def grille_select(model: str, need_cm2: float):
     if model == V60:
         n, L_, H_, ak = v60_select(need_cm2)
         return n, f"{L_}x{H_}", ak
-    sizes = h25_sizes() if model == H25 else ta210_sizes()
+    sizes = h25_sizes(model) if model in (H25, H25MI) else ta210_sizes()
     n = 1
     while True:
         for s, a in sizes:

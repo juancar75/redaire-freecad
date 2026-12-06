@@ -693,7 +693,7 @@ def check_all(doc):
                 ck.items.append((f"Ventilación natural {pos}", stt,
                                  f"{a:.0f} cm² frente a {need:.0f} cm² ({how})" if have.get(pos) else
                                  f"pon la rejilla {pos} ({L.natural_grilles_text(rd)})", src))
-            ext_ = [o for o in c["nat"] if getattr(o, "ModeloRejilla", "") in (L.TA210, L.H25)]
+            ext_ = [o for o in c["nat"] if getattr(o, "ModeloRejilla", "") in (L.TA210, L.H25, L.H25MI)]
             if ext_ and nd.fire is not None and nd.fire.special:
                 ck.items.append(("Rejillas de fachada", "NOTA",
                                  f"{len(ext_)} rejilla(s) 210-TA / 25-H: no son intumescentes; solo en el muro exterior "
@@ -910,7 +910,7 @@ def make_v60_pair(doc, x: float, y: float, segments=None, model: str = L.V60):
         o.Giro = ang
         o.ModeloRejilla = model
         o.Posicion = pos
-        short = {L.V60: "V60", L.TA210: "TA", L.H25: "25H"}.get(model, "R")
+        short = {L.V60: "V60", L.TA210: "TA", L.H25: "25H", L.H25MI: "25HMI"}.get(model, "R")
         o.Label = f"{short}-{'I' if pos == 'inferior' else 'S'}"
         made.append(o)
     size_v60(room_data(r), [o for o in _naturals(doc) if _in_room(doc, r, tuple(o.Placement.Base), WALL_MM)

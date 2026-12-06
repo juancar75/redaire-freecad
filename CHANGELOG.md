@@ -1,5 +1,12 @@
 # Cambios de RedAire
 
+## 0.147.1 — 2026-12-06
+
+- **KOOLAIR 25-H-MI** (con malla antiinsectos): la ficha no da el efecto de la malla; RedAire usa la 25-H con la ΔP
+  × 1,17 y el área efectiva un 7,5 % menor (aumento medio de resistencia de una malla antiinsectos en persianas,
+  Greenheck «Effects of Screens on Louver Performance»; VERIFICAR con KOOLAIR). Se elige en «Rejillas de
+  ventilación del local» y como rejilla de extracción.
+
 ## 0.147.0 — 2026-12-06
 
 - **Compuertas cortafuegos KOOLAIR**: FDR-3G (circular) y FDS-3G (rectangular) a la medida del conducto, con la ΔP

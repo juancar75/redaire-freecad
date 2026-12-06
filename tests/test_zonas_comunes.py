@@ -259,3 +259,13 @@ def test_rejillas_de_fachada_210ta_y_25h_en_un_local():
     assert st["Rejillas de fachada"] == "NOTA"                      # 6 m² de basuras: riesgo bajo, pared EI 90
     # 210-TA: área frontal del catálogo
     assert L.grille_select(L.TA210, 3000)[1] == "1250x400"
+
+
+def test_25h_con_malla_antiinsectos():
+    from redaire.core import locales as L
+    from redaire.core import terminals as tcat
+    a = dict(L.h25_sizes(L.H25))["400x300"]
+    b = dict(L.h25_sizes(L.H25MI))["400x300"]
+    assert b == pytest.approx(a / 1.17 ** 0.5, rel=0.01)                        # área efectiva −7,5 %
+    s, m = tcat.select(L.H25, 400, "400x300"), tcat.select(L.H25MI, 400, "400x300")
+    assert m.dp == pytest.approx(s.dp * 1.17, rel=0.02) and "Greenheck" in tcat.catalogs()[L.H25MI]["source"]

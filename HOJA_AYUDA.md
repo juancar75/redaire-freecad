@@ -193,7 +193,9 @@ potencia térmica: si pasa de 70 kW es sala de máquinas (RITE IT 1.3.4.1.2) y r
 (EI 120) para la pared del local de riesgo especial con la zona común; **210-TA** (toma de aire exterior) o **25-H**
 (rejilla exterior de lamas a 45°, opción **-MI con malla antiinsectos**) para el muro de fachada; estas dos no son
 intumescentes y el informe lo recuerda en un local de riesgo especial. La 25-H cuenta con el área efectiva de su
-tabla (Q/Vk); con malla -MI la ficha no da cuánto baja: VERIFICA con KOOLAIR. Después, clic en el muro del local (el muro es el lado del contorno más cercano;
+tabla (Q/Vk). La **25-H-MI** (con malla antiinsectos) usa los mismos datos con la ΔP × 1,17 y el área efectiva un
+7,5 % menor: la ficha de KOOLAIR no da el efecto de la malla y RedAire toma el aumento medio de resistencia de una
+malla antiinsectos en persianas medido por Greenheck («Effects of Screens on Louver Performance»; VERIFICAR). Después, clic en el muro del local (el muro es el lado del contorno más cercano;
 RedAire busca en el DXF su cara exterior, una línea paralela a menos de 40 cm, y centra la rejilla en el espesor; si
 no la encuentra, lo dice y la deja en la cara interior). Pone una rejilla intumescente **KOOLAIR V60** (EI 120) ya
 con su medida: sin extractor, a 30 cm del suelo y a 30 cm del techo (ventilación natural); si el local ya tiene
@@ -499,7 +501,7 @@ No cites un tramo por su número hasta el cálculo final.
 | Tipo | Modelos |
 |---|---|
 | Rejilla impulsión | KOOLAIR 20-DH, 20-SH |
-| Rejilla retorno / extracción | KOOLAIR 20-45-H, 22-5, 22-5-I (la 22-5 sale de partida en garaje y zonas comunes), 25-H (exterior, opción -MI con malla antiinsectos) |
+| Rejilla retorno / extracción | KOOLAIR 20-45-H, 22-5, 22-5-I (la 22-5 sale de partida en garaje y zonas comunes), 25-H y 25-H-MI (exterior; -MI con malla antiinsectos) |
 | Rejilla en conducto circular | KOOLAIR 21-DVC, 21-SVC |
 | Difusor rotacional | KOOLAIR DF-RA, DF-RO, DF-RQ |
 | Difusor lineal con plenum | KOOLAIR DF-LIT-E-4.0 (impulsión, vertical, retorno, 4.0-R) |

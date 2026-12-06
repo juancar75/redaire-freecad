@@ -3,7 +3,7 @@
  "type": "rejilla",
  "system": "retorno",
  "source": "KOOLAIR, ficha 25-H (Serie 20.2, lamas horizontales fijas a 45°, 25 mm entre lamas), tabla de selección",
- "notes": "Rejilla de retorno, toma de aire exterior o expulsión (las pequeñas también en exterior). Opción -MI con malla antiinsectos: la ficha no da su ΔP ni su área efectiva (VERIFICAR con KOOLAIR; la tabla es sin malla). Velocidad frontal en tomas < 2,5-3 m/s por la lluvia. Medidas LxH nominales (hueco), mm.",
+ "notes": "Rejilla de retorno, toma de aire exterior o expulsión (las pequeñas también en exterior). Con malla antiinsectos, el modelo KOOLAIR 25-H-MI. Velocidad frontal en tomas < 2,5-3 m/s por la lluvia. Medidas LxH nominales (hueco), mm.",
  "options": {
   "MI": "malla antiinsectos",
   "O": "compuerta de regulación",
