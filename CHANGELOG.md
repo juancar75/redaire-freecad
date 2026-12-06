@@ -1,5 +1,13 @@
 # Cambios de RedAire
 
+## 0.132.0 — 2026-12-06
+
+- **Ruido del ventilador por el conducto** (UNE-EN 12354-5:2024, que subió el proyectista; solo se citan sus
+  apartados): en «Ruido» → «Rejillas en un local», a cada boca llega la potencia del ventilador (descarga en
+  impulsión, aspiración en retorno y extracción) menos sus silenciadores, el reparto en cada derivación según las
+  secciones y la reflexión final de la boca (E.4, con su ángulo sólido). Se suma al ruido propio de la rejilla.
+  Tramos rectos y codos: 0 dB hasta tener los valores de VDI 2081 o ASHRAE, a los que remite la norma.
+
 ## 0.131.0 — 2026-12-06
 
 - **Ruido (R, 6, barra Cálculo; paso opcional de Pasos)** (el proyectista: «necesito cálculos acústicos»), guiado:

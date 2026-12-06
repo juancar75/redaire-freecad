@@ -68,7 +68,9 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                "Exterior: Lp = Lw − 20·lg r − 11 + D_c (ISO 9613-2), sin absorción ni pantallas. "
                                "Local: Lp = Lw + 10·lg(Q/4πr² + 4/R), Sabine.",
                                "Espectro del ventilador: ficha EasyVent; sin ficha del modelo, nivel específico "
-                               "medio de la serie (ESTIMADO)."]),
+                               "medio de la serie (ESTIMADO).",
+                               "Por el conducto: UNE-EN 12354-5:2024, 6.2.2.2 y anexo E (silenciadores, reparto en "
+                               "derivaciones, reflexión final E.4); tramos y codos 0 dB."]),
         "RedAire_Silencer": ([], ["ΔP de la ficha del fabricante al caudal (S&P SIL-CZ / SIL-CZO)."]),
         "RedAire_Calculate": ([], ["Pérdidas de las piezas con las tablas SMACNA; pantalón: K de la Y como "
                                    "HIPÓTESIS."]),

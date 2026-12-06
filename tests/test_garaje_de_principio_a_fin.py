@@ -203,7 +203,10 @@ def test_garaje_de_principio_a_fin(monkeypatch, tmp_path):
     _click(view, 900, 1000)
     lev = nt.level                                       # rejillas manuales sin LwA: PENDIENTE, nunca «cumple»
     assert lev is not None and lev.limit is not None
-    assert (lev.status == "PENDIENTE" and "PENDIENTE" in nt.panel.result.text()) if not lev.parts else lev.lpa > 0
+    # sin LwA propio en estas rejillas, pero sí llega el ruido del extractor por el conducto (UNE-EN 12354-5)
+    assert lev.parts and all("(ventilador)" in n_ for n_, _v in lev.parts), lev.parts
+    assert any("derivación" in n_ for n_ in lev.notes) and any("reflexión final" in n_ for n_ in lev.notes)
+    assert lev.status in ("CUMPLE", "NO CUMPLE")
     view.cbs[-1]({"Type": "SoKeyboardEvent", "State": "DOWN", "Key": "BACKSPACE"})   # quita el oyente
     assert nt.ear is None and nt.level is None
     nt.finish()

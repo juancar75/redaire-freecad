@@ -89,3 +89,15 @@ def test_silenciador_propuesto_hace_cumplir():
     assert sel is not None and lev.status == "CUMPLE" and sel.dp is not None
     att = nz.attenuate([80.0] * 8, sel.attenuation)
     assert att[0] == pytest.approx(80 - 0.5 * sel.attenuation[125])
+
+
+def test_reflexion_final_une_en_12354_5():
+    from redaire.core import duct_noise as dn
+    d = dn.end_reflection(0.25 * 0.25, 2 * math.pi)
+    assert all(a > b for a, b in zip(d, d[1:]))           # baja con la frecuencia
+    assert d[0] > 10 and d[-1] < 0.05
+    k = 2 * math.pi * 125 / dn.C0
+    assert d[1] == pytest.approx(10 * math.log10(1 + 2 * math.pi / (4 * k * k * 0.0625)))
+    # boca en el centro del recinto (4π): más reflexión que en una pared
+    assert dn.end_reflection(0.0625, 4 * math.pi)[1] > d[1]
+    assert dn.fan_side("impulsion") == "descarga" and dn.fan_side("extraccion") == "aspiracion"

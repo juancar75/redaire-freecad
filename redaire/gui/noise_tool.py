@@ -8,10 +8,8 @@
   tabla B1) para el área acústica y el periodo, y si no cumple, el silenciador S&P que lo arregla.
 * **Rejillas en un local** (climatización): 1. pincha las rejillas o difusores del local; 2. pincha dónde está
   quien escucha; 3. di el área, la altura y la reverberación. Sale el nivel por el ruido propio de las bocas
-  (LwA del catálogo) frente al objetivo del anexo II o al límite de la tabla B2.
-
-El ruido del ventilador que llega por el conducto a los locales necesita la atenuación por bandas de la red
-(pendiente de la norma del método). «Guardar en el plano» deja un punto RU-… con el resultado: sale en el
+  (LwA del catálogo) más el del ventilador que llega por el conducto (core/duct_noise.py, UNE-EN 12354-5),
+  frente al objetivo del anexo II o al límite de la tabla B2. «Guardar en el plano» deja un punto RU-… con el resultado: sale en el
 DXF de la planta (capa RA_RUIDO) y en las láminas; como las cotas y los textos, no va al IFC (es una
 comprobación del plano). La potencia sonora del ventilador sí va al IFC, con el ventilador."""
 from __future__ import annotations
@@ -79,7 +77,7 @@ def nearest_fan(doc, p):
 
 
 def terminals(doc):
-    """[(nombre, (x, y, z), LwA o None, red)] de los terminales calculados."""
+    """[(nombre, (x, y, z), LwA o None, red, (objeto red, id del terminal))] de los terminales calculados."""
     out = []
     for n in doc.Objects:
         if objects.proxy_type(n) != "RedAire_Network" or n.Name not in objects.RESULTS:
@@ -88,7 +86,24 @@ def terminals(doc):
         for t in res.terminals.values():
             node = net.nodes.get(t.node)
             if node is not None:
-                out.append((t.name, tuple(node.xyz), t.lwa, n.Label))
+                out.append((t.name, tuple(node.xyz), t.lwa, n.Label, (n, t.id)))
+    return out
+
+
+def fan_paths(terms, place: str = "techo o pared"):
+    """{nombre: duct_noise.Path} del ruido del ventilador que llega a cada boca (si se sabe su potencia)."""
+    from ..core import duct_noise as dn
+    out = {}
+    for t in terms:
+        n, tid = t[4]
+        if n.Name not in objects.RESULTS:
+            continue
+        net, res = objects.RESULTS[n.Name]
+        snd = fan_sound(getattr(n.Proxy, "_source_obj", None), res)
+        side = dn.fan_side(net.settings.system)
+        lw = snd.lw(side) if snd is not None else None
+        if lw and tid in res.terminals:
+            out[t[0]] = dn.path(net, res, tid, lw, place)
     return out
 
 
@@ -143,21 +158,34 @@ def exterior_silencer(snd, side, place, r_m, area, period, q):
 def room(terms, ear, area_m2: float, height_m: float, t60: float, place: str, kind: str, use: str,
          period: str) -> nz.Level:
     """Nivel en el oyente por el ruido propio de las bocas elegidas (LwA total del catálogo)."""
+    from ..core import duct_noise as dn
     srcs, missing = [], []
-    for name, xyz, lwa, _net in terms:
+    paths = fan_paths(terms, place)
+    for t in terms:
+        name, xyz, lwa = t[0], t[1], t[2]
+        r = distance(xyz, ear)
+        q = nz.ROOM_PLACES.get(place, 2.0)
         if lwa is None:
             missing.append(name)
-            continue
-        # sin espectro de la boca: todo el LwA en 1000 Hz (ponderación 0); el término del local no depende de
-        # la frecuencia (T igual en todas las bandas), así que el total A sale igual
-        lw = [-99.0] * len(fsnd.BANDS)
-        lw[fsnd.BANDS.index(1000)] = float(lwa)
-        srcs.append(nz.Source(name, lw, distance(xyz, ear), nz.ROOM_PLACES.get(place, 2.0)))
+        else:
+            # ruido propio de la boca sin espectro: todo el LwA en 1000 Hz (ponderación 0); el término del local
+            # no depende de la frecuencia (T igual en todas las bandas), así que el total A sale igual
+            lw = [-99.0] * len(fsnd.BANDS)
+            lw[fsnd.BANDS.index(1000)] = float(lwa)
+            srcs.append(nz.Source(name, lw, r, q))
+        if name in paths:
+            srcs.append(nz.Source(f"{name} (ventilador)", paths[name].lw_room, r, q))
     lev = nz.check(nz.in_room(srcs, area_m2, height_m, t60), kind, use, period)
-    lev.notes.append("Solo el ruido propio de las rejillas y difusores (LwA del catálogo a su caudal). El del "
-                     "ventilador que llega por el conducto: PENDIENTE (atenuación de la red por bandas)")
+    lev.notes.append("Rejillas y difusores: su ruido propio (LwA del catálogo a su caudal)")
+    if paths:
+        steps = next(iter(paths.values())).steps
+        lev.notes.append(f"Ventilador por el conducto ({dn.SRC}): " +
+                         "; ".join(f"{s_.what} −{sum(s_.db) / len(s_.db):.0f} dB de media" for s_ in steps))
+        lev.notes += sorted({n_ for p_ in paths.values() for n_ in p_.notes})
+    else:
+        lev.notes.append("Ruido del ventilador por el conducto: PENDIENTE (el ventilador no tiene potencia sonora)")
     if missing:
-        lev.notes.append("Sin LwA de catálogo (no cuentan): " + ", ".join(missing))
+        lev.notes.append("Sin LwA de catálogo: " + ", ".join(missing))
     return lev
 
 
