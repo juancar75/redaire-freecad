@@ -2834,6 +2834,25 @@ class CmdCheatSheet(_Cmd):
         show_sheet()
 
 
+class CmdAssistant(_Cmd):
+    """Asistente Claude: chat con Claude sobre el proyecto abierto (y conexión con Claude Desktop por MCP)."""
+    ICON = "RedAire_Assistant.svg"
+    MENU = "Asistente Claude"
+    ACCEL = "R, 0"
+    TIP = ("Abre un chat con Claude que mira tu proyecto: te dice qué paso toca y qué botón pulsar, explica "
+           "resultados y avisos, y pide permiso antes de cambiar nada. También conecta RedAire con Claude "
+           "Desktop o Claude Code (MCP).")
+    UNDO = ""          # el panel no toca el documento; cada herramienta que lo cambia hace su propio paso
+
+    def IsActive(self):
+        """Siempre activo (sin documento, Claude te dice cómo empezar)."""
+        return True
+
+    def Activated(self):
+        from . import assistant
+        assistant.start()
+
+
 class CmdUpdate(_Cmd):
     """Buscar actualizaciones en GitHub e instalarlas."""
     ICON = "RedAire_Update.svg"
@@ -2923,6 +2942,7 @@ COMMANDS = {
     "RedAire_RoomVent": CmdRoomVent(),
     "RedAire_RoomDistribute": CmdRoomDistribute(),
     "RedAire_RoomCheck": CmdRoomCheck(),
+    "RedAire_Assistant": CmdAssistant(),
     "RedAire_Update": CmdUpdate(),
     "RedAire_Profile": CmdProfile(),
     "RedAire_Profile_aire": CmdProfileKey("aire"),

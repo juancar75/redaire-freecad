@@ -58,6 +58,9 @@ Requisitos que condicionan el diseño:
   docs/ids/redaire.ids requisitos IDS 1.0 del IFC (se comprueban en las pruebas y en la CI)
   redaire/gui/bim.py   componentes BIM de FreeCAD y exportación IFC
   redaire/updater.py   versión publicada en GitHub (sin FreeCAD)
+  redaire/core/assistant.py  asistente Claude: herramientas, instrucciones, bucle y MCP (sin FreeCAD)
+  redaire/gui/assistant.py   panel «Asistente Claude», permiso antes de cambiar y puente MCP (127.0.0.1)
+  redaire/mcp_stdio.py       servidor MCP stdio para Claude Desktop / Claude Code (reenvía al FreeCAD abierto)
   installer/           Instalar_RedAire.exe (PyInstaller, GitHub Actions)
 ```
 

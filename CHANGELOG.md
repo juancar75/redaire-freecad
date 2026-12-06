@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.153.0 — 2026-12-06
+
+- **Asistente Claude** (barra Perfil, R, 0): chat con Claude dentro de FreeCAD. Mira el proyecto abierto (ambiente,
+  plantas, equipos, redes, pasos, resultados y avisos), dice qué paso toca y qué botón pulsar, explica resultados
+  y avisos, y **pregunta antes de cambiar nada** (recalcular o abrir una herramienta: «¿Lo hago?»). Usa la clave
+  de la API de Claude que pongas en el panel (solo en este equipo).
+- **Conectar con Claude Desktop / Claude Code** (MCP): las mismas herramientas desde Claude Desktop o Claude Code,
+  sobre el documento abierto en FreeCAD (solo en este equipo, con permiso en FreeCAD para los cambios).
+
 ## 0.152.0 — 2026-12-06
 
 - Garaje: «Rejilla de admisión natural» dice al momento cuántas lleva la planta, cuántas pide el HS 3 (1 por cada

@@ -52,5 +52,6 @@ Pendiente: [`docs/backlog.md`](docs/backlog.md).
 | Paneles | `redaire/gui/panels.py` |
 | BIM e IFC | `redaire/core/bim.py`, `redaire/gui/bim.py`, `redaire/ifc_post.py` |
 | Geometría 3D | `redaire/core/geom3d.py`, `objects.element_solids` |
+| Asistente Claude y MCP | `redaire/core/assistant.py`, `redaire/gui/assistant.py`, `redaire/mcp_stdio.py` |
 | Ayuda y actualización | `HELP.md`, `redaire/gui/help.py`, `redaire/updater.py` |
 | Instalador | `installer/instalar_redaire.py`, `.github/workflows/instalador.yml` |

@@ -8,6 +8,24 @@ del panel Pasos; sale su ficha: qué hace, cómo se usa, dónde está, qué norm
 criterio propio de RedAire. La misma ventana tiene buscador y la lista de herramientas por barra. Los cuadros y
 paneles de RedAire llevan su propio botón «?» o «Ayuda» con la ficha de esa herramienta. Esc sale del modo «?».
 
+## Asistente Claude (barra Perfil, R, 0)
+**Asistente Claude**: abre a la derecha un chat con Claude que mira el proyecto abierto. Pregúntale en tu idioma:
+«¿qué me falta para terminar?», «¿por qué el tramo T3 da aviso?», «¿cómo pongo un montante entre plantas?». Lee
+el estado (ambiente, plantas, equipos, redes, pasos hechos y pendientes), los resultados y los avisos, y te dice
+qué botón pulsar con su nombre. **Antes de cambiar nada pregunta**: si quiere recalcular o abrir una herramienta,
+sale «¿Lo hago?» en FreeCAD y puedes decir que no. Lo que haga se deshace con Ctrl+Z. No inventa datos: si RedAire
+dice PENDIENTE o VERIFICAR, te lo dice igual.
+
+La primera vez pide dos cosas: instalar la biblioteca «anthropic» (oficial de Anthropic, se instala sola en la
+carpeta de FreeCAD del usuario) y la **clave de la API de Claude** (console.anthropic.com → API keys; botón
+«Clave…»). La clave se guarda solo en este equipo, en las preferencias de FreeCAD, nunca en el proyecto. El uso de
+la API se paga aparte en la cuenta de Anthropic. «Nueva conversación» borra lo hablado.
+
+**Conectar con Claude Desktop / Claude Code** (casilla del panel): deja que Claude Desktop o Claude Code usen las
+mismas herramientas sobre el documento abierto, por MCP. FreeCAD escucha solo en este equipo (127.0.0.1) y ofrece
+añadir «redaire» a la configuración de Claude Desktop (guarda copia .bak); hay que cerrar y abrir Claude Desktop.
+Para Claude Code sale la línea `claude mcp add redaire -- …`. También aquí FreeCAD pregunta antes de cambiar nada.
+
 ## Flujo de trabajo
 
 1. **Plantas** (R, P): sin plantas se abre el **Asistente de plantas**, que pregunta en orden cuántos sótanos (y
@@ -38,6 +56,7 @@ Preferencias → Draft → Cuadrícula.
 | Barra | Comando | Atajo |
 |---|---|---|
 | Perfil | ? ¿Qué es esto? (ayuda de cualquier botón) | R, 1 |
+| Perfil | Asistente Claude (chat sobre el proyecto) | R, 0 |
 | Edificio | Plantas y plantillas DXF | R, P |
 | Edificio | Organizador (plantas, sistemas, etiquetas, escenas) | R, Y |
 | Edificio | Biblioteca propia (rejillas y ventiladores) | R, 5 |
