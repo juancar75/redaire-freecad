@@ -568,7 +568,7 @@ def _add_network(res, settings, chapters, index, tarifa=None, recursos=None) -> 
                     f"{f.subtype.capitalize()} para conducto {lab}"
                     + (f", {mdl} (EN 15650, hasta EI 120 S según su instalación)" if mdl else
                        ", según catálogo del fabricante") + " "
-                    f"(pérdida de carga de cálculo " + (f"{f.dp:.1f} Pa" if f.dp is not None else "PENDIENTE")
+                    "(pérdida de carga de cálculo " + (f"{f.dp:.1f} Pa" if f.dp is not None else "PENDIENTE")
                     + "), incluso montaje y conexión.")
         d = _diam(lab)
         if tarifa and d and f.subtype == "regulación":
