@@ -1,5 +1,18 @@
 # Cambios de RedAire
 
+## 0.146.0 — 2026-12-06
+
+- Zonas comunes, locales nuevos:
+  - **Sala de reuniones** (IDA 2, 12,5 l/s·persona) y **gimnasio** (IDA 3, 8 l/s·persona) por ocupación (RITE
+    IT 1.1.4.2); sin ocupación, la del DB-SI SI 3. Con recuperador: impulsión y extracción comprobadas en el local,
+    «Recuperador de calor» en la barra de trazado y su paso en Pasos.
+  - **Grupo de presión de agua fría**: calor de los motores (o 10 % de su potencia) y mínimo 2 ren/h.
+  - **Sala técnica de ACS**: sala de máquinas por encima de 70 kW (riesgo especial bajo) y extracción de
+    emergencia por refrigerante (UNE-EN 378-3).
+- Recuperación de calor obligatoria desde **0,28 m³/s** (RITE IT 1.2.4.5.2 según el RD 178/2021; antes 0,5).
+  La tabla 2.4.5.1 sigue con los valores de 2007 y lo dice (VERIFICAR).
+- Columnas nuevas en «Datos de los locales»: Personas, kW bombas / ACS y Refrigerante en sala.
+
 ## 0.145.0 — 2026-12-06
 
 - **CT: proyecto tipo de la compañía**. Nuevas columnas «Compañía» y «Pérdidas CT (kW)» en «Datos de los locales».

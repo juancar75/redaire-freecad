@@ -174,6 +174,19 @@ ventilación natural, Cr 0,4, ΔT 15 °C, H entre ejes de rejillas) y avisa si e
 **Pérdidas CT (kW)** escribe las pérdidas de la placa del trafo más las del cuadro de BT y RedAire usa esas en vez
 de las del Reglamento 548/2014.
 
+**Sala de reuniones y gimnasio**: aire exterior por ocupación (RITE IT 1.1.4.2, tabla 1.4.2.1): reuniones IDA 2,
+12,5 l/s·persona; gimnasio IDA 3, 8 l/s·persona. Escribe las «Personas» del proyecto; si no, RedAire usa la
+ocupación del DB-SI (SI 3 tabla 2.1: 1 m²/persona en salón de uso múltiple, 5 m²/persona en gimnasio con aparatos)
+y te avisa. Van con **recuperador de calor** (botón «Recuperador de calor» en la barra de trazado): obligatorio si
+expulsa más de 0,28 m³/s, 1008 m³/h (RITE IT 1.2.4.5.2 tras el RD 178/2021), con eficiencia térmica ≥ 73 %
+(Reglamento UE 1253/2014). La comprobación mira la impulsión y la extracción dentro del local.
+
+**Grupo de presión de agua fría y sala técnica de ACS**: el CTE DB-HS 4 no fija la ventilación del cuarto del
+grupo de presión; RedAire la calcula con el calor de los motores (de la ficha o, sin él, el 10 % de los «kW bombas»)
+a ΔT 10 K, con un mínimo de 2 ren/h (criterio RedAire). En la sala de ACS (bomba de calor, sin combustión) pon la
+potencia térmica: si pasa de 70 kW es sala de máquinas (RITE IT 1.3.4.1.2) y riesgo especial bajo; con
+«Refrigerante en sala (kg)», RedAire añade la extracción de emergencia de la UNE-EN 378-3 (0,014·m^(2/3) m³/s).
+
 **Ventilación natural del local (V60)**: clic en el muro del local (el muro es el lado del contorno más cercano;
 RedAire busca en el DXF su cara exterior, una línea paralela a menos de 40 cm, y centra la rejilla en el espesor; si
 no la encuentra, lo dice y la deja en la cara interior). Pone una rejilla intumescente **KOOLAIR V60** (EI 120) ya

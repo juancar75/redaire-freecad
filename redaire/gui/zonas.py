@@ -124,11 +124,20 @@ def ensure_props(obj) -> None:
         obj.setEditorMode(p, 1)
     add("App::PropertyBool", "RedAirePlantilla", "RedAire", "Dibujo auxiliar (no es eje)")
     obj.RedAirePlantilla = True
+    _upgrade(obj)
 
 
 def _upgrade(obj) -> None:
-    """Propiedades que llegaron después (ficheros de la 0.141 a la 0.144)."""
+    """Propiedades que llegaron después (ficheros de la 0.141 a la 0.145)."""
     d = "Datos del local"
+    try:
+        have = list(obj.getEnumerationsOfProperty("Tipo"))
+    except Exception:
+        have = list(KIND_LABELS.values())
+    if have != list(KIND_LABELS.values()):          # tipos nuevos (o quitados): conserva el elegido
+        cur = str(obj.Tipo)
+        obj.Tipo = list(KIND_LABELS.values())
+        obj.Tipo = cur if cur in KIND_LABELS.values() else KIND_LABELS["generico"]
     if not hasattr(obj, "SuperficieUtil"):
         obj.addProperty("App::PropertyFloat", "SuperficieUtil", G, "Superficie útil que manda (m²): 0 = la del contorno")
     if not hasattr(obj, "AireCombustion"):
@@ -138,6 +147,13 @@ def _upgrade(obj) -> None:
         obj.Compania = [c or "-" for c in L.COMPANIES]
         obj.addProperty("App::PropertyFloat", "PerdidasKW", d,
                         "CT: pérdidas totales de la norma de la compañía (kW); 0 = Reglamento (UE) 548/2014")
+    if not hasattr(obj, "Personas"):
+        obj.addProperty("App::PropertyInteger", "Personas", d,
+                        "Sala de reuniones o gimnasio: ocupación (0 = la del DB-SI, SI 3 tabla 2.1)")
+        obj.addProperty("App::PropertyFloat", "PotenciaKW", d,
+                        "Grupo de presión: potencia eléctrica de las bombas (kW); ACS: potencia térmica nominal (kW)")
+        obj.addProperty("App::PropertyFloat", "RefrigeranteKg", d,
+                        "Sala de ACS: kg de refrigerante dentro de la sala (0 = sin refrigerante dentro)")
 
 
 def kind_of(obj) -> str:
@@ -154,7 +170,8 @@ def room_data(obj) -> L.Room:
                   tier=int(str(getattr(obj, "FaseEcodiseno", "2") or "2")), h_grilles=v("AlturaRejillas") or L.CT_H,
                   air_m3h=v("AireFabricante"), comb_m3h=v("AireCombustion"),
                   company="" if str(getattr(obj, "Compania", "-")) == "-" else str(getattr(obj, "Compania", "")),
-                  losses_kw=v("PerdidasKW"))
+                  losses_kw=v("PerdidasKW"), people=int(getattr(obj, "Personas", 0) or 0),
+                  power_kw=v("PotenciaKW"), refrig_kg=v("RefrigeranteKg"))
 
 
 def rooms(doc):
@@ -294,7 +311,8 @@ COLS = [("Tipo", "Tipo de local", "kind"), ("SuperficieUtil", "Sup. útil (m², 
         ("PerdidasKW", "Pérdidas CT (kW, 0 = UE 548)", float), ("CalorW", "Calor (W)", float),
         ("AireFabricante", "Aire radiador/fab. (m³/h)", float),
         ("AireCombustion", "Aire combustión (m³/h)", float),
-        ("Renovaciones", "ren/h", float)]
+        ("Renovaciones", "ren/h", float), ("Personas", "Personas (0 = DB-SI)", int),
+        ("PotenciaKW", "kW bombas / ACS", float), ("RefrigeranteKg", "Refrigerante en sala (kg)", float)]
 OUT_COLS = ["Área usada (m²)", "Caudal exigido", "Admisión", "Riesgo DB-SI", "Natural: rejillas V60",
             "Criterio CTE"]
 
@@ -304,9 +322,13 @@ def summary_row(r: L.Room):
     nd = L.requirement(r)
     if nd.grille_m2 is not None:
         q = f"natural: 2 rejillas de {nd.grille_m2:.2f} m²"
+    elif nd.supply_m3h is not None:
+        q = f"{nd.q_m3h:.0f} m³/h impulsión y extracción ({nd.people} pers.)"
     else:
         q = f"{nd.q_m3h:.0f} m³/h" if nd.q_m3h is not None else "PENDIENTE: " + ("; ".join(nd.notes)[:60])
     adm = f"{nd.adm_cm2:.0f} cm²" if nd.adm_cm2 else "-"
+    if nd.supply_m3h is not None:
+        adm = "recuperador" + (" (obligatorio)" if nd.q_m3h > L.RECOVERY_Q else "")
     f = nd.fire
     risk = (f"{f.level} · {f.walls}" if f.special else ("PENDIENTE" if f.level == "PENDIENTE" else "no")) if f else ""
     return [f"{r.area:.1f}", q, adm, risk, L.natural_grilles_text(r) or "-", nd.cte]
@@ -386,6 +408,7 @@ def setup_dialog(doc, focus=None):
         r.comb_m3h = v["AireCombustion"]
         r.company = "" if v["Compania"] == "-" else v["Compania"]
         r.losses_kw = v["PerdidasKW"]
+        r.people, r.power_kw, r.refrig_kg = v["Personas"], v["PotenciaKW"], v["RefrigeranteKg"]
         for k, txt in enumerate(summary_row(r)):
             it = QtWidgets.QTableWidgetItem(txt)
             it.setFlags(it.flags() & ~QtCore.Qt.ItemIsEditable)
@@ -446,9 +469,13 @@ def setup_dialog(doc, focus=None):
 def next_hint(doc) -> str:
     """Siguiente paso tras los datos, en una frase: natural → V60 en el muro; con extractor → extractor y rejillas."""
     rs = rooms(doc)
-    nat = [r.Label for r in rs if r.VentilacionNatural]
-    mec = [r.Label for r in rs if not r.VentilacionNatural]
+    rec = [r.Label for r in rs if kind_of(r) in L.RECOVERY_KINDS]
+    nat = [r.Label for r in rs if r.VentilacionNatural and kind_of(r) not in L.RECOVERY_KINDS]
+    mec = [r.Label for r in rs if not r.VentilacionNatural and kind_of(r) not in L.RECOVERY_KINDS]
     parts = []
+    if rec:
+        parts.append(f"con recuperador ({', '.join(rec)}): «Recuperador de calor», sus redes de impulsión y "
+                     "extracción hasta el local y las rejillas de cada una dentro")
     if mec:
         parts.append(f"con extractor ({', '.join(mec)}): coloca el extractor, dibuja su conducto y pon una rejilla "
                      "dentro de cada local")
@@ -512,10 +539,11 @@ def contents(doc):
     for r in rooms(doc):
         if len(r.Puntos) < 3:
             continue
-        ext = [t for t in terms if t[2] == "extraccion" and _in_room(doc, r, t[3])]
-        sup = [t for t in terms if t[2] != "extraccion" and _in_room(doc, r, t[3])]
+        ext = [t for t in terms if t[2] in ("extraccion", "retorno") and _in_room(doc, r, t[3])]
+        imp = [t for t in terms if t[2] == "impulsion" and _in_room(doc, r, t[3])]
+        sup = [t for t in terms if t[2] not in ("extraccion", "retorno", "impulsion") and _in_room(doc, r, t[3])]
         nat = [o for o in nats if _in_room(doc, r, tuple(o.Placement.Base), WALL_MM)]
-        out[r.Name] = dict(room=r, ext=ext, sup=sup, nat=nat, nets={t[6].Name for t in ext})
+        out[r.Name] = dict(room=r, ext=ext, sup=sup, imp=imp, nat=nat, nets={t[6].Name for t in ext})
     return out
 
 
@@ -540,6 +568,12 @@ def distribute(doc) -> dict:
             o.Caudal = each
         if ext:
             _same_size(ext, each)
+        imp = [t[0] for t in c.get("imp", []) if t[0] is not None]
+        if nd.supply_m3h is not None and imp:              # recuperador: impulsión = extracción
+            e2 = math.ceil(nd.supply_m3h / len(imp) / 10.0) * 10.0
+            for o in imp:
+                o.Caudal = e2
+            _same_size(imp, e2)
         size_v60(room_data(r), c["nat"])
         tas = [o for o in c["nat"] if getattr(o, "ModeloRejilla", "") == "KOOLAIR 210-TA"]
         if tas and not c["sup"]:
@@ -636,7 +670,8 @@ def check_all(doc):
         if nd.fire is not None and nd.fire.special:
             crossings, dampers = _crossings(doc, r, nd.fire)
         ck = L.check(r.Label, rd, q_ext, adm, shared, len(c["ext"]), len(c["sup"]) + len(c["nat"]),
-                     crossings, dampers or 0, has_fan)
+                     crossings, dampers or 0, has_fan, q_sup=sum(t[4] for t in c.get("imp", [])),
+                     n_sup=len(c.get("imp", [])))
         su, ar = float(getattr(r, "SuperficieUtil", 0) or 0), float(r.Area or 0)
         ck.items.insert(1, ("Superficie", "NOTA", (f"útil {su:.1f} m² escrita a mano; contorno {ar:.1f} m²"
                                                     + (" (difieren más de un 15 %: revísala)" if ar and abs(su / ar - 1) > 0.15 else ""))

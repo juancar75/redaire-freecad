@@ -176,7 +176,7 @@ STEPS_ZONAS: List[Step] = [
     Step("locales", "Dibuja cada local",
          "Pincha las esquinas del cuarto sobre el DXF por la cara interior de los muros (ves los m² mientras "
          "dibujas), o selecciona su polilínea cerrada: basuras, trasteros, CT, CGBT, contadores, RITI, bombas, "
-         "grupo electrógeno.", "RedAire_Room"),
+         "grupo electrógeno, grupo de presión, sala de ACS, sala de reuniones, gimnasio.", "RedAire_Room"),
     Step("locales_datos", "Tipo y datos de cada local",
          "Un cuadro con todos: tipo, superficie útil (la del contorno o la tuya), altura, kVA del trafo, calor de "
          "los cuadros… Sale al momento el caudal exigido, la admisión y el riesgo especial del DB-SI.",
@@ -185,6 +185,10 @@ STEPS_ZONAS: List[Step] = [
          "Clic donde va: S&P TD, CAB o CVAB ECOWATT en cuartos y trasteros; S&P IRB en el centro de "
          "transformación. Basuras: con su propio conducto (HS 3, 3.1.2). Si todos los locales son de "
          "ventilación natural, salta al aporte de aire.", "RedAire_Source"),
+    Step("recuperador", "Recuperador de la sala de reuniones o del gimnasio",
+         "Clic donde va: deja un arranque en cada boca (impulsión, admisión, extracción y expulsión). Caudal por "
+         "ocupación (RITE IT 1.1.4.2); obligatorio desde 0,28 m³/s y con eficiencia ≥ 73 %.", "RedAire_Recovery",
+         optional=True),
     Step("conducto", "Dibuja el conducto de extracción",
          "Pincha en la boca del extractor y luego el recorrido hasta cubierta (expulsión a 3 m de ventanas y "
          "tomas, HS 3 3.2.1.4).", "RedAire_Route"),
@@ -243,7 +247,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
     if state.get("todos_naturales"):              # zonas comunes sin extractor: no hay red que dibujar
         eq = ln = tm = calc = True
     return {"equipo": eq, "conducto": ln, "ramales": te, "terminales": tm, "admision": adm,
-            "calcular": calc, "revisar": bool(state.get("comprobado")),
+            "calcular": calc, "recuperador": n("recuperadores") or not n("locales_rec"), "revisar": bool(state.get("comprobado")),
             "datos": bool(state.get("garaje_datos")), "silenciador": n("silenciadores"),
             "accesorios": n("accesorios"), "co": n("co_detectores") and n("co_central"),
             "mando": n("cuadro_mando"), "bomberos": n("cuadro_bomberos"),

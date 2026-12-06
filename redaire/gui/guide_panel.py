@@ -72,6 +72,8 @@ def state(doc) -> dict:
         elif t == "RedAire_Room":
             st["locales"] = st.get("locales", 0) + 1
             st["locales_mec"] = st.get("locales_mec", 0) + (0 if getattr(o, "VentilacionNatural", False) else 1)
+            if getattr(o, "Tipo", "") in ("Sala de reuniones (comunitaria)", "Gimnasio"):
+                st["locales_rec"] = st.get("locales_rec", 0) + 1
             if getattr(o, "Tipo", "") != "Otro local" or float(getattr(o, "Renovaciones", 0) or 0) > 0:
                 st["locales_tipo"] = st.get("locales_tipo", 0) + 1
         elif t == "RedAire_NoisePoint":
@@ -82,6 +84,8 @@ def state(doc) -> dict:
             st["accesorios"] += 1
         if t == "RedAire_NaturalOpening" or getattr(o, "FuncionGaraje", "") == "impulsor":
             st["admision"] += 1                 # garaje: admisión natural o impulsor
+        if t == "RedAire_Recovery":
+            st["recuperadores"] = st.get("recuperadores", 0) + 1
         if t in _EQUIPOS and getattr(o, "FuncionGaraje", "") != "impulsor":
             st["equipos"] += 1
         elif t == "RedAire_Terminal":

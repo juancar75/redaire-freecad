@@ -49,7 +49,8 @@ BY_AMBIENTE = {
                                             "RedAire_FanAccessories", "RedAire_FittingChoice"]),
                ("RedAire · Garaje", ["RedAire_GarageSetup", "RedAire_GarageArea", "RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_GarageDistribute", "RedAire_GarageZones", "RedAire_GarageCFD", "RedAire_GarageCheck"])],
     # zonas comunes de viviendas: locales (basuras, trasteros, CT, CGBT…) con su extractor, rejillas y aporte
-    "zonas_comunes": [("RedAire · Trazado zonas comunes", ["RedAire_Guide", "RedAire_Source", "RedAire_Route",
+    "zonas_comunes": [("RedAire · Trazado zonas comunes", ["RedAire_Guide", "RedAire_Source", "RedAire_Recovery",
+                                                         "RedAire_Route",
                                                          "RedAire_Branch", "RedAire_Riser", "RedAire_Place",
                                                          "RedAire_Terminal", "RedAire_GarageNatural",
                                                          "RedAire_Silencer", "RedAire_FanAccessories",

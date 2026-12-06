@@ -596,7 +596,7 @@ def test_recuperador_luymar_auto_and_fixed():
     assert sup.margin == pytest.approx(sup.available - sup.required)
     small = eq.check("Luymar UR-EC", "UR-800-EC", "F6", "F6", nets)
     assert small.status == "FUERA DE CURVA"
-    assert any("RITE" in n for n in r.notes)                     # 2000 m³/h > 1800 m³/h
+    assert any("RITE" in n for n in r.notes)                     # 2000 m³/h > 1008 m³/h
 
 
 def test_recuperador_pending_and_imbalance():
@@ -861,7 +861,8 @@ def test_fancoil_catalogo_daikin():
 
 def test_rite_tabla_2451_y_erp():
     from redaire.core import equipment as eq
-    assert eq.rite_recovery_min(3000, 1800) is None                       # 0,5 m³/s justos: no obliga
+    assert eq.rite_recovery_min(3000, 1008) is None                       # 0,28 m³/s justos: no obliga
+    assert eq.rite_recovery_min(3000, 1800) == (44, 140)                  # RD 178/2021: ya obliga
     assert eq.rite_recovery_min(1500, 2000) == (40, 100)                  # ≤ 2000 h, 0,56 m³/s
     assert eq.rite_recovery_min(5000, 3.5 * 3600) == (55, 200)            # 4000-6000 h, 3-6 m³/s
     assert eq.rite_recovery_min(8760, 20 * 3600) == (75, 260)

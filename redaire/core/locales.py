@@ -40,6 +40,19 @@ Por tipo de local:
   fabricante (m³/h); con radiador fuera de la sala, el calor que irradian motor y alternador (W) a ΔT 10 K. La
   salida del aire del radiador va conducida al exterior y los gases de escape por su propia chimenea (no se mezclan
   con la ventilación). Riesgo especial bajo «en todo caso» (DB-SI tabla 2.1).
+* **Sala de reuniones (comunitaria) y gimnasio**: aire exterior por ocupación, RITE IT 1.1.4.2.2 y tabla 1.4.2.1
+  (método A): sala de reuniones IDA 2, 12,5 l/s·persona; gimnasio IDA 3, 8 l/s·persona. Sin ocupación del
+  proyecto, la de evacuación del DB-SI (SI 3 tabla 2.1: salón de uso múltiple 1 m²/persona; gimnasio con
+  aparatos 5 m²/persona). Impulsión y extracción mecánicas equilibradas con recuperador de calor, obligatorio si
+  se expulsan más de 0,28 m³/s (RITE IT 1.2.4.5.2 según el RD 178/2021) y con eficiencia térmica ≥ 73 %
+  (Reglamento (UE) 1253/2014, unidades bidireccionales no residenciales).
+* **Grupo de presión de agua fría**: el CTE DB-HS 4 no fija la ventilación del cuarto: calor de los motores
+  (W, de la ficha; sin él, 10 % de la potencia eléctrica de las bombas, criterio RedAire) con ΔT 10 K, y como
+  mínimo 2 renovaciones/hora (criterio RedAire).
+* **Sala técnica de ACS** (bomba de calor y acumuladores, sin combustión): sala de máquinas si la potencia
+  térmica nominal pasa de 70 kW (RITE IT 1.3.4.1.2); calor que disipan los equipos con ΔT 10 K, mínimo 2
+  renovaciones/hora (criterio RedAire). Con refrigerante dentro de la sala, ventilación mecánica de emergencia
+  de la UNE-EN 378-3: Q = 0,014·m^(2/3) m³/s (m = kg de refrigerante; VERIFICAR con la norma).
 * **Genérico**: renovaciones/hora, l/s por m² o calor a disipar.
 
 Aberturas de admisión de aire exterior: área efectiva ≥ 4·q cm² (q en l/s, HS 3 tabla 4.1); en los locales sin
@@ -72,6 +85,13 @@ SRC_ICT = "RD 346/2011 (ICT), anexo IV: 2 renovaciones/hora (VERIFICAR el aparta
 SRC_23500 = "UNE 23500:2021, 6.4.5 y 6.4.7: sala de 4 °C (eléctrico) o 10 °C (diésel) a 40 °C, según el fabricante del motor"
 SRC_FAB = "datos del fabricante del equipo (aire de refrigeración y de combustión)"
 SRC_HEAT = "Q = P/(ρ·cp·ΔT), ρ = 1,2 kg/m³, cp = 1005 J/(kg·K)"
+SRC_IDA = "RITE IT 1.1.4.2.2 (categoría IDA) y 1.1.4.2.3, tabla 1.4.2.1 (método A, l/s por persona)"
+SRC_OCC = "CTE DB-SI, SI 3, tabla 2.1 (densidad de ocupación)"
+SRC_REC = ("RITE IT 1.2.4.5.2 (recuperación de calor desde 0,28 m³/s expulsados, RD 178/2021) y Reglamento (UE) "
+           "1253/2014 (eficiencia térmica ≥ 73 %, ≥ 68 % con batería de doble circuito)")
+SRC_HS4 = "CTE DB-HS 4: no fija la ventilación del cuarto del grupo de presión (criterio RedAire: calor y 2 ren/h)"
+SRC_SM = "RITE IT 1.3.4.1.2: sala de máquinas si la potencia térmica nominal es mayor de 70 kW"
+SRC_378 = "UNE-EN 378-3: ventilación mecánica de emergencia Q = 0,014·m^(2/3) m³/s (VERIFICAR con la norma)"
 
 #: tipo → (nombre, criterio por defecto, ΔT por defecto o None, fuente principal)
 TYPES: Dict[str, tuple] = {
@@ -83,10 +103,21 @@ TYPES: Dict[str, tuple] = {
     "riti": ("RITI / RITS / RITU (telecomunicaciones)", "ren/h", None, SRC_ICT),
     "bombas": ("Sala de bombas contra incendios", "calor", 5.0, SRC_23500),
     "grupo": ("Grupo electrógeno", "fabricante", 10.0, SRC_FAB),
+    "reuniones": ("Sala de reuniones (comunitaria)", "ocupacion", None, SRC_IDA),
+    "gimnasio": ("Gimnasio", "ocupacion", None, SRC_IDA),
+    "presion_af": ("Grupo de presión de agua fría", "calor", 10.0, SRC_HS4),
+    "acs": ("Sala técnica de ACS (bomba de calor)", "calor", 10.0, SRC_SM),
     "generico": ("Otro local", "ren/h", None, "criterio del proyectista"),
 }
 RATE_LS_M2 = {"basuras": 10.0, "trasteros": 0.7}       # HS 3 tabla 2.2
-ACH = {"contadores": 2.0, "riti": 2.0, "generico": 2.0}
+RECOVERY_Q = 0.28 * 3600.0                             # m³/h: RITE IT 1.2.4.5.2 (RD 178/2021)
+ACH = {"contadores": 2.0, "riti": 2.0, "generico": 2.0, "presion_af": 2.0, "acs": 2.0}
+#: locales por ocupación: tipo → (IDA, l/s por persona, m²/persona del DB-SI, uso del DB-SI)
+OCCUPANCY = {"reuniones": (2, 12.5, 1.0, "salón de uso múltiple"),
+             "gimnasio": (3, 8.0, 5.0, "zonas de público en gimnasios con aparatos")}
+RECOVERY_KINDS = tuple(OCCUPANCY)
+MOTOR_LOSS = 0.10          # fracción de la potencia eléctrica de las bombas que se queda en la sala (criterio RedAire)
+SALA_MAQ_KW = 70.0
 
 # Reglamento (UE) 548/2014: kVA → (Pk fase 1, P0 fase 1, Pk fase 2, P0 fase 2) en W
 TRAFO_LIQUID = {
@@ -166,6 +197,9 @@ class Room:
     k_grille: float = CT_K
     air_m3h: float = 0.0              # grupo: aire del radiador; bomba diésel: aire de refrigeración (m³/h)
     comb_m3h: float = 0.0             # grupo: aire de combustión del motor (m³/h)
+    people: int = 0                   # reuniones, gimnasio: ocupación (0 = la del DB-SI)
+    power_kw: float = 0.0             # grupo de presión: potencia eléctrica de las bombas; ACS: potencia térmica
+    refrig_kg: float = 0.0            # ACS: kg de refrigerante dentro de la sala (0 = sin refrigerante dentro)
 
 
 @dataclass
@@ -180,6 +214,9 @@ class Need:
     notes: List[str] = field(default_factory=list)
     cte: str = ""                     # criterio principal del CTE para este local
     fire: Optional["FireRisk"] = None
+    supply_m3h: Optional[float] = None  # impulsión mecánica (recuperador): igual a la extracción
+    people: int = 0
+    emergency_m3h: Optional[float] = None  # UNE-EN 378-3: extracción de emergencia por fuga de refrigerante
 
     @property
     def status(self) -> str:
@@ -249,6 +286,16 @@ def fire_risk(r: Room) -> FireRisk:
         lv, why = "", "los recintos de telecomunicaciones no figuran en la tabla 2.1"
     elif k == "bombas":
         lv, why = "", "la sala de bombas no figura en la tabla 2.1 (su sector y protección: UNE 23500)"
+    elif k == "acs":
+        if r.power_kw <= 0:
+            return FireRisk("PENDIENTE", "falta la potencia térmica de la producción de ACS (kW)")
+        if r.power_kw > SALA_MAQ_KW:
+            lv, why = "bajo", (f"sala de máquinas de instalaciones térmicas ({r.power_kw:g} kW > 70, RITE): "
+                               "«en todo caso» (VERIFICAR la fila con producción solo de ACS)")
+        else:
+            lv, why = "", f"{r.power_kw:g} kW ≤ 70: no es sala de máquinas (RITE IT 1.3.4.1.2) ni riesgo especial"
+    elif k in ("reuniones", "gimnasio", "presion_af"):
+        lv, why = "", "no figura en la tabla 2.1"
     else:
         lv, why = "", "sin clasificar: compruébalo con la tabla 2.1 (p. ej. salas de climatización: en todo caso)"
     f = FireRisk(lv, why)
@@ -293,6 +340,45 @@ def requirement(r: Room) -> Need:
             n.sources.append(SRC_TRA)
             n.notes.append("Extracción en la zona común y aberturas de paso de cada trastero separadas 1,5 m en "
                            "vertical; en natural, ningún punto a más de 15 m de la abertura mixta (3.1.3)")
+    elif r.kind in OCCUPANCY:
+        ida, lsp, m2p, use = OCCUPANCY[r.kind]
+        if r.people > 0:
+            pers, occ = r.people, f"{r.people} personas (dato del proyecto)"
+        elif r.area > 0:
+            pers = max(1, math.ceil(r.area / m2p - 1e-9))
+            occ = f"{pers} personas ({r.area:.1f} m² / {m2p:g} m²/persona, {use})"
+            n.sources.append(SRC_OCC)
+            n.notes.append("Ocupación de evacuación del DB-SI (la máxima): si el proyecto fija otra, escríbela en "
+                           "«Personas»")
+        else:
+            n.notes.append("Falta el área del local o su ocupación (personas)")
+            return n
+        n.people = pers
+        n.q_m3h = n.supply_m3h = pers * lsp * 3.6
+        n.how = f"IDA {ida}: {lsp:g} l/s·persona × {occ} = {pers * lsp:.0f} l/s"
+        n.sources.insert(0, SRC_IDA)
+        n.cte = "CTE DB-HS 3, 1.1: fuera de su tabla 2.2; RITE IT 1.1.4.2 (calidad del aire interior)"
+        if n.q_m3h > RECOVERY_Q:
+            n.notes.append(f"Expulsa {n.q_m3h:.0f} m³/h > 1008 m³/h (0,28 m³/s): recuperador de calor obligatorio "
+                           "(RITE IT 1.2.4.5.2) con eficiencia térmica ≥ 73 % (Reglamento (UE) 1253/2014)")
+        else:
+            n.notes.append(f"Expulsa {n.q_m3h:.0f} m³/h ≤ 1008 m³/h: el RITE no obliga a recuperar; con recuperador, "
+                           "eficiencia térmica ≥ 73 % (Reglamento (UE) 1253/2014)")
+        n.sources.append(SRC_REC)
+        n.notes.append("Impulsión y extracción mecánicas equilibradas (recuperador); filtros según IT 1.1.4.2.4 "
+                       "(ODA del emplazamiento e IDA del local)")
+        return n
+    elif r.kind == "presion_af" and r.heat_w <= 0 and r.power_kw > 0:
+        heat = r.power_kw * 1000.0 * MOTOR_LOSS
+        q_heat = heat_flow_m3h(heat, dt)
+        q_ach = ACH["presion_af"] * vol
+        n.heat_w = heat
+        n.q_m3h = max(q_heat, q_ach)
+        n.how = (f"bombas {r.power_kw:g} kW × {MOTOR_LOSS:.0%} de pérdidas = {heat:.0f} W a ΔT {dt:g} K = "
+                 f"{q_heat:.0f} m³/h" + (f"; mínimo 2 ren/h × {vol:.1f} m³ = {q_ach:.0f} m³/h" if q_ach > q_heat else ""))
+        n.sources += [SRC_HS4, SRC_HEAT]
+        n.notes.append("Calor estimado con el 10 % de la potencia de las bombas (criterio RedAire): pon el calor de "
+                       "la ficha en «Calor (W)» si lo tienes")
     elif r.kind == "ct":
         if r.kva <= 0:
             n.notes.append("Falta la potencia del transformador (kVA)")
@@ -323,7 +409,13 @@ def requirement(r: Room) -> Need:
         n.sources.append(SRC_HEAT)
     elif crit == "calor" or (r.kind == "generico" and r.heat_w > 0):
         extra = r.air_m3h if r.kind == "bombas" else 0.0
-        if r.heat_w <= 0 and extra <= 0:
+        if r.heat_w <= 0 and extra <= 0 and r.kind in ("presion_af", "acs") and vol > 0:
+            n.q_m3h = ACH[r.kind] * vol
+            n.how = f"sin calor de los equipos: 2 ren/h × {vol:.1f} m³ (criterio RedAire)"
+            n.sources.append(src)
+            n.notes.append("Pon el calor que disipan los equipos (W, de su ficha)"
+                           + (" o la potencia de las bombas (kW)" if r.kind == "presion_af" else ""))
+        elif r.heat_w <= 0 and extra <= 0:
             if r.kind == "cgbt" and vol > 0:
                 n.q_m3h = 2.0 * vol
                 n.how = f"sin calor de los cuadros: 2 ren/h × {vol:.1f} m³ (criterio RedAire, VERIFICAR)"
@@ -339,6 +431,9 @@ def requirement(r: Room) -> Need:
         n.how = (f"{r.heat_w:.0f} W con ΔT {dt:g} K = {q_heat:.0f} m³/h"
                  + (f" + aire de combustión/refrigeración {extra:.0f} m³/h" if extra > 0 else ""))
         n.sources += [src, SRC_HEAT]
+        if r.kind in ("presion_af", "acs") and ACH[r.kind] * vol > n.q_m3h:
+            n.q_m3h = ACH[r.kind] * vol
+            n.how += f"; mínimo 2 ren/h × {vol:.1f} m³ = {n.q_m3h:.0f} m³/h (criterio RedAire)"
         if r.kind == "bombas":
             n.notes.append("ΔT = 40 °C (máximo de la sala) − temperatura exterior de proyecto en verano: VERIFICAR; "
                            "con motor diésel suma el aire de combustión y del radiador")
@@ -366,6 +461,14 @@ def requirement(r: Room) -> Need:
         n.q_m3h = ach * vol
         n.how = f"{ach:g} ren/h × {vol:.1f} m³ = {n.q_m3h:.0f} m³/h"
         n.sources.append(src)
+    if r.kind == "acs":
+        n.notes.append(f"Sala de máquinas ({SRC_SM})" if r.power_kw > SALA_MAQ_KW else
+                       "Potencia ≤ 70 kW o sin dato: no es sala de máquinas del RITE")
+        if r.refrig_kg > 0:
+            n.emergency_m3h = 0.014 * r.refrig_kg ** (2.0 / 3.0) * 3600.0
+            n.notes.append(f"Refrigerante dentro de la sala ({r.refrig_kg:g} kg): extracción de emergencia "
+                           f"{n.emergency_m3h:.0f} m³/h activada por el detector de fugas ({SRC_378})")
+            n.sources.append(SRC_378)
     if n.q_m3h is not None:
         n.adm_cm2 = 4.0 * n.q_m3h / 3.6
         n.sources.append(SRC_T41)
@@ -420,7 +523,7 @@ def _fire_noise(c: Check, crossings: Optional[int], dampers: int, has_fan: bool)
 
 def check(name: str, r: Room, q_ext: float, adm_cm2: float, shared_duct: bool = False,
           n_ext: int = 0, n_adm: int = 0, crossings: Optional[int] = None, dampers: int = 0,
-          has_fan: bool = False) -> Check:
+          has_fan: bool = False, q_sup: float = 0.0, n_sup: int = 0) -> Check:
     """Compara lo exigido con lo dibujado: caudal de extracción, área de admisión, en basuras el conducto propio, y
     la compartimentación (DB-SI) y el ruido (DB-HR). Las partidas «NOTA» informan y no cambian el resultado."""
     nd = requirement(r)
@@ -453,7 +556,16 @@ def check(name: str, r: Room, q_ext: float, adm_cm2: float, shared_duct: bool = 
             ok = q_ext >= nd.q_m3h * 0.999
             c.items.append(("Extracción", "CUMPLE" if ok else "NO CUMPLE",
                             f"{q_ext:.0f} m³/h frente a {nd.q_m3h:.0f} m³/h ({nd.how})", nd.sources[0]))
-    if n_adm == 0:
+    if nd.supply_m3h is not None:                          # recuperador: impulsión mecánica, no rejilla de paso
+        if n_sup == 0:
+            c.items.append(("Impulsión (recuperador)", "PENDIENTE",
+                            f"pon las rejillas o difusores de impulsión ({nd.supply_m3h:.0f} m³/h)", SRC_IDA))
+        else:
+            ok = q_sup >= nd.supply_m3h * 0.999
+            c.items.append(("Impulsión (recuperador)", "CUMPLE" if ok else "NO CUMPLE",
+                            f"{q_sup:.0f} m³/h frente a {nd.supply_m3h:.0f} m³/h ({nd.how})", SRC_IDA))
+        c.items.append(("Recuperador de calor", "NOTA", next(x for x in nd.notes if "recuper" in x), SRC_REC))
+    elif n_adm == 0:
         c.items.append(("Admisión de aire", "PENDIENTE",
                         f"pon rejillas de aporte con {nd.adm_cm2:.0f} cm² efectivos", SRC_T41))
     else:
@@ -464,6 +576,9 @@ def check(name: str, r: Room, q_ext: float, adm_cm2: float, shared_duct: bool = 
         c.items.append(("Conducto de extracción exclusivo", "NO CUMPLE" if shared_duct else "CUMPLE",
                         "la red del almacén da servicio a otros locales" if shared_duct else
                         "la red solo da servicio al almacén", "CTE DB-HS 3, 3.1.2"))
+    if nd.emergency_m3h:
+        c.items.append(("Extracción de emergencia (refrigerante)", "NOTA",
+                        f"{nd.emergency_m3h:.0f} m³/h con detector de fugas, aparte de la ventilación normal", SRC_378))
     _fire_noise(c, crossings, dampers, has_fan and not r.natural)
     return c
 

@@ -209,3 +209,28 @@ def test_v60_inferior_y_superior_en_el_ct():
     it = bc3.natural_grille_item(0, 0, L.V60, 0, made[0].Medida)
     assert "EI 120" in it.text and "V60" in it.summary
     assert "V60" in L.natural_grilles_text(zonas.room_data(r))
+
+
+def test_gimnasio_con_recuperador_en_zonas_comunes(monkeypatch):
+    import FreeCAD as App
+    monkeypatch.setattr(App, "ParamGet", lambda path: type("P", (), {"__getattr__": lambda s, n: (
+        lambda *a, **k: (a[1] if len(a) > 1 else None))})(), raising=False)
+
+    from redaire.core import guide
+    from redaire.gui import guide_panel, objects, start, toolbars, zonas
+    doc = start.start(None, "zonas_comunes")
+    App.ActiveDocument = doc
+    assert "RedAire_Recovery" in toolbars.visible_commands("aire", "zonas_comunes")
+    gym = zonas.make_room([(0, 0), (10000, 0), (10000, 10100), (0, 10100)],
+                          doc=doc, kind="gimnasio")
+    assert hasattr(gym, "Personas") and gym.Tipo == "Gimnasio"
+    gym.Altura = 3.0
+    zonas.apply_rows(doc, {gym.Name: {"Personas": 30}})
+    assert gym.CaudalExigido == round(30 * 8 * 3.6)
+    row = zonas.summary_row(zonas.room_data(gym))
+    assert "impulsión y extracción (30 pers.)" in row[1] and row[2] == "recuperador"
+    assert "recuperador" in zonas.next_hint(doc)
+    d = guide.done_steps(guide_panel.state(doc))
+    assert d["recuperador"] is False                  # hay un gimnasio y todavía no hay recuperador
+    objects.make_recovery(None, doc)
+    assert guide.done_steps(guide_panel.state(doc))["recuperador"] is True

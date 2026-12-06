@@ -95,3 +95,63 @@ def test_ct_con_proyecto_tipo_de_la_compania():
     n = L.requirement(L.Room("CT", "ct", kva=630, company="i-DE"))
     assert any("pide ventilación natural" in x for x in n.notes)
     assert any(s.startswith("UFD") for s in L.requirement(L.Room("CT", "ct", kva=630, company="UFD")).sources)
+
+
+def test_sala_de_reuniones_y_gimnasio_por_ocupacion_con_recuperador():
+    # reuniones: IDA 2, 12,5 l/s·persona; sin ocupación, DB-SI 1 m²/persona
+    r = L.Room("Sala", "reuniones", area=40.0, height=3.0)
+    n = L.requirement(r)
+    assert n.people == 40 and n.q_m3h == pytest.approx(40 * 12.5 * 3.6)          # 1800 m³/h
+    assert n.supply_m3h == n.q_m3h and n.adm_cm2 is None
+    assert any("obligatorio" in x for x in n.notes) and "RITE IT 1.1.4.2" in n.cte
+    # con la ocupación del proyecto
+    r.people = 15
+    n = L.requirement(r)
+    assert n.q_m3h == pytest.approx(15 * 12.5 * 3.6) and any("no obliga" in x for x in n.notes)   # 675 m³/h
+    # gimnasio: IDA 3, 8 l/s·persona; con aparatos 5 m²/persona
+    g = L.requirement(L.Room("Gym", "gimnasio", area=101.0))
+    assert g.people == 21 and g.q_m3h == pytest.approx(21 * 8 * 3.6)
+    assert L.fire_risk(L.Room("Gym", "gimnasio", area=101.0)).level == ""
+    # comprobación: impulsión del recuperador en vez de rejilla de admisión
+    c = L.check("Gym", L.Room("Gym", "gimnasio", area=101.0), 610, 0.0, n_ext=2, q_sup=610, n_sup=2)
+    st = {i[0]: i[1] for i in c.items}
+    assert st["Extracción"] == "CUMPLE" and st["Impulsión (recuperador)"] == "CUMPLE"
+    assert "Admisión de aire" not in st and c.status == "CUMPLE"
+    c = L.check("Gym", L.Room("Gym", "gimnasio", area=101.0), 610, 0.0, n_ext=2)
+    assert {i[0]: i[1] for i in c.items}["Impulsión (recuperador)"] == "PENDIENTE"
+
+
+def test_umbral_de_recuperacion_rd_178_2021():
+    from redaire.core import equipment as eq
+    assert eq.RITE_RECOVERY_Q == pytest.approx(1008.0) and L.RECOVERY_Q == pytest.approx(1008.0)
+
+
+def test_grupo_de_presion_de_agua_fria():
+    # sin datos: 2 ren/h del volumen (criterio RedAire)
+    r = L.Room("GP", "presion_af", area=10.0, height=2.5)
+    n = L.requirement(r)
+    assert n.q_m3h == pytest.approx(50.0) and "HS 4" in n.sources[0]
+    # con la potencia de las bombas: 10 % en calor a ΔT 10 K, si da más que 2 ren/h
+    r.power_kw = 15.0
+    n = L.requirement(r)
+    assert n.heat_w == pytest.approx(1500.0)
+    assert n.q_m3h == pytest.approx(1500 / (1.2 * 1005 * 10) * 3600)              # ≈ 448 m³/h
+    # con el calor de la ficha manda ese
+    r.heat_w = 600.0
+    assert L.requirement(r).q_m3h == pytest.approx(600 / (1.2 * 1005 * 10) * 3600)
+    assert L.fire_risk(r).level == ""
+
+
+def test_sala_de_acs_sala_de_maquinas_y_refrigerante():
+    r = L.Room("ACS", "acs", area=20.0, height=3.0, power_kw=50.0)
+    n = L.requirement(r)
+    assert n.q_m3h == pytest.approx(120.0)                                        # 2 ren/h × 60 m³
+    assert L.fire_risk(r).level == "" and any("no es sala de máquinas" in x for x in n.notes)
+    assert L.fire_risk(L.Room("ACS", "acs")).level == "PENDIENTE"
+    r.power_kw, r.heat_w, r.refrig_kg = 120.0, 2000.0, 8.0
+    n = L.requirement(r)
+    assert n.q_m3h == pytest.approx(2000 / (1.2 * 1005 * 10) * 3600)
+    assert L.fire_risk(r).level == "bajo" and L.fire_risk(r).walls == "EI 90"
+    assert n.emergency_m3h == pytest.approx(0.014 * 8 ** (2 / 3) * 3600)          # 201,6 m³/h
+    c = L.check("ACS", r, 600, 0.0, n_ext=1)
+    assert any(i[0].startswith("Extracción de emergencia") for i in c.items)

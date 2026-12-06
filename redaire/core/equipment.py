@@ -28,11 +28,16 @@ from typing import Dict, List, Optional
 EQUIP_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "catalogs", "equipos")
 _CACHE: Dict[str, dict] = {}
 
-# Caudal expulsado a partir del cual el RITE (IT 1.2.4.5.2) exige recuperar calor: 0,5 m³/s
-RITE_RECOVERY_Q = 1800.0
+# Caudal expulsado a partir del cual el RITE (IT 1.2.4.5.2) exige recuperar calor: 0,28 m³/s desde el
+# RD 178/2021 (antes 0,5 m³/s)
+RITE_RECOVERY_M3S = 0.28
+RITE_RECOVERY_Q = RITE_RECOVERY_M3S * 3600.0     # 1008 m³/h
+RITE_RECOVERY_TXT = "0,28 m³/s (1008 m³/h, RITE IT 1.2.4.5.2 según RD 178/2021)"
+RITE_TABLE_NOTE = ("valores de la tabla 2.4.5.1 de la versión de 2007, aplicados desde 0,28 m³/s: VERIFICAR con "
+                   "el texto del RD 178/2021")
 # RITE IT 1.2.4.5.2, tabla 2.4.5.1 (versión consolidada BOE-A-2007-15820): eficiencia mínima en calor
 # sensible sobre el aire exterior (%) / pérdida de presión máxima (Pa), por horas anuales de
-# funcionamiento (filas) y caudal de aire exterior en m³/s (columnas >0,5-1,5, >1,5-3, >3-6, >6-12, >12)
+# funcionamiento (filas) y caudal de aire exterior en m³/s (columnas >0,28-1,5, >1,5-3, >3-6, >6-12, >12)
 RITE_HOURS = (2000, 4000, 6000, float("inf"))
 RITE_Q = (1.5, 3.0, 6.0, 12.0, float("inf"))
 RITE_TABLE = (
@@ -216,9 +221,9 @@ def check(family: str, model: Optional[str], filt_sup: str, filt_ext: str, nets:
 
 
 def rite_recovery_min(hours: float, q_outdoor_m3h: float):
-    """(eficiencia mínima %, ΔP máxima Pa) de la tabla 2.4.5.1 del RITE, o None si q ≤ 0,5 m³/s."""
+    """(eficiencia mínima %, ΔP máxima Pa) de la tabla 2.4.5.1 del RITE, o None si q ≤ 0,28 m³/s."""
     q = q_outdoor_m3h / 3600.0
-    if q <= 0.5 or hours is None or hours <= 0:
+    if q <= RITE_RECOVERY_M3S or hours is None or hours <= 0:
         return None
     i = next(k for k, h in enumerate(RITE_HOURS) if hours <= h)
     j = next(k for k, lim in enumerate(RITE_Q) if q <= lim)
@@ -239,9 +244,9 @@ def regulation_notes(md: dict, cat: dict, q_out: Optional[float], q_exp: Optiona
     eff = md.get("efficiency_rite_pct")
     basis = cat.get("efficiency_basis", "")
     if q_exp and q_exp > RITE_RECOVERY_Q:
-        notes.append(f"Expulsión {q_exp:.0f} m³/h > 0,5 m³/s: RITE IT 1.2.4.5.2 exige recuperar calor")
+        notes.append(f"Expulsión {q_exp:.0f} m³/h > {RITE_RECOVERY_TXT}: exige recuperar calor")
     elif q_exp:
-        notes.append(f"Expulsión {q_exp:.0f} m³/h ≤ 0,5 m³/s: el RITE no obliga a recuperar (se recupera igual)")
+        notes.append(f"Expulsión {q_exp:.0f} m³/h ≤ {RITE_RECOVERY_TXT}: no obliga a recuperar (se recupera igual)")
     if q_out and q_out > RITE_RECOVERY_Q:
         if not hours:
             notes.append("RITE tabla 2.4.5.1: PENDIENTE, pon las horas anuales de funcionamiento "
@@ -250,7 +255,7 @@ def regulation_notes(md: dict, cat: dict, q_out: Optional[float], q_exp: Optiona
             emin, dpmax = rite_recovery_min(hours, q_out)
             qs = f"{q_out / 3600:.2f}".replace(".", ",")
             head = (f"RITE tabla 2.4.5.1 ({hours:.0f} h/año, aire exterior {qs} m³/s): "
-                    f"eficiencia ≥ {emin} %, ΔP del recuperador ≤ {dpmax} Pa")
+                    f"eficiencia ≥ {emin} %, ΔP del recuperador ≤ {dpmax} Pa ({RITE_TABLE_NOTE})")
             if eff is None:
                 notes.append(head + "; eficiencia del fabricante PENDIENTE")
             else:
