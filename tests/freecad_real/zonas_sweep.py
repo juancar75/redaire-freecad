@@ -65,23 +65,52 @@ def build(path):
     room, made, _e = zonas.make_v60_pair(doc, 50, 1500, [], model=L.H25MI)
     check(room is bas and all(o.ModeloRejilla == L.H25MI and o.Medida for o in made), "25-H-MI en el basuras")
     objects.end(doc)
-    # conducto en el sótano y vertical hasta cubierta
+    # cubierta con su plano, extractor del basuras (guiado: pregunta el local), conducto y rejilla dentro,
+    # vertical hasta cubierta como descarga (boca de expulsión) y compuerta en el muro del basuras
+    roof = floors.make_floor(doc, "Cubierta", float(fls[-1].Cota) + floors.altura_libre(fls[-1]) + 300.0)
+    floors.mark_roof(roof)
     z = float(sot.Cota) + float(sot.AlturaInstalacion)
+    tra = next(r for r in rs if zonas.kind_of(r) == "trasteros")
+    tra.VentilacionNatural = False
+    bx0 = 6000.0
+    ex = zonas.make_extractor(doc, tra, (bx0 + 4500, 1500, z))
+    check(ex.Label == "EX-" + tra.Label and ex.Catalogo.startswith("S&P"), f"extractor {ex.Label} {ex.Catalogo}")
     ln = doc.addObject("Part::Feature", "Linea")
-    ln.Shape = Part.LineSegment(App.Vector(6000, 4000, z), App.Vector(9000, 4000, z)).toShape()
+    ln.Shape = Part.LineSegment(App.Vector(bx0 + 4500, 1500, z), App.Vector(bx0 + 2000, 1500, z)).toShape()
     objects.tag_line(ln, "extraccion")
-    o, p, txt = riser_tool.make_roof(doc, sot, float(sot.AlturaInstalacion), (9000, 4000))
-    check(len(p.slabs) == 4 and o.Forjados.endswith("Cubierta"), "vertical: " + txt[:120])
+    objects.make_terminal(App.Vector(bx0 + 2000, 1500, z), 270.0, doc)
+    o, p, txt = riser_tool.make_roof(doc, sot, float(sot.AlturaInstalacion), (bx0 + 4500, 1500), dest="roof",
+                                     origin=tra.Label)
+    check(len(p.slabs) == 4 and not o.CubiertaEstimada and riser_tool.outlet_of(doc, o) is not None,
+          "vertical a la cubierta con plano, descarga del extractor: " + txt[:140])
+    from redaire.gui import commands, fire_tool
+    commands.auto_calculate(doc, show=False)
+    out = fire_tool.run(doc)
+    LOG.append(f"  compuertas: {[(c.element, c.rating) for c in out['cruces']]}")
+    zonas.distribute(doc)
+    commands.auto_calculate(doc, show=False)
+    ext = [n for n in commands._networks(doc) if n.TipoRed == "extraccion"]
+    _n, r0 = objects.RESULTS[ext[0].Name]
+    check(ext[0].Estado.startswith("CÁLCULO") and not [w for w in r0.warnings if "fondo de saco" in w],
+          f"red de los trasteros: {ext[0].Estado}; {r0.warnings[:3]}")
     doc.recompute()
     checks = zonas.check_all(doc)
     rep = zonas.report_html(doc, checks, os.path.join(ROOT, "artefactos", "zonas_comunes_CTE.html"))
     txt = open(rep, encoding="utf-8").read()
     check("Verticales hasta cubierta" in txt and "IDA 2" in txt, "informe con verticales y criterio RITE")
+    bad = [(c.room, i[0]) for c in checks for i in c.items if i[1] == "NO CUMPLE"]
+    LOG.append(f"  NO CUMPLE en el informe: {bad}")
     doc.saveAs(path)
     App.closeDocument(doc.Name)
     d2 = App.openDocument(path)
     rs2 = zonas.rooms(d2)
     check(len(rs2) == len(kinds) and all(hasattr(r, "Personas") for r in rs2), "guardado y reabierto")
+    from redaire.gui import commands, riser_tool
+    commands.auto_calculate(d2, show=False)
+    v2 = riser_tool.roof_verticals(d2)
+    check(v2 and riser_tool.outlet_of(d2, v2[0]) is not None and all(
+        n.Estado.startswith(("CÁLCULO", "PENDIENTE")) for n in commands._networks(d2)),
+        "reabierto: vertical con su boca y redes calculadas " + str([n.Estado[:30] for n in commands._networks(d2)]))
     App.closeDocument(d2.Name)
 
 
@@ -132,6 +161,8 @@ def run():
     gs.pump(200)
     os.makedirs(os.path.join(ROOT, "artefactos"), exist_ok=True)
     path = os.path.join(ROOT, "artefactos", "zonas_comunes.FCStd")
+    import tempfile
+    gs.patch_dialogs(True, tempfile.mkdtemp(prefix="redaire_zonas_build_"))   # preguntas: lo propuesto
     build(path)
     sweep(path)
 

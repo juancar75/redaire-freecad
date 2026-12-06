@@ -1,5 +1,12 @@
 # Cambios de RedAire
 
+## 0.152.0 — 2026-12-06
+
+- Garaje: «Rejilla de admisión natural» dice al momento cuántas lleva la planta, cuántas pide el HS 3 (1 por cada
+  100 m², 3.1.4.2-3a), cuántas faltan y la superficie útil mínima (4·q, tabla 4.1).
+- Prueba con FreeCAD real e interfaz del ambiente de zonas comunes ampliada: cubierta con plano, extractor
+  guiado, vertical como descarga, compuertas, informe, y guardar y reabrir.
+
 ## 0.151.0 — 2026-12-06
 
 Revisión de zonas comunes con un proyecto de principio a fin (prueba nueva) y el barrido de todos los botones

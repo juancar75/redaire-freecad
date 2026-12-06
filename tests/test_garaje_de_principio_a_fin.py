@@ -274,3 +274,19 @@ def test_dos_ventiladores_del_mismo_circuito_dos_redes():
     second = next(n for n in nets if n.Origen and doc.getObject(n.Origen).Placement.Base.y == 10000)
     assert "Ramal" in [o.Name for o in objects.auto_lines(doc, second)]
     assert all(n.Estado.startswith("CÁLCULO") for n in commands._networks(doc))
+
+
+def test_admision_natural_dice_cuantas_faltan(monkeypatch):
+    """Al poner rejillas de admisión natural: cuántas lleva la planta, cuántas pide el HS 3 y la superficie útil."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.gui import ambientes, floors, objects
+    monkeypatch.setattr(App, "ParamGet", lambda path: type("P", (), {"__getattr__": lambda s, n: (
+        lambda *a, **k: (a[1] if len(a) > 1 else None))})(), raising=False)
+    doc = App.newDocument("adm_nat")
+    ambientes.apply(doc, "garaje")
+    f = floors.make_floor(doc, "Sótano 1", -3000.0)
+    f.Plazas, f.SuperficieUtil = 20, 600.0
+    objects.make_natural_opening(Vector(0, 0, -500), doc)
+    txt = ambientes.natural_hint(doc, -500.0)
+    assert "1 rejilla(s)" in txt and "hacen falta 6" in txt and "faltan 5" in txt and "4·q" in txt

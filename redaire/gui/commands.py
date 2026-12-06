@@ -1958,9 +1958,14 @@ class CmdGarageNatural(_Cmd):
             o = objects.make_natural_opening(App.Vector(x, y, z), doc)
             objects.end(doc)
             doc.recompute()
-            App.Console.PrintMessage(f"RedAire: {o.Label} (KOOLAIR 210-TA) en ({x:.0f}, {y:.0f}). «Repartir "
-                                     "caudal» le pone caudal y medida. Otra: vuelve a pulsar el botón.\n")
-        bar.showMessage("RedAire: clic donde va la rejilla de admisión natural (Esc cancela)")
+            from . import ambientes
+            msg = (f"{o.Label} (KOOLAIR 210-TA) en ({x:.0f}, {y:.0f}). {ambientes.natural_hint(doc, z)} "
+                   "Otra: vuelve a pulsar el botón.")
+            App.Console.PrintMessage("RedAire: " + msg + "\n")
+            bar.showMessage("RedAire: " + msg, 20000)
+        from . import ambientes
+        bar.showMessage("RedAire: clic donde va la rejilla de admisión natural, en la fachada (Esc cancela). "
+                        + ambientes.natural_hint(doc, z))
         CmdGarageNatural.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
                                              lambda t: bar.showMessage("RedAire: " + t))
 

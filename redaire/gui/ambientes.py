@@ -465,6 +465,29 @@ def natural_openings(doc) -> dict:
     return out
 
 
+def natural_hint(doc, z: float) -> str:
+    """Frase al colocar las rejillas de admisión natural de la planta de la cota z: cuántas lleva, cuántas pide
+    el HS 3 (1 por cada 100 m², 3.1.4.2-3a) y la superficie útil mínima (4·q, tabla 4.1)."""
+    import math
+    from . import floors as fl
+    f = fl.floor_for_z(doc, z)
+    if f is None or not hasattr(f, "Plazas"):
+        return ""
+    fd = _floor_data(f)
+    have = natural_openings(doc).get(f.Label, [])
+    parts = [f"{f.Label}: {len(have)} rejilla(s) de admisión natural"]
+    if fd.area_m2:
+        need = math.ceil(fd.area_m2 / gar.AREA_POR_ABERTURA)
+        parts.append(f"hacen falta {need} (1 por cada 100 m² de {fd.area_m2:g} m², HS 3 3.1.4.2-3a)"
+                     + (f": faltan {need - len(have)}" if len(have) < need else ": cumple el número"))
+    else:
+        parts.append("pon la superficie útil de la planta (Datos del garaje) para saber cuántas")
+    smin = gar.min_natural_area(fd)
+    if smin is not None:
+        parts.append(f"superficie útil total ≥ {smin:.2f} m² (4·q, tabla 4.1); «Repartir caudal» les da la medida")
+    return "; ".join(parts) + "."
+
+
 def _same_size(terms, q, k41: float = 1.0) -> None:
     """Una sola medida de rejilla para el mismo modelo y caudal (como en los planos: «18 rejillas 1200x200»):
     la más pequeña del catálogo que cumple su LwA máx. y el área efectiva de la tabla 4.1 del HS 3

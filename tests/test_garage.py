@@ -179,3 +179,4 @@ def test_ventilador_400_sirve_para_300():
     from redaire.core.equipment import _temp_ok
     assert _temp_ok("400ºC/2h", "300ºC/2h") and _temp_ok("300ºC/2h - 400ºC/2h", "400ºC/2h")
     assert not _temp_ok("300ºC/2h", "400ºC/2h")
+
