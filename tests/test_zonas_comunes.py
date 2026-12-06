@@ -232,7 +232,17 @@ def test_gimnasio_con_recuperador_en_zonas_comunes(monkeypatch):
     assert "recuperador" in zonas.next_hint(doc)
     d = guide.done_steps(guide_panel.state(doc))
     assert d["recuperador"] is False                  # hay un gimnasio y todavía no hay recuperador
-    objects.make_recovery(None, doc)
+    # el botón pregunta el local y lo pone donde dice el técnico (no en el origen sin avisar)
+    (r, _f), = zonas.recovery_rooms(doc)
+    assert r is gym and "864 m³/h" in zonas.recovery_hint(doc, gym) and "no es obligatoria" in \
+        zonas.recovery_hint(doc, gym)
+    from redaire.gui import commands
+    said = []
+    monkeypatch.setattr(commands, "_warn", lambda m, c="": said.append(m))
+    commands.CmdRecovery().create(doc, App.Vector(5000, 5000, 2500), gym)
+    rec = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Recovery"][0]
+    assert rec.Local == gym.Label and rec.Placement.Base.x == 5000
+    assert said and "para " + gym.Label in said[0] and "Siguiente" in said[0]
     assert guide.done_steps(guide_panel.state(doc))["recuperador"] is True
 
 

@@ -122,17 +122,47 @@ def _garage():
     return doc
 
 
+def _zonas():
+    """Zonas comunes: sótano y cubierta, basuras con extractor, conducto, rejilla y vertical; CT natural; gimnasio."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.core import locales as L
+    from redaire.gui import ambientes, commands, floors, objects, riser_tool, zonas
+    doc = App.newDocument("zonas_barrido")
+    ambientes.apply(doc, "zonas_comunes")
+    sot = floors.make_floor(doc, "Sótano 1", -3000.0)
+    roof = floors.make_floor(doc, "Cubierta", 3300.0)
+    floors.mark_roof(roof)
+    bas = zonas.make_room([(0, 0), (3000, 0), (3000, 2500), (0, 2500)], sot, doc, "basuras")
+    ct = zonas.make_room([(6000, 0), (10000, 0), (10000, 4000), (6000, 4000)], sot, doc, "ct")
+    zonas.make_room([(0, 6000), (8000, 6000), (8000, 12000), (0, 12000)], sot, doc, "gimnasio")
+    zonas.apply_rows(doc, {ct.Name: {"PotenciaTrafoKVA": 630.0, "VentilacionNatural": True}})
+    z = float(sot.Cota) + float(sot.AlturaInstalacion)
+    zonas.make_extractor(doc, bas, (3500, 1250, z))
+    o = doc.addObject("Part::Feature", "Eje0")
+    o.Shape = Part.LineSegment(Vector(3500, 1250, z), Vector(1500, 1250, z)).toShape()
+    objects.tag_line(o, "extraccion")
+    objects.make_terminal(Vector(1500, 1250, z), 270.0, doc)
+    riser_tool.make_roof(doc, sot, float(sot.AlturaInstalacion), (3500, 1250), dest="roof", origin=bas.Label)
+    zonas.make_v60_pair(doc, 1500, 2500, [], model=L.V60)
+    commands.auto_calculate(doc, show=False)
+    doc.recompute()
+    return doc
+
+
 def _states():
     import FreeCAD as App
     from redaire.gui.demo import build_demo
 
     def empty():
         return App.newDocument("vacio")
-    return {"sin documento": lambda: None, "vacío": empty, "oficina": build_demo, "garaje": _garage}
+    return {"sin documento": lambda: None, "vacío": empty, "oficina": build_demo, "garaje": _garage,
+            "zonas comunes": _zonas}
 
 
 @pytest.mark.parametrize("accept", [False, True], ids=["cancelar", "aceptar"])
-@pytest.mark.parametrize("state", ["sin documento", "vacío", "oficina", "garaje"])
+@pytest.mark.parametrize("state", ["sin documento", "vacío", "oficina", "garaje", "zonas comunes"])
 def test_cada_boton_en_cada_estado(state, accept, monkeypatch, tmp_path):
     import FreeCAD as App
     import FreeCADGui as Gui

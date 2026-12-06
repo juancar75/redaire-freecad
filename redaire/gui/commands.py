@@ -1416,7 +1416,7 @@ class CmdFireDampers(_Cmd):
     MENU = "Sectorización: compuertas cortafuegos"
     TIP = ("Busca los cruces de los conductos con los muros de sector (capas SECTOR, EI 90… de la plantilla) y los "
            "forjados marcados (ForjadoSectoriza) y dibuja la compuerta cortafuegos EI t (i↔o) que falte "
-           "(CTE DB-SI, SI 1, apartado 3). Su ΔP queda PENDIENTE hasta que pongas la de la ficha.")
+           "(CTE DB-SI, SI 1, apartado 3): KOOLAIR FDR-3G o FDS-3G a la medida del conducto, con la ΔP de su ficha.")
 
     def IsActive(self):
         return App.ActiveDocument is not None
@@ -1886,6 +1886,10 @@ class CmdSource(_Cmd):
         """Coloca el ventilador en el extremo pinchado y recalcula."""
         pts = _picked_endpoints()
         if not pts and not Gui.Selection.getSelectionEx():
+            from . import ambientes
+            if ambientes.current(App.ActiveDocument) == "zonas_comunes":
+                from . import zonas
+                return zonas.start_extractor(App.ActiveDocument)    # pregunta el local y la serie
             return _pick_source_point()          # proyecto en blanco: clic en la planta, como en EasyDuct
         if len(pts) != 1:
             _warn("Pincha UNA línea cerca de su extremo (o un vértice) para colocar el ventilador, "
@@ -2587,6 +2591,10 @@ class CmdExportBC3(_Cmd):
             _mark("bc3")
 
 
+_REC_SIDES = {"RedImpulsion": "impulsión", "RedAdmision": "admisión", "RedRetorno": "extracción del local",
+              "RedExpulsion": "expulsión"}
+
+
 class CmdRecovery(_Cmd):
     """Recuperador de calor de catálogo (Luymar UR-EC, ARFIT ECOEVO 3...)."""
     ICON = "RedAire_Recovery.svg"
@@ -2595,20 +2603,81 @@ class CmdRecovery(_Cmd):
            "admisión, retorno/extracción y expulsión. Comprueba los dos ventiladores.")
 
     def Activated(self):
-        """Crea el recuperador, enlaza redes por tipo, calcula y muestra la pestaña Equipos."""
+        """Pregunta el local (zonas comunes) y pide el clic donde va; con un conducto seleccionado, ahí."""
         pts = _picked_on_route() if Gui.Selection.getSelectionEx() else []
-        doc = App.ActiveDocument
+        if pts:
+            self.create(App.ActiveDocument, pts[0])
+            return
+        self.guided(App.ActiveDocument)
+
+    def guided(self, doc):
+        from . import floors as fl
+        from . import zonas
+        from .floors import PickPoints
+        from .riser_tool import STATE, YELLOW
+        room, f = None, None
+        cand = zonas.recovery_rooms(doc)
+        if cand:
+            dlg = QtWidgets.QDialog(Gui.getMainWindow())
+            dlg.setWindowTitle("RedAire · Recuperador de calor")
+            lay = QtWidgets.QVBoxLayout(dlg)
+            info = QtWidgets.QLabel()
+            info.setWordWrap(True)
+            info.setStyleSheet(YELLOW)
+            lay.addWidget(info)
+            cb = QtWidgets.QComboBox()
+            cb.addItems([f"{r.Label} ({ff.Label if ff is not None else 'sin planta'})" for r, ff in cand])
+            form = QtWidgets.QFormLayout()
+            form.addRow("Local al que da servicio", cb)
+            lay.addLayout(form)
+            cb.currentIndexChanged.connect(lambda i: info.setText(zonas.recovery_hint(doc, cand[i][0])))
+            info.setText(zonas.recovery_hint(doc, cand[0][0]))
+            bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+            from .whatsthis import add_help
+            add_help(bb, "RedAire_Recovery")
+            bb.accepted.connect(dlg.accept)
+            bb.rejected.connect(dlg.reject)
+            lay.addWidget(bb)
+            if not (dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()):
+                return
+            room, f = cand[cb.currentIndex()]
+        fls = fl.floors(doc)
+        if f is None and fls:                          # sin local: la planta activa
+            f = next((x for x in fls if x.Label == fl._active_label()), fls[0])
+        z = (float(f.Cota) + float(getattr(f, "AlturaInstalacion", 2500.0) or 2500.0)) if f is not None else 0.0
+        bar = Gui.getMainWindow().statusBar()
+        where = f"en {room.Label}" if room is not None else (f"en {f.Label}" if f is not None else "")
+        if f is not None:
+            fl.activate(f)
+
+        def done(p):
+            STATE["pick"] = None
+            self.create(doc, App.Vector(p[0][0], p[0][1], z), room)
+
+        bar.showMessage(f"RedAire · Recuperador: clic donde va el equipo {where} (a la altura de los conductos). "
+                        "Esc cancela.")
+        STATE["pick"] = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
+                                   lambda t: bar.showMessage("RedAire · Recuperador: " + t))
+
+    def create(self, doc, point, room=None):
+        """Crea el recuperador, enlaza redes por tipo, calcula y muestra la pestaña Equipos."""
         objects.begin(doc, "Recuperador")
-        rec = objects.make_recovery(pts[0] if pts else None, doc)
+        rec = objects.make_recovery(point, doc)
+        if room is not None:
+            rec.addProperty("App::PropertyString", "Local", "Recuperador", "Local al que da servicio")
+            rec.Local = room.Label
         missing = [(p, k) for p, k in objects.NET_LINKS if getattr(rec, p) is None]
         if missing:                                   # arranque en las bocas sin red, para seguir trazando
             objects.start_lines(rec, [k for _, k in missing])
         objects.end(doc)
         auto_calculate(doc)
         if missing:
-            _warn("Recuperador creado. He dejado un arranque de 600 mm en cada boca sin red (" +
-                  ", ".join(p for p, _ in missing) + "): sigue trazando desde su punta y pon las rejillas.\n"
-                  "Las bocas están en la propiedad «Bocas» del recuperador.")
+            _warn("Recuperador creado" + (f" para {room.Label}" if room is not None else "") +
+                  ". He dejado un arranque de 600 mm en cada boca sin red (" +
+                  ", ".join(_REC_SIDES.get(p, p) for p, _ in missing) +
+                  "): sigue trazando desde su punta y pon las rejillas.\n"
+                  "Las bocas están en la propiedad «Bocas» del recuperador. Siguiente: «Dibujar conducto» desde "
+                  "la boca de impulsión y la de extracción hasta el local.", "RedAire_Recovery")
 
     def IsActive(self):
         """No en un garaje (allí no hay fancoils, difusores ni recuperadores)."""

@@ -314,6 +314,9 @@ def clear_table(doc) -> list:
     out = []
     for f in floors(doc):
         ensure_props(f)
+        if is_roof(f):                              # sobre la cubierta no se pasa por debajo del conducto
+            out.append((float(f.Cota), 0.0))
+            continue
         out.append((float(f.Cota), float(f.AlturaLibrePaso or 0) or 2200.0))
     return out
 

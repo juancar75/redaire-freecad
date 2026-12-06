@@ -180,13 +180,24 @@ ventilación natural, Cr 0,4, ΔT 15 °C, H entre ejes de rejillas) y avisa si e
 **Pérdidas CT (kW)** escribe las pérdidas de la placa del trafo más las del cuadro de BT y RedAire usa esas en vez
 de las del Reglamento 548/2014.
 
+**Extractor del local** (botón «Colocar ventilador / UTA» en zonas comunes): te pregunta a qué local da servicio
+(solo los de extracción mecánica; primero los que aún no tienen) y te propone la serie con su caudal exigido: S&P
+TD-SILENT o TD EVO ECOWATT en cuartos y trasteros, CVAB ECOWATT si no llegan, IRB en el CT y CHAT en el grupo
+electrógeno, con un modelo que da ese caudal a 150 Pa supuestos (criterio RedAire; con la red dibujada RedAire
+elige el modelo que cumple). Clic donde va: se llama «EX-» y el nombre del local, y lo que dibujes desde él es
+extracción. Los locales se nombran solos por su tipo y planta (Basuras Sótano 1, CT Sótano 1…) mientras no les
+cambies el nombre a mano.
+
 **Sala de reuniones y gimnasio**: aire exterior por ocupación (RITE IT 1.1.4.2, tabla 1.4.2.1): reuniones IDA 2,
 12,5 l/s·persona; gimnasio IDA 3, 8 l/s·persona. Escribe las «Personas» del proyecto; si no, RedAire usa la
 ocupación del DB-SI (SI 3 tabla 2.1: 1 m²/persona en salón de uso múltiple, 5 m²/persona en gimnasio con aparatos)
 y te avisa. Van con **recuperador de calor** (botón «Recuperador de calor» en la barra de trazado): obligatorio si
 expulsa más de 0,28 m³/s, 1008 m³/h (RITE consolidado, IT 1.2.4.5.2.1), y la unidad cumple el diseño ecológico
 (IT 1.2.4.5.2.2: Reglamento UE 1253/2014, eficiencia térmica ≥ 73 %). La tabla 2.4.5.1 ya solo es exigible en
-piscinas climatizadas (IT 1.2.4.5.2.3); RedAire la da como referencia. La comprobación mira la impulsión y la extracción dentro del local.
+piscinas climatizadas (IT 1.2.4.5.2.3); RedAire la da como referencia. La comprobación mira la impulsión y la extracción dentro del local. El botón
+«Recuperador de calor» te pregunta a qué local da servicio y pide el clic donde va; deja un arranque en cada boca
+y no se engancha a la red de otro extractor (la del basuras es exclusiva). Sus redes salen «PENDIENTE» hasta que
+pongas sus rejillas.
 
 **Grupo de presión de agua fría y sala técnica de ACS**: el CTE DB-HS 4 no fija la ventilación del cuarto del
 grupo de presión; RedAire la calcula con el calor de los motores (de la ficha o, sin él, el 10 % de los «kW bombas»)
@@ -201,7 +212,10 @@ dibujado, la planta) y el **destino**: la cubierta con su plano, o una planta de
 un montante). La cubierta es una planta más: «Plantas» → «Añadir planta» → «Cubierta del edificio», con su cota real
 (cara superior del forjado de cubierta) y su DXF. Sin plano de cubierta solo se ofrece la cota ESTIMADA (suelo de la
 más alta + su altura libre + 300 mm) y el recuadro sale en rojo avisándolo. Clic 1 en el patinillo junto al
-conducto: se engancha a él. Clic 2 en el plano de cubierta, donde va la boca: si es el mismo sitio sube recta; si
+conducto: se engancha a él. Si el extractor del local ya está abajo, la vertical es su **descarga**: en la boca se
+pone la «boca de expulsión» (salida exterior), que lleva todo el caudal del local y suma a la presión del
+extractor la de la vertical y la salida libre (ζ = 1 sobre la presión dinámica, ASHRAE; con sombrerete, la ΔP de su
+ficha). Si no, coloca después el extractor en cubierta, en la boca. Clic 2 en el plano de cubierta, donde va la boca: si es el mismo sitio sube recta; si
 no, sale 0,5 m por encima de la cubierta y corre hasta la boca. La boca queda a 1 m sobre la cubierta (2 m si es
 transitable; HS 3, 3.2.1.5), con un círculo de 3 m en el plano (capa RA_EXPULSION) para ver ventanas, puertas y
 terrazas, y avisa de tomas de RedAire a menos de 3 m (HS 3, 3.2.1.4). Cada forjado es un paso de

@@ -31,6 +31,10 @@ G = "Local"
 KIND_LABELS = {k: v[0] for k, v in L.TYPES.items()}
 LABEL_KIND = {v: k for k, v in KIND_LABELS.items()}
 CMD = "RedAire_Room"
+#: nombre corto del local en el plano, el informe y los equipos (EX-Basuras Sótano 1…)
+SHORT = {"basuras": "Basuras", "trasteros": "Trasteros", "ct": "CT", "cgbt": "CGBT", "contadores": "Contadores",
+         "riti": "RITI", "bombas": "Bombas PCI", "grupo": "Grupo electrógeno", "reuniones": "Sala de reuniones",
+         "gimnasio": "Gimnasio", "presion_af": "Grupo de presión AF", "acs": "Sala de ACS", "generico": "Local"}
 WALL_MM = 400.0          # una rejilla de admisión a esta distancia del contorno está en el muro del local
 
 
@@ -189,6 +193,32 @@ def _height_mm(doc, obj) -> float:
     return (fl.altura_libre(f) if f is not None else 0.0) or 3000.0
 
 
+def auto_label(doc, obj) -> None:
+    """Nombre del local según su tipo y planta («Basuras Sótano 1», «Trasteros Sótano 1 (2)»), único, mientras el
+    técnico no lo haya cambiado a mano."""
+    if not hasattr(obj, "EtiquetaPropuesta"):
+        obj.addProperty("App::PropertyString", "EtiquetaPropuesta", "Zonas comunes",
+                        "Último nombre propuesto por RedAire (si lo cambias a mano, RedAire ya no lo toca)")
+        try:
+            obj.setEditorMode("EtiquetaPropuesta", 2)
+        except Exception:
+            pass
+        auto = ("Local",) + tuple(KIND_LABELS.values()) + tuple(SHORT.values())
+        if obj.Label and not obj.Label.startswith(auto):      # local de una versión anterior renombrado a mano
+            obj.EtiquetaPropuesta = "(a mano)"
+            return
+    old = str(obj.EtiquetaPropuesta or "")
+    if old and obj.Label != old:
+        return                                         # renombrado a mano
+    base = f"{SHORT.get(kind_of(obj), 'Local')} {getattr(obj, 'Planta', '') or ''}".strip()
+    taken = {o.Label for o in rooms(doc) if o is not obj}
+    name, k = base, 2
+    while name in taken:
+        name, k = f"{base} ({k})", k + 1
+    obj.Label = name
+    obj.EtiquetaPropuesta = obj.Label
+
+
 def make_room(points, floor=None, doc=None, kind: str = "generico"):
     """Local con sus esquinas [(x, y)] a la cota del suelo de ``floor``; altura = la libre de la planta."""
     from . import floors as fl
@@ -201,8 +231,7 @@ def make_room(points, floor=None, doc=None, kind: str = "generico"):
     obj.Tipo = KIND_LABELS.get(kind, KIND_LABELS["generico"])
     if floor is not None and fl.altura_libre(floor) > 0:
         obj.Altura = round(fl.altura_libre(floor) / 1000.0, 2)
-    obj.Label = f"{KIND_LABELS.get(kind, 'Local')} {obj.Planta}".strip() if kind != "generico" else \
-        f"Local {obj.Planta}".strip()
+    auto_label(doc, obj)
     try:
         obj.ViewObject.ShapeColor = (0.55, 0.75, 0.95)
         obj.ViewObject.Transparency = 70
@@ -343,6 +372,7 @@ def apply_rows(doc, rows: dict) -> int:
             if p == "Tipo":
                 v = KIND_LABELS.get(v, v)
             setattr(o, p, v)
+        auto_label(doc, o)
         o.Proxy.execute(o)
         n += 1
     doc.recompute()
@@ -425,7 +455,7 @@ def setup_dialog(doc, focus=None):
                 t.setCellWidget(i, j, cb)
                 continue
             val = getattr(o, p)
-            it = QtWidgets.QTableWidgetItem("" if typ is bool else f"{float(val):g}")
+            it = QtWidgets.QTableWidgetItem("" if typ is bool else f"{float(val or 0):g}")
             if typ is bool:
                 it.setCheckState(QtCore_checked(bool(val)))
             t.setItem(i, j, it)
@@ -662,7 +692,9 @@ def check_all(doc):
         shared = False
         for n in nets:
             net, res = objects.RESULTS[n.Name]
-            for tm in res.terminals.values():
+            for tid_, tm in res.terminals.items():
+                if getattr(net.terminals.get(tid_), "kind", "") == "salida exterior":
+                    continue                     # la boca de expulsión en cubierta es la descarga, no otro local
                 nd_ = net.nodes.get(tm.node) if hasattr(net.nodes, "get") else None
                 if nd_ is not None and not _in_room(doc, r, nd_.xyz):
                     shared = True
@@ -949,3 +981,159 @@ def v60_message(r, made, e) -> str:
         txt += (f" El local tiene extractor: solo la admisión abajo, {L.v60_need(room_data(r)).get('inferior', 0):.0f}"
                 " cm² (4·q, HS 3 tabla 4.1).")
     return txt + " Siguiente: otro local, o «Informe y comprobación CTE de los locales»."
+
+
+# ------------------------------------------------------------------ recuperador de un local (reuniones, gimnasio)
+def recovery_rooms(doc):
+    """[(local, planta)] de los locales que van con recuperador (sala de reuniones, gimnasio)."""
+    from . import floors as fl
+    out = []
+    for r in rooms(doc):
+        pts = list(getattr(r, "Puntos", []) or [])
+        if kind_of(r) in L.RECOVERY_KINDS and pts:
+            out.append((r, fl.floor_for_z(doc, float(pts[0].z))))
+    return out
+
+
+def recovery_hint(doc, room) -> str:
+    """Recuadro antes del clic: caudal del local y lo que pide el RITE."""
+    n = L.requirement(room_data(room))
+    q = float(n.q_m3h or 0.0)
+    must = q > L.RECOVERY_Q
+    return (f"Recuperador de {room.Label}: {q:.0f} m³/h de impulsión y de extracción. "
+            + ("Expulsa más de 0,28 m³/s (1008 m³/h): recuperación obligatoria (RITE IT 1.2.4.5.2.1)"
+               if must else "Expulsa menos de 0,28 m³/s: la recuperación no es obligatoria, pero el local va con "
+               "recuperador por criterio de proyecto")
+            + "; la unidad cumple el diseño ecológico, Reglamento (UE) 1253/2014, eficiencia ≥ 73 % (IT 1.2.4.5.2.2). "
+            "Clic donde va el equipo (falso techo del local o cuarto contiguo).")
+
+
+# ------------------------------------------------------------------ extractor de un local (guiado)
+def extractor_rooms(doc):
+    """[(local, planta)] de los locales con extracción mecánica (ni naturales ni con recuperador)."""
+    from . import floors as fl
+    out = []
+    for r in rooms(doc):
+        pts = list(getattr(r, "Puntos", []) or [])
+        if not r.VentilacionNatural and kind_of(r) not in L.RECOVERY_KINDS and pts:
+            out.append((r, fl.floor_for_z(doc, float(pts[0].z))))
+    return out
+
+
+def extractor_hint(doc, room, family: str = "") -> str:
+    """Recuadro antes del clic: caudal exigido, serie propuesta y dónde se pone."""
+    n = L.requirement(room_data(room))
+    q = float(n.q_m3h or 0.0)
+    fam, _m, why = L.suggest_fan(kind_of(room), q)
+    txt = f"Extractor de {room.Label}: {q:.0f} m³/h exigidos ({n.cte or n.how}). Propuesto {why}."
+    if family and family != fam:
+        txt += f" Has elegido {family}."
+    if kind_of(room) == "basuras":
+        txt += " Almacén de residuos: conducto y extractor exclusivos y expulsión en cubierta (HS 3, 3.1.2)."
+    return txt + " Clic donde va el extractor (junto al local, en el patinillo o en cubierta)."
+
+
+def make_extractor(doc, room, xyz, family: str = ""):
+    """Extractor del local: rol extractor (lo que se dibuje desde él es extracción), su serie y el local."""
+    from . import commands
+    s = objects.make_source(App.Vector(*xyz), doc, "extractor")
+    s.Label = f"EX-{room.Label}"
+    s.addProperty("App::PropertyString", "Local", "Zonas comunes", "Local al que da servicio")
+    s.Local = room.Label
+    commands.apply_fan_setup(s, family or L.suggest_fan(kind_of(room), float(getattr(room, "CaudalExigido", 0)
+                                                                              or 0))[0], "-", "")
+    from . import riser_tool
+    for v in riser_tool.roof_verticals(doc):          # su vertical ya dibujada: si no está en la boca, es descarga
+        top = v.Shape.Vertexes[-1].Point
+        if getattr(v, "Origen", "") == room.Label and (abs(top.x - xyz[0]) > 1 or abs(top.y - xyz[1]) > 1
+                                                      or abs(top.z - xyz[2]) > 1):
+            riser_tool.ensure_outlet(doc, v)
+    return s
+
+
+def start_extractor(doc):
+    """Botón «Ventilador» en zonas comunes: pregunta el local y la serie, y pide el clic donde va."""
+    import FreeCADGui as Gui
+    from . import floors as fl
+    from .floors import PickPoints
+    from .qt import QtWidgets
+    from .riser_tool import STATE, YELLOW
+    from ..core import equipment as eq
+    cand = extractor_rooms(doc)
+    if not cand:
+        _wt_message(Gui.getMainWindow(), "RedAire · Extractor",
+                    "Ningún local va con extractor: los que hay son de ventilación natural o con recuperador. "
+                    + next_hint(doc), "RedAire_Source", warning=True)
+        return None
+    dlg = QtWidgets.QDialog(Gui.getMainWindow())
+    dlg.setWindowTitle("RedAire · Extractor del local")
+    lay = QtWidgets.QVBoxLayout(dlg)
+    info = QtWidgets.QLabel()
+    info.setWordWrap(True)
+    info.setStyleSheet(YELLOW)
+    lay.addWidget(info)
+    form = QtWidgets.QFormLayout()
+    lay.addLayout(form)
+    cb = QtWidgets.QComboBox()
+    have = {str(getattr(o, "Local", "")) for o in doc.Objects if hasattr(o, "FuncionGaraje")}
+    cand.sort(key=lambda t: t[0].Label in have)            # primero los que aún no tienen extractor
+    cb.addItems([f"{r.Label} ({f.Label if f is not None else 'sin planta'})"
+                 + (" · ya tiene extractor" if r.Label in have else "") for r, f in cand])
+    form.addRow("Local al que da servicio", cb)
+    fam = QtWidgets.QComboBox()
+    fams = eq.fan_families("ventilador")
+    fam.addItems(fams)
+    form.addRow("Serie del extractor", fam)
+
+    def pick_room(*_):
+        r = cand[cb.currentIndex()][0]
+        f0 = L.suggest_fan(kind_of(r), float(L.requirement(room_data(r)).q_m3h or 0.0))[0]
+        if f0 in fams:
+            fam.blockSignals(True)
+            fam.setCurrentIndex(fams.index(f0))
+            fam.blockSignals(False)
+        update()
+
+    def update(*_):
+        info.setText(extractor_hint(doc, cand[cb.currentIndex()][0], fam.currentText()))
+
+    cb.currentIndexChanged.connect(pick_room)
+    fam.currentIndexChanged.connect(update)
+    bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    from .whatsthis import add_help
+    add_help(bb, "RedAire_Source")
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    lay.addWidget(bb)
+    pick_room()
+    if not (dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()):
+        return None
+    room, f = cand[cb.currentIndex()]
+    family = fam.currentText()
+    f = f or (fl.floors(doc)[0] if fl.floors(doc) else None)
+    z = float(f.Cota) + float(getattr(f, "AlturaInstalacion", 2500.0) or 2500.0) if f is not None else 0.0
+    if f is not None:
+        fl.activate(f)
+    bar = Gui.getMainWindow().statusBar()
+
+    def done(pts):
+        STATE["pick"] = None
+        objects.begin(doc, "Extractor")
+        s = make_extractor(doc, room, (pts[0][0], pts[0][1], z), family)
+        objects.end(doc)
+        doc.recompute()
+        try:
+            from . import guide_panel
+            guide_panel.refresh()
+        except Exception:
+            pass
+        msg = (f"{s.Label} ({family}) para {room.Label}. Siguiente: «Dibujar conducto» (R, T) desde su boca hasta "
+               f"el local y una rejilla dentro con «Colocar y conectar».")
+        App.Console.PrintMessage("RedAire: " + msg + "\n")
+        bar.showMessage("RedAire: " + msg, 20000)
+
+    bar.showMessage(f"RedAire · Extractor de {room.Label}: clic donde va (Esc cancela).")
+    STATE["pick"] = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
+                               lambda t: bar.showMessage("RedAire · Extractor: " + t))
+    return STATE["pick"]
+

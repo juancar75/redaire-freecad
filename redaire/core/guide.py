@@ -182,16 +182,19 @@ STEPS_ZONAS: List[Step] = [
          "los cuadros… Sale al momento el caudal exigido, la admisión y el riesgo especial del DB-SI.",
          "RedAire_RoomSetup"),
     Step("equipo", "Coloca el extractor (si el local no es de ventilación natural)",
-         "Clic donde va: S&P TD, CAB o CVAB ECOWATT en cuartos y trasteros; S&P IRB en el centro de "
-         "transformación. Basuras: con su propio conducto (HS 3, 3.1.2). Si todos los locales son de "
-         "ventilación natural, salta al aporte de aire.", "RedAire_Source"),
+         "Eliges el local (solo los de extracción mecánica) y la serie que RedAire te propone con su caudal "
+         "(S&P TD-SILENT o TD EVO ECOWATT en cuartos y trasteros, CVAB si es grande, IRB en el centro de "
+         "transformación, CHAT en el grupo electrógeno); clic donde va. Basuras: extractor y conducto propios "
+         "(HS 3, 3.1.2). Si todos los locales son de ventilación natural, salta al aporte de aire.",
+         "RedAire_Source"),
     Step("recuperador", "Recuperador de la sala de reuniones o del gimnasio",
-         "Clic donde va: deja un arranque en cada boca (impulsión, admisión, extracción y expulsión). Caudal por "
-         "ocupación (RITE IT 1.1.4.2); obligatorio desde 0,28 m³/s y con eficiencia ≥ 73 %.", "RedAire_Recovery",
+         "Eliges el local y clic donde va: deja un arranque en cada boca (impulsión, admisión, extracción y "
+         "expulsión), sin engancharse a la red de otro extractor. Caudal por ocupación (RITE IT 1.1.4.2); "
+         "obligatorio desde 0,28 m³/s y con diseño ecológico, eficiencia ≥ 73 %.", "RedAire_Recovery",
          optional=True),
     Step("conducto", "Dibuja el conducto de extracción",
-         "Pincha en la boca del extractor y luego el recorrido hasta cubierta (expulsión a 3 m de ventanas y "
-         "tomas, HS 3 3.2.1.4).", "RedAire_Route"),
+         "Pincha en la boca del extractor y lleva el conducto hasta dentro del local. La subida a cubierta, con "
+         "«Vertical hasta cubierta».", "RedAire_Route"),
     Step("ramales", "Saca los ramales",
          "Pincha sobre un conducto: ahí sale la te. Luego los puntos del ramal.", "RedAire_Branch", optional=True),
     Step("vertical", "Vertical hasta cubierta",
@@ -203,8 +206,9 @@ STEPS_ZONAS: List[Step] = [
     Step("terminales", "Pon las rejillas de extracción dentro de cada local",
          "Pincha dentro del local: la rejilla se conecta sola al conducto más cercano.", "RedAire_Place"),
     Step("admision", "Aporte de aire: clic en el muro de cada local",
-         "Rejilla intumescente KOOLAIR V60 centrada en el muro, ya con su medida: sin extractor, abajo y arriba "
-         "(ventilación natural); con extractor, solo la admisión abajo.", "RedAire_RoomVent"),
+         "Eliges la rejilla: KOOLAIR V60 intumescente (pared con la zona común) o 210-TA / 25-H (fachada), y clic "
+         "en el muro: va centrada y con su medida. Sin extractor, abajo y arriba (ventilación natural); con "
+         "extractor, solo la admisión abajo.", "RedAire_RoomVent"),
     Step("silenciador", "Silenciador junto al extractor (opcional)",
          "Pincha el conducto junto al extractor: S&P SIL o Casals SIL-C/SIL-CN.", "RedAire_Silencer", optional=True),
     Step("sectorizacion", "Compuertas cortafuegos en los locales de riesgo especial",

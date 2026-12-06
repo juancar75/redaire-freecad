@@ -376,14 +376,14 @@ class Terminal(_Proxy):
         obj.addProperty("App::PropertyFloat", "PerdidaPropia", GROUP,
                         "Pérdida de carga del terminal (Pa, catálogo)").PerdidaPropia = 20.0
         obj.addProperty("App::PropertyEnumeration", "Tipo", GROUP, "Tipo de terminal")
-        obj.Tipo = ["difusor", "difusor lineal", "rejilla", "boca", "toma exterior"]
+        obj.Tipo = ["difusor", "difusor lineal", "rejilla", "boca", "toma exterior", "salida exterior"]
         self.add_catalog_props(obj)
 
     @staticmethod
     def add_catalog_props(obj):
         """Añade Modelo/Medida/LwAMax (también a ficheros antiguos que no las tenían)."""
         from ..core import terminals as tcat
-        kinds = ["difusor", "difusor lineal", "rejilla", "boca", "toma exterior"]
+        kinds = ["difusor", "difusor lineal", "rejilla", "boca", "toma exterior", "salida exterior"]
         try:                                       # ficheros antiguos: tipos nuevos (difusor lineal)
             if hasattr(obj, "Tipo") and list(obj.getEnumerationsOfProperty("Tipo") or []) != kinds:
                 cur = obj.Tipo
@@ -820,6 +820,7 @@ class DuctNetwork(_Proxy):
     # ---------------------------------------------------------- recálculo
     def execute(self, obj):
         """Recalcula (FreeCAD lo llama al cambiar algo enlazado): resuelve, guarda resultados y dibuja 3D."""
+        net = None
         try:
             net, warnings = self.build_network(obj)
             cfg = load_config(CONFIG_PATH)
@@ -832,7 +833,11 @@ class DuctNetwork(_Proxy):
                 cfg["une100716"]["max_piece_length"] = float(obj.LargoPiezaRect)
             res = solve(net, cfg)
         except (NetworkError, ValueError) as e:
-            obj.Estado = f"ERROR: {e}"
+            if net is not None and not net.terminals:   # a medio dibujar (p. ej. arranques del recuperador)
+                obj.Estado = ("PENDIENTE: aún sin rejillas. Sigue el conducto desde su punta y pon las rejillas "
+                              "(Colocar y conectar)")
+            else:
+                obj.Estado = f"ERROR: {e}"
             RESULTS.pop(obj.Name, None)
             obj.Shape = Part.Shape()
             return
@@ -2497,6 +2502,19 @@ def start_lines(obj, sides=None, length: float = 600.0):
     return made
 
 
+def _own_fan(net, rec) -> bool:
+    """La red ya sale de otro ventilador (p. ej. la extracción exclusiva del basuras): no es del recuperador."""
+    o = net.Document.getObject(str(getattr(net, "Origen", "") or "")) if getattr(net, "Origen", "") else None
+    if o is None:                                   # red automática de un solo ventilador: el de su último cálculo
+        o = getattr(getattr(net, "Proxy", None), "_source_obj", None)
+    if o is None:                                   # sin calcular: un ventilador del circuito ya colocado
+        sys_ = getattr(net, "SistemaLineas", "") or getattr(net, "TipoRed", "")
+        o = next((x for x in net.Document.Objects if proxy_type(x) == "RedAire_Source"
+                  and str(getattr(x, "FuncionGaraje", "")) == {"extraccion": "extractor", "admision": "impulsor"}
+                  .get(sys_, "-")), None)
+    return o is not None and o is not rec and proxy_type(o) != "RedAire_Recovery"
+
+
 def link_recovery(obj):
     """Enlaza las redes vacías por su TipoRed (retorno o extracción para el lado de extracción)."""
     doc = obj.Document
@@ -2505,6 +2523,6 @@ def link_recovery(obj):
             "RedRetorno": ("retorno", "extraccion"), "RedExpulsion": ("expulsion",)}
     for prop, kinds in want.items():
         if getattr(obj, prop, None) is None:
-            cands = [n for n in nets if getattr(n, "TipoRed", "") in kinds]
+            cands = [n for n in nets if getattr(n, "TipoRed", "") in kinds and not _own_fan(n, obj)]
             if len(cands) == 1:
                 setattr(obj, prop, cands[0])

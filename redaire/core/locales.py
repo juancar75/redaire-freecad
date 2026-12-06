@@ -767,3 +767,29 @@ def v60_need(r: Room) -> Dict[str, float]:
         return {}
     nd = requirement(r)
     return {"inferior": nd.adm_cm2} if nd.adm_cm2 else {}
+
+
+# ------------------------------------------------------------------ extractor propuesto para un local
+FAN_ORDER = {
+    "ct": ["S&P IRB", "S&P IRT", "S&P CHAT"],
+    "grupo": ["S&P CHAT", "S&P CHGT"],
+}
+FAN_ORDER_DEFAULT = ["S&P TD-SILENT ECOWATT", "S&P TD EVO ECOWATT", "S&P CVAB ECOWATT", "S&P IRB", "S&P CHAT"]
+FAN_DP_GUESS = 150.0     # Pa: presión supuesta antes de dibujar la red, solo para proponer la serie (criterio RedAire)
+
+
+def suggest_fan(kind: str, q_m3h: float):
+    """(serie, modelo, texto) del extractor que RedAire propone para el local: la primera serie de su lista que
+    tiene un modelo que da q a FAN_DP_GUESS Pa. El modelo definitivo lo elige el cálculo con la red dibujada."""
+    from . import equipment as eq
+    fams = eq.fan_families("ventilador")
+    order = [f for f in FAN_ORDER.get(kind, FAN_ORDER_DEFAULT) if f in fams]
+    for fam in order:
+        fs = eq.check_fan(fam, None, None, max(q_m3h, 1.0), FAN_DP_GUESS)
+        if fs.status == "CUMPLE":
+            return fam, fs.model, (f"{fam}: {fs.model} da {q_m3h:.0f} m³/h a {FAN_DP_GUESS:.0f} Pa supuestos "
+                                   "(criterio RedAire, antes de dibujar la red); con la red calculada RedAire elige "
+                                   "el modelo que cumple")
+    fam = order[-1] if order else (fams[0] if fams else "")
+    return fam, None, f"Ninguna serie propuesta da {q_m3h:.0f} m³/h a {FAN_DP_GUESS:.0f} Pa: elige otra"
+

@@ -337,9 +337,47 @@ def make_roof(doc, floor, h: float, xy, walkable: bool = False, circuit: str = "
     else:
         txt += (" Ninguna toma de RedAire a menos de 3 m; el círculo de 3 m del plano (capa RA_EXPULSION) te deja "
                 "ver ventanas, puertas y terrazas del plano de cubierta.")
-    txt += (" Siguiente: el extractor en cubierta (S&P CVAB / CAB ECOWATT) en la boca, o, si va en el local, "
-            "deja aquí la descarga.")
+    fan = fan_of(doc, o.Origen, z0)
+    if fan is not None:
+        ensure_outlet(doc, o)
+        txt += (f" Es la descarga de {fan.Label}: la vertical y la salida a la atmósfera se suman a su presión "
+                "(boca de expulsión). Siguiente: la rejilla de aporte en el muro del local.")
+    else:
+        txt += (" Siguiente: el extractor en cubierta (S&P CVAB / CAB ECOWATT): «Ventilador», el local, y clic en la "
+                "boca; o, si va en el local, ponlo allí y la vertical será su descarga.")
     return o, p, txt
+
+
+def fan_of(doc, origin: str, z: float):
+    """Extractor del local ``origin`` (propiedad Local) o, si no, el que está en esa planta a la cota z."""
+    fans = [x for x in doc.Objects if objects.proxy_type(x) == "RedAire_Source"]
+    own = [x for x in fans if str(getattr(x, "Local", "")) == origin]
+    if own:
+        return own[0]
+    near = [x for x in fans if abs(float(x.Placement.Base.z) - z) < 1.0 and getattr(x, "FuncionGaraje", "")]
+    return near[0] if len(near) == 1 else None
+
+
+def outlet_of(doc, v):
+    """Boca de expulsión (terminal «salida exterior») en lo alto de la vertical ``v``, o None."""
+    top = v.Shape.Vertexes[-1].Point
+    for t in doc.Objects:
+        if objects.proxy_type(t) == "RedAire_Terminal" and getattr(t, "Tipo", "") == "salida exterior":
+            b = t.Placement.Base
+            if abs(b.x - top.x) < 1.0 and abs(b.y - top.y) < 1.0 and abs(b.z - top.z) < 1.0:
+                return t
+    return None
+
+
+def ensure_outlet(doc, v):
+    """La vertical es la descarga de un extractor que está abajo: su boca lleva la salida exterior, que toma
+    todo el caudal de las rejillas y suma su pérdida a la del extractor (core/solver.py)."""
+    t = outlet_of(doc, v)
+    if t is None:
+        t = objects.make_terminal(v.Shape.Vertexes[-1].Point, 0.0, doc, kind="salida exterior")
+        t.Label = f"Boca de expulsión {getattr(v, 'Origen', '') or v.Label}".strip()
+        t.PerdidaPropia = 0.0
+    return t
 
 
 def roof_verticals(doc):

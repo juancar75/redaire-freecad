@@ -18,6 +18,9 @@ from .section import Section
 from .sizing import candidates, select
 
 
+OUTLET_KIND = "salida exterior"     # boca de expulsión de la descarga del extractor (vertical hasta cubierta)
+
+
 class NetworkError(Exception):
     """Error de topología que impide calcular."""
 
@@ -597,6 +600,15 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
     for n, segs in children.items():
         if n in parent_seg and n != root and not segs and n not in term_at:
             warnings.append(f"Extremo {n} sin terminal (fondo de saco)")
+
+    # salida exterior (boca de expulsión en cubierta, al final de la descarga del extractor): lleva todo el
+    # caudal de las rejillas y su pérdida se suma a la del camino crítico (criterio RedAire)
+    dis = [t for t in net.terminals.values() if t.kind == OUTLET_KIND]
+    if dis and len(dis) == len(net.terminals):
+        raise NetworkError("Solo está la boca de expulsión: faltan las rejillas de extracción del local")
+    q_suct = sum(t.flow for t in net.terminals.values() if t.kind != OUTLET_KIND)
+    for t in dis:
+        t.flow = q_suct / len(dis)
 
     # 2) Caudales (de terminales hacia el ventilador) ------------------------
     order: List[str] = []  # nudos en orden BFS
@@ -1182,7 +1194,13 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
     terms: Dict[str, TerminalResult] = {}
     for t in net.terminals.values():
         tr = TerminalResult(t.id, t.name, t.node, t.flow, t.dp, model=t.model)
-        if t.model != "manual":
+        if t.kind == OUTLET_KIND:                        # salida libre: se pierde la presión dinámica (ζ = 1)
+            feed = segs.get(parent_seg.get(t.node) or "")
+            v = feed.v if feed is not None else 0.0
+            tr.dp_terminal = 0.5 * 1.2 * v * v
+            tr.dp_source = (f"salida libre a la atmósfera, ζ = 1 sobre la presión dinámica a {v:.1f} m/s "
+                            "(ASHRAE Fundamentals, cap. 21); con sombrerete o deflector, la ΔP de su ficha")
+        elif t.model != "manual":
             try:
                 feed = segs.get(parent_seg.get(t.node) or "")
                 duct_d = feed.section.a if feed and feed.section and feed.section.shape == "circular" else None
@@ -1219,7 +1237,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                     if (csys == "impulsion") != pos:
                         tr.dp_source += (f" — AVISO: {t.model} es de {csys}, la red es de "
                                          f"{SYSTEM_LABELS.get(st.system, st.system).lower()}")
-        if not any(sg.n_from == t.node for sg in segs.values()):
+        if t.kind != OUTLET_KIND and not any(sg.n_from == t.node for sg in segs.values()):
             # rejilla al final de un tramo: embocadura si no cabe en la cara. En un nudo de paso (el
             # conducto sigue) la rejilla va sobre el lateral del conducto, sin embocadura (criterio RedAire)
             _embocadura(tr, t, segs.get(parent_seg.get(t.node) or ""), lib, st)
@@ -1233,16 +1251,19 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         tr.route = list(reversed(route))
         terms[t.id] = tr
 
-    res = Result(segs, fits, terms, q_total=node_q[root], warnings=warnings, library=lib.name,
+    res = Result(segs, fits, terms, q_total=node_q[root] - sum(t.flow for t in dis), warnings=warnings, library=lib.name,
                  system=st.system, pressure=st.signed_pressure, seal_class=fab.seal_class(st.pressure_class),
                  settings=st)
+    out_ids = {t.id for t in dis}
+    suct = [t for t in terms.values() if t.id not in out_ids]
     if all(t.dp_total is not None for t in terms.values()):
-        crit = max(terms.values(), key=lambda t: t.dp_total)
+        crit = max(suct, key=lambda t: t.dp_total)
         crit.critical = True
         res.dp_critical, res.critical_terminal = crit.dp_total, crit.id
-        for t in terms.values():
+        for t in suct:
             t.imbalance = crit.dp_total - t.dp_total
-        res.fan_dp_required = crit.dp_total + net.source.extra_dp
+        dp_out = max((terms[i].dp_total for i in out_ids), default=0.0)
+        res.fan_dp_required = crit.dp_total + dp_out + net.source.extra_dp
         if net.source.fan_curve:
             res.fan_point = fan_operating_point(net.source.fan_curve, res.q_total, res.fan_dp_required)
             if res.fan_point is None:

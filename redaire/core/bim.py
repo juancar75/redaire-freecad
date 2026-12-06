@@ -26,7 +26,7 @@ SYSTEM_ENUM = {"impulsion": "VENTILATION", "retorno": "VENTILATION", "admision":
 
 # Tipo de terminal de RedAire -> IfcAirTerminalTypeEnum
 TERMINAL_ENUM = {"difusor": "DIFFUSER", "difusor lineal": "DIFFUSER", "rejilla": "GRILLE", "boca": "REGISTER",
-                 "toma exterior": "LOUVRE"}
+                 "toma exterior": "LOUVRE", "salida exterior": "USERDEFINED"}
 
 # Familia de ventilador -> IfcFanTypeEnum (según la descripción de cada catálogo)
 FAN_ENUM = {"S&P CVHT": "CENTRIFUGALFORWARDCURVED",   # "centrífugo de álabes hacia adelante"

@@ -1,5 +1,21 @@
 # Cambios de RedAire
 
+## 0.151.0 — 2026-12-06
+
+Revisión de zonas comunes con un proyecto de principio a fin (prueba nueva) y el barrido de todos los botones
+también en zonas comunes:
+- **Extractor del local** guiado: pregunta el local y propone la serie por su caudal; se llama EX-<local>.
+- **Recuperador** guiado: pregunta el local y pide el clic (antes iba al origen sin avisar). Ya no se engancha a la
+  red del extractor del basuras (rompía la extracción exclusiva, HS 3, 3.1.2). Sus redes sin rejillas salen
+  «PENDIENTE: aún sin rejillas», no «ERROR: falta el origen»; el aviso nombra las bocas (impulsión, expulsión…).
+- **Vertical como descarga**: con el extractor abajo, la vertical lleva la boca de expulsión; su pérdida y la de la
+  salida libre se suman a la del extractor. Antes quedaba como «fondo de saco» sin caudal y la comprobación decía
+  NO CUMPLE el conducto exclusivo del basuras.
+- La cubierta no exige altura libre de paso bajo el conducto (avisaba 0,40 m frente a 2,20 m).
+- Los locales se nombran solos por tipo y planta (Basuras Sótano 1…); antes todos eran «Local Sótano 1».
+- «Datos de los locales» fallaba con un dato vacío. El IFC dice cuántos locales van como IfcSpace.
+- Pasos y la ayuda, al día (extractor, recuperador, aporte con 210-TA / 25-H, compuertas KOOLAIR).
+
 ## 0.150.0 — 2026-12-06
 
 - **Vertical hasta cubierta** pregunta el origen y el destino: el local (o la planta) de donde sale y a dónde llega,
