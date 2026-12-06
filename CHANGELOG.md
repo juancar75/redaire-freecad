@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.136.0 — 2026-12-06
+
+- **Simular con el ventilador real** (R, 7, barra Climatización): con las medidas fijadas, corta la curva del
+  ventilador elegido con la red y reparte el aire como en la puesta en marcha. Da el punto de trabajo y el caudal
+  real de cada rejilla, con la red sin equilibrar o equilibrada, y marca las que se salen del ±10 %.
+
 ## 0.135.0 — 2026-12-06
 
 - **Ruido en un local: directividad de cada boca por bandas** (VDI 2081-1:2022, ecuación 46 y tabla 15; solo

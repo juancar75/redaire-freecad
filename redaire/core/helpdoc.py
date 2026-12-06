@@ -63,6 +63,11 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                   "altura) de sus conductos. En otra planta conserva la altura sobre el suelo."]),
         "RedAire_LockSize": ([], ["Con una cota bloqueada, la otra sale del dimensionado de la red (velocidad o "
                                   "pérdida unitaria y relación de aspecto máxima)."]),
+        "RedAire_Simulate": ([], ["Cada elemento como resistencia cuadrática ΔP = R·Q² con su ΔP y su caudal de "
+                                  "proyecto; ramas en paralelo según 1/√R; punto de trabajo = corte de la curva del "
+                                  "ventilador con la red completa (criterio RedAire, método clásico de redes en árbol).",
+                                  "Tolerancia por rejilla ±10 % del caudal de proyecto (criterio RedAire: VERIFICAR con "
+                                  "la que pida la recepción)."]),
         "RedAire_Noise": ([], ["Límites: RD 1367/2007, anexo III tablas B1 (exterior) y B2 (colindantes) y anexo II "
                                "tabla B (interior), a los que remite el DB-HR.",
                                "Exterior: Lp = Lw − 20·lg r − 11 + D_c (ISO 9613-2), sin absorción ni pantallas. "

@@ -58,6 +58,7 @@ Preferencias → Draft → Cuadrícula.
 | Cálculo | Actualizar resultados (sin redimensionar) | R, A |
 | Cálculo | Ver resultados | R, V |
 | Cálculo | Ruido (vecinos y locales) | R, 6 |
+| Climatización | Simular con el ventilador real | R, 7 |
 | Cálculo | Consultar (clic en un elemento) | R, S |
 | Cálculo | Mostrar/ocultar avisos | R, W |
 | Documentos | Calcular e informe | R, C |
@@ -327,6 +328,22 @@ campo directo y reverberado, con la directividad de cada boca por bandas según 
 2081-1:2022, ecuación 46 y tabla 15, en el eje de la boca); sin correcciones por tonos ni bajas frecuencias; cada codo de 60° o más
 resta lo de la tabla 7-6 de la UFC 3-450-01 (documento público del Gobierno de EE. UU.; la UNE-EN 12354-5
 remite a VDI 2081 o ASHRAE); los tramos rectos, 0 dB (del lado de la seguridad).
+
+## Simular con el ventilador real (R, 7)
+
+**Simular con el ventilador real** (barra Climatización), guiado: no hay que seleccionar nada. El cuadro lista las
+redes calculadas; eliges una y cómo está la red:
+
+- **Sin equilibrar (como se monta)**: cada rejilla solo con su pérdida de catálogo. Las ramas cortas se llevan más
+  aire y las largas se quedan cortas.
+- **Equilibrada (con compuertas)**: con la regulación que propone «Equilibrar redes». Si el ventilador está bien
+  elegido, cada rejilla da su caudal; si está sobrado, todas dan de más en la misma proporción.
+
+Arriba sale dónde trabaja el ventilador (caudal y presión, frente a los de proyecto) y debajo la tabla de rejillas
+con su caudal de proyecto, el real y la desviación, en rojo si pasa del ±10 %. El paso dice qué hacer: equilibrar,
+cambiar el ajuste del ventilador o el modelo. Usa la curva del modelo de catálogo elegido o la curva que hayas
+escrito en el ventilador (CurvaCaudal y CurvaPresion); sin curva, te dice cómo ponerla. Hipótesis: pérdidas
+cuadráticas con el caudal (error del 1-2 % en el reparto) y piezas con su coeficiente de proyecto.
 
 ## Más herramientas
 

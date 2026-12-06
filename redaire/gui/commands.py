@@ -453,6 +453,20 @@ class CmdNoise(_Cmd):
         start(App.ActiveDocument)
 
 
+class CmdSimulate(_Cmd):
+    """Simular con el ventilador real: caudal real en cada rejilla, con la red equilibrada o sin equilibrar."""
+    ICON = "RedAire_Simulate.svg"
+    MENU = "Simular con el ventilador real"
+    ACCEL = "R, 7"
+    TIP = ("Con las medidas ya fijadas, corta la curva del ventilador elegido con la red y reparte el aire como en "
+           "la puesta en marcha: punto de trabajo y caudal real de cada rejilla, sin equilibrar (como se monta) o "
+           "equilibrada (con las compuertas). Marca las que se salen del ±10 %. No hay que seleccionar nada.")
+
+    def Activated(self):
+        from .simulate_tool import start
+        start(App.ActiveDocument)
+
+
 class CmdFlex(_Cmd):
     """Conexión flexible a difusores: activa o quita en las redes seleccionadas (o en todas)."""
     ICON = "RedAire_Flex.svg"
@@ -2630,6 +2644,7 @@ COMMANDS = {
     "RedAire_Dimension": CmdDimension(),
     "RedAire_LockSize": CmdLockSize(),
     "RedAire_Noise": CmdNoise(),
+    "RedAire_Simulate": CmdSimulate(),
     "RedAire_CutLine": CmdCutLine(),
     "RedAire_Flex": CmdFlex(),
     "RedAire_ExportView": CmdExportView(),
