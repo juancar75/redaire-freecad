@@ -234,3 +234,28 @@ def test_gimnasio_con_recuperador_en_zonas_comunes(monkeypatch):
     assert d["recuperador"] is False                  # hay un gimnasio y todavía no hay recuperador
     objects.make_recovery(None, doc)
     assert guide.done_steps(guide_panel.state(doc))["recuperador"] is True
+
+
+def test_rejillas_de_fachada_210ta_y_25h_en_un_local():
+    """Basuras natural: 25-H (exterior, opción malla -MI) abajo y arriba con la medida de los cm² exigidos (Ak de
+    su tabla); en un local de riesgo especial el informe recuerda que no son intumescentes. 210-TA igual."""
+    import FreeCAD as App
+    from redaire.core import locales as L
+    from redaire.gui import floors, zonas
+    doc = App.newDocument("fachada")
+    f = floors.make_floor(doc, "Baja", 0.0)
+    r = zonas.make_room([(0, 0), (3000, 0), (3000, 2000), (0, 2000)], f, doc, "basuras")
+    zonas.apply_rows(doc, {r.Name: {"Altura": 2.8}})
+    room, made, _e = zonas.make_v60_pair(doc, 2950, 1000, [], model=L.H25)
+    assert room is r and [o.Label for o in made] == ["25H-I", "25H-S"] and r.VentilacionNatural
+    need = L.natural_openings_need(zonas.room_data(r))[0]
+    for o in made:
+        assert o.ModeloRejilla == L.H25 and o.Proxy.area(o) * 1e4 >= need - 1e-6
+    n, size, ak = L.grille_select(L.H25, need)
+    assert made[0].Medida == size and n == 1
+    chk, = zonas.check_all(doc)
+    st = {i[0]: i[1] for i in chk.items}
+    assert st["Ventilación natural inferior"] == "CUMPLE" and st["Ventilación natural superior"] == "CUMPLE"
+    assert st["Rejillas de fachada"] == "NOTA"                      # 6 m² de basuras: riesgo bajo, pared EI 90
+    # 210-TA: área frontal del catálogo
+    assert L.grille_select(L.TA210, 3000)[1] == "1250x400"

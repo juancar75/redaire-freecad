@@ -1,5 +1,17 @@
 # Cambios de RedAire
 
+## 0.147.0 — 2026-12-06
+
+- **Compuertas cortafuegos KOOLAIR**: FDR-3G (circular) y FDS-3G (rectangular) a la medida del conducto, con la ΔP
+  de su ficha al caudal del tramo (curvas FDR-3G digitalizadas; FDS-3G ajustada a su tabla, ±2 Pa). Ya no se queda
+  el cálculo INCOMPLETO por falta de ΔP; aviso si pasa de 12 m/s o si el Ø no es un DN del catálogo; el BC3 lleva
+  el modelo. Si se escribe otra ΔP en «Perdida», manda esa.
+- **Rejillas de ventilación del local**: eliges V60 (intumescente, pared interior EI), 210-TA (toma exterior) o
+  **25-H** (exterior, opción -MI con malla antiinsectos; nueva en el catálogo) y su medida sale de los cm² exigidos.
+  En un local de riesgo especial, el informe recuerda que 210-TA y 25-H solo van en fachada.
+- Garaje y zonas comunes: la retícula **KOOLAIR 22-5** sale de partida al colocar rejillas de extracción
+  (comprobada con la ficha que pasó Juancar: coincide).
+
 ## 0.146.0 — 2026-12-06
 
 - Zonas comunes, locales nuevos:

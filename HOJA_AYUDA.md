@@ -138,7 +138,9 @@ de otros oficios. Cubos rojos en los choques y lista de **pasos de muro** con el
 ## Sectorización (barra Cálculo)
 
 Capas de sector en el DXF (SECTOR, EI 90…) o forjados con *ForjadoSectoriza*: dibuja la compuerta cortafuegos
-EI t (i↔o) en cada cruce (CTE DB-SI, SI 1-3). Pon la ΔP de su ficha: sin ella el cálculo queda INCOMPLETO.
+EI t (i↔o) en cada cruce (CTE DB-SI, SI 1-3). **Es KOOLAIR**: FDR-3G en conducto circular (DN 100-1000) y FDS-3G en
+rectangular (100x100 a 1200x800), a la medida del conducto y con la ΔP de su ficha al caudal del tramo; avisa si pasa
+de 12 m/s o si el Ø no es un DN del catálogo. Si usas otra compuerta, escribe su ΔP en «Perdida» y manda esa.
 
 ## Empezar
 
@@ -187,7 +189,11 @@ a ΔT 10 K, con un mínimo de 2 ren/h (criterio RedAire). En la sala de ACS (bom
 potencia térmica: si pasa de 70 kW es sala de máquinas (RITE IT 1.3.4.1.2) y riesgo especial bajo; con
 «Refrigerante en sala (kg)», RedAire añade la extracción de emergencia de la UNE-EN 378-3 (0,014·m^(2/3) m³/s).
 
-**Ventilación natural del local (V60)**: clic en el muro del local (el muro es el lado del contorno más cercano;
+**Rejillas de ventilación del local (V60, 210-TA, 25-H)**: primero eliges la rejilla: **V60** intumescente
+(EI 120) para la pared del local de riesgo especial con la zona común; **210-TA** (toma de aire exterior) o **25-H**
+(rejilla exterior de lamas a 45°, opción **-MI con malla antiinsectos**) para el muro de fachada; estas dos no son
+intumescentes y el informe lo recuerda en un local de riesgo especial. La 25-H cuenta con el área efectiva de su
+tabla (Q/Vk); con malla -MI la ficha no da cuánto baja: VERIFICA con KOOLAIR. Después, clic en el muro del local (el muro es el lado del contorno más cercano;
 RedAire busca en el DXF su cara exterior, una línea paralela a menos de 40 cm, y centra la rejilla en el espesor; si
 no la encuentra, lo dice y la deja en la cara interior). Pone una rejilla intumescente **KOOLAIR V60** (EI 120) ya
 con su medida: sin extractor, a 30 cm del suelo y a 30 cm del techo (ventilación natural); si el local ya tiene
@@ -493,12 +499,14 @@ No cites un tramo por su número hasta el cálculo final.
 | Tipo | Modelos |
 |---|---|
 | Rejilla impulsión | KOOLAIR 20-DH, 20-SH |
-| Rejilla retorno | KOOLAIR 20-45-H, 22-5, 22-5-I |
+| Rejilla retorno / extracción | KOOLAIR 20-45-H, 22-5, 22-5-I (la 22-5 sale de partida en garaje y zonas comunes), 25-H (exterior, opción -MI con malla antiinsectos) |
 | Rejilla en conducto circular | KOOLAIR 21-DVC, 21-SVC |
 | Difusor rotacional | KOOLAIR DF-RA, DF-RO, DF-RQ |
 | Difusor lineal con plenum | KOOLAIR DF-LIT-E-4.0 (impulsión, vertical, retorno, 4.0-R) |
 | Boca | KOOLAIR KVE, KVE impulsión, GPD, GPDI, BEAK |
-| Toma exterior | KOOLAIR 210-TA |
+| Toma exterior | KOOLAIR 210-TA, 25-H |
+| Rejilla intumescente | KOOLAIR V60 (EI 120) |
+| Compuerta cortafuegos | KOOLAIR FDR-3G (circular DN 100-1000) y FDS-3G (rectangular 100x100 a 1200x800), EI 120 S |
 | Ventilador | S&P CVHT, CHGT, CHAT-N (15 modelos: 4, 6 y 4/8 polos), TD-SILENT, TD-SILENT ECOWATT, TD EVO ECOWATT (150 y 200), CAB-150 ECOWATT, CVAB-315 ECOWATT, IRB (11) e IRT (9) de bajo perfil rectangular, IRB-355 ECOWATT; Casals BOX-RLF (16 modelos 400ºC/2h: 4, 6 y 4/8 polos) |
 | Silenciador circular | S&P SIL-CZ, SIL-CZO; Casals SIL-C, SIL-CN (Ø 250-1250, L = 1; 1,5 y 2·Ø) |
 | Recuperador | S&P CAD-COMPACT, Luymar UR-EC, ARFIT ECOEVO 3 |

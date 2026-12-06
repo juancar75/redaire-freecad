@@ -33,10 +33,38 @@ def test_damper_loss_enters_calculation():
     assert res.fan_dp_required == pytest.approx(res0.fan_dp_required + 25.0)
 
 
-def test_cortafuegos_sin_dp_de_catalogo_es_pendiente():
+def test_cortafuegos_sin_dp_toma_la_koolair_a_la_medida_del_conducto():
     _, res, _ = _net(dp=0.0)
+    f = next(f for f in res.fittings.values() if f.subtype == "compuerta cortafuegos")
+    assert "KOOLAIR FDR-3G DN" in f.detail and f.dp is not None and f.dp > 0
+    assert res.dp_critical is not None and "INCOMPLETO" not in res.status
+    from redaire.core import fire_dampers as fdm
+    dn = int(f.detail.split("DN ")[1])
+    assert f.dp == pytest.approx(fdm.select("circular", dn, 0, 600).dp)
+
+
+def test_cortahumos_sin_dp_de_catalogo_es_pendiente():
+    _, res, _ = _net(kind="compuerta cortahumos", dp=0.0)
     assert res.dp_critical is None and "INCOMPLETO" in res.status
     assert any("sin ΔP de catálogo" in w for w in res.warnings)
+
+
+def test_koolair_fds_3g_reproduce_la_tabla_de_la_ficha():
+    from redaire.core import fire_dampers as fdm
+    for W, H, q, dp in fdm.catalog()["fds_3g"]["check"]:
+        assert fdm.select("rectangular", W, H, q).dp == pytest.approx(dp, abs=2.0)
+    assert fdm.select("rectangular", 1400, 400, 5000).dp is None             # fuera de catálogo
+
+
+def test_koolair_fdr_3g_digitalizada():
+    from redaire.core import fire_dampers as fdm
+    assert fdm.fdr_sizes()[0] == 100 and fdm.fdr_sizes()[-1] == 1000 and 355 in fdm.fdr_sizes()
+    # diagrama DN 100: marca de 25 dB(A) a ≈ 82 m³/h y ≈ 14 Pa
+    assert fdm.select("circular", 100, 0, 82).dp == pytest.approx(14, abs=1.5)
+    d = fdm.select("circular", 300, 0, 2000)
+    assert d.label == "KOOLAIR FDR-3G DN 315" and "DN 315" in d.warning
+    assert "VERIFICAR" in fdm.select("circular", 355, 0, 2000).warning
+    assert "12 m/s" in fdm.select("circular", 100, 0, 500).warning
 
 
 def test_damper_drawn_inline_and_trims_ducts():

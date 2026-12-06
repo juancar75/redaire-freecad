@@ -480,7 +480,7 @@ def next_hint(doc) -> str:
         parts.append(f"con extractor ({', '.join(mec)}): coloca el extractor, dibuja su conducto y pon una rejilla "
                      "dentro de cada local")
     if nat:
-        parts.append(f"ventilación natural ({', '.join(nat)}): «Ventilación natural del local (V60)» y clic en su muro")
+        parts.append(f"ventilación natural ({', '.join(nat)}): «Rejillas de ventilación del local», elige V60 (pared interior) o 210-TA / 25-H (fachada) y clic en su muro")
     return "Siguiente: " + "; ".join(parts) + ". Al final, «Informe y comprobación CTE»." if parts else \
         "Siguiente: «Local» (R, 9) para dibujar cada cuarto."
 
@@ -592,20 +592,23 @@ def size_v60(rd: L.Room, nats) -> None:
     hay en esa posición."""
     needs = L.v60_need(rd)
     for pos, need in needs.items():
-        group = [o for o in nats if getattr(o, "ModeloRejilla", "") == L.V60 and getattr(o, "Posicion", "") == pos]
+        group = [o for o in nats if getattr(o, "ModeloRejilla", "") in L.WALL_GRILLES
+                 and getattr(o, "Posicion", "") == pos]
         free = [o for o in group if not (getattr(o, "Medida", "") or "").strip()]
         if not free:
             continue
-        sel = L.v60_select(need / len(group))
-        if sel is None:
-            continue
-        n, Lm, Hm, _ak = sel
-        if n > 1:
-            App.Console.PrintWarning(f"RedAire: {rd.name}: hace falta más de una V60 por hueco {pos} ({n} × "
-                                     f"{Lm}x{Hm}): añade rejillas en esa posición.\n")
-        for o in free:
-            o.Medida = f"{Lm}x{Hm}"
-            o.touch() if hasattr(o, "touch") else None
+        for model in {getattr(o, "ModeloRejilla", "") for o in free}:
+            sel = L.grille_select(model, need / len(group))
+            if sel is None:
+                continue
+            n, size, _ak = sel
+            if n > 1:
+                App.Console.PrintWarning(f"RedAire: {rd.name}: hace falta más de una {model} por hueco {pos} ({n} × "
+                                         f"{size}): añade rejillas en esa posición.\n")
+            for o in free:
+                if getattr(o, "ModeloRejilla", "") == model:
+                    o.Medida = size
+                    o.touch() if hasattr(o, "touch") else None
 
 
 @objects.undoable("Repartir caudal de los locales")
@@ -690,6 +693,12 @@ def check_all(doc):
                 ck.items.append((f"Ventilación natural {pos}", stt,
                                  f"{a:.0f} cm² frente a {need:.0f} cm² ({how})" if have.get(pos) else
                                  f"pon la rejilla {pos} ({L.natural_grilles_text(rd)})", src))
+            ext_ = [o for o in c["nat"] if getattr(o, "ModeloRejilla", "") in (L.TA210, L.H25)]
+            if ext_ and nd.fire is not None and nd.fire.special:
+                ck.items.append(("Rejillas de fachada", "NOTA",
+                                 f"{len(ext_)} rejilla(s) 210-TA / 25-H: no son intumescentes; solo en el muro exterior "
+                                 f"(fachada), nunca en la pared {nd.fire.walls} con la zona común (ahí, V60)",
+                                 L.SRC_SI))
             v60 = [o for o in c["nat"] if getattr(o, "ModeloRejilla", "") == L.V60]
             if v60 and nd.fire is not None and nd.fire.special:
                 ok = nd.fire.ei_min <= L.V60_EI
@@ -880,7 +889,7 @@ def dxf_segments(doc, room):
     return out
 
 
-def make_v60_pair(doc, x: float, y: float, segments=None):
+def make_v60_pair(doc, x: float, y: float, segments=None, model: str = L.V60):
     """Ventilación natural del local en el punto pinchado (en su muro): rejilla intumescente V60 inferior (a 30 cm
     del suelo) y superior (a 30 cm del techo), con su medida por los cm² exigidos. Pone el local en ventilación
     natural. Devuelve (local, [rejillas], espesor del muro en mm o None) o (None, [], None)."""
@@ -899,9 +908,10 @@ def make_v60_pair(doc, x: float, y: float, segments=None):
     for pos, z in spots:
         o = objects.make_natural_opening(App.Vector(x, y, z), doc)
         o.Giro = ang
-        o.ModeloRejilla = L.V60
+        o.ModeloRejilla = model
         o.Posicion = pos
-        o.Label = f"V60-{'I' if pos == 'inferior' else 'S'}"
+        short = {L.V60: "V60", L.TA210: "TA", L.H25: "25H"}.get(model, "R")
+        o.Label = f"{short}-{'I' if pos == 'inferior' else 'S'}"
         made.append(o)
     size_v60(room_data(r), [o for o in _naturals(doc) if _in_room(doc, r, tuple(o.Placement.Base), WALL_MM)
                             and o not in made] + made)

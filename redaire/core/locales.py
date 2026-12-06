@@ -647,6 +647,48 @@ def v60_select(need_cm2: float):
         n += 1
 
 
+#: rejillas para ventilar un local por su muro: V60 (pared interior EI), 210-TA (toma en fachada), 25-H (rejilla
+#: exterior de lamas a 45°, opción -MI con malla antiinsectos)
+TA210, H25 = "KOOLAIR 210-TA", "KOOLAIR 25-H"
+WALL_GRILLES = (V60, TA210, H25)
+
+
+def h25_sizes():
+    """[(medida, Ak cm²)] de la KOOLAIR 25-H: área efectiva Ak = Q/Vk de su tabla de selección (media de sus 3
+    puntos), de menor a mayor."""
+    from .terminals import catalogs
+    out = []
+    for g in catalogs()[H25]["groups"]:
+        ak = sum(q / 3600 / v for q, v in zip(g["q"], g["vk"])) / len(g["q"]) * 1e4
+        out += [(s, ak) for s in g["sizes"]]
+    return sorted(out, key=lambda x: (x[1], x[0]))
+
+
+def ta210_sizes():
+    """[(medida, Af cm²)] de la KOOLAIR 210-TA (área frontal de su ficha), de menor a mayor."""
+    from .terminals import catalogs, louver_area
+    c = catalogs()[TA210]
+    out = [(f"{L}x{H}", louver_area(f"{L}x{H}") * 1e4) for L in c["L"] for H in c["H"] if H <= L]
+    return sorted(out, key=lambda x: (x[1], x[0]))
+
+
+def grille_select(model: str, need_cm2: float):
+    """(n.º, medida «LxH», cm² de cada una) de la rejilla ``model`` más pequeña que da ``need_cm2`` (varias iguales si
+    no cabe en la mayor). None si need ≤ 0."""
+    if need_cm2 <= 0:
+        return None
+    if model == V60:
+        n, L_, H_, ak = v60_select(need_cm2)
+        return n, f"{L_}x{H_}", ak
+    sizes = h25_sizes() if model == H25 else ta210_sizes()
+    n = 1
+    while True:
+        for s, a in sizes:
+            if a >= need_cm2 / n - 1e-9:
+                return n, s, a
+        n += 1
+
+
 def natural_openings_need(r: Room):
     """Ventilación natural del local por dos huecos, inferior (entrada) y superior (salida): (cm² de cada uno,
     cómo sale, fuente). None si el local no es natural o faltan datos."""

@@ -563,8 +563,11 @@ def _add_network(res, settings, chapters, index, tarifa=None, recursos=None) -> 
         if f.kind != "adicional" or f.subtype in ("", "genérica"):
             continue
         lab = f.size_in or "?"
-        p = partida("RA6", ("D", f.subtype, lab), "ud", f"{f.subtype.capitalize()} {lab}",
-                    f"{f.subtype.capitalize()} para conducto {lab}, según catálogo del fabricante "
+        mdl = next((x for x in (f.detail or "").split(": ") if x.startswith("KOOLAIR FD")), "")
+        p = partida("RA6", ("D", f.subtype, lab, mdl), "ud", f"{f.subtype.capitalize()} {lab}" + (f" {mdl}" if mdl else ""),
+                    f"{f.subtype.capitalize()} para conducto {lab}"
+                    + (f", {mdl} (EN 15650, hasta EI 120 S según su instalación)" if mdl else
+                       ", según catálogo del fabricante") + " "
                     f"(pérdida de carga de cálculo " + (f"{f.dp:.1f} Pa" if f.dp is not None else "PENDIENTE")
                     + "), incluso montaje y conexión.")
         d = _diam(lab)

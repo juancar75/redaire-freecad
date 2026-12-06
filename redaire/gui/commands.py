@@ -1623,10 +1623,15 @@ class CmdRoomSetup(_CmdZonas):
 class CmdRoomVent(_CmdZonas):
     """Zonas comunes: ventilación natural del local con rejillas intumescentes KOOLAIR V60 inferior y superior."""
     ICON = "RedAire_RoomVent.svg"
-    MENU = "Ventilación natural del local (V60)"
-    TIP = ("Clic en el muro del local: rejilla intumescente KOOLAIR V60 (EI 120) centrada en el muro, con la medida "
-           "de los cm² exigidos. Sin extractor, abajo y arriba (ventilación natural); con extractor, solo la "
-           "admisión abajo (4·q). Cuenta en el informe y en el BC3.")
+    MENU = "Rejillas de ventilación del local (V60, 210-TA, 25-H)"
+    TIP = ("Eliges la rejilla y haces clic en el muro del local: KOOLAIR V60 intumescente (EI 120, pared con la zona "
+           "común), 210-TA (toma de aire exterior en fachada) o 25-H (rejilla exterior, opción -MI con malla "
+           "antiinsectos), centrada en el muro y con la medida de los cm² exigidos. Sin extractor, abajo y arriba "
+           "(ventilación natural); con extractor, solo la admisión abajo (4·q). Cuenta en el informe y en el BC3.")
+    CHOICES = (("V60 intumescente (pared interior EI)", "KOOLAIR V60 (intumescente EI 120)"),
+               ("210-TA toma exterior (fachada)", "KOOLAIR 210-TA"),
+               ("25-H exterior / malla antiinsectos -MI", "KOOLAIR 25-H"))
+    last = "KOOLAIR V60 (intumescente EI 120)"
 
     def Activated(self):
         from .floors import PickPoints
@@ -1637,10 +1642,35 @@ class CmdRoomVent(_CmdZonas):
             _warn("No hay locales. Siguiente: «Local» (R, 9) para dibujar el cuarto; luego pincha su muro aquí.")
             return
 
+        from .qt import QtWidgets
+        box = QtWidgets.QMessageBox(Gui.getMainWindow())
+        box.setWindowTitle("RedAire · rejillas del local")
+        box.setText("¿Qué rejilla pongo en el muro?")
+        box.setInformativeText("V60: pared del local de riesgo especial con la zona común (intumescente EI 120). "
+                               "210-TA o 25-H: muro de fachada al exterior (no son intumescentes). Luego clic en el "
+                               "muro; la medida sale de los cm² exigidos.")
+        btns = {}
+        for label, model in self.CHOICES:
+            b = box.addButton(label, QtWidgets.QMessageBox.AcceptRole)
+            btns[b] = model
+            if model == CmdRoomVent.last:
+                box.setDefaultButton(b)
+        box.addButton(QtWidgets.QMessageBox.Cancel)
+        from .whatsthis import help_button
+        try:
+            box.addButton(help_button("RedAire_RoomVent"), QtWidgets.QMessageBox.HelpRole)
+        except Exception:
+            pass
+        box.exec_() if hasattr(box, "exec_") else box.exec()
+        model = btns.get(box.clickedButton())
+        if model is None:
+            return
+        CmdRoomVent.last = model
+
         def done(pts):
             x, y = pts[0][:2]
             objects.begin(doc, "Ventilación natural del local")
-            r, made, e = zonas.make_v60_pair(doc, x, y)
+            r, made, e = zonas.make_v60_pair(doc, x, y, model=model)
             objects.end(doc)
             if r is None:
                 _warn("Ese punto no está en ningún local ni junto a su muro: pincha dentro del local o en su contorno.")
@@ -1648,7 +1678,7 @@ class CmdRoomVent(_CmdZonas):
             msg = zonas.v60_message(r, made, e)
             App.Console.PrintMessage("RedAire: " + msg + "\n")
             bar.showMessage("RedAire: " + msg, 15000)
-        bar.showMessage("RedAire: clic en el muro del local donde va la ventilación (V60 abajo y arriba; Esc cancela)")
+        bar.showMessage(f"RedAire: clic en el muro del local donde va la {model.replace('KOOLAIR ', '')} (Esc cancela)")
         CmdRoomVent.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, _work_point_z(doc), done,
                                         lambda t: bar.showMessage("RedAire: " + t))
 

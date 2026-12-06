@@ -1594,7 +1594,7 @@ def make_source(point, doc=None, role: str = ""):
 
 
 # ----------------------------------------------------------------- Rejilla de admisión natural (garaje)
-NATURAL_MODELS = ["KOOLAIR 210-TA", "KOOLAIR V60 (intumescente EI 120)", "manual"]
+NATURAL_MODELS = ["KOOLAIR 210-TA", "KOOLAIR V60 (intumescente EI 120)", "KOOLAIR 25-H", "manual"]
 V60 = "KOOLAIR V60 (intumescente EI 120)"
 
 
@@ -1638,7 +1638,7 @@ class NaturalOpening(_Proxy):
             obj.addProperty("App::PropertyFloat", "PerdidaCarga", g, "Calculada: ΔP como toma (Pa), curva del catálogo")
             for p in ("VelocidadFrontal", "PerdidaCarga"):
                 obj.setEditorMode(p, 1)
-        if V60 not in (obj.getEnumerationsOfProperty("ModeloRejilla") or []):      # 0.142: V60 intumescente
+        if list(obj.getEnumerationsOfProperty("ModeloRejilla") or []) != NATURAL_MODELS:   # V60 (0.142), 25-H (0.147)
             cur = obj.ModeloRejilla
             obj.ModeloRejilla = NATURAL_MODELS
             obj.ModeloRejilla = cur
@@ -1660,6 +1660,11 @@ class NaturalOpening(_Proxy):
                 return louver_area(med) if med else None
             except (ValueError, IndexError):
                 return None
+        if getattr(obj, "ModeloRejilla", "") == "KOOLAIR 25-H":   # Ak de su tabla de selección
+            from ..core.locales import h25_sizes
+            med = (getattr(obj, "Medida", "") or "").strip().replace(" ", "")
+            ak = dict(h25_sizes()).get(med)
+            return ak / 1e4 if ak else None
         if getattr(obj, "ModeloRejilla", "") == V60:              # KOOLAIR serie V: libre = 60 % nominal
             from ..core.locales import V60_FREE
             from ..core.terminals import parse_size
@@ -1687,7 +1692,7 @@ class NaturalOpening(_Proxy):
                 sel = None
             obj.VelocidadFrontal = round(sel.vk, 2) if sel is not None and sel.vk is not None else 0.0
             obj.PerdidaCarga = round(sel.dp, 1) if sel is not None else 0.0
-        elif obj.ModeloRejilla == V60 and med:
+        elif obj.ModeloRejilla in (V60, "KOOLAIR 25-H") and med:
             from ..core.terminals import parse_size
             try:
                 L, H = parse_size(med)

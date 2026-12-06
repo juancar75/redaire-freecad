@@ -1,0 +1,179 @@
+{
+ "family": "KOOLAIR FDR-3G / FDS-3G",
+ "kind": "compuerta cortafuegos",
+ "source": "KOOLAIR: catálogo FDR-3G (compuerta cortafuegos circular, diagramas de pérdida de carga, págs. 12-13) y ficha FDS-3G (rectangular, tabla de selección)",
+ "fire": "EN 15650, ensayo EN 1366-2: hasta EI 120 (ve ho i↔o) S según instalación; velocidad máxima 12 m/s; estanqueidad ATC 33 (C3)",
+ "v_max": 12.0,
+ "fdr_3g": {
+  "note": "ΔP = k·Q^n (Pa, Q en m³/h), recta ajustada a cada diagrama digitalizado (log-log, n ≈ 2). DN 355 sin diagrama: ζ interpolado entre DN 315 y DN 400.",
+  "sizes": {
+   "100": {
+    "k": 0.002099,
+    "n": 2.0,
+    "q_min": 82,
+    "q_max": 303
+   },
+   "125": {
+    "k": 0.00087602,
+    "n": 2.002,
+    "q_min": 110,
+    "q_max": 478
+   },
+   "140": {
+    "k": 0.00046488,
+    "n": 2.001,
+    "q_min": 160,
+    "q_max": 499
+   },
+   "150": {
+    "k": 0.00046356,
+    "n": 2.001,
+    "q_min": 143,
+    "q_max": 496
+   },
+   "160": {
+    "k": 0.00017268,
+    "n": 2.001,
+    "q_min": 239,
+    "q_max": 828
+   },
+   "180": {
+    "k": 6.6706e-05,
+    "n": 2.002,
+    "q_min": 322,
+    "q_max": 941
+   },
+   "200": {
+    "k": 2.5879e-05,
+    "n": 1.999,
+    "q_min": 450,
+    "q_max": 1318
+   },
+   "225": {
+    "k": 1.5332e-05,
+    "n": 2.0,
+    "q_min": 550,
+    "q_max": 1695
+   },
+   "250": {
+    "k": 9.1911e-06,
+    "n": 2.0,
+    "q_min": 661,
+    "q_max": 1782
+   },
+   "280": {
+    "k": 6.5324e-06,
+    "n": 2.001,
+    "q_min": 712,
+    "q_max": 2124
+   },
+   "315": {
+    "k": 4.5922e-06,
+    "n": 2.0,
+    "q_min": 814,
+    "q_max": 2367
+   },
+   "355": {
+    "k": 2.5233e-06,
+    "n": 2.0,
+    "q_min": 900,
+    "q_max": 3000,
+    "interpolada": true
+   },
+   "400": {
+    "k": 1.35e-06,
+    "n": 1.999,
+    "q_min": 1222,
+    "q_max": 3851
+   },
+   "450": {
+    "k": 5.9027e-07,
+    "n": 1.999,
+    "q_min": 1865,
+    "q_max": 5418
+   },
+   "500": {
+    "k": 4.4197e-07,
+    "n": 1.998,
+    "q_min": 2198,
+    "q_max": 5418
+   },
+   "560": {
+    "k": 3.182e-07,
+    "n": 1.998,
+    "q_min": 2403,
+    "q_max": 6101
+   },
+   "630": {
+    "k": 1.8302e-07,
+    "n": 1.997,
+    "q_min": 2997,
+    "q_max": 8020
+   },
+   "710": {
+    "k": 1.195e-07,
+    "n": 1.998,
+    "q_min": 3495,
+    "q_max": 8437
+   },
+   "800": {
+    "k": 4.6878e-08,
+    "n": 1.996,
+    "q_min": 4486,
+    "q_max": 12380
+   },
+   "900": {
+    "k": 2.2297e-08,
+    "n": 1.997,
+    "q_min": 5986,
+    "q_max": 17905
+   },
+   "1000": {
+    "k": 8.8024e-09,
+    "n": 1.997,
+    "q_min": 7987,
+    "q_max": 23837
+   }
+  }
+ },
+ "fds_3g": {
+  "note": "ζ = a·(W·H/((W−tw)·(H−th)) − 1) sobre la velocidad de paso Vp = Q/(W·H): ajuste de RedAire a la tabla de selección de la ficha (69 puntos, error ≤ 2 Pa).",
+  "a": 1.063,
+  "tw": 22.0,
+  "th": 46.0,
+  "w": [
+   100,
+   1200
+  ],
+  "h": [
+   100,
+   800
+  ],
+  "check": [
+   [
+    200,
+    100,
+    320,
+    13
+   ],
+   [
+    400,
+    200,
+    1500,
+    8
+   ],
+   [
+    800,
+    600,
+    11000,
+    2
+   ],
+   [
+    1200,
+    800,
+    23500,
+    2
+   ]
+  ]
+ }
+}

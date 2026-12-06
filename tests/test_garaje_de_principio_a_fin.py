@@ -201,10 +201,11 @@ def test_garaje_de_principio_a_fin(monkeypatch, tmp_path):
     _click(view, 1300, 800)
     assert len(nt.terms) == 2 and "QUIEN ESCUCHA" in nt.panel.step.text()
     _click(view, 900, 1000)
-    lev = nt.level                                       # rejillas manuales sin LwA: PENDIENTE, nunca «cumple»
+    lev = nt.level                                       # rejillas KOOLAIR 22-5 (de partida en garaje)
     assert lev is not None and lev.limit is not None
-    # sin LwA propio en estas rejillas, pero sí llega el ruido del extractor por el conducto (UNE-EN 12354-5)
-    assert lev.parts and all("(ventilador)" in n_ for n_, _v in lev.parts), lev.parts
+    # el LwA de la 22-5 y el ruido del extractor que llega por el conducto (UNE-EN 12354-5)
+    assert lev.parts and any("(ventilador)" in n_ for n_, _v in lev.parts), lev.parts
+    assert {t.Modelo for t in terms} == {"KOOLAIR 22-5"}
     assert any("derivación" in n_ for n_ in lev.notes) and any("reflexión final" in n_ for n_ in lev.notes)
     assert any("UFC 3-450-01" in n_ for n_ in lev.notes)
     assert lev.status in ("CUMPLE", "NO CUMPLE")

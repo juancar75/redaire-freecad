@@ -1126,11 +1126,20 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         fid = f"A{len(fits) + 1}"
         k, dp, src = None, e.dp, "Pérdida fija del usuario (catálogo)"
         method = getattr(e, "method", "catálogo")
-        if method == "catálogo" and getattr(e, "kind", "") in ("compuerta cortafuegos", "compuerta cortahumos") \
+        detail = e.name
+        if method == "catálogo" and getattr(e, "kind", "") == "compuerta cortafuegos" and (e.dp or 0.0) <= 0.0 \
+                and sr.section is not None:
+            from . import fire_dampers as fdm                  # KOOLAIR FDR-3G / FDS-3G a la medida del conducto
+            sec = sr.section
+            dm = fdm.select(sec.shape, sec.a, sec.b or 0.0, sr.q)
+            dp, src = dm.dp, dm.source
+            detail = f"{e.name}: {dm.label}" if e.name else dm.label
+            if dm.warning:
+                warnings.append(f"{e.name or e.id}: {dm.warning}")
+        elif method == "catálogo" and getattr(e, "kind", "") in ("compuerta cortafuegos", "compuerta cortahumos") \
                 and (e.dp or 0.0) <= 0.0:
             dp, src = None, "ΔP de la ficha del fabricante de la compuerta: PENDIENTE"
             warnings.append(f"{e.name or e.id}: {e.kind} sin ΔP de catálogo (PENDIENTE): ponla en su Pérdida")
-        detail = e.name
         if method == "silenciador" and getattr(e, "silencer", None):
             from . import silencers as sil
             fam, dn, ld = e.silencer

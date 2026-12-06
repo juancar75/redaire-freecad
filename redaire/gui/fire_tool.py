@@ -3,8 +3,9 @@
 
 Busca dónde cruzan los conductos calculados los muros de sector de la plantilla DXF y los forjados marcados
 como sectorizadores, y al aplicar dibuja en cada cruce una **compuerta cortafuegos** (pérdida adicional tipo
-compuerta cortafuegos, rótulo CF-…, propiedad *ResistenciaFuego* «EI 90 (i↔o)»). Su ΔP es la de la ficha del
-fabricante: queda PENDIENTE hasta que se escriba (el cálculo lo marca). No se duplican: si ya hay una
+compuerta cortafuegos, rótulo CF-…, propiedad *ResistenciaFuego* «EI 90 (i↔o)»). Su ΔP sale sola de la KOOLAIR
+FDR-3G (circular) o FDS-3G (rectangular) a la medida del conducto (core/fire_dampers.py); si se escribe otra en
+*Perdida*, manda esa. No se duplican: si ya hay una
 compuerta cortafuegos a menos de 300 mm del cruce, se deja la que hay.
 """
 from __future__ import annotations
@@ -132,8 +133,9 @@ def dialog(doc):
     box.setText(f"{len(cs)} pasos por elementos de sectorización ({fire.SOURCE}).")
     box.setDetailedText("\n".join(lines) or "Ninguno")
     if cs:
-        box.setInformativeText("¿Dibujo las compuertas cortafuegos (CF-…) que falten? Su ΔP queda PENDIENTE "
-                               "hasta que pongas la de la ficha del fabricante.")
+        box.setInformativeText("¿Dibujo las compuertas cortafuegos (CF-…) que falten? Son KOOLAIR FDR-3G (circular) "
+                               "o FDS-3G (rectangular) a la medida del conducto, con la ΔP de su ficha al caudal "
+                               "del tramo. Si usas otra, escribe su ΔP en «Perdida».")
         box.setStandardButtons(QtWidgets.QMessageBox.Apply | QtWidgets.QMessageBox.Cancel)
     from .whatsthis import add_box_help
     add_box_help(box, "RedAire_FireDampers")

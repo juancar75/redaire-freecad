@@ -145,6 +145,7 @@ class PlacePanel:
         lay.addRow("Tipo", self.kind)
         self.model = QtWidgets.QComboBox()
         self.model.addItems(objects.models_for_system(self.circuit.currentData()))
+        self._default_model()
         lay.addRow("Modelo", self.model)
         self.flow = QtWidgets.QDoubleSpinBox()
         self.flow.setRange(1, 100000)
@@ -173,6 +174,18 @@ class PlacePanel:
         self.status.setWordWrap(True)
         lay.addRow(self.status)
 
+    def _default_model(self):
+        """Garaje y zonas comunes, en extracción: la retícula KOOLAIR 22-5 de partida (se puede cambiar)."""
+        try:
+            from .ambientes import current
+            amb = current(App.ActiveDocument)
+        except Exception:
+            amb = ""
+        if amb in ("garaje", "zonas_comunes") and self.circuit.currentData() in ("extraccion", "retorno"):
+            i = self.model.findText("KOOLAIR 22-5")
+            if i >= 0:
+                self.model.setCurrentIndex(i)
+
     def _circuit(self, *_):
         """Cambia el circuito: solo modelos de ese tipo y solo se conecta a sus conductos."""
         system = self.circuit.currentData()
@@ -181,8 +194,10 @@ class PlacePanel:
         self.model.clear()
         self.model.addItems(objects.models_for_system(system))
         i = self.model.findText(cur)
-        if i >= 0:
+        if i >= 0 and cur != "manual":
             self.model.setCurrentIndex(i)
+        else:
+            self._default_model()
         self.tool.lines_objs = objects.lines_for_system(self.tool.all_lines, system)
         self.tool.hint()
 
