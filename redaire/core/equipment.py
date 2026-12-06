@@ -33,9 +33,11 @@ _CACHE: Dict[str, dict] = {}
 RITE_RECOVERY_M3S = 0.28
 RITE_RECOVERY_Q = RITE_RECOVERY_M3S * 3600.0     # 1008 m³/h
 RITE_RECOVERY_TXT = "0,28 m³/s (1008 m³/h, RITE IT 1.2.4.5.2 según RD 178/2021)"
-RITE_TABLE_NOTE = ("valores de la tabla 2.4.5.1 de la versión de 2007, aplicados desde 0,28 m³/s: VERIFICAR con "
-                   "el texto del RD 178/2021")
-# RITE IT 1.2.4.5.2, tabla 2.4.5.1 (versión consolidada BOE-A-2007-15820): eficiencia mínima en calor
+RITE_TABLE_NOTE = ("RITE consolidado tras el RD 178/2021: la tabla 2.4.5.1 solo es exigible en piscinas "
+                   "climatizadas (IT 1.2.4.5.2.3, > 6.000 h); en el resto, la unidad cumple el Reglamento (UE) "
+                   "1253/2014 (IT 1.2.4.5.2.1 y 2)")
+# RITE IT 1.2.4.5.2, tabla 2.4.5.1 (consolidado tras el RD 178/2021, mismos valores que en 2007; desde 2021 solo
+# se exige en piscinas climatizadas, IT 1.2.4.5.2.3, con la fila de > 6.000 h): eficiencia mínima en calor
 # sensible sobre el aire exterior (%) / pérdida de presión máxima (Pa), por horas anuales de
 # funcionamiento (filas) y caudal de aire exterior en m³/s (columnas >0,28-1,5, >1,5-3, >3-6, >6-12, >12)
 RITE_HOURS = (2000, 4000, 6000, float("inf"))
@@ -221,9 +223,10 @@ def check(family: str, model: Optional[str], filt_sup: str, filt_ext: str, nets:
 
 
 def rite_recovery_min(hours: float, q_outdoor_m3h: float):
-    """(eficiencia mínima %, ΔP máxima Pa) de la tabla 2.4.5.1 del RITE, o None si q ≤ 0,28 m³/s."""
+    """(eficiencia mínima %, ΔP máxima Pa) de la tabla 2.4.5.1 del RITE, o None fuera de su rango (la tabla empieza
+    en > 0,5 m³/s)."""
     q = q_outdoor_m3h / 3600.0
-    if q <= RITE_RECOVERY_M3S or hours is None or hours <= 0:
+    if q <= 0.5 or hours is None or hours <= 0:
         return None
     i = next(k for k, h in enumerate(RITE_HOURS) if hours <= h)
     j = next(k for k, lim in enumerate(RITE_Q) if q <= lim)
@@ -248,13 +251,12 @@ def regulation_notes(md: dict, cat: dict, q_out: Optional[float], q_exp: Optiona
     elif q_exp:
         notes.append(f"Expulsión {q_exp:.0f} m³/h ≤ {RITE_RECOVERY_TXT}: no obliga a recuperar (se recupera igual)")
     if q_out and q_out > RITE_RECOVERY_Q:
-        if not hours:
-            notes.append("RITE tabla 2.4.5.1: PENDIENTE, pon las horas anuales de funcionamiento "
-                         "(propiedad HorasFuncionamiento)")
-        else:
+        notes.append("RITE IT 1.2.4.5.2.2: la unidad de ventilación bidireccional cumple el diseño ecológico "
+                     "(Reglamento (UE) 1253/2014, abajo) y el proyecto indica su clase energética y su ficha de producto")
+        if hours and rite_recovery_min(hours, q_out) is not None:
             emin, dpmax = rite_recovery_min(hours, q_out)
             qs = f"{q_out / 3600:.2f}".replace(".", ",")
-            head = (f"RITE tabla 2.4.5.1 ({hours:.0f} h/año, aire exterior {qs} m³/s): "
+            head = (f"RITE tabla 2.4.5.1, de referencia ({hours:.0f} h/año, aire exterior {qs} m³/s): "
                     f"eficiencia ≥ {emin} %, ΔP del recuperador ≤ {dpmax} Pa ({RITE_TABLE_NOTE})")
             if eff is None:
                 notes.append(head + "; eficiencia del fabricante PENDIENTE")

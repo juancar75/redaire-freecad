@@ -153,3 +153,13 @@ def test_sala_de_acs_alimentada_con_agua():
     assert n.q_m3h == pytest.approx(2000 / (1.2 * 1005 * 10) * 3600)
     assert L.fire_risk(r).level == "bajo" and L.fire_risk(r).walls == "EI 90"
     assert not any("378" in x for x in n.sources + n.notes)                       # sin refrigerante: no es sala frigorífica
+
+
+def test_sala_de_maquinas_de_acs_rite_1_3_4_1_2_7():
+    r = L.Room("ACS", "acs", area=20.0, height=3.0, power_kw=120.0, heat_w=500.0)
+    n = L.requirement(r)
+    assert n.q_m3h == pytest.approx(1.8 * 120 + 10 * 20)                         # forzada: 1,8·PN + 10·A
+    assert any("1.3.4.1.2.7" in x for x in n.sources) and any("50 cm" in x for x in n.notes)
+    r.natural = True
+    need, how, src = L.natural_openings_need(r)
+    assert need >= 5.0 * 120 / 2 and "5 cm²/kW" in how

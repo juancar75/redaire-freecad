@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.149.0 — 2026-12-06
+
+- RITE consolidado (tras el RD 178/2021), comprobado en el texto:
+  - recuperación de calor obligatoria desde 0,28 m³/s expulsados (IT 1.2.4.5.2.1), con la unidad conforme al
+    diseño ecológico, Reglamento (UE) 1253/2014 (IT 1.2.4.5.2.2);
+  - la tabla 2.4.5.1 ya solo es exigible en piscinas climatizadas (IT 1.2.4.5.2.3); en el resto sale como referencia;
+  - sala de ACS de más de 70 kW (sala de máquinas, IT 1.3.4.1.2.1): ventilación de IT 1.3.4.1.2.7, forzada
+    ≥ 1,8·PN + 10·A m³/h; natural directa 5 cm²/kW en dos aberturas; a 50 cm de huecos y rejillas de otros locales.
+
 ## 0.148.1 — 2026-12-06
 
 - Sala técnica de ACS: se alimenta con agua (intercambiadores, acumuladores y bombas), no es sala frigorífica.

@@ -180,14 +180,17 @@ de las del Reglamento 548/2014.
 12,5 l/s·persona; gimnasio IDA 3, 8 l/s·persona. Escribe las «Personas» del proyecto; si no, RedAire usa la
 ocupación del DB-SI (SI 3 tabla 2.1: 1 m²/persona en salón de uso múltiple, 5 m²/persona en gimnasio con aparatos)
 y te avisa. Van con **recuperador de calor** (botón «Recuperador de calor» en la barra de trazado): obligatorio si
-expulsa más de 0,28 m³/s, 1008 m³/h (RITE IT 1.2.4.5.2 tras el RD 178/2021), con eficiencia térmica ≥ 73 %
-(Reglamento UE 1253/2014). La comprobación mira la impulsión y la extracción dentro del local.
+expulsa más de 0,28 m³/s, 1008 m³/h (RITE consolidado, IT 1.2.4.5.2.1), y la unidad cumple el diseño ecológico
+(IT 1.2.4.5.2.2: Reglamento UE 1253/2014, eficiencia térmica ≥ 73 %). La tabla 2.4.5.1 ya solo es exigible en
+piscinas climatizadas (IT 1.2.4.5.2.3); RedAire la da como referencia. La comprobación mira la impulsión y la extracción dentro del local.
 
 **Grupo de presión de agua fría y sala técnica de ACS**: el CTE DB-HS 4 no fija la ventilación del cuarto del
 grupo de presión; RedAire la calcula con el calor de los motores (de la ficha o, sin él, el 10 % de los «kW bombas»)
 a ΔT 10 K, con un mínimo de 2 ren/h (criterio RedAire). En la sala de ACS (alimentada con agua: intercambiadores,
-acumuladores y bombas) pon la potencia térmica: si pasa de 70 kW es sala de máquinas (RITE IT 1.3.4.1.2) y riesgo
-especial bajo; el caudal sale del calor que disipan sus equipos, con un mínimo de 2 ren/h.
+acumuladores y bombas) pon la potencia térmica: si pasa de 70 kW es sala de máquinas (RITE IT 1.3.4.1.2.1) y riesgo
+especial bajo; el caudal sale del calor que disipan sus equipos, con un mínimo de 2 ren/h y, en sala de máquinas,
+no menos de 1,8·PN + 10·A m³/h (IT 1.3.4.1.2.7); en natural directa, 5 cm²/kW repartidos en dos aberturas, a
+50 cm o más de huecos practicables y rejillas de otros locales.
 
 **Vertical hasta cubierta** (barra Trazado zonas comunes): eliges la planta del local y si la cubierta es
 transitable, y el recuadro amarillo dice de qué cota a qué cota sube y qué forjados cruza (con las cotas de las

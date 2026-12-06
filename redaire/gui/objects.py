@@ -2322,7 +2322,7 @@ class Recovery(_Proxy):
         """Horas anuales de funcionamiento (RITE tabla 2.4.5.1); también en documentos antiguos."""
         if not hasattr(obj, "HorasFuncionamiento"):
             obj.addProperty("App::PropertyInteger", "HorasFuncionamiento", GROUP,
-                            "Horas anuales de funcionamiento (RITE IT 1.2.4.5.2); 0 = sin definir")
+                            "Horas anuales de funcionamiento: tabla 2.4.5.1 del RITE, de referencia (exigible solo en piscinas climatizadas); 0 = sin definir")
 
     @staticmethod
     def update_enums(obj):

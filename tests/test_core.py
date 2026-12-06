@@ -861,8 +861,8 @@ def test_fancoil_catalogo_daikin():
 
 def test_rite_tabla_2451_y_erp():
     from redaire.core import equipment as eq
-    assert eq.rite_recovery_min(3000, 1008) is None                       # 0,28 m³/s justos: no obliga
-    assert eq.rite_recovery_min(3000, 1800) == (44, 140)                  # RD 178/2021: ya obliga
+    assert eq.rite_recovery_min(3000, 1800) is None                       # la tabla empieza en > 0,5 m³/s
+    assert eq.RITE_RECOVERY_Q == pytest.approx(1008.0)                    # recuperación obligatoria desde 0,28 m³/s
     assert eq.rite_recovery_min(1500, 2000) == (40, 100)                  # ≤ 2000 h, 0,56 m³/s
     assert eq.rite_recovery_min(5000, 3.5 * 3600) == (55, 200)            # 4000-6000 h, 3-6 m³/s
     assert eq.rite_recovery_min(8760, 20 * 3600) == (75, 260)
@@ -872,7 +872,7 @@ def test_rite_tabla_2451_y_erp():
     nets = {"impulsion": _simple_net(2000, "impulsion"), "admision": _simple_net(2000, "admision", 2000),
             "retorno": _simple_net(2000, "retorno"), "expulsion": _simple_net(2000, "expulsion", 2000)}
     r = eq.check("Luymar UR-EC", "UR-2200-EC", "F6+F8", "F6", nets)
-    assert any("HorasFuncionamiento" in n for n in r.notes)
+    assert any("IT 1.2.4.5.2.2" in n for n in r.notes) and not any("HorasFuncionamiento" in n for n in r.notes)
     r = eq.check("Luymar UR-EC", "UR-2200-EC", "F6+F8", "F6", nets, 3000)
     assert any("eficiencia ≥ 44 %" in n and "73,5 % → CUMPLE" in n for n in r.notes)
     cat = eq.families()

@@ -86,10 +86,12 @@ SRC_FAB = "datos del fabricante del equipo (aire de refrigeración y de combusti
 SRC_HEAT = "Q = P/(ρ·cp·ΔT), ρ = 1,2 kg/m³, cp = 1005 J/(kg·K)"
 SRC_IDA = "RITE IT 1.1.4.2.2 (categoría IDA) y 1.1.4.2.3, tabla 1.4.2.1 (método A, l/s por persona)"
 SRC_OCC = "CTE DB-SI, SI 3, tabla 2.1 (densidad de ocupación)"
-SRC_REC = ("RITE IT 1.2.4.5.2 (recuperación de calor desde 0,28 m³/s expulsados, RD 178/2021) y Reglamento (UE) "
-           "1253/2014 (eficiencia térmica ≥ 73 %, ≥ 68 % con batería de doble circuito)")
+SRC_REC = ("RITE IT 1.2.4.5.2.1 y 2 (recuperación de calor desde 0,28 m³/s expulsados; unidad conforme al diseño "
+           "ecológico) y Reglamento (UE) 1253/2014 (eficiencia térmica ≥ 73 %, ≥ 68 % con batería de doble circuito)")
 SRC_HS4 = "CTE DB-HS 4: no fija la ventilación del cuarto del grupo de presión (criterio RedAire: calor y 2 ren/h)"
-SRC_SM = "RITE IT 1.3.4.1.2: sala de máquinas si la potencia térmica nominal es mayor de 70 kW"
+SRC_SM = "RITE IT 1.3.4.1.2.1: sala de máquinas si la potencia es mayor de 70 kW"
+SRC_SM_VENT = ("RITE IT 1.3.4.1.2.7: ventilación de salas de máquinas (natural directa 5 cm²/kW; por conducto "
+               "7,5 cm²/kW vertical o 10 cm²/kW horizontal, en dos aberturas; forzada ≥ 1,8·PN + 10·A m³/h)")
 
 #: tipo → (nombre, criterio por defecto, ΔT por defecto o None, fuente principal)
 TYPES: Dict[str, tuple] = {
@@ -458,8 +460,17 @@ def requirement(r: Room) -> Need:
         n.how = f"{ach:g} ren/h × {vol:.1f} m³ = {n.q_m3h:.0f} m³/h"
         n.sources.append(src)
     if r.kind == "acs":
-        n.notes.append(f"Sala de máquinas ({SRC_SM})" if r.power_kw > SALA_MAQ_KW else
-                       "Potencia ≤ 70 kW o sin dato: no es sala de máquinas del RITE")
+        if r.power_kw > SALA_MAQ_KW:
+            n.notes.append(f"Sala de máquinas ({SRC_SM}): orificios de ventilación a ≥ 50 cm de huecos practicables y "
+                           "rejillas de otros locales, protegidos (IT 1.3.4.1.2.7, 1.5)")
+            n.sources.append(SRC_SM_VENT)
+            q_rite = 1.8 * r.power_kw + 10.0 * r.area
+            if not r.natural and n.q_m3h is not None and q_rite > n.q_m3h:
+                n.q_m3h = q_rite
+                n.how += (f"; mínimo de sala de máquinas 1,8·PN + 10·A = 1,8 × {r.power_kw:g} + 10 × {r.area:.1f} = "
+                          f"{q_rite:.0f} m³/h (RITE IT 1.3.4.1.2.7, 4.1)")
+        else:
+            n.notes.append("Potencia ≤ 70 kW o sin dato: no es sala de máquinas del RITE")
     if n.q_m3h is not None:
         n.adm_cm2 = 4.0 * n.q_m3h / 3.6
         n.sources.append(SRC_T41)
@@ -688,6 +699,10 @@ def natural_openings_need(r: Room):
     if nd.q_m3h is None:
         return None
     qls = nd.q_m3h / 3.6
+    if r.kind == "acs" and r.power_kw > SALA_MAQ_KW:
+        a = 5.0 * r.power_kw
+        return (max(a / 2.0, 4.0 * qls), f"sala de máquinas: 5 cm²/kW × {r.power_kw:g} kW = {a:.0f} cm² en total, "
+                "repartidos abajo y arriba en paredes opuestas (no menos de 4·q en cada una)", SRC_SM_VENT)
     if r.kind in RATE_LS_M2:
         return (4.0 * qls, f"admisión abajo y extracción arriba separadas ≥ 1,5 m: 4·q = 4 × {qls:.0f} l/s cada una",
                 "CTE DB-HS 3, 3.1.2 / 3.1.3 y tabla 4.1")
