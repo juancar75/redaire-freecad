@@ -323,8 +323,9 @@ en la celda Sección `500x?` (ancho), `?x300` (alto), `500x300` o `Ø250`. Un Ct
 **Guardar en el plano** deja un punto RU-… con el nivel, el límite y CUMPLE / NO CUMPLE: sale en el DXF de su
 planta (capa RA_RUIDO) y en las láminas. La potencia sonora de cada ventilador sale también en el informe y en
 el IFC. Hipótesis: divergencia geométrica (ISO 9613-2) sin absorción del aire, del suelo ni pantallas; local con
-campo directo y reverberado (Sabine); sin correcciones por tonos ni bajas frecuencias; tramos rectos y codos sin
-atenuación (0 dB, del lado de la seguridad: la norma remite a VDI 2081 o ASHRAE para esos valores).
+campo directo y reverberado (Sabine); sin correcciones por tonos ni bajas frecuencias; cada codo de 60° o más
+resta lo de la tabla 7-6 de la UFC 3-450-01 (documento público del Gobierno de EE. UU.; la UNE-EN 12354-5
+remite a VDI 2081 o ASHRAE); los tramos rectos, 0 dB (del lado de la seguridad).
 
 ## Más herramientas
 

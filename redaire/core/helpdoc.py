@@ -70,7 +70,7 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                "Espectro del ventilador: ficha EasyVent; sin ficha del modelo, nivel específico "
                                "medio de la serie (ESTIMADO).",
                                "Por el conducto: UNE-EN 12354-5:2024, 6.2.2.2 y anexo E (silenciadores, reparto en "
-                               "derivaciones, reflexión final E.4); tramos y codos 0 dB.",
+                               "derivaciones, reflexión final E.4); codos: UFC 3-450-01 tabla 7-6; tramos rectos 0 dB.",
                                "Absorción del local: UNE-EN 12354-6:2004, tablas B.1 (materiales), C.1 (personas) "
                                "y 1 (aire)."]),
         "RedAire_Silencer": ([], ["ΔP de la ficha del fabricante al caudal (S&P SIL-CZ / SIL-CZO)."]),

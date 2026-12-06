@@ -119,3 +119,8 @@ def test_absorcion_y_reverberacion_une_en_12354_6():
     hard = nz.in_room([nz.Source("d", lw, 2.0, 2.0)], 20.0, 2.7, a_bands=a)
     soft = nz.in_room([nz.Source("d", lw, 2.0, 2.0)], 20.0, 2.7, a_bands=a2)
     assert hard.lpa > soft.lpa + 3 and "UNE-EN 12354-6" in soft.notes[0]
+
+
+def test_codos_ufc():
+    from redaire.core import duct_noise as dn
+    assert dn.ELBOW_UNLINED == (1.0, 2.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0) and "7-6" in dn.SRC_ELBOW

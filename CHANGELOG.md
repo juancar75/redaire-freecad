@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.134.0 — 2026-12-06
+
+- **Ruido por el conducto: codos.** Cada codo de 60° o más del camino resta la pérdida de un codo sin revestir de la
+  UFC 3-450-01 (2003), tabla 7-6, documento público del Gobierno de EE. UU. (1, 2 y 3 dB de 63 a 8000 Hz). Es la
+  alternativa a la VDI 2081, a la que remite la UNE-EN 12354-5. Los tramos rectos siguen en 0 dB.
+
 ## 0.133.0 — 2026-12-06
 
 - **Ruido en un local: reverberación con los materiales** (UNE-EN 12354-6:2004, que subió el proyectista; solo

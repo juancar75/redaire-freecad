@@ -12,9 +12,11 @@ norma no se reproduce):
   - silenciador: su pérdida por inserción D_i (E.3), de la ficha S&P;
   - derivación: reparto de la potencia en proporción a la sección de cada salida, 10·lg(S_salida/ΣS_salidas)
     (reparto energético con la misma intensidad en las salidas, criterio RedAire);
-  - tramos rectos y codos (E.1-E.2): la norma remite a VDI 2081 / ASHRAE para sus valores; sin ellos se toma
-    0 dB (del lado de la seguridad) salvo la atenuación por metro que dé el técnico (conducto aislado por dentro
-    o de panel, de la ficha del fabricante).
+  - codo (E.1, por unidad): la norma remite a VDI 2081 / ASHRAE para sus valores; se toma la tabla 7-6 de la
+    UFC 3-450-01 (2003), de dominio público: codo sin revestir, todos los tamaños (también en panel de lana,
+    del lado de la seguridad);
+  - tramos rectos (E.2, por metro): 0 dB (del lado de la seguridad) salvo la atenuación por metro que dé el
+    técnico (de la ficha del fabricante).
 * D_t,io: reflexión final de la abertura (E.4) = 10·lg(1 + Ω/(4·k₀²·S)), con Ω el ángulo sólido (techo o
   pared 2π) y S la sección de la boca.
 
@@ -30,6 +32,11 @@ from .fan_sound import BANDS
 from .model import POSITIVE_SYSTEMS
 
 C0 = 343.0                     # m/s, velocidad del sonido a 20 °C
+#: pérdida de un codo sin aislar por dentro, todos los tamaños, 63-8000 Hz (dB): UFC 3-450-01 (2003) / TM 5-805-4,
+#: tabla 7-6 (documento del Gobierno de EE. UU., de dominio público)
+ELBOW_UNLINED = (1.0, 2.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0)
+SRC_ELBOW = "UFC 3-450-01 (2003), tabla 7-6, codos sin revestir"
+ELBOW_MIN_DEG = 60.0           # cambios de dirección menores no cuentan como codo (criterio RedAire)
 SRC = "UNE-EN 12354-5:2024, 6.2.2.2 y anexo E (E.1-E.4)"
 #: ángulo sólido de radiación de la boca (E.4/E.5)
 OMEGA = {"en el aire": 4 * math.pi, "techo o pared": 2 * math.pi, "encuentro techo-pared": math.pi,
@@ -104,6 +111,9 @@ def path(net, res, term_id: str, fan_lw: Sequence[float], place: str = "techo o 
                 p.steps.append(Step(f"derivación en {s.n_from} (sin medidas: a partes iguales)", [d] * len(BANDS)))
         for fid in getattr(s, "fittings", []) or []:
             f = res.fittings.get(fid)
+            if f is not None and getattr(f, "kind", "") == "codo" and abs(getattr(f, "angle", 0.0)) >= ELBOW_MIN_DEG:
+                p.steps.append(Step(f"codo {fid} ({SRC_ELBOW})", list(ELBOW_UNLINED)))
+                continue
             if f is None or getattr(f, "kind", "") != "adicional":
                 continue
             il = _silencer_il(getattr(f, "detail", ""))
@@ -115,8 +125,8 @@ def path(net, res, term_id: str, fan_lw: Sequence[float], place: str = "techo o 
         p.steps.append(Step(f"atenuación del conducto ({length:.1f} m, dato del técnico)",
                             [v * length for v in lining_db_m]))
     else:
-        p.notes.append("Tramos rectos y codos sin atenuación (0 dB, del lado de la seguridad): la UNE-EN 12354-5 "
-                       "remite a VDI 2081 / ASHRAE para sus valores")
+        p.notes.append("Tramos rectos sin atenuación (0 dB, del lado de la seguridad): la UNE-EN 12354-5 remite a "
+                       "VDI 2081 / ASHRAE para sus valores. Codos: UFC 3-450-01, tabla 7-6")
     last = res.segments[t.route[-1]] if t.route else None
     a = area(t.route[-1]) if last is not None else None
     if a:
