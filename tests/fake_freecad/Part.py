@@ -102,8 +102,12 @@ def makeLine(*a):
     return Shape("edge")
 
 
-def makePolygon(*a):
-    return Shape("wire")
+def makePolygon(pts=None, *a):
+    """Polilínea con sus aristas rectas y vértices en orden (como OpenCascade)."""
+    pts = [Vector(p) for p in (pts or [])]
+    w = Shape("wire", edges=[_Edge(a, b) for a, b in zip(pts, pts[1:])])
+    w.Vertexes = [_Vertex(p) for p in pts]
+    return w
 
 
 def makeSphere(*a):

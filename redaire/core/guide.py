@@ -195,8 +195,10 @@ STEPS_ZONAS: List[Step] = [
     Step("ramales", "Saca los ramales",
          "Pincha sobre un conducto: ahí sale la te. Luego los puntos del ramal.", "RedAire_Branch", optional=True),
     Step("vertical", "Vertical hasta cubierta",
-         "Clic en el patinillo junto al conducto del local: sube a la boca de expulsión, cuenta los forjados que "
-         "cruza (patinillo EI, conducto EI o compuerta) y avisa si hay tomas a menos de 3 m (HS 3, 3.2.1.4).",
+         "Elige de qué local o planta sale y a dónde llega (la cubierta con su plano: añádela en Plantas → "
+         "«Cubierta del edificio»; sin plano, la cota es estimada y se avisa). Clic en el patinillo junto al "
+         "conducto y clic en el plano de cubierta donde va la boca: cuenta los forjados que cruza y avisa de "
+         "tomas a menos de 3 m (HS 3, 3.2.1.4).",
          "RedAire_RoofRiser", optional=True),
     Step("terminales", "Pon las rejillas de extracción dentro de cada local",
          "Pincha dentro del local: la rejilla se conecta sola al conducto más cercano.", "RedAire_Place"),

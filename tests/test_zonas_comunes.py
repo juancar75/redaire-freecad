@@ -307,3 +307,57 @@ def test_vertical_hasta_cubierta_guiada(monkeypatch, tmp_path):
     # cubierta transitable: boca a 2 m
     _o2, p2, _t2 = riser_tool.make_roof(doc, sot, h, (9000, 9000), walkable=True)
     assert p2.z_top - p2.z_roof == pytest.approx(2000)
+
+
+def test_vertical_pregunta_origen_y_destino_con_plano_de_cubierta(monkeypatch):
+    """La vertical sale de un local o planta que elige el técnico y llega a la cubierta de su plano (o a otra
+    planta); sin plano de cubierta la cota es estimada y se avisa."""
+    import FreeCAD as App
+    import Part
+    from redaire.core import plantas
+    from redaire.gui import floor_wizard, floors, objects, plan_extras, riser_tool, start, zonas
+    monkeypatch.setattr(App, "ParamGet", lambda path: type("P", (), {"__getattr__": lambda s, n: (
+        lambda *a, **k: (a[1] if len(a) > 1 else None))})(), raising=False)
+    doc = start.start(None, "zonas_comunes")
+    App.ActiveDocument = doc
+    floor_wizard.apply_plan(doc, plantas.plan(1, 2, baja=True, libre=2500.0))
+    sot = floors.floors(doc)[0]
+    room = zonas.make_room([(0, -1000), (4000, -1000), (4000, 1000), (0, 1000)], sot, doc, "basuras")
+    org = riser_tool.origins(doc)
+    assert org[0][1] is room and org[0][2] is sot and any(r is None for _t, r, _f in org)
+    d = riser_tool.destinations(doc, sot)
+    assert d[0][1] == "estimated" and [k for _t, k, _f in d].count("floor") == 3
+    assert "ESTIMADA" in riser_tool.roof_hint(doc, sot, 2000.0)
+    # el técnico añade la cubierta con su plano: la cota es la suya y ya no se ofrece la estimada
+    roof = floors.make_floor(doc, "Cubierta", 12000.0)
+    floors.mark_roof(roof)
+    assert floors.is_roof(roof) and riser_tool.roof_floor(doc) is roof
+    d = riser_tool.destinations(doc, sot)
+    assert d[0][1] == "roof" and "estimated" not in [k for _t, k, _f in d]
+    assert "ESTIMADA" not in riser_tool.roof_hint(doc, sot, 2000.0)
+    h = float(sot.AlturaInstalacion)
+    z = float(sot.Cota) + h
+    ln = doc.addObject("Part::Feature", "Linea")
+    ln.Shape = Part.LineSegment(App.Vector(0, 0, z), App.Vector(3000, 0, z)).toShape()
+    objects.tag_line(ln, "extraccion")
+    # boca a 6 m de la vertical en el plano de cubierta: sale, corre sobre la cubierta y sube a la boca
+    o, p, txt = riser_tool.make_roof(doc, sot, h, (2900, 0), xy_top=(3000, 6000), dest="roof", origin=room.Label)
+    v = [x.Point for x in o.Shape.Vertexes]
+    assert p.z_roof == pytest.approx(12000.0) and not o.CubiertaEstimada and o.Origen == room.Label
+    assert len(v) == 4 and v[1].z == pytest.approx(12500.0) and (v[-1].x, v[-1].y, v[-1].z) == pytest.approx(
+        (3000, 6000, 13000))
+    assert "corre 6.0 m" in txt and "Cubierta" not in o.Forjados.split(", ")[:-1]
+    ex = [e for e in plan_extras.collect(doc) if e.kind == "boca"]
+    assert ex and ex[0].z == pytest.approx(12000.0) and ex[0].at == pytest.approx((3000, 6000))
+
+
+def test_zonas_comunes_solo_ensena_lo_que_sigue_pasos():
+    """En zonas comunes las barras llevan lo que pide Pasos; lo poco usado sigue en el menú RedAire."""
+    from redaire.core import guide
+    from redaire.gui import toolbars
+    bar = toolbars.toolbar_commands("aire", "zonas_comunes")
+    assert len(bar) <= 35
+    assert all(s.command in bar for s in guide.STEPS_ZONAS)
+    menu = toolbars.visible_commands("aire", "zonas_comunes")
+    assert {"RedAire_Riser", "RedAire_Balance", "RedAire_Workshop"} <= set(menu) - set(bar)
+    assert not {"RedAire_GarageCFD", "RedAire_Fancoil", "RedAire_Diffuser"} & set(menu)

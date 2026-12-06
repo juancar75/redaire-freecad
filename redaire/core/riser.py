@@ -120,9 +120,11 @@ def roof_level(floors: Sequence[Tuple[str, float, float]], forjado: float) -> fl
 
 
 def roof_plan(floors: Sequence[Tuple[str, float, float]], z0: float, forjado: float,
-              walkable: bool = False) -> RoofRiser:
-    """Vertical desde la cota z0 hasta la boca de expulsión en cubierta, con los forjados que atraviesa."""
-    zr = roof_level(floors, forjado)
+              walkable: bool = False, z_roof: Optional[float] = None) -> RoofRiser:
+    """Vertical desde la cota z0 hasta la boca de expulsión en cubierta, con los forjados que atraviesa.
+    ``z_roof``: cota de la cubierta de su plano (planta marcada como cubierta); sin ella se estima con
+    ``roof_level`` y el técnico lo ve avisado."""
+    zr = float(z_roof) if z_roof is not None else roof_level(floors, forjado)
     if z0 >= zr:
         raise ValueError("El pie está por encima de la cubierta: elige una planta más baja")
     slabs = [(n, c) for n, c, _l in floors if z0 < c < zr] + [("Cubierta", zr)]
@@ -134,6 +136,19 @@ def roof_plan(floors: Sequence[Tuple[str, float, float]], z0: float, forjado: fl
              f"compuerta cortafuegos en cada forjado ({SRC_SHAFT})",
              "Hueco de paso por forjado con holgura perimetral de 20 mm rellena de aislante (HS 3, 6.1.2)"]
     return RoofRiser(z0, zr, top, slabs, notes)
+
+
+ROOF_RUN = 500.0        # mm: eje del conducto que corre sobre la cubierta hasta la boca (criterio RedAire)
+SAME_XY = 300.0         # mm: un segundo clic a menos de esto del primero = la vertical sube recta
+
+
+def roof_route(xy0: Tuple[float, float], xy1: Tuple[float, float], z0: float, rr: RoofRiser) -> list:
+    """Puntos del eje: sube recta en xy0; si la boca (xy1, clic en el plano de cubierta) está en otro sitio, sale por
+    encima de la cubierta a ROOF_RUN y corre hasta ella antes de subir a la boca."""
+    if math.hypot(xy1[0] - xy0[0], xy1[1] - xy0[1]) <= SAME_XY:
+        return [(xy0[0], xy0[1], z0), (xy0[0], xy0[1], rr.z_top)]
+    zh = rr.z_roof + ROOF_RUN
+    return [(xy0[0], xy0[1], z0), (xy0[0], xy0[1], zh), (xy1[0], xy1[1], zh), (xy1[0], xy1[1], rr.z_top)]
 
 
 def expulsion_clearance(top_xy: Tuple[float, float], openings: Sequence[Tuple[str, float, float]]) -> list:

@@ -158,6 +158,10 @@ real» (R, 7) y «Pérdidas térmicas del conducto» (R, 8). En un garaje esa ba
 transformación, CGBT, contadores, RITI, sala de bombas PCI y grupo electrógeno. Se aprovechan
 las plantas y sus DXF del mismo proyecto (no se borra nada). El panel **Pasos** acompaña de principio a fin:
 plantas → locales → datos → extractor → conducto → rejillas → aporte → repartir → compuertas → informe.
+En este ambiente las barras llevan solo lo que pide Pasos (unos 33 botones: Perfil, Edificio, Trazado zonas
+comunes, Zonas comunes, Calcular zonas comunes, Documentos zonas comunes y BIM). Lo poco usado (montante entre
+plantas, editar red, equilibrado, interferencias, taller, texto y cotas…) sigue en el menú RedAire. Garaje,
+climatización y CFD no salen.
 
 **Local** (R, 9, barra Zonas comunes): pincha las esquinas del cuarto sobre el DXF por la **cara interior de los
 muros** (se enganchan a las esquinas del dibujo; Enter o la primera esquina cierra), o selecciona antes su
@@ -192,13 +196,17 @@ especial bajo; el caudal sale del calor que disipan sus equipos, con un mínimo 
 no menos de 1,8·PN + 10·A m³/h (IT 1.3.4.1.2.7); en natural directa, 5 cm²/kW repartidos en dos aberturas, a
 50 cm o más de huecos practicables y rejillas de otros locales.
 
-**Vertical hasta cubierta** (barra Trazado zonas comunes): eliges la planta del local y si la cubierta es
-transitable, y el recuadro amarillo dice de qué cota a qué cota sube y qué forjados cruza (con las cotas de las
-plantas: cubierta = suelo de la más alta + su altura libre + 300 mm). Clic en el patinillo junto al conducto del
-local: se engancha a él y sube hasta la boca de expulsión, a 1 m sobre la cubierta (2 m si es transitable; HS 3,
-3.2.1.5). Avisa si hay alguna toma o rejilla de admisión dibujada a menos de 3 m de la boca (HS 3, 3.2.1.4) y te
-recuerda que cada forjado es un paso de compartimentación: patinillo EI, conducto EI t (i↔o) o compuerta en cada
-uno (HS 3, 3.2.3.5 → DB-SI SI 1, 3). Sale en Pasos, en el informe de los locales y en el BC3 como un tramo más.
+**Vertical hasta cubierta** (barra Trazado zonas comunes): te pregunta el **origen** (el local o, si no lo has
+dibujado, la planta) y el **destino**: la cubierta con su plano, o una planta de encima (llega a su conducto, como
+un montante). La cubierta es una planta más: «Plantas» → «Añadir planta» → «Cubierta del edificio», con su cota real
+(cara superior del forjado de cubierta) y su DXF. Sin plano de cubierta solo se ofrece la cota ESTIMADA (suelo de la
+más alta + su altura libre + 300 mm) y el recuadro sale en rojo avisándolo. Clic 1 en el patinillo junto al
+conducto: se engancha a él. Clic 2 en el plano de cubierta, donde va la boca: si es el mismo sitio sube recta; si
+no, sale 0,5 m por encima de la cubierta y corre hasta la boca. La boca queda a 1 m sobre la cubierta (2 m si es
+transitable; HS 3, 3.2.1.5), con un círculo de 3 m en el plano (capa RA_EXPULSION) para ver ventanas, puertas y
+terrazas, y avisa de tomas de RedAire a menos de 3 m (HS 3, 3.2.1.4). Cada forjado es un paso de
+compartimentación: patinillo EI, conducto EI t (i↔o) o compuerta en cada uno (HS 3, 3.2.3.5 → DB-SI SI 1, 3). Sale
+en Pasos, en el informe de los locales y en el BC3 como un tramo más.
 
 **Rejillas de ventilación del local (V60, 210-TA, 25-H)**: primero eliges la rejilla: **V60** intumescente
 (EI 120) para la pared del local de riesgo especial con la zona común; **210-TA** (toma de aire exterior) o **25-H**

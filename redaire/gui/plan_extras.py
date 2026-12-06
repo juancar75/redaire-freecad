@@ -102,6 +102,13 @@ def collect(doc, layers=None, scale: float = 1.0):
                 c, z = _xy(o)
                 add(px.Extra("pieza", z, px.symbol("pieza", c, scale), at=c, mark=o.Label,
                              data=_data(getattr(o, "Pieza", ""))))
+            elif hasattr(o, "Forjados") and hasattr(o, "CotaCubierta") and getattr(o, "Shape", None) is not None:
+                v = o.Shape.Vertexes[-1].Point                 # boca de expulsión: radio de 3 m en la cubierta
+                c = (v.x, v.y)
+                add(px.Extra("boca", float(o.CotaCubierta),
+                             [px.circle(c, 3000.0, 48)] + px.symbol("detector", c, scale), at=c, mark=o.Label,
+                             data=_data(f"boca a {(v.z - o.CotaCubierta) / 1000:.1f} m sobre la cubierta",
+                                        "radio 3 m (HS 3, 3.2.1.4)")))
             elif name.startswith("Voronoi_") and getattr(o, "Shape", None) is not None:
                 add(px.Extra("zona_extraccion", _min_z(o.Shape), _edges_xy(o.Shape), closed=False))
             elif name.startswith(("DeteccionBien_", "DeteccionHuecos_")) and getattr(o, "Shape", None) is not None:

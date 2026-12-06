@@ -33,6 +33,7 @@ KINDS: Dict[str, Tuple[str, int, str, str]] = {
     "silenciador": ("RA_ACCESORIOS", 5, "Accesorios", "Silenciador"),
     "compuerta": ("RA_ACCESORIOS", 5, "Accesorios", "Compuerta / pérdida adicional"),
     "pieza": ("RA_ACCESORIOS", 5, "Accesorios", "Pieza especial"),
+    "boca": ("RA_EXPULSION", 1, "Zonas comunes", "Boca de expulsión en cubierta y radio de 3 m (HS 3, 3.2.1.4)"),
     "ruido": ("RA_RUIDO", 1, "Ruido", "Punto de comprobación de ruido"),
     "cfd": ("RA_CFD", 9, "CFD", "Resultado CFD (velocidad a 1,7 m, flechas, líneas de corriente)"),
 }
@@ -42,6 +43,7 @@ LAYER_CHOICES: List[Tuple[str, str, bool]] = [
     ("RA_EQUIPOS", "Ventiladores", True), ("RA_ACCESORIOS", "Silenciadores, compuertas y piezas", True),
     ("RA_ADMISION_NATURAL", "Admisión natural", True), ("RA_DETECCION", "Detección CO / NO₂", True),
     ("RA_ELECTRICO", "Cuadros eléctricos", True), ("RA_RUIDO", "Puntos de ruido", True),
+    ("RA_EXPULSION", "Bocas de expulsión en cubierta (radio 3 m)", True),
     ("RA_ZONAS_EXTRACCION", "Zonas de extracción (Voronoi)", False),
     ("RA_ZONAS_DETECCION", "Cobertura de detectores (Voronoi)", False), ("RA_CFD", "Resultado CFD", False),
 ]

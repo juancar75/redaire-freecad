@@ -1,5 +1,16 @@
 # Cambios de RedAire
 
+## 0.150.0 — 2026-12-06
+
+- **Vertical hasta cubierta** pregunta el origen y el destino: el local (o la planta) de donde sale y a dónde llega,
+  la cubierta con su plano o una planta de encima (llega a su conducto). La cubierta es una planta más: «Plantas» →
+  «Añadir planta» → «Cubierta del edificio», con su cota real y su DXF. Sin plano, la cota es ESTIMADA y se avisa en
+  rojo, en el texto final y en el informe (VERIFICAR). Segundo clic en el plano de cubierta para la boca: si no está
+  encima del patinillo, el conducto sale 0,5 m sobre la cubierta y corre hasta ella. Círculo de 3 m alrededor de la
+  boca en el plano (capa RA_EXPULSION) para ver ventanas, puertas y terrazas (HS 3, 3.2.1.4).
+- Zonas comunes con menos botones: las barras llevan solo lo que sigue Pasos (33 en vez de 54); lo poco usado
+  (montante, editar red, equilibrado, interferencias, taller, texto y cotas…) queda en el menú RedAire.
+
 ## 0.149.0 — 2026-12-06
 
 - RITE consolidado (tras el RD 178/2021), comprobado en el texto:

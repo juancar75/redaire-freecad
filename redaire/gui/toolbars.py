@@ -48,21 +48,31 @@ BY_AMBIENTE = {
                                             "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_Silencer",
                                             "RedAire_FanAccessories", "RedAire_FittingChoice"]),
                ("RedAire · Garaje", ["RedAire_GarageSetup", "RedAire_GarageArea", "RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_GarageDistribute", "RedAire_GarageZones", "RedAire_GarageCFD", "RedAire_GarageCheck"])],
-    # zonas comunes de viviendas: locales (basuras, trasteros, CT, CGBT…) con su extractor, rejillas y aporte
+    # zonas comunes de viviendas: solo lo que sigue Pasos (lo demás, en el menú RedAire: ZONAS_MENU)
     "zonas_comunes": [("RedAire · Trazado zonas comunes", ["RedAire_Guide", "RedAire_Source", "RedAire_Recovery",
-                                                         "RedAire_Route",
-                                                         "RedAire_Branch", "RedAire_RoofRiser", "RedAire_Riser",
-                                                         "RedAire_Place",
-                                                         "RedAire_Terminal", "RedAire_GarageNatural",
-                                                         "RedAire_Silencer", "RedAire_FanAccessories",
-                                                         "RedAire_FittingChoice"]),
+                                                         "RedAire_Route", "RedAire_Branch", "RedAire_RoofRiser",
+                                                         "RedAire_Place"]),
                       ("RedAire · Zonas comunes", ["RedAire_Room", "RedAire_RoomSetup", "RedAire_RoomVent",
-                                                   "RedAire_RoomCheck"])],
+                                                   "RedAire_RoomCheck"]),
+                      ("RedAire · Calcular zonas comunes", ["RedAire_Calculate", "RedAire_Results",
+                                                           "RedAire_Warnings", "RedAire_FireDampers",
+                                                           "RedAire_Silencer", "RedAire_Noise"]),
+                      ("RedAire · Documentos zonas comunes", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet",
+                                                             "RedAire_ExportBC3"])],
 }
 #: barras que sobran en un ambiente (garaje: sin UTA, fancoils ni recuperadores)
 HIDE_IN_AMBIENTE = {
     "garaje": ["RedAire · Trazado", "RedAire · Climatización"],
-    "zonas_comunes": ["RedAire · Trazado", "RedAire · Climatización"],
+    "zonas_comunes": ["RedAire · Trazado", "RedAire · Climatización", "RedAire · Editar red", "RedAire · Cálculo",
+                      "RedAire · Documentos"],
+}
+#: botones de las barras ocultas que siguen en el menú RedAire en ese ambiente (poco usados, pero aplican)
+MENU_IN_AMBIENTE = {
+    "zonas_comunes": ["RedAire_Riser", "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_FanAccessories",
+                      "RedAire_FittingChoice", "RedAire_Network", "RedAire_Series", "RedAire_Connect",
+                      "RedAire_ExtraLoss", "RedAire_CopyArea", "RedAire_LockSize", "RedAire_UpdateResults",
+                      "RedAire_Resize", "RedAire_Query", "RedAire_Balance", "RedAire_Clash", "RedAire_Text",
+                      "RedAire_Dimension", "RedAire_CutLine", "RedAire_ExportView", "RedAire_Workshop"],
 }
 
 #: todas las barras en orden (para registrar); compatibilidad: GROUPS
@@ -94,13 +104,20 @@ def hidden(profile: str, ambiente: str = ""):
     return [n for n, _ in GROUPS if n not in keep]
 
 
-def visible_commands(profile: str, ambiente: str = ""):
-    """Comandos de las barras que se ven (y del menú): los demás no salen en ese perfil/ambiente."""
+def toolbar_commands(profile: str, ambiente: str = ""):
+    """Botones de las barras que se ven (lo que el técnico tiene delante)."""
     vis = set(visible(profile, ambiente))
     out = []
     for n, cs in GROUPS:
         if n in vis:
             out += [c for c in cs if c not in out]
+    return out
+
+
+def visible_commands(profile: str, ambiente: str = ""):
+    """Comandos de las barras que se ven y del menú: los demás no salen en ese perfil/ambiente."""
+    out = toolbar_commands(profile, ambiente)
+    out += [c for c in MENU_IN_AMBIENTE.get(ambiente, []) if c not in out]
     return out + [c for c in EXTRA_MENU if c != "Separator" and c not in out]
 
 

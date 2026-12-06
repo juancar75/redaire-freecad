@@ -790,7 +790,9 @@ def report_html(doc, checks, path=None) -> str:
             z = sorted(p_.Point.z for p_ in (v.Shape.Vertexes if hasattr(v.Shape, "Vertexes") else []))
             tramo = f"{z[0]:.0f} → {z[-1]:.0f} mm" if z else "-"
             up = (z[-1] - float(v.CotaCubierta)) if z else 0.0
-            parts.append(f"<tr><td>{e(v.Label)}</td><td>{e(tramo)}</td><td>{e(v.Forjados)}: patinillo EI, conducto "
+            org = str(getattr(v, "Origen", "") or "")
+            est = " (cubierta SIN plano: cota estimada, VERIFICAR)" if getattr(v, "CubiertaEstimada", False) else ""
+            parts.append(f"<tr><td>{e(v.Label)}{e(' desde ' + org if org else '')}</td><td>{e(tramo + est)}</td><td>{e(v.Forjados)}: patinillo EI, conducto "
                          f"EI t (i↔o) o compuerta en cada uno</td><td>{up:.0f} mm sobre la cubierta"
                          f"{' transitable' if v.CubiertaTransitable else ''}; ≥ 3 m de tomas, ventanas y puertas"
                          "</td></tr>")

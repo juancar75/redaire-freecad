@@ -44,6 +44,18 @@ def floors(doc):
     return sorted([o for o in doc.Objects if is_floor(o)], key=lambda o: o.Cota)
 
 
+def is_roof(f) -> bool:
+    """La planta es la cubierta del edificio (su cota es la cara superior del forjado de cubierta)."""
+    return bool(getattr(f, "EsCubierta", False)) or "cubierta" in str(getattr(f, "Label", "")).lower()
+
+
+def mark_roof(f, on: bool = True) -> None:
+    if not hasattr(f, "EsCubierta"):
+        f.addProperty("App::PropertyBool", "EsCubierta", GROUP,
+                      "Plano de cubierta: su cota es la cara superior de la cubierta; las verticales salen aquí")
+    f.EsCubierta = bool(on)
+
+
 def make_floor(doc, name: str, cota: float = 0.0, instalacion: float = 2800.0, terminal: float = 2600.0):
     """Crea una planta (grupo con sus alturas)."""
     g = doc.addObject("App::DocumentObjectGroup", "Planta")
@@ -445,7 +457,8 @@ def new_floor_dialog(doc, parent=None):
                         "forjado de 300 mm: pon la real de la sección."))
     form = QtWidgets.QFormLayout()
     pos = QtWidgets.QComboBox()
-    pos.addItems(["Debajo de la más baja (sótano)", "Encima de la más alta"])
+    pos.addItems(["Debajo de la más baja (sótano)", "Encima de la más alta",
+                  "Cubierta del edificio (plano de cubierta, para las salidas de las verticales)"])
     pos.setCurrentIndex(0 if garage or any(f.Cota < -1 for f in floors(doc)) else 1)
     name = QtWidgets.QLineEdit()
     libre = _mm_box(1000, 20000, 2500.0 if garage else LIBRE_DEFECTO)
@@ -459,6 +472,8 @@ def new_floor_dialog(doc, parent=None):
 
     def update(*_):
         nm, c = suggest_floor(doc, pos.currentIndex() == 0, libre.value())
+        if pos.currentIndex() == 2:
+            nm = "Cubierta"
         if not touched["name"]:
             name.blockSignals(True)
             name.setText(nm)
@@ -477,7 +492,8 @@ def new_floor_dialog(doc, parent=None):
     if not ok:
         return None
     return {"name": name.text().strip() or suggest_floor(doc, pos.currentIndex() == 0, libre.value())[0],
-            "cota": cota.value(), "libre": libre.value(), "below": pos.currentIndex() == 0}
+            "cota": cota.value(), "libre": libre.value(), "below": pos.currentIndex() == 0,
+            "roof": pos.currentIndex() == 2}
 
 
 def import_floor_dialog(fls, current=None, parent=None):
@@ -767,6 +783,10 @@ class FloorsPanel:
             ensure_libre(f)
             f.AlturaLibre = opts["libre"]
             fit = fit_heights(f)
+            if opts.get("roof"):
+                mark_roof(f)
+                fit = ("Es la cubierta: su cota es la cara superior del forjado de cubierta. Carga su plano para ver "
+                       "tomas, ventanas y castillete al sacar las verticales.")
         self.refresh()
         fl = floors(self.doc)
         self.table.setCurrentCell(fl.index(f), 0)
