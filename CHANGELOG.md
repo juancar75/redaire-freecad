@@ -1,5 +1,16 @@
 # Cambios de RedAire
 
+## 0.125.0 — 2026-12-06
+
+- **Serie S&P CHAT-N completa** (catálogo «Cajas de ventilación autolimpiantes desenfumage serie CHAT-N» que pasó el
+  proyectista): 15 modelos. 4 polos 400, 450, 500, 560, 630 y 710; 6 polos 560, 630, 710 y 800, con curvas a 30, 40
+  y 50 Hz; 4/8 polos 450 a 710 con velocidad alta (curva de 50 Hz) y baja (por semejanza, el catálogo no la dibuja).
+  rpm, potencia y peso de la tabla del catálogo. Comprobado: el caudal máximo de cada curva coincide con la tabla.
+- **Contraste catálogo / selector EasyVent**: en la CHAT/4-630-N y la CHAT/6-800-N el catálogo da entre un 5 y un
+  20 % más de presión que las fichas del selector en el tramo medio (en los puntos de trabajo de las fichas: 4-630 a 11.405 m³/h,
+  426 Pa en el catálogo frente a 359 en la ficha; 6-800 a 13.119 m³/h, 474 frente a 424). RedAire se queda con las curvas del selector para esos dos (más
+  conservadoras) y avisa en el resto de comprobar el modelo elegido con EasyVent.
+
 ## 0.124.0 — 2026-12-05
 
 - **Asistente de plantas** (el proyectista: «la altura libre de cada sótano puede ser diferente; los planos se

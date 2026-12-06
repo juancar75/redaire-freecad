@@ -35,3 +35,23 @@ def test_curvas_comprobadas_con_el_selector_sp():
     for fam, model, setting, q, p in puntos:
         fs = equipment.check_fan(fam, model, setting, q, p)
         assert abs(fs.available - p) <= 0.02 * p, (model, setting, fs.available, p)
+
+
+def test_serie_chat_n_completa_del_catalogo():
+    """CHAT-N completa (catálogo S&P): 4 y 6 polos con curvas a 30-50 Hz, 4/8 polos con dos velocidades; el caudal
+    máximo de cada curva de 50 Hz es el de la tabla del catálogo (±3 %), y la 4-630 y la 6-800 siguen con la ficha
+    EasyVent."""
+    cat = equipment.families()["S&P CHAT"]["models"]
+    qmax = {"CHAT/4-400-N": 3380, "CHAT/4-450-N": 4770, "CHAT/4-500-N": 6940, "CHAT/4-710-N": 19570,
+            "CHAT/6-560-N": 6370, "CHAT/6-710-N": 13320}     # (4-560 y 6-630: la tabla da más que la curva dibujada)
+    for pre, q in qmax.items():
+        name = next(n for n in cat if n.startswith(pre + " "))
+        last = cat[name]["settings"]["50 Hz"][-1]
+        assert last[1] == 0 and abs(last[0] - q) <= 0.03 * q, (name, last)
+    assert len(cat) == 15 and sum(1 for m in cat.values() if m.get("two_speed")) == 5
+    assert cat["CHAT/4-630-N 3kW (400ºC/2h)"]["page"] == "ficha EasyVent"
+    dos = cat["CHAT/4/8-710-N 5,5/1,1kW (400ºC/2h)"]["settings"]
+    alta, baja = dos["Alta (1475 rpm)"], dos["Baja (735 rpm)"]
+    assert abs(baja[0][1] - alta[0][1] * (735 / 1475) ** 2) < 1          # semejanza p ∝ n²
+    fs = equipment.check_fan("S&P CHAT", "auto", "auto", 5000, 300)
+    assert fs.status == "CUMPLE" and fs.model.startswith("CHAT/")

@@ -443,7 +443,7 @@ Las curvas se han leído de las gráficas de los catálogos: ver la fuente y la 
 
 Coloca el ventilador con *Colocar ventilador* y en sus propiedades elige **Catalogo**:
 
-- **S&P CHAT** (cajas centrífugas 400ºC/2h): por ahora CHAT/4-630-N y CHAT/6-800-N, con sus curvas a 25, 30, 40 y 50 Hz sacadas de las fichas del selector EasyVent (por debajo de 50 Hz, con variador). Para más modelos hace falta el catálogo CHAT o sus fichas.
+- **S&P CHAT-N** (cajas centrífugas 400ºC/2h), serie completa: 4 polos (400 a 710), 6 polos (560 a 800) con curvas a 30, 40 y 50 Hz del catálogo, y 4/8 polos (450 a 710) con velocidad alta y baja (la baja por semejanza). La CHAT/4-630-N y la CHAT/6-800-N usan las curvas del selector EasyVent (25 a 50 Hz). Por debajo de 50 Hz, con variador. En esos dos modelos el catálogo da entre un 5 y un 20 % más de presión que EasyVent en el tramo medio: compruebe el elegido con EasyVent.
 - Curvas **comprobadas con el selector EasyVent de S&P** (2026-12-05): CHGT/4-560-6 14°, CHGT/4-710-5 18° y 20° y CHGT/4-800-3 24° coinciden con la ficha dentro del ±2 % en todo el tramo útil; el punto de trabajo, dentro del ±1 %.
 - **S&P CVHT** (cajas a transmisión, 400ºC/2h): RedAire calcula las **rpm** mínimas, de 50 en 50, que dan el caudal y la presión de la red.
 - **S&P CHGT** (helicoidales desenfumado, 4 o 6 polos, 300 o 400ºC/2h): elige el **ángulo de álabe** mínimo y da la potencia de motor de la tabla ErP. Con **TemperaturaHumos** limitas a los modelos certificados a 300 o 400ºC/2h.
