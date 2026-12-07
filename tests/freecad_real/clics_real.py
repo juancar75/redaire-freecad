@@ -705,6 +705,70 @@ def vivienda():
     App.closeDocument(doc.Name)
 
 
+def plano():
+    """Reconocer plano (planos inventados de tests/planos_sinteticos.py): capas, contar plazas, zona de garaje
+    pinchando dentro con clics de verdad y locales de vivienda desde sus rótulos."""
+    import tempfile
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    import planos_sinteticos as P
+    from redaire.gui import arq_tool, floors, start, viviendas, zone_tool
+    LOG.append("== Reconocer plano: garaje 40 × 20 m (24 plazas, una moto, un pilar) y vivienda de 3 locales")
+    tmp = tempfile.mkdtemp(prefix="redaire_plano_")
+    doc = start.start(None, "garaje")
+    App.setActiveDocument(doc.Name)
+    f = floors.make_floor(doc, "Sótano 1", -3000.0)
+    path = os.path.join(tmp, "garaje.dxf")
+    open(path, "w").write(P.garaje())
+    floors.load_plan(f, path, "mm")
+    floors.activate(f)
+    z = float(f.Cota)
+    frame(doc, -1000, -1000, 41000, 21000, z)
+    m = Mouse()
+    press("RedAire_ReadPlan")
+    check(arq_tool.saved_roles(f).get("PLAZAS") == "plazas", f"capas: {arq_tool.saved_roles(f)}")
+    press("RedAire_CountParking")
+    panel = arq_tool.LAST[-1] if arq_tool.LAST else None
+    check(panel is not None and panel.n.value() == 24, f"plazas propuestas: {panel and panel.n.value()}")
+    LOG.append(f"    panel: {panel and panel.step.text()[:300]}")
+    if panel is not None:
+        panel.accept()
+        pump(150)
+    check(int(f.Plazas) == 24, f"plazas de la planta: {f.Plazas}")
+    press("RedAire_GarageArea")
+    m.key("Key_I")
+    m.click(15000, 14000, z)
+    m.key("Key_Return")
+    pump(200)
+    zs = zone_tool.zones_of(doc, f)
+    check(len(zs) == 1 and abs(float(f.SuperficieUtil) - 799.8) < 1.0,
+          f"zona pinchando dentro: {float(f.SuperficieUtil):.2f} m², descuento {zs and zs[0].Descuento}")
+    check(doc.getObject("ContornoPropuesto") is None and doc.getObject("PlazasReconocidas") is None,
+          "sin dibujos provisionales al terminar")
+    App.closeDocument(doc.Name)
+
+    doc = start.start(None, "ventilacion_viviendas")
+    App.setActiveDocument(doc.Name)
+    f = floors.make_floor(doc, "Planta 1", 3000.0)
+    path = os.path.join(tmp, "vivienda.dxf")
+    open(path, "w").write(P.vivienda())
+    floors.load_plan(f, path, "mm")
+    floors.activate(f)
+    z = float(f.Cota)
+    frame(doc, -1000, -1000, 11000, 9000, z)
+    m = Mouse()
+    press("RedAire_ReadPlan")
+    press("RedAire_DwFromPlan")
+    m.click(-500, -500, z)
+    m.click(10500, 9000, z)
+    pump(300)
+    rs = viviendas.rooms(doc)
+    check(len(rs) == 3, f"locales desde el plano: {[(o.Label, o.Vivienda, round(o.Area, 2)) for o in rs]}")
+    Gui.Control.closeDialog()
+    App.closeDocument(doc.Name)
+
+
 def run():
     import tempfile
     import FreeCADGui as Gui
@@ -715,7 +779,7 @@ def run():
     mw.showMaximized()
     pump(400)
     os.makedirs(os.path.join(ROOT, "artefactos"), exist_ok=True)
-    todos = (oficina, sala, basuras, garaje, garaje_completo, vivienda)
+    todos = (oficina, sala, basuras, garaje, garaje_completo, vivienda, plano)
     pedidos = [x for x in os.environ.get("REDAIRE_CLICS", "").split(",") if x]
     for f in [f for f in todos if not pedidos or f.__name__ in pedidos]:
         try:

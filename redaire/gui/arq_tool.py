@@ -32,6 +32,7 @@ CMD_ROOMS = "RedAire_DwFromPlan"
 MARK_R = 600.0                           # radio de la marca de cada plaza en la vista (mm)
 
 _CACHE = {}                              # (ruta, fecha, unidades, opciones) → Drawing
+LAST = []                                # último panel abierto (Contar plazas), para las pruebas con FreeCAD real
 
 
 # ------------------------------------------------------------------ plano y roles de la planta
@@ -434,11 +435,15 @@ def start_count(doc):
     f = _need_plan(doc, CMD_COUNT)
     if f is None:
         return None
+    from .qt import QtCore, QtWidgets
+    QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
     try:
         res, ok, in_zones = count(doc, f)
     except (OSError, ValueError) as e:
+        QtWidgets.QApplication.restoreOverrideCursor()
         _msg("RedAire · Contar plazas", f"No se pudo leer el plano: {e}", CMD_COUNT, True)
         return None
+    QtWidgets.QApplication.restoreOverrideCursor()
     if not res.plazas and not res.motos:
         _msg("RedAire · Contar plazas",
              "No he encontrado plazas en el plano: ni bloques de coche, ni rectángulos de plaza, ni rayas de "
@@ -446,6 +451,7 @@ def start_count(doc):
              "garaje».", CMD_COUNT, True)
         return res
     panel = ParkingPanel(doc, f, res, ok, in_zones)
+    LAST[:] = [panel]
     try:
         Gui.Control.showDialog(panel)
     except Exception:
