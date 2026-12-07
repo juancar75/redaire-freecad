@@ -16,6 +16,12 @@ Sala de reuniones (o gimnasio) de zonas comunes **sin recuperador**, con impulso
   recuperador o impulsor no piden «Aporte de aire» en el muro.
 - «Colocar y conectar» en zonas comunes: en impulsión, **rejilla KOOLAIR 20-DH** de partida (antes «manual»), y
   con la 22-5 de extracción el tipo es «rejilla» (antes salía «difusor» y el IFC la marcaba DIFFUSER).
+- **Compuerta cortafuegos (imán)**, botón nuevo y paso opcional de Pasos: acercas la compuerta al conducto y se
+  pega a su eje; si cerca pasa por un muro de sector, la pared de un local de riesgo especial o un forjado
+  sectorizador, salta a ese paso con su EI. Verde, ámbar (elige la EI) o rojo (≤ 50 cm² o ya hay otra), con la
+  frase de qué hacer, la KOOLAIR FDR-3G / FDS-3G que va, su ΔP y la velocidad al momento. Si la red aún no está
+  calculada, lo dice y qué hacer. «Pérdida adicional / compuerta» con tipo cortafuegos abre esta herramienta (antes
+  pedía 50 Pa de partida y no decía la EI).
 - IFC: si los elementos ya estaban en la planta de su propiedad «Planta», no se cuelgan dos veces (el IFC no
   era válido).
 - En garajes y zonas comunes las redes nuevas salen sin «aire tratado» (ventilación con aire exterior): no piden el

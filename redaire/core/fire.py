@@ -21,7 +21,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from .clash import seg_intersection
 
@@ -102,3 +102,73 @@ def summary(cs: List[Crossing]) -> Dict[str, int]:
     for c in cs:
         out[c.rating] = out.get(c.rating, 0) + 1
     return out
+
+
+# ---------------------------------------------------------------------- compuerta con imán
+SNAP_CROSS_MM = 1500.0       # criterio RedAire: a menos de esto del paso por un sector, la compuerta salta a él
+NEAR_MM = 300.0              # otra compuerta cortafuegos a menos de esto: ya hay una
+
+
+@dataclass
+class DamperSnap:
+    """Dónde quedaría la compuerta cortafuegos con el ratón en un punto (herramienta con imán)."""
+    duct: str                                  # nombre del tramo
+    ref: tuple                                 # (red, clave del tramo)
+    shape: str
+    a: float
+    b: float
+    size: str
+    point: Tuple[float, float, float]          # punto en el eje del conducto (o el paso por el sector)
+    status: str                                # ok (verde) | aviso (ámbar) | mal (rojo)
+    reason: str = ""
+    crossing: Optional[Crossing] = None        # paso por un muro o forjado de sector, si lo hay cerca
+    rating: str = "PENDIENTE"                  # EI que pide el elemento atravesado
+
+
+def _closest(p, q, x) -> Tuple[Tuple[float, float, float], float]:
+    """Punto del eje p-q más cercano a x en planta (los montantes: su punto a la cota de x) y su distancia."""
+    dx, dy, dz = q[0] - p[0], q[1] - p[1], q[2] - p[2]
+    h2 = dx * dx + dy * dy
+    if h2 < 1.0:                                  # montante: en planta es un punto
+        t = 0.0 if abs(dz) < 1e-9 else max(0.0, min(1.0, (x[2] - p[2]) / dz))
+    else:
+        t = max(0.0, min(1.0, ((x[0] - p[0]) * dx + (x[1] - p[1]) * dy) / h2))
+    c = (p[0] + t * dx, p[1] + t * dy, p[2] + t * dz)
+    return c, math.hypot(c[0] - x[0], c[1] - x[1])
+
+
+def damper_snap(ducts: List[tuple], walls: List[tuple], slabs: List[tuple], x, tol: float,
+                existing: Sequence[Tuple[float, float, float]] = ()) -> Optional[DamperSnap]:
+    """Compuerta cortafuegos con imán: se pega al eje del tramo más cercano a ``x`` (a menos de ``tol`` mm más
+    medio conducto) y, si ese tramo pasa por un muro o forjado de sector a menos de ``SNAP_CROSS_MM``, salta a ese
+    paso con su EI (verde). Sin sector cerca: ámbar (se puede, la EI la pone el técnico). Rojo: sección ≤ 50 cm²
+    (SI 1, 3.2: no hace falta) o ya hay otra compuerta cortafuegos a menos de ``NEAR_MM``. None: ningún conducto.
+    ``ducts`` y ``walls``/``slabs`` como en :func:`crossings`."""
+    best = None
+    for d in ducts:
+        name, ref, p, q, shape, a, b, size = d
+        c, dist = _closest(p, q, x)
+        if dist <= tol + max(a, b) / 2.0 and (best is None or dist < best[0]):
+            best = (dist, d, c)
+    if best is None:
+        return None
+    _dist, (name, ref, p, q, shape, a, b, size), c = best
+    sn = DamperSnap(name, ref, shape, a, b, size, c, "aviso")
+    near = [k for k in crossings([(name, ref, p, q, shape, a, b, size)], walls, slabs)
+            if math.dist(k.point, c) <= SNAP_CROSS_MM]
+    if near:
+        k = min(near, key=lambda k: math.dist(k.point, c))
+        sn.point, sn.crossing, sn.rating = k.point, k, k.rating
+        sn.status = "ok" if k.rating != "PENDIENTE" else "aviso"
+        sn.reason = (f"paso por {k.element} ({k.kind})" + ("" if k.rating != "PENDIENTE" else
+                     ": resistencia PENDIENTE, ponla en la capa (EI 90) o en la planta, o elígela arriba"))
+    else:
+        sn.reason = "aquí no hay muro ni forjado de sector: elige arriba la EI del elemento que atraviesa"
+    if section_area_cm2(shape, a, b) <= MIN_AREA_CM2:
+        sn.status = "mal"
+        sn.reason = (f"sección de {section_area_cm2(shape, a, b):.0f} cm² ≤ 50 cm²: el SI 1 (3.2) no pide "
+                     "compuerta en este paso")
+    elif any(math.dist(e, sn.point) <= NEAR_MM for e in existing):
+        sn.status = "mal"
+        sn.reason = "ya hay una compuerta cortafuegos aquí"
+    return sn

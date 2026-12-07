@@ -66,6 +66,10 @@ STEPS: List[Step] = [
     Step("sectorizacion", "Sectorización: compuertas cortafuegos (opcional)",
          "Busca los pasos por muros y forjados de sector y dibuja las compuertas EI que falten (CTE DB-SI SI 1).",
          "RedAire_FireDampers", optional=True),
+    Step("compuerta_iman", "Compuerta cortafuegos a mano, con imán (opcional)",
+         "Acerca la compuerta al conducto: se pega y salta al paso por el muro o forjado de sector con su EI; te "
+         "dice la KOOLAIR FDR-3G o FDS-3G que va y su ΔP. Verde, clic; ámbar, elige la EI; rojo, aquí no.",
+         "RedAire_FireDamper", optional=True),
     Step("interferencias", "Interferencias y pasos de muro (opcional)",
          "Cruza los conductos con otras redes, estructura y otros oficios; marca los choques y lista los huecos.",
          "RedAire_Clash", optional=True),
@@ -155,6 +159,10 @@ STEPS_GARAJE: List[Step] = [
     Step("sectorizacion", "Sectorización: compuertas cortafuegos (opcional)",
          "Busca los pasos por muros y forjados de sector y dibuja las compuertas EI que falten (CTE DB-SI SI 1).",
          "RedAire_FireDampers", optional=True),
+    Step("compuerta_iman", "Compuerta cortafuegos a mano, con imán (opcional)",
+         "Acerca la compuerta al conducto: se pega y salta al paso por el muro o forjado de sector con su EI; te "
+         "dice la KOOLAIR FDR-3G o FDS-3G que va y su ΔP. Verde, clic; ámbar, elige la EI; rojo, aquí no.",
+         "RedAire_FireDamper", optional=True),
     Step("interferencias", "Interferencias y pasos de muro (opcional)",
          "Cruza los conductos con otras redes, estructura y otros oficios; marca los choques y lista los huecos.",
          "RedAire_Clash", optional=True),
@@ -217,6 +225,10 @@ STEPS_ZONAS: List[Step] = [
     Step("sectorizacion", "Compuertas cortafuegos en los locales de riesgo especial",
          "Los locales de riesgo especial son sector: dibuja la compuerta EI t (i↔o) en cada paso de conducto por "
          "sus paredes (DB-SI SI 1, 3).", "RedAire_FireDampers", optional=True),
+    Step("compuerta_iman", "Compuerta cortafuegos a mano, con imán (opcional)",
+         "Acerca la compuerta al conducto: se pega y salta al paso por el muro o forjado de sector con su EI; te "
+         "dice la KOOLAIR FDR-3G o FDS-3G que va y su ΔP. Verde, clic; ámbar, elige la EI; rojo, aquí no.",
+         "RedAire_FireDamper", optional=True),
     Step("ruido", "Ruido del extractor (opcional)",
          "DB-HR: nivel en los recintos vecinos y al exterior frente al RD 1367/2007.", "RedAire_Noise",
          optional=True),
@@ -269,6 +281,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "zonas": bool(state.get("zonas")), "cfd": bool(state.get("cfd")), "zona": n("zonas_garaje"),
             "estructura": n("estructura"), "montante": n("montantes"), "plantas": n("plantas"),
             "equilibrar": bool(state.get("equilibrar")), "sectorizacion": bool(state.get("sectorizacion")),
+            "compuerta_iman": n("cf_mano"),
             "interferencias": bool(state.get("interferencias")), "planos": bool(state.get("planos")),
             "ifc": bool(state.get("ifc")), "ruido": n("ruido"), "simular": bool(state.get("simular")),
             "termico": bool(state.get("termico")), "locales": n("locales"),
@@ -363,6 +376,25 @@ def place_hint(n_placed: int, dist_mm: Optional[float] = None, has_ducts: bool =
     if dist_mm is not None:
         txt += f"\nRatón: se conectará al conducto a {dist_mm / 1000:.2f} m (te, ramal y bajada)."
     return txt
+
+
+def damper_hint(n_placed: int, status: Optional[str] = None, reason: str = "", model: str = "",
+                has_ducts: bool = True) -> str:
+    """Frase grande de *Compuerta cortafuegos (imán)* según el color de la compuerta bajo el ratón."""
+    if not has_ducts:
+        return "No hay conductos calculados: dibuja antes el conducto. La compuerta se pega a un conducto."
+    if status is None:
+        if n_placed == 0:
+            return ("1 · Acerca el ratón a un conducto: la compuerta se pega a su eje y, si cerca hay un muro o "
+                    "forjado de sector, salta al paso.\n2 · Verde: clic para ponerla. Ámbar: elige arriba la EI. "
+                    "Rojo: aquí no.")
+        return ("Acerca el ratón a otro conducto para la siguiente compuerta, o TERMINA con el botón «Terminar y "
+                "calcular la red», Enter o Esc.")
+    if status == "ok":
+        return f"VERDE · {reason}. Clic para poner la {model}."
+    if status == "aviso":
+        return f"ÁMBAR · Se puede poner: {reason}. Clic para poner la {model}."
+    return f"ROJO · Aquí no: {reason}. Muévela por el conducto."
 
 
 def magnet_hint(n_placed: int, status: Optional[str] = None, face: str = "", reasons=(),

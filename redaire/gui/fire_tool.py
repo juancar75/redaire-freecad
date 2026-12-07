@@ -48,12 +48,14 @@ def _ducts(doc):
     return out
 
 
-def find(doc):
-    """(cruces, avisos)."""
+def find_walls(doc, notes=None):
+    """(muros, forjados) de sectorización: capas de sector de la plantilla, paredes de los locales de riesgo
+    especial y forjados marcados ForjadoSectoriza (ver core/fire.crossings)."""
     from . import floors as fl
+    notes = notes if notes is not None else []
     for f in fl.floors(doc):
         ensure_floor_props(f)
-    walls, notes = [], []
+    walls = []
     fls, ns = floor_layers(doc)
     notes += ns
     for f, layers, cota, ceiling in fls:
@@ -69,6 +71,13 @@ def find(doc):
         pass
     slabs = [(f.Label, float(f.Cota), getattr(f, "ResistenciaSector", "") or "")
              for f in fl.floors(doc) if getattr(f, "ForjadoSectoriza", False)]
+    return walls, slabs
+
+
+def find(doc):
+    """(cruces, avisos)."""
+    notes = []
+    walls, slabs = find_walls(doc, notes)
     if not walls and not slabs:
         notes.append("No hay muros de sector (capas SECTOR, EI 90… o CapasSectores) ni forjados sectorizadores "
                      "(ForjadoSectoriza en la planta)")

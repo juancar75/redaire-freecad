@@ -1427,6 +1427,24 @@ class CmdFireDampers(_Cmd):
             _mark("sectorizacion")
 
 
+class CmdFireDamper(_Cmd):
+    """Compuerta cortafuegos con imán: se pega al conducto y salta al paso por el sector más cercano."""
+    ICON = "RedAire_FireDamper.svg"
+    MENU = "Compuerta cortafuegos (imán)"
+    TIP = ("Acerca la compuerta a un conducto: se pega a su eje y, si cerca pasa por un muro de sector, la pared de "
+           "un local de riesgo especial o un forjado sectorizador, salta a ese paso con su EI. Verde = bien, ámbar = "
+           "elige la EI arriba, rojo = aquí no (≤ 50 cm² o ya hay otra). Te dice la KOOLAIR FDR-3G o FDS-3G que va "
+           "con su ΔP. Clic la pone; Retroceso deshace; Esc termina y calcula.")
+
+    def Activated(self):
+        doc = App.ActiveDocument
+        if not _networks(doc):
+            _warn("Aún no hay conductos: dibuja la red (Pasos o R, T). La compuerta se pega a un conducto.")
+            return
+        from . import damper_tool
+        damper_tool.start(doc)
+
+
 class CmdAmbiente(_Cmd):
     """Ambiente del proyecto (garaje, viviendas, oficinas…): prepara el proyecto y añade sus comprobaciones."""
     ICON = "RedAire_Ambiente.svg"
@@ -2505,6 +2523,10 @@ class CmdExtraLoss(_Cmd):
                 list(DAMPER_METHODS), 0, False)
             if not ok:
                 return
+        if kind == "compuerta cortafuegos":
+            from . import damper_tool                  # la de catálogo, con su EI y su ΔP: con imán
+            damper_tool.start(App.ActiveDocument)
+            return
         if method == "catálogo":
             dp, ok = QtWidgets.QInputDialog.getDouble(mw, "RedAire", "Pérdida de carga de catálogo (Pa):",
                                                       50.0, 0.0, 5000.0, 1)
@@ -2924,6 +2946,7 @@ COMMANDS = {
     "RedAire_Balance": CmdBalance(),
     "RedAire_Clash": CmdClash(),
     "RedAire_FireDampers": CmdFireDampers(),
+    "RedAire_FireDamper": CmdFireDamper(),
     "RedAire_Ambiente": CmdAmbiente(),
     "RedAire_Start": CmdStart(),
     "RedAire_GarageDistribute": CmdGarageDistribute(),

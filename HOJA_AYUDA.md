@@ -224,6 +224,16 @@ piscinas climatizadas (IT 1.2.4.5.2.3); RedAire la da como referencia. La compro
 y no se engancha a la red de otro extractor (la del basuras es exclusiva). Sus redes salen «PENDIENTE» hasta que
 pongas sus rejillas.
 
+**Compuerta cortafuegos (imán)** (barras de cálculo, Editar red y Trazado garaje; paso opcional de Pasos): acerca
+la compuerta a un conducto y se pega a su eje. Si ese conducto pasa cerca (1,5 m, criterio RedAire) por un muro de
+sector (capa SECTOR, EI 90…), la pared de un local de riesgo especial o un forjado sectorizador, salta a ese paso y
+toma su EI. El recuadro te dice qué hacer según el color: **verde**, clic y queda puesta; **ámbar**, falta la EI
+(elígela arriba en «Resistencia»); **rojo**, aquí no (sección ≤ 50 cm², DB-SI SI 1 3.2, o ya hay otra a menos de
+300 mm). Mientras la mueves ves el tramo, su medida y caudal, la compuerta KOOLAIR FDR-3G (circular) o FDS-3G
+(rectangular) que va, su ΔP de catálogo y la velocidad. Queda como CF-nn con su «ResistenciaFuego»; Retroceso
+deshace la última y Esc termina y calcula. «Pérdida adicional / compuerta» con tipo «compuerta cortafuegos» abre
+esta misma herramienta.
+
 **Grupo de presión de agua fría y sala técnica de ACS**: el CTE DB-HS 4 no fija la ventilación del cuarto del
 grupo de presión; RedAire la calcula con el calor de los motores (de la ficha o, sin él, el 10 % de los «kW bombas»)
 a ΔT 10 K, con un mínimo de 2 ren/h (criterio RedAire). En la sala de ACS (alimentada con agua: intercambiadores,

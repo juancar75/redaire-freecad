@@ -32,7 +32,7 @@ BY_PROFILE = {
         ("RedAire · Climatización", ["RedAire_Diffuser", "RedAire_Flex", "RedAire_Fancoil", "RedAire_Recovery",
                                      "RedAire_Simulate", "RedAire_Thermal"]),
         ("RedAire · Cálculo", ["RedAire_Calculate", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Results",
-                               "RedAire_Query", "RedAire_Warnings", "RedAire_Balance", "RedAire_Clash", "RedAire_FireDampers",
+                               "RedAire_Query", "RedAire_Warnings", "RedAire_Balance", "RedAire_Clash", "RedAire_FireDampers", "RedAire_FireDamper",
                                "RedAire_Noise"]),
     ],
     "agua": [],
@@ -45,7 +45,7 @@ BY_AMBIENTE = {
     # admisión natural) y la de reparto y comprobación CTE
     "garaje": [("RedAire · Trazado garaje", ["RedAire_Guide", "RedAire_GarageExtractor", "RedAire_GarageImpulsor",
                                             "RedAire_Route", "RedAire_Branch", "RedAire_Riser", "RedAire_Place",
-                                            "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_Silencer",
+                                            "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_Silencer", "RedAire_FireDamper",
                                             "RedAire_FanAccessories", "RedAire_FittingChoice"]),
                ("RedAire · Garaje", ["RedAire_GarageSetup", "RedAire_GarageArea", "RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_GarageDistribute", "RedAire_GarageZones", "RedAire_GarageCFD", "RedAire_GarageCheck"])],
     # zonas comunes de viviendas: solo lo que sigue Pasos (lo demás, en el menú RedAire: ZONAS_MENU)
@@ -56,6 +56,7 @@ BY_AMBIENTE = {
                                                    "RedAire_RoomCheck"]),
                       ("RedAire · Calcular zonas comunes", ["RedAire_Calculate", "RedAire_Results",
                                                            "RedAire_Warnings", "RedAire_FireDampers",
+                                                           "RedAire_FireDamper",
                                                            "RedAire_Silencer", "RedAire_Noise"]),
                       ("RedAire · Documentos zonas comunes", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet",
                                                              "RedAire_ExportBC3"])],

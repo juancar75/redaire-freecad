@@ -62,6 +62,9 @@ def state(doc) -> dict:
         t = objects.proxy_type(o)
         if t == "RedAire_ExtraLoss" and getattr(o, "Silenciador", "no") not in ("no", ""):
             st["silenciadores"] += 1
+        if t == "RedAire_ExtraLoss" and getattr(o, "Tipo", "") == "compuerta cortafuegos" \
+                and not getattr(o, "RedAireSectorizacion", False):
+            st["cf_mano"] = st.get("cf_mano", 0) + 1          # puesta a mano (imán)
         elif t == "RedAire_CODetector":
             el = objects.co_element(o)
             st["co_central" if el == "central" else "co_paneles" if el == "panel de alarma" else "co_detectores"] += 1
