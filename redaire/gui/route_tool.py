@@ -415,7 +415,9 @@ class RouteTool:
         self.all_lines = existing_lines(doc)
         # solo se engancha a conductos del mismo circuito (y a los que no tienen circuito)
         self.lines_objs = objects.lines_for_system(self.all_lines, self.system)
-        self.route = Route(working_height(), [ln for ln, _ in self.lines_objs], ports=equipment_mouths(doc))
+        from .floors import floors as _floors
+        self.route = Route(working_height(), [ln for ln, _ in self.lines_objs], ports=equipment_mouths(doc),
+                           levels=[float(f.Cota) for f in _floors(doc)])
         self.mouse = None                 # último punto propuesto (para la longitud tecleada)
         self.temp = None
         self.cb = None

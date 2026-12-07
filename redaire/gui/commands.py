@@ -84,6 +84,7 @@ def _auto_calculate(doc, show=True):
         nets.append(objects.make_auto_network(doc, tag))
     for n in list(nets):                             # dos ventiladores del mismo circuito, cada uno con sus
         nets += objects.split_by_fan(doc, n)         # conductos (2 redes de extracción por planta): 2 redes
+    nets += objects.orphan_fan_networks(doc)         # y el ventilador de otra planta con sus conductos sueltos
     if not nets:
         return None
     from .floors import name_networks_by_floor
@@ -1908,7 +1909,8 @@ class CmdSource(_Cmd):
             Gui.Selection.clearSelection()           # seleccionado de un clic anterior
             return zonas.start_extractor(App.ActiveDocument)
         pts = _picked_endpoints()
-        if not pts and not Gui.Selection.getSelectionEx():
+        if not pts:                              # nada útil pinchado: se pide el clic (una selección vieja no vale)
+            Gui.Selection.clearSelection()
             return _pick_source_point()          # proyecto en blanco: clic en la planta, como en EasyDuct
         if len(pts) != 1:
             _warn("Pincha UNA línea cerca de su extremo (o un vértice) para colocar el ventilador, "
@@ -2018,7 +2020,7 @@ class CmdFanAccessories(_Cmd):
     """Accesorios de montaje del extractor / impulsor / ventilador de catálogo S&P en un diálogo."""
     ICON = "RedAire_FanAccessories.svg"
     MENU = "Accesorios del ventilador"
-    TIP = ("Selecciona el extractor, impulsor o ventilador (de catálogo S&P CHGT, CVHT o TD-SILENT): marca sus "
+    TIP = ("Elige el extractor, impulsor o ventilador en la lista (de catálogo S&P CHGT, CVHT o TD-SILENT): marca sus "
            "accesorios (acoplamientos elásticos F400, persiana de sobrepresión PER-CR, visera, rejilla, "
            "antirretorno, antivibratorios, tapa) y qué lleva la boca libre. Se dibujan y van al BC3.")
 
@@ -2089,7 +2091,8 @@ class CmdFittingChoice(_Cmd):
 
     def Activated(self):
         pts = _picked_on_route(end_tol=500.0)
-        if not pts and not Gui.Selection.getSelectionEx():
+        if not pts:                              # nada útil pinchado: se pide el clic (una selección vieja no vale)
+            Gui.Selection.clearSelection()
             from .route_pick import pick
             pick("pincha el codo o cambio de sección de la ruta donde va la pieza especial", self.place,
                  endpoint=True)
@@ -2122,7 +2125,8 @@ class CmdSilencer(_Cmd):
 
     def Activated(self):
         pts = _picked_on_route()
-        if not pts and not Gui.Selection.getSelectionEx():
+        if not pts:                              # nada útil pinchado: se pide el clic (una selección vieja no vale)
+            Gui.Selection.clearSelection()
             from .route_pick import pick
             pick("pincha en el conducto, junto al ventilador, donde va el silenciador", self.place)
             return
@@ -2219,7 +2223,7 @@ class CmdFanPanel(_Cmd):
     ICON = "RedAire_FanPanel.svg"
     MENU = "Cuadro eléctrico de mando"
     TIP = ("Clic donde va el cuadro de mando y protección de los extractores e impulsores (maniobra por la central "
-           "de CO y, con control de humo, prioridad de incendio). Arranque y modelo en Propiedades; sale en el BC3.")
+           "de CO y, con control de humo, prioridad de incendio). Te pregunta el arranque; el modelo, en Propiedades. Sale en el BC3.")
     KIND = "mando"
     WHERE = "el cuadro eléctrico de mando"
 
@@ -2234,11 +2238,22 @@ class CmdFanPanel(_Cmd):
 
         def done(pts):
             x, y = pts[0][:2]
+            start = None
+            if self.KIND == "mando":                 # va al BC3: se pregunta, no se supone
+                opts = list(objects.FanPanel.STARTS)
+                start, ok = QtWidgets.QInputDialog.getItem(
+                    Gui.getMainWindow(), "RedAire · Cuadro de mando",
+                    "Arranque de los motores de extractores e impulsores:", opts, 0, False)
+                if not ok:
+                    return
             objects.begin(doc, "Cuadro " + self.KIND)
             o = objects.make_fan_panel(App.Vector(x, y, z), doc, self.KIND)
+            if start:
+                o.Arranque = start
             objects.end(doc)
             doc.recompute()
-            App.Console.PrintMessage(f"RedAire: {o.Label} en ({x:.0f}, {y:.0f}).\n")
+            App.Console.PrintMessage(f"RedAire: {o.Label} en ({x:.0f}, {y:.0f})"
+                                     + (f", arranque por {start}" if start else "") + ".\n")
         bar.showMessage(f"RedAire: clic donde va {self.WHERE} (Esc cancela)")
         CmdFanPanel.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
                                         lambda t: bar.showMessage("RedAire: " + t))
@@ -2265,7 +2280,8 @@ class CmdFancoil(_Cmd):
 
     def Activated(self):
         pts = _picked_endpoints()
-        if not pts and not Gui.Selection.getSelectionEx():
+        if not pts:                              # nada útil pinchado: se pide el clic (una selección vieja no vale)
+            Gui.Selection.clearSelection()
             from .route_pick import pick
             pick("pincha el extremo del conducto donde va el fancoil", self.place, endpoint=True)
             return
@@ -2491,7 +2507,8 @@ class CmdExtraLoss(_Cmd):
         """Pide el punto (clic en el conducto si no hay nada pinchado), tipo, Pa, largo y descripción; crea el
         elemento y recalcula."""
         pts = _picked_on_route()
-        if not pts and not Gui.Selection.getSelectionEx():
+        if not pts:                              # nada útil pinchado: se pide el clic (una selección vieja no vale)
+            Gui.Selection.clearSelection()
             from .route_pick import pick
             pick("pincha en el conducto donde va la pérdida adicional o la compuerta", self.place)
             return

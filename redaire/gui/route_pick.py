@@ -67,21 +67,26 @@ class RoutePick:
         if not (t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "DOWN"):
             return
         pos = info["Position"]
+        from .route_tool import plane_point
+        try:
+            from .commands import _work_point_z
+            z = _work_point_z(self.doc)
+        except Exception:
+            return
+        from ..core.plantas import same_level
+        from .floors import floors
+        cotas = [float(f.Cota) for f in floors(self.doc)]
         hit = None
         try:
             oi = self.view.getObjectInfo(pos)
-            if oi:
+            if oi and same_level(cotas, float(oi["z"]), z):   # lo de otra planta (encima en planta) no vale
                 hit = (oi["x"], oi["y"], oi["z"])
         except Exception:
             hit = None
         if hit is None:
-            from .route_tool import plane_point
-            try:
-                from .commands import _work_point_z
-                hit = plane_point(self.view, pos, _work_point_z(self.doc))
-            except Exception:
-                return
-        q = snap_click(hit, self.lines, self.endpoint)
+            hit = plane_point(self.view, pos, z)
+        lines = [ln for ln in self.lines if same_level(cotas, ln[0][2], z) or same_level(cotas, ln[1][2], z)]
+        q = snap_click(hit, lines, self.endpoint)
         if q is None:
             self.msg("ahí no hay conducto: " + self.prompt.lower())
             return

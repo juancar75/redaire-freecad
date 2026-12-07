@@ -502,13 +502,7 @@ class PickPoints:
         from .route_tool import plane_point
         pos = info["Position"]
         x, y, _ = plane_point(self.view, pos, self.z)
-        try:
-            import FreeCADGui as Gui
-            sp = Gui.Snapper.snap(pos, active=True)
-            if sp is not None and getattr(Gui.Snapper, "snapInfo", None):
-                x, y = sp.x, sp.y
-        except Exception:
-            pass
+        x, y = draft_snap(pos, x, y, self.z)
         self.pts.append((x, y))
         if self.status:
             self.status(f"Punto {len(self.pts)} de {self.n}: ({x:.0f}, {y:.0f})")
@@ -1240,6 +1234,27 @@ class FloorsPanel:
             self.show_values()
         else:
             self.table.setRowCount(0)
+
+
+def draft_snap(pos, x: float, y: float, z: float, doc=None, **kw):
+    """(x, y) del clic con los enganches de Draft (muros, pilares, la plantilla DXF…), pero solo si lo
+    enganchado está en la misma planta que la cota de trabajo z. En un sótano de debajo, el extractor, los
+    conductos y los cuadros del de encima están en el mismo sitio en planta: sin esto, el clic se iba a ellos."""
+    try:
+        import FreeCADGui as Gui
+        sp = Gui.Snapper.snap(pos, active=True, **kw)
+        info = getattr(Gui.Snapper, "snapInfo", None)
+        if sp is None or not info:
+            return x, y
+        hit_z = info.get("z") if isinstance(info, dict) else None
+        if hit_z is not None:
+            from ..core.plantas import same_level
+            cotas = [float(f.Cota) for f in floors(doc or App.ActiveDocument)]
+            if not same_level(cotas, float(z), float(hit_z)):
+                return x, y                          # es de otra planta: el punto se queda donde se pinchó
+        return sp.x, sp.y
+    except Exception:
+        return x, y
 
 
 def _active_label() -> str:

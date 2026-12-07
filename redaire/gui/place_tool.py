@@ -110,11 +110,21 @@ def open_ends(doc, lines, skip=None):
     return out
 
 
+def floor_lines(doc, lines_objs, z: float):
+    """Los conductos de la planta de la cota z (en planta, los del sótano de encima están en el mismo sitio:
+    una rejilla no se conecta a ellos). Un montante que llega a la planta vale. Sin plantas, todos."""
+    from ..core.plantas import same_level
+    from .floors import floors
+    cotas = [float(f.Cota) for f in floors(doc)]
+    return [lo for lo in lines_objs if same_level(cotas, lo[0][0][2], z) or same_level(cotas, lo[0][1][2], z)]
+
+
 def connect_terminal_obj(doc, term, lines_objs, drop: float = None):
     """Conecta un objeto Terminal ya colocado: crea el ramal y lo lleva al final. Junto a la punta libre de un
     conducto (o más allá) lo conecta en la punta, sin te. Devuelve (líneas, avisos)."""
     p = term.Placement.Base
     t = (p.x, p.y, p.z)
+    lines_objs = floor_lines(doc, lines_objs, p.z)
     lines = [ln for ln, _ in lines_objs]
     model = getattr(term, "Modelo", "manual")
     lateral = lateral_for(model, term.Caudal, (getattr(term, "Medida", "") or "").strip(),
@@ -287,7 +297,8 @@ class PlaceTool:
 
     def hint(self, pt=None):
         """Modo guiado: frase del recuadro y, con el ratón en pt, línea provisional hasta el conducto."""
-        lines = [ln for ln, _ in self.lines_objs]
+        lines = [ln for ln, _ in (floor_lines(self.doc, self.lines_objs, pt[2]) if pt is not None
+                                  else self.lines_objs)]
         dist, seg = None, None
         if pt is not None and lines and self.panel.auto.isChecked():
             i = nearest_line(pt, lines)
@@ -353,13 +364,8 @@ class PlaceTool:
     def _point(self, pos):
         z = self.panel.height.value()
         x, y, _ = plane_point(self.view, pos, z)
-        try:                                       # enganches de Draft (rejilla del techo, muros...)
-            sp = Gui.Snapper.snap(pos, active=True)
-            info = getattr(Gui.Snapper, "snapInfo", None)
-            if sp is not None and info:
-                x, y = sp.x, sp.y
-        except Exception:
-            pass
+        from .floors import draft_snap                 # enganches de Draft (rejilla del techo, muros...)
+        x, y = draft_snap(pos, x, y, z)                # en su planta
         return (x, y, z)
 
     def place(self, pt):

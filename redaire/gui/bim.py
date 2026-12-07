@@ -90,7 +90,11 @@ def make_bim(doc, nets=None, spaces: bool = True, structure: bool = True) -> dic
     """Crea (o regenera) el modelo BIM de las redes calculadas y de los recuperadores.
 
     Mientras se crea, FreeCAD admite etiquetas repetidas: si no, renombra «T1 Ø315» de la segunda red a
-    «T1 Ø316» y el nombre del IFC mentiría sobre la medida. Luego se deja la preferencia como estaba."""
+    «T1 Ø316» y el nombre del IFC mentiría sobre la medida. Luego se deja la preferencia como estaba.
+
+    Tampoco deja que BIM calcule el área horizontal y vertical de cada componente (MaxComputeAreas = 0): proyecta
+    cada cara curva con TechDraw y, en un garaje de dos plantas (unos 250 conductos, piezas y rejillas), la
+    exportación pasaba de 10 minutos. Esas áreas no van al IFC de una red de conductos."""
     try:
         prm = App.ParamGet("User parameter:BaseApp/Preferences/Document")
         old = prm.GetBool("DuplicateLabels", False)
@@ -98,10 +102,34 @@ def make_bim(doc, nets=None, spaces: bool = True, structure: bool = True) -> dic
     except Exception:
         prm = None
     try:
-        return _make_bim(doc, nets, (spaces, structure))
+        with _sin_areas():
+            return _make_bim(doc, nets, (spaces, structure))
     finally:
         if prm is not None:
             prm.SetBool("DuplicateLabels", old)
+
+
+class _sin_areas:
+    """Mientras dura, BIM no calcula las áreas de los componentes (MaxComputeAreas = 0); luego la deja como
+    estaba (ver make_bim)."""
+
+    def __enter__(self):
+        try:
+            self.arch = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Arch")
+            self.had = "MaxComputeAreas" in (self.arch.GetInts() or [])
+            self.old = self.arch.GetInt("MaxComputeAreas", 20)
+            self.arch.SetInt("MaxComputeAreas", 0)
+        except Exception:
+            self.arch = None
+        return self
+
+    def __exit__(self, *exc):
+        if self.arch is not None:
+            if self.had:
+                self.arch.SetInt("MaxComputeAreas", self.old)
+            else:
+                self.arch.RemInt("MaxComputeAreas")
+        return False
 
 
 def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
@@ -335,7 +363,8 @@ def export_ifc(doc, path) -> dict:
         from importers import exportIFC as exp      # FreeCAD 1.x
     except ImportError:
         import importIFC as exp                     # FreeCAD 0.21
-    exp.export(objs, path)
+    with _sin_areas():                              # el exportador vuelve a ejecutar cada componente
+        exp.export(objs, path)
     try:
         from ..ifc_post import postprocess
         from .openbim import export_context

@@ -2180,6 +2180,43 @@ def split_by_fan(doc, net_obj) -> list:
     return new
 
 
+def orphan_fan_networks(doc) -> list:
+    """Ventiladores con conductos que no son de ninguna red: p. ej. los extractores del sótano 2 cuando las
+    redes de extracción del sótano 1 ya tienen cada una su Origen (y ninguna recoge lo demás del circuito).
+    A cada uno le da su red automática (Origen = él, del circuito de sus conductos). Devuelve las nuevas."""
+    nets = [n for n in doc.Objects if proxy_type(n) == "RedAire_Network" and getattr(n, "LineasAuto", False)]
+    owned = {getattr(n, "Origen", "") for n in nets if getattr(n, "Origen", "")}
+    catch_all = {getattr(n, "SistemaLineas", "") or "" for n in nets if not getattr(n, "Origen", "")}
+    fans = [o for o in doc.Objects if proxy_type(o) == "RedAire_Source" and o.Name not in owned]
+    if not fans:
+        return []
+    by_sys = {}
+    for o in auto_lines(doc):
+        by_sys.setdefault(line_system(o), []).append(o)
+    new = []
+    for sysk, lines in by_sys.items():
+        if sysk in catch_all or not any(getattr(n, "SistemaLineas", "") == sysk for n in nets):
+            continue            # una red sin Origen del circuito ya las recoge (o se creará la del circuito)
+        comps = line_components(lines)
+        taken = []                    # grupos de conductos que ya son de una red (con su ventilador)
+        for n in nets:
+            src = doc.getObject(getattr(n, "Origen", "") or "")
+            c = _component_of(src, comps) if src is not None and (getattr(n, "SistemaLineas", "") or "") == sysk \
+                else None
+            if c:
+                taken.append({o.Name for o in c})
+        for f in fans:
+            c = _component_of(f, comps) if f.Name not in owned else None
+            if c is None or any({o.Name for o in c} & t for t in taken):
+                continue              # sin conductos, o unidos a los de otra red (dos ventiladores en una red)
+            taken.append({o.Name for o in c})
+            n = make_auto_network(doc, sysk)
+            n.Origen = f.Name
+            owned.add(f.Name)
+            new.append(n)
+    return new
+
+
 def sync_network(net):
     """Enlaza líneas, terminales y ventilador para que FreeCAD recalcule al cambiarlos."""
     doc = net.Document

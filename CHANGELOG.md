@@ -1,5 +1,30 @@
 # Cambios de RedAire
 
+## 0.158.0 — 2026-12-07
+
+Repaso del garaje con FreeCAD real y clics de verdad, ahora con **dos sótanos** con lo mismo en el mismo sitio en
+planta (como en las obras): Madrid con control de humo y admisión natural en el -1; otro municipio con admisión
+mecánica en el -2; silenciador, accesorios, compuerta con imán, CO/NO₂, cuadros, Voronoi, CTE, informe, BC3, DXF e
+IFC (prueba tests/freecad_real/clics_real.py, recorrido «garaje_completo»). Arreglado:
+- **Varios sótanos**: al dibujar el -2, el conducto se enganchaba a la boca del extractor del -1 (y las rejillas,
+  el silenciador y las piezas, a sus conductos), porque en planta están en el mismo sitio. Ahora cada clic solo se
+  engancha a lo de la planta en la que trabajas (un montante que llega a ella sí vale), también con los enganches
+  de Draft (zona, cuadros, detectores, pilares, textos).
+- **Varios sótanos**: los extractores del -2 se quedaban sin red cuando las del -1 ya tenían cada una su
+  extractor (el cálculo los ignoraba). Ahora cada ventilador con sus conductos tiene su red.
+- **Zona de garaje**: tomaba como zona lo que quedó seleccionado de un clic anterior (la caja de un cuadro de
+  mando: 0,05 m² de garaje). Ahora solo una polilínea horizontal de 20 m² o más, que no sea de RedAire, y lo dice;
+  si no, pide las esquinas.
+- **Pasos** dejaba de refrescarse (error en cada segundo) en cuanto había un panel de alarma de CO.
+- **IFC**: un garaje de dos plantas tardaba más de 10 minutos en exportarse (BIM calculaba el área de cada pieza
+  proyectando sus caras curvas); ahora unos 2 minutos.
+- Silenciador, pieza especial, pérdida adicional, fancoil y ventilador: con algo seleccionado de antes ya no
+  avisan «pincha UN punto»; piden el clic.
+- **Cuadro de mando**: pregunta el arranque de los motores (va al BC3); antes ponía «variador» sin decirlo.
+- **Datos del garaje**: columna «Trabajadores» (CO a 50 ppm en vez de 100 fuera de Madrid); antes no se preguntaba.
+- Pasos del garaje: sectorización y compuerta con imán van antes de calcular y del BC3 (su ΔP y su partida
+  cuentan).
+
 ## 0.157.0 — 2026-12-07
 
 **Barras de climatización y de ventilación de viviendas solo con lo que aplica**, como en zonas comunes (antes, unos

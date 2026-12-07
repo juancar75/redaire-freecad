@@ -325,12 +325,8 @@ class StructTool:
             return
         pos = info["Position"]
         x, y, _ = plane_point(self.view, pos, self.z)
-        try:
-            sp = Gui.Snapper.snap(pos, active=True)
-            if sp is not None and getattr(Gui.Snapper, "snapInfo", None):
-                x, y = sp.x, sp.y
-        except Exception:
-            pass
+        from .floors import draft_snap
+        x, y = draft_snap(pos, x, y, self.z)
         p = self.panel
         if self.kind == "pilar":
             self._add("pilar", st.column_footprint((x, y), p.ca.value(), p.cb.value(), p.circ.isChecked()))

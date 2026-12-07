@@ -661,7 +661,8 @@ def dialog(doc):
 
 SETUP_COLS = [("Plazas", "Plazas", int), ("SuperficieUtil", "Superficie útil (m²)", float),
               ("AlturaLibre", "Altura libre (mm)", float), ("TrasterosM2", "Trasteros (m²)", float),
-              ("ControlHumo", "Control de humo", bool), ("Municipio", "Municipio (detección CO/NO₂)", str)]
+              ("ControlHumo", "Control de humo", bool),
+              ("Trabajadores", "Trabajadores (CO a 50 ppm)", bool), ("Municipio", "Municipio (detección CO/NO₂)", str)]
 
 
 def garage_rows(doc) -> dict:

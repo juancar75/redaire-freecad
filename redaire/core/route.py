@@ -68,8 +68,11 @@ class Route:
     MAGNET = 3.0                          # radio del imán de las bocas de equipo (veces la tolerancia)
 
     def __init__(self, z: float = 2800.0, existing: Sequence[Line] = (), axis_tol_deg: float = 10.0,
-                 ports: Sequence[Tuple[Point, Optional[Point]]] = ()):
+                 ports: Sequence[Tuple[Point, Optional[Point]]] = (), levels: Sequence[float] = ()):
         self.z = float(z)
+        # cotas de suelo de las plantas: solo se engancha a lo de la planta en la que se traza (en planta, el
+        # sótano de encima tiene su extractor y sus conductos en el mismo sitio); sin plantas, a todo
+        self.levels: List[float] = sorted(float(c) for c in levels)
         # bocas de equipo (punta del cuello, sentido de salida): el imán engancha el conducto y lo alinea;
         # sentido None = equipo sin caja (ventilador sin modelo: un punto), solo engancha
         self.ports: List[Tuple[Point, Optional[Point]]] = [(tuple(p), tuple(d) if d else None) for p, d in ports]
@@ -97,12 +100,19 @@ class Route:
         return sorted({s.line for s in self.starts if s.kind == "en tramo" and s.line is not None})
 
     # ------------------------------------------------------------ enganches
+    def _here(self, p: Point) -> bool:
+        """El punto está en la planta en la que se traza (siempre, si no hay plantas)."""
+        from .plantas import same_level
+        return same_level(self.levels, p[2], self.z)
+
     def snap(self, raw: Point, tol: float) -> Snap:
         """Engancha raw (ya a la cota de trabajo) a un extremo o a un tramo existente, si está a menos de tol."""
         raw = (raw[0], raw[1], self.z)
         best: Optional[Snap] = None
         best_d = tol * self.MAGNET
         for p, d in self.ports:                 # imán: las bocas de los equipos tiran más que nada
+            if not self._here(p):
+                continue
             dist = _plan_dist(p, raw)
             if dist <= best_d:
                 best, best_d = Snap(tuple(p), "boca", None, tuple(d) if d else None), dist
@@ -112,6 +122,8 @@ class Route:
         ends = [(p, i) for i, (a, b) in enumerate(self.existing) for p in (a, b)]
         ends += [(p, None) for p in self.points[:-1]]       # cerrar sobre el propio trazado
         for p, i in ends:
+            if not self._here(p):
+                continue
             d = _len(_sub(p, raw)) if abs(p[2] - self.z) < 1.0 else _plan_dist(p, raw)
             if d <= best_d:
                 best, best_d = Snap(tuple(p), "extremo", i), d
@@ -119,6 +131,8 @@ class Route:
             return best
         for i, (a, b) in enumerate(self.existing):
             horizontal = abs(a[2] - b[2]) < 1.0
+            if not (self._here(a) or self._here(b)):
+                continue        # tramo de otra planta (un montante que la cruza sí vale)
             if horizontal and self.points and abs(a[2] - self.z) >= 1.0:
                 continue        # trazando: no se engancha al interior de un conducto de otra cota (otra planta)
             q, t = project_on_segment(raw, a, b)

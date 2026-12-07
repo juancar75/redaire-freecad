@@ -1690,6 +1690,9 @@ def test_deteccion_co_no2_madrid():
     assert cable.unit == "ml" and abs(cable.qty - round(cab["Sótano 1"], 1)) < 1e-9
     parts = bc3.build_partidas([], equipment=equip)
     assert any(p.unit == "ml" and "Cableado" in p.summary for ps in parts.values() for p in ps)
+    from redaire.gui import guide_panel                  # con un panel de alarma, el panel Pasos no falla
+    st = guide_panel.state(doc)
+    assert st["co_paneles"] == 1 and st["co_central"] == 1 and st["co_detectores"] == 12
 
 
 def test_cobertura_detectores_voronoi():

@@ -36,7 +36,7 @@ def mark(doc, key: str) -> None:
 def state(doc) -> dict:
     """Lo que ``core.guide`` necesita saber del documento (sin calcular nada)."""
     st = {"equipos": 0, "lineas": 0, "tes": 0, "terminales": 0, "admision": 0, "calculada": False,
-          "silenciadores": 0, "accesorios": 0, "co_detectores": 0, "co_central": 0, "cuadro_mando": 0,
+          "silenciadores": 0, "accesorios": 0, "co_detectores": 0, "co_central": 0, "co_paneles": 0, "cuadro_mando": 0,
           "cuadro_bomberos": 0, "garaje_datos": False}
     if doc is None:
         return st

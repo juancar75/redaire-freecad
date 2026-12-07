@@ -107,3 +107,23 @@ def check(rows: Sequence[Planta]) -> List[str]:
         if r.estimada:
             out.append(f"{r.nombre}: altura libre estimada ({r.libre:.0f} mm). Compruébala en la sección.")
     return out
+
+
+def level_of(cotas: Sequence[float], z: float, tol: float = 1.0) -> int:
+    """Índice de la planta (cotas de suelo de abajo arriba) en la que cae la cota z: la más alta con
+    cota ≤ z; -1 si queda por debajo de todas."""
+    i = -1
+    for k, c in enumerate(sorted(cotas)):
+        if c <= z + tol:
+            i = k
+    return i
+
+
+def same_level(cotas: Sequence[float], z_a: float, z_b: float) -> bool:
+    """z_a y z_b están en la misma planta. Sin plantas, siempre (no hay con qué separar).
+
+    Sirve a los enganches: en planta, un sótano de debajo tiene el extractor, los conductos y los cuadros del de
+    encima en el mismo sitio, y el clic no debe engancharse a lo de otra planta."""
+    if not cotas:
+        return True
+    return level_of(cotas, z_a) == level_of(cotas, z_b)

@@ -77,6 +77,11 @@ def floor_area(doc, floor) -> float:
     return sum(gar.polygon_area([(p.x, p.y) for p in o.Puntos]) / 1e6 for o in zones_of(doc, floor))
 
 
+#: área mínima de una polilínea seleccionada para tomarla como zona de garaje (mm²): 20 m², criterio RedAire para
+#: no tomar por error la cara de un pilar o de un cuadro
+MIN_ZONE_MM2 = 20.0e6
+
+
 def selected_closed_wire():
     """Esquinas [(x, y)] de la polilínea cerrada seleccionada (objeto propio o la del DXF que contiene la arista
     pinchada); None si no hay."""
@@ -85,6 +90,8 @@ def selected_closed_wire():
     except Exception:
         return None
     for sel in sels:
+        if objects.proxy_type(sel.Object):
+            continue          # un objeto de RedAire (cuadro, detector…) que quedó seleccionado de un clic anterior
         shape = getattr(sel.Object, "Shape", None)
         if shape is None:
             continue
@@ -97,8 +104,9 @@ def selected_closed_wire():
                 if not any(tuple(round(c) for c in e.CenterOfMass) in mids for e in picked):
                     continue
             pts = [(v.Point.x, v.Point.y) for v in w.OrderedVertexes]
-            if len(pts) >= 3:
-                return pts
+            zs = [v.Point.z for v in w.OrderedVertexes]
+            if len(pts) >= 3 and max(zs) - min(zs) < 1.0 and gar.polygon_area(pts) >= MIN_ZONE_MM2:
+                return pts            # contorno horizontal y de tamaño de garaje (no la cara de una caja)
     return None
 
 
@@ -173,12 +181,8 @@ class ZoneTool:
             return
         pos = info["Position"]
         x, y, _ = plane_point(self.view, pos, self.z)
-        try:
-            sp = Gui.Snapper.snap(pos, active=True)
-            if sp is not None and getattr(Gui.Snapper, "snapInfo", None):
-                x, y = sp.x, sp.y
-        except Exception:
-            pass
+        from .floors import draft_snap
+        x, y = draft_snap(pos, x, y, self.z)
         if len(self.pts) >= 3:
             a = self.view.getPoint(*pos)
             b = self.view.getPoint(pos[0] + CLOSE_PX, pos[1])
@@ -226,5 +230,13 @@ def start(doc=None, view=None):
         objects.begin(doc, "Zona de garaje")
         z = make_zone(pts, floor, doc)
         objects.end(doc)
+        msg = (f"{z.Label}: tomada de la polilínea seleccionada, {gar.polygon_area(pts) / 1e6:.1f} m² (superficie "
+               "útil de la planta). Si no era esa, deshaz (Ctrl+Z) y pincha las esquinas.")
+        App.Console.PrintMessage("RedAire: " + msg + "\n")
+        try:
+            Gui.getMainWindow().statusBar().showMessage("RedAire: " + msg, 20000)
+        except Exception:
+            pass
         return z
+    Gui.Selection.clearSelection()
     return ZoneTool(doc, floor, view)
