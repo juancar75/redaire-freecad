@@ -47,7 +47,7 @@ BY_AMBIENTE = {
                                             "RedAire_Route", "RedAire_Branch", "RedAire_Riser", "RedAire_Place",
                                             "RedAire_GrilleLayout", "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_Silencer", "RedAire_FireDuct",
                                             "RedAire_FanAccessories", "RedAire_FittingChoice", "RedAire_FanRoom"]),
-               ("RedAire · Garaje", ["RedAire_GarageSetup", "RedAire_ReadPlan", "RedAire_CountParking", "RedAire_GarageArea", "RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_GarageDistribute", "RedAire_GarageZones", "RedAire_GarageCFD", "RedAire_GarageCheck"])],
+               ("RedAire · Garaje", ["RedAire_GarageSetup", "RedAire_ReadPlan", "RedAire_CountParking", "RedAire_GarageArea", "RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_GarageOutlet", "RedAire_GarageDistribute", "RedAire_GarageZones", "RedAire_GarageCFD", "RedAire_GarageCheck"])],
     # zonas comunes de viviendas: solo lo que sigue Pasos (lo demás, en el menú RedAire: ZONAS_MENU)
     "zonas_comunes": [("RedAire · Trazado zonas comunes", ["RedAire_Guide", "RedAire_Source", "RedAire_Recovery",
                                                          "RedAire_Route", "RedAire_Branch", "RedAire_RoofRiser",

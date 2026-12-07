@@ -156,6 +156,27 @@ def _upgrade(obj) -> None:
                         "Sala de reuniones o gimnasio: ocupación (0 = la del DB-SI, SI 3 tabla 2.1)")
         obj.addProperty("App::PropertyFloat", "PotenciaKW", d,
                         "Grupo de presión: potencia eléctrica de las bombas (kW); ACS: potencia térmica nominal (kW)")
+    if not hasattr(obj, "ProteccionHumo"):          # 0.162: guía de ventilación del Ayto. de Madrid (2026)
+        from ..core import zonas_hs3 as zh
+        obj.addProperty("App::PropertyEnumeration", "ProteccionHumo", d,
+                        "Escalera protegida o vestíbulo: protección frente al humo (DB-SI anejo A) con ventanas, "
+                        "conductos o presión diferencial")
+        obj.ProteccionHumo = ["sin decir"] + list(zh.SMOKE_MODES)
+        obj.ProteccionHumo = "sin decir"
+        obj.addProperty("App::PropertyFloat", "VentanasM2", d,
+                        "Escalera: superficie útil de ventanas o huecos al exterior en la planta (m²; ≥ 1)")
+        obj.addProperty("App::PropertyFloat", "VolumenM3", d,
+                        "Escalera: volumen de escalera + vestíbulo de una planta, la de más volumen (m³); 0 = área × "
+                        "altura")
+        obj.addProperty("App::PropertyFloat", "ConductoCm2", d,
+                        "Escalera: sección útil de cada conducto de entrada y de salida (cm²; ≥ 50 por m³)")
+        obj.addProperty("App::PropertyFloat", "ConductoRelacion", d,
+                        "Escalera: lado mayor / lado menor del conducto rectangular (≤ 4); 0 = circular")
+        obj.addProperty("App::PropertyEnumeration", "VentilacionTrasteros", d,
+                        "Trasteros: ventilados a través de la zona común o independientes de ella (HS 3, 3.1.3)")
+        obj.VentilacionTrasteros = list(zh.VENT_TRASTEROS)
+        obj.addProperty("App::PropertyFloat", "SeparacionPaso", d,
+                        "Trasteros: separación vertical entre las dos aberturas de paso de cada trastero (mm; ≥ 1500)")
     if not hasattr(obj, "ConRecuperador"):
         obj.addProperty("App::PropertyBool", "ConRecuperador", d,
                         "Sala de reuniones o gimnasio: impulsión y extracción por un recuperador de calor (marcado) o "
@@ -179,7 +200,11 @@ def room_data(obj) -> L.Room:
                   air_m3h=v("AireFabricante"), comb_m3h=v("AireCombustion"),
                   company="" if str(getattr(obj, "Compania", "-")) == "-" else str(getattr(obj, "Compania", "")),
                   losses_kw=v("PerdidasKW"), people=int(getattr(obj, "Personas", 0) or 0),
-                  power_kw=v("PotenciaKW"), recovery=uses_recovery(obj))
+                  power_kw=v("PotenciaKW"), recovery=uses_recovery(obj),
+                  smoke_mode="" if str(getattr(obj, "ProteccionHumo", "")) in ("", "sin decir") else
+                  str(obj.ProteccionHumo), window_m2=v("VentanasM2"), vol_m3=v("VolumenM3"), duct_cm2=v("ConductoCm2"),
+                  duct_ratio=v("ConductoRelacion"), vent_trasteros=str(getattr(obj, "VentilacionTrasteros", "") or ""),
+                  sep_paso_mm=v("SeparacionPaso"))
 
 
 def uses_recovery(obj) -> bool:
@@ -358,7 +383,16 @@ COLS = [("Tipo", "Tipo de local", "kind"), ("SuperficieUtil", "Sup. útil (m², 
         ("AireCombustion", "Aire combustión (m³/h)", float),
         ("Renovaciones", "ren/h", float), ("Personas", "Personas (0 = DB-SI)", int),
         ("ConRecuperador", "Recuperador (reuniones, gimnasio)", bool),
-        ("PotenciaKW", "kW bombas / ACS", float)]
+        ("PotenciaKW", "kW bombas / ACS", float),
+        ("VentilacionTrasteros", "Trasteros: ventilación", "vtra"),
+        ("SeparacionPaso", "Trasteros: paso, separación (mm)", float),
+        ("ProteccionHumo", "Escalera: humo", "smoke"), ("VentanasM2", "Escalera: ventanas (m²)", float),
+        ("VolumenM3", "Escalera: volumen (m³, 0 = área × alto)", float),
+        ("ConductoCm2", "Escalera: conducto (cm²)", float), ("ConductoRelacion", "Escalera: lados (mayor/menor)", float)]
+#: opciones de las columnas de lista
+COL_CHOICES = {"trafo": ["aceite", "seco"], "comp": [c or "-" for c in L.COMPANIES],
+               "smoke": ["sin decir", "ventanas", "conductos", "presión diferencial"],
+               "vtra": ["a través de la zona común", "independiente de la zona común"]}
 OUT_COLS = ["Área usada (m²)", "Caudal exigido", "Admisión", "Riesgo DB-SI", "Natural: rejillas V60",
             "Criterio CTE"]
 
@@ -372,6 +406,8 @@ def summary_row(r: L.Room):
         q = f"{nd.q_m3h:.0f} m³/h impulsión y extracción ({nd.people} pers.)"
         if r.people <= 0:
             q += " · ocupación ESTIMADA (DB-SI): escribe las personas"
+    elif r.kind in ("escalera_protegida", "vestibulo"):
+        q = ("humo: " + nd.how) if r.smoke_mode else "PENDIENTE: elige la protección frente al humo (Escalera: humo)"
     else:
         q = f"{nd.q_m3h:.0f} m³/h" if nd.q_m3h is not None else "PENDIENTE: " + ("; ".join(nd.notes)[:60])
     adm = f"{nd.adm_cm2:.0f} cm²" if nd.adm_cm2 else "-"
@@ -427,7 +463,9 @@ def setup_dialog(doc, focus=None):
                             "a la derecha, el caudal, la admisión y el riesgo especial del DB-SI al momento. "
                             "Sala de reuniones y gimnasio: escribe las personas (sillas, aforo del proyecto; en blanco "
                             "se toma la ocupación del DB-SI, que suele salir muy alta) y marca «Recuperador» si va "
-                            "con recuperador; sin marcar, impulsor y extractor.")
+                            "con recuperador; sin marcar, impulsor y extractor. Trasteros: cómo se ventilan y la "
+                            "separación de las aberturas de paso (1,5 m). Escalera protegida o vestíbulo: ventanas "
+                            "(≥ 1 m²), conductos (50 cm²/m³) o presión diferencial.")
     info.setWordWrap(True)
     info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
     lay.addWidget(info)
@@ -441,7 +479,7 @@ def setup_dialog(doc, focus=None):
         o = rs[i]
         vals = {}
         for j, (p, _, typ) in enumerate(COLS):
-            if typ in ("kind", "trafo", "comp"):
+            if typ in ("kind", "trafo", "comp", "smoke", "vtra"):
                 txt = t.cellWidget(i, j).currentText()
                 vals[p] = LABEL_KIND.get(txt, txt) if typ == "kind" else txt
             elif typ is bool:
@@ -465,6 +503,9 @@ def setup_dialog(doc, focus=None):
         r.losses_kw = v["PerdidasKW"]
         r.people, r.power_kw = v["Personas"], v["PotenciaKW"]
         r.recovery = v["Tipo"] in L.RECOVERY_KINDS and v["ConRecuperador"]
+        r.smoke_mode = "" if v["ProteccionHumo"] == "sin decir" else v["ProteccionHumo"]
+        r.window_m2, r.vol_m3, r.duct_cm2 = v["VentanasM2"], v["VolumenM3"], v["ConductoCm2"]
+        r.duct_ratio, r.vent_trasteros, r.sep_paso_mm = v["ConductoRelacion"], v["VentilacionTrasteros"], v["SeparacionPaso"]
         for k, txt in enumerate(summary_row(r)):
             it = QtWidgets.QTableWidgetItem(txt)
             it.setFlags(it.flags() & ~QtCore.Qt.ItemIsEditable)
@@ -476,10 +517,9 @@ def setup_dialog(doc, focus=None):
 
     for i, o in enumerate(rs):
         for j, (p, _, typ) in enumerate(COLS):
-            if typ in ("kind", "trafo", "comp"):
+            if typ in ("kind", "trafo", "comp", "smoke", "vtra"):
                 cb = QtWidgets.QComboBox()
-                cb.addItems(list(KIND_LABELS.values()) if typ == "kind" else ["aceite", "seco"] if typ == "trafo"
-                            else [c or "-" for c in L.COMPANIES])
+                cb.addItems(list(KIND_LABELS.values()) if typ == "kind" else COL_CHOICES[typ])
                 cb.setCurrentText(str(getattr(o, p)))
                 cb.currentIndexChanged.connect(lambda _x, i=i: refresh(i))
                 t.setCellWidget(i, j, cb)
@@ -747,7 +787,7 @@ def check_all(doc):
         for w in L.contour_warnings(poly(r)):
             ck.items.append(("Contorno del local", "NOTA" if "estrecho" in w else "PENDIENTE", w, "RedAire"))
         nn = L.natural_openings_need(rd)
-        if nn is not None:
+        if nn is not None and rd.kind not in ("escalera_protegida", "vestibulo"):   # esas: _guia_items
             need, how, src = nn
             have = {}
             for o in c["nat"]:
@@ -769,9 +809,36 @@ def check_all(doc):
                 ok = nd.fire.ei_min <= L.V60_EI
                 ck.items.append(("Rejillas intumescentes", "CUMPLE" if ok else "NO CUMPLE",
                                  f"V60 EI {L.V60_EI} en pared EI {nd.fire.ei_min}", L.SRC_V60))
+        _guia_items(doc, r, rd, c, ck)
         ck.extra = _memory_extra(doc, r, c, nets, adm)
         out.append(ck)
     return out
+
+
+def _vents(r, c):
+    """[core.zonas_hs3.Vent] de las rejillas en los muros del local, con su cota sobre el suelo del local."""
+    from ..core import zonas_hs3 as zh
+    z0 = float(r.Puntos[0].z)
+    out = []
+    for o in c["nat"]:
+        b = o.Placement.Base
+        a = o.Proxy.area(o)
+        out.append(zh.Vent(o.Label, b.x, b.y, b.z - z0, float(getattr(o.Alto, "Value", o.Alto) or 0.0),
+                           str(getattr(o, "Posicion", "inferior") or "inferior"), a * 1e4 if a is not None else None))
+    return out
+
+
+def _guia_items(doc, r, rd, c, ck) -> None:
+    """Partidas de la guía de ventilación del Ayto. de Madrid (2026): 15 m y aberturas de paso en residuos y
+    trasteros (HS 3 3.1.2 y 3.1.3) y protección frente al humo de escaleras protegidas y vestíbulos (DB-SI)."""
+    from ..core import zonas_hs3 as zh
+    if rd.kind in ("basuras", "trasteros"):
+        ck.items += zh.residuos_trasteros(rd.kind, rd.natural, poly(r), _vents(r, c),
+                                          [t[3][:2] for t in c["ext"]], [t[3][:2] for t in c["sup"]],
+                                          rd.vent_trasteros or zh.VENT_TRASTEROS[0], rd.sep_paso_mm)
+    elif rd.kind in zh.SMOKE_KINDS:
+        ck.items += zh.smoke(rd.smoke_mode, rd.smoke_volume(), rd.window_m2, rd.duct_cm2, rd.duct_ratio,
+                             _vents(r, c))
 
 
 def _memory_extra(doc, r, c, nets, adm_cm2) -> dict:

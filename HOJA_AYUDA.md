@@ -243,6 +243,18 @@ ventilación natural, Cr 0,4, ΔT 15 °C, H entre ejes de rejillas) y avisa si e
 **Pérdidas CT (kW)** escribe las pérdidas de la placa del trafo más las del cuadro de BT y RedAire usa esas en vez
 de las del Reglamento 548/2014.
 
+**Trasteros, basuras y escaleras** (guía de ventilación del Ayto. de Madrid, 2026): en «Datos de los locales»
+los trasteros dicen si se ventilan **a través de la zona común** o independientes y la **separación vertical** de las
+dos aberturas de paso de cada trastero (≥ 1,5 m, HS 3 3.1.3). En natural, cambia la *Posición* de las rejillas a
+**mixta** si lo son: Comprobar mira que haya al menos dos y que ningún punto esté a más de **15 m** de una (en línea
+recta sobre el contorno); con admisión abajo y extracción arriba, que estén separadas 1,5 m entre bordes. En
+trasteros con extracción mecánica, ningún punto de la zona común a más de 15 m de una abertura. **Escalera
+protegida** y **vestíbulo de independencia** (tipos de local, DB-SI anejo A): eliges la protección frente al humo.
+*Ventanas*: ≥ 1 m² útiles por planta. *Conductos*: entrada y salida de 50 cm² por m³ de la planta (escalera +
+vestíbulo; el volumen es área × altura o el que escribas), lados ≤ 4:1, y con «Rejillas en el muro» la de entrada
+abajo (su parte alta a < 1 m) y la de salida arriba (su parte baja a > 1,80 m), cada una con la sección del
+conducto. *Presión diferencial*: UNE-EN 12101-6, fuera de RedAire (queda PENDIENTE).
+
 **Extractor del local** (botón «Colocar ventilador / UTA» en zonas comunes): te pregunta a qué local da servicio
 (solo los de extracción mecánica; primero los que aún no tienen) y te propone la serie con su caudal exigido: S&P
 TD-SILENT o TD EVO ECOWATT en cuartos y trasteros, CVAB ECOWATT si no llegan, IRB en el CT y CHAT en el grupo
@@ -297,7 +309,10 @@ pone la «boca de expulsión» (salida exterior), que lleva todo el caudal del l
 extractor la de la vertical y la salida libre (ζ = 1 sobre la presión dinámica, ASHRAE; con sombrerete, la ΔP de su
 ficha). Si no, coloca después el extractor en cubierta, en la boca. Clic 2 en el plano de cubierta, donde va la boca: si es el mismo sitio sube recta; si
 no, sale 0,5 m por encima de la cubierta y corre hasta la boca. La boca queda a 1 m sobre la cubierta (2 m si es
-transitable; HS 3, 3.2.1.5), con un círculo de 3 m en el plano (capa RA_EXPULSION) para ver ventanas, puertas y
+transitable) por defecto; el cuadro pregunta si la ventilación es **híbrida** y, entonces, el **obstáculo** de la
+cubierta a menos de 10 m (altura y distancia): la boca debe superar 1 m (2 m transitable), la altura de los obstáculos
+a más de 2 m y 1,3 veces la de los que estén a 2 m o menos (HS 3, 3.2.1.5), y el recuadro dice si cumple. Con
+ventilación **mecánica** el HS 3 no fija la altura: RedAire deja 1 m (criterio propio) o la que pongas. Va con un círculo de 3 m en el plano (capa RA_EXPULSION) para ver ventanas, puertas y
 terrazas, y avisa de tomas de RedAire a menos de 3 m (HS 3, 3.2.1.4). Cada forjado es un paso de
 compartimentación: patinillo EI, conducto EI t (i↔o) o compuerta en cada uno (HS 3, 3.2.3.5 → DB-SI SI 1, 3). Sale
 en Pasos, en el informe de los locales y en el BC3 como un tramo más.
@@ -477,6 +492,22 @@ líneas de corriente desde las rejillas de impulsión, los huecos de admisión y
 Libro Blanco de AEDICI (tabla 7-1). El caso queda junto al .FCStd. Orientativo: el CTE no lo pide.
 **Cuadro de bomberos** (barra Garaje): clic junto al acceso; mando manual de la extracción de humos con prioridad
 sobre el cuadro de mando y la central de CO (SI 3-8). Va al BC3.
+
+**Salida del aire** (barra Garaje, paso de Pasos): eliges cada extractor y por dónde sale su aire. *Cubierta*: a
+3 m de tomas, ventanas y zonas con personas (HS 3, 3.2.1.4); en Madrid, además, 1 m sobre el edificio propio y los
+de 15 m y, con un torreón u otro obstáculo, a 2 veces su altura o 1 m por encima (OCAS anexo I). *Zona pisable*
+(OCAS art. 20.2): flujo vertical, boca a 2,5 m, 15 m al hueco receptor y protección en 2,5 m. *Calzada* por rejilla
+(art. 20.3): solo bajo rasante y a 4 m/s como mucho (te dice el área mínima de rejilla). Pide solo los datos de
+cada caso y el recuadro amarillo te dice en vivo si cumple; Comprobar CTE lo recoge.
+
+**Ventilación natural del garaje** (columna *Ventilación* de Datos del garaje = natural, HS 3 3.1.4.1): sin
+extractores. Con «Rejilla de admisión natural» RedAire te pregunta antes del clic la **función** (mixta; o admisión
+y extracción si la planta tiene ≤ 5 plazas y ≤ 100 m²), la **fachada** (A, B opuesta o equidistante) y la altura.
+Comprobar CTE mira mixtas en A y B, 8·qv cm² en cada fachada (tabla 4.1), ningún punto a más de 25 m de una mixta
+(en línea recta sobre la zona de garaje), la equidistante si A y B distan más de 30 m (± 5 %), en garajes pequeños
+la separación de 1,5 m entre bordes, y si es **aparcamiento abierto** (DB-SI); si no, pide control de humo.
+**Robotizado** (casilla en Datos del garaje): 3 ren/h de extracción de humo (SI 5-2.2), 1 ren/h permanente,
+admisión abajo y cuadro de mandos fuera (ordenanza de robotizados de Madrid de 2011).
 
 **Cuadro eléctrico de mando** (barra Garaje): clic donde va. *Arranque* (variador, estrella-triángulo, arrancador
 suave, directo), *ControlHumo* (prioridad de incendio, SI 3-8) y *Ventiladores* (0 = todos los del garaje) en

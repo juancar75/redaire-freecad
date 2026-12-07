@@ -273,7 +273,8 @@ def _roof_z(doc, dest: str):
     return float(rf.Cota) if rf is not None else None
 
 
-def roof_hint(doc, floor, h: float, walkable: bool = False, dest: str = "", dest_floor=None) -> str:
+def roof_hint(doc, floor, h: float, walkable: bool = False, dest: str = "", dest_floor=None, hybrid: bool = False,
+              obstacles=(), up_mm=None) -> str:
     """Recuadro amarillo antes del clic: de dónde a dónde va, qué forjados cruza y qué clic toca."""
     from ..core.plantas import FORJADO
     dest = dest or ("roof" if roof_floor(doc) is not None else "estimated")
@@ -284,9 +285,11 @@ def roof_hint(doc, floor, h: float, walkable: bool = False, dest: str = "", dest
         return (f"Vertical de {floor.Label} (cota {z0:.0f}) a {dest_floor.Label} (cota {z1:.0f}): cruza {n} "
                 "forjado(s). Un clic en el patinillo, junto al conducto de la planta de origen: se engancha a los "
                 "conductos de las dos plantas.")
-    p = rcore.roof_plan(_floor_rows(doc), float(floor.Cota) + h, FORJADO, walkable, _roof_z(doc, dest))
+    p = rcore.roof_plan(_floor_rows(doc), float(floor.Cota) + h, FORJADO, walkable, _roof_z(doc, dest), hybrid,
+                        obstacles, up_mm)
     txt = (f"Vertical de {floor.Label} (cota {p.z0:.0f}) a la cubierta (cota {p.z_roof:.0f}) y su boca de expulsión "
-           f"(cota {p.z_top:.0f}, {p.z_top - p.z_roof:.0f} mm sobre la cubierta). Cruza {len(p.slabs)} forjado(s): "
+           f"(cota {p.z_top:.0f}, {p.z_top - p.z_roof:.0f} mm sobre la cubierta). {('✗ ' if p.ok is False else '')}"
+           f"{p.notes[0]}. Cruza {len(p.slabs)} forjado(s): "
            f"{', '.join(n for n, _c in p.slabs)}. Clic 1: en el patinillo de {floor.Label}, junto al conducto. "
            "Clic 2: en el plano de cubierta, donde va la boca (en el mismo sitio si sube recta), lejos de tomas, "
            "ventanas y puertas (3 m).")
@@ -294,7 +297,7 @@ def roof_hint(doc, floor, h: float, walkable: bool = False, dest: str = "", dest
 
 
 def make_roof(doc, floor, h: float, xy, walkable: bool = False, circuit: str = "extraccion", xy_top=None,
-              dest: str = "", origin: str = ""):
+              dest: str = "", origin: str = "", hybrid: bool = False, obstacles=(), up_mm=None):
     """Crea la vertical desde el conducto de ``floor`` (a h mm sobre su suelo) hasta la boca en cubierta (en
     ``xy_top`` si el técnico la ha puesto en otro sitio del plano de cubierta). ``dest``: "roof" (plano de
     cubierta) o "estimated"; por defecto, la del plano si la hay. Devuelve (objeto, RoofRiser, texto)."""
@@ -304,12 +307,12 @@ def make_roof(doc, floor, h: float, xy, walkable: bool = False, circuit: str = "
     dest = dest or ("roof" if roof_floor(doc) is not None else "estimated")
     rows = _floor_rows(doc)
     zr = _roof_z(doc, dest)
-    p = rcore.roof_plan(rows, float(floor.Cota) + h, FORJADO, walkable, zr)
+    p = rcore.roof_plan(rows, float(floor.Cota) + h, FORJADO, walkable, zr, hybrid, obstacles, up_mm)
     lines_objs = objects.lines_for_system(existing_lines(doc), circuit)
     s0 = rcore.snap(xy, p.z0, [ln for ln, _o in lines_objs])
     x, y = (s0.point[0], s0.point[1]) if s0.kind != "libre" else xy
     z0 = s0.point[2] if s0.kind != "libre" else p.z0
-    p = rcore.roof_plan(rows, z0, FORJADO, walkable, zr)
+    p = rcore.roof_plan(rows, z0, FORJADO, walkable, zr, hybrid, obstacles, up_mm)
     pts = rcore.roof_route((x, y), tuple(xy_top[:2]) if xy_top else (x, y), z0, p)
     o = doc.addObject("Part::Feature", "VerticalCubierta")
     o.Shape = (Part.LineSegment(App.Vector(*pts[0]), App.Vector(*pts[1])).toShape() if len(pts) == 2
@@ -327,6 +330,13 @@ def make_roof(doc, floor, h: float, xy, walkable: bool = False, circuit: str = "
     o.CubiertaEstimada = dest == "estimated"
     o.addProperty("App::PropertyBool", "CubiertaTransitable", g, "Boca a 2 m sobre la cubierta (HS 3, 3.2.1.5)")
     o.CubiertaTransitable = bool(walkable)
+    o.addProperty("App::PropertyBool", "Hibrida", g, "Ventilación híbrida: la boca cumple el HS 3, 3.2.1.5")
+    o.Hibrida = bool(hybrid)
+    o.addProperty("App::PropertyFloatList", "Obstaculos", g,
+                  "Obstáculos en la cubierta a menos de 10 m: altura (m) y distancia (m), por pares")
+    o.Obstaculos = [v for hd in (obstacles or ()) for v in hd]
+    o.addProperty("App::PropertyFloat", "AlturaBoca", g, "Altura de la boca sobre la cubierta (mm)")
+    o.AlturaBoca = p.z_top - p.z_roof
     if s0.index is not None:
         adopt_lines(doc, [o], lines_objs[s0.index][1])
     save_circuit(circuit)
@@ -336,7 +346,7 @@ def make_roof(doc, floor, h: float, xy, walkable: bool = False, circuit: str = "
            + ("enganchada al conducto" if s0.kind != "libre" else "sin conducto al pie: llévalo hasta ella")
            + (f", sale por encima de la cubierta y corre {math.hypot(bx - x, by - y) / 1000:.1f} m hasta la boca"
               if len(pts) > 2 else "")
-           + f"; boca a {p.z_top - p.z_roof:.0f} mm sobre la cubierta. Cruza {len(p.slabs)} forjado(s) "
+           + f"; {('⚠ ' if p.ok is False else '')}{p.notes[0]}. Cruza {len(p.slabs)} forjado(s) "
            f"({o.Forjados}): patinillo EI, conducto EI o compuerta en cada forjado (DB-SI SI 1, 3).")
     if dest == "estimated":
         txt = ESTIMATED + " " + txt
@@ -422,6 +432,27 @@ def start_roof(doc=None):
     form.addRow("Destino (a dónde llega)", dcb)
     walk = QtWidgets.QCheckBox("Cubierta transitable (boca a 2 m)")
     form.addRow(walk)
+    hyb = QtWidgets.QCheckBox("Ventilación híbrida (HS 3, 3.2.1.5: altura mínima de la boca)")
+    form.addRow(hyb)
+    obh = QtWidgets.QDoubleSpinBox()
+    obh.setRange(0.0, 50.0)
+    obh.setDecimals(2)
+    obh.setSuffix(" m")
+    form.addRow("Obstáculo en la cubierta a < 10 m: altura (0 = ninguno)", obh)
+    obd = QtWidgets.QDoubleSpinBox()
+    obd.setRange(0.0, 10.0)
+    obd.setDecimals(2)
+    obd.setSuffix(" m")
+    form.addRow("Distancia de la boca a ese obstáculo", obd)
+    upw = QtWidgets.QDoubleSpinBox()
+    upw.setRange(0.0, 20000.0)
+    upw.setDecimals(0)
+    upw.setSuffix(" mm")
+    form.addRow("Altura de la boca sobre la cubierta (0 = la que pide)", upw)
+
+    def extra():
+        obst = [(obh.value(), obd.value())] if obh.value() > 0 else []
+        return hyb.isChecked(), obst, (upw.value() or None)
     dests = []
 
     def fill_dest(*_):
@@ -441,8 +472,11 @@ def start_roof(doc=None):
         _t, k, df = dests[max(dcb.currentIndex(), 0)]
         walk.setEnabled(k != "floor")
         try:
+            hy, obst, up = extra()
+            for w in (obh, obd):
+                w.setEnabled(hy and k != "floor")
             info.setText(roof_hint(doc, f, float(getattr(f, "AlturaInstalacion", 2500.0) or 2500.0),
-                                   walk.isChecked(), k, df))
+                                   walk.isChecked(), k, df, hy, obst, up))
             info.setStyleSheet(YELLOW.replace("#fff4d6", "#ffe0d6") if k == "estimated" else YELLOW)
             ok.setEnabled(True)
         except ValueError as e:
@@ -459,6 +493,9 @@ def start_roof(doc=None):
     cb.currentIndexChanged.connect(fill_dest)
     dcb.currentIndexChanged.connect(update)
     walk.toggled.connect(update)
+    hyb.toggled.connect(update)
+    for w in (obh, obd, upw):
+        w.valueChanged.connect(update)
     fill_dest()
     if not (dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()) or not dests:
         return
@@ -467,6 +504,7 @@ def start_roof(doc=None):
     origin = room.Label if room is not None else f.Label
     h = float(getattr(f, "AlturaInstalacion", 2500.0) or 2500.0)
     walkable = walk.isChecked() and kind != "floor"
+    hybrid, obstacles, up_mm = extra()
     circuit = default_circuit(doc) or "extraccion"
     bar = Gui.getMainWindow().statusBar()
 
@@ -503,7 +541,8 @@ def start_roof(doc=None):
         STATE["pick"] = None
         from .commands import auto_calculate
         with objects.undo_step(doc, "Vertical hasta cubierta"):
-            _o, _p, txt = make_roof(doc, f, h, xy0, walkable, circuit, pts[0][:2], kind, origin)
+            _o, _p, txt = make_roof(doc, f, h, xy0, walkable, circuit, pts[0][:2], kind, origin, hybrid, obstacles,
+                                    up_mm)
             auto_calculate(doc)
         finish(txt)
 

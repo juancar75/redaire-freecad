@@ -1684,6 +1684,19 @@ class CmdFanRoom(_Cmd):
         fan_room_tool.start(App.ActiveDocument)
 
 
+class CmdGarageOutlet(_CmdGarage):
+    """Garaje: por dónde sale el aire de cada extractor (OCAS de Madrid art. 20 y anexo I; HS 3 3.2.1.4)."""
+    ICON = "RedAire_GarageOutlet.svg"
+    MENU = "Salida del aire"
+    TIP = ("Por dónde sale el aire de cada extractor: cubierta (3 m a tomas y ventanas; en Madrid 1 m sobre los "
+           "edificios de 15 m, OCAS anexo I), zona pisable (2,5 m de altura, 15 m al hueco, protección de 2,5 m) o "
+           "calzada por rejilla (bajo rasante, ≤ 4 m/s). Te pide solo los datos del caso y te dice si cumple.")
+
+    def Activated(self):
+        from . import garage_outlet
+        garage_outlet.dialog(App.ActiveDocument)
+
+
 class CmdGarageCheck(_CmdGarage):
     """Garaje: comprobación CTE DB-HS HS 3 3.1.4.2 y DB-SI SI 3-8 por planta, en HTML."""
     ICON = "RedAire_GarageCheck.svg"
@@ -2223,24 +2236,32 @@ class CmdGarageNatural(_Cmd):
 
     def Activated(self):
         from .floors import PickPoints
+        from . import ambientes, floors as fl
         doc = App.ActiveDocument
         if not _ask_floor(doc, "rejilla de admisión natural"):
             return
         z = _work_point_z(doc)
         bar = Gui.getMainWindow().statusBar()
+        f = fl.floor_for_z(doc, z)
+        pick = None
+        if f is not None and str(getattr(f, "Ventilacion", "mecánica")) == "natural":   # HS 3 3.1.4.1
+            pick = ambientes.natural_choice_dialog(doc, f, z)
+            if pick is None:
+                return
+            z = float(f.Cota) + pick[2]
 
         def done(pts):
             x, y = pts[0][:2]
             objects.begin(doc, "Rejilla de admisión natural")
             o = objects.make_natural_opening(App.Vector(x, y, z), doc)
+            if pick is not None:
+                o.Funcion, o.Fachada = pick[0], pick[1]
             objects.end(doc)
             doc.recompute()
-            from . import ambientes
-            msg = (f"{o.Label} (KOOLAIR 210-TA) en ({x:.0f}, {y:.0f}). {ambientes.natural_hint(doc, z)} "
-                   "Otra: vuelve a pulsar el botón.")
+            msg = (f"{o.Label} (KOOLAIR 210-TA{', ' + pick[0] + ', fachada ' + pick[1] if pick else ''}) en "
+                   f"({x:.0f}, {y:.0f}). {ambientes.natural_hint(doc, z)} Otra: vuelve a pulsar el botón.")
             App.Console.PrintMessage("RedAire: " + msg + "\n")
             bar.showMessage("RedAire: " + msg, 20000)
-        from . import ambientes
         bar.showMessage("RedAire: clic donde va la rejilla de admisión natural, en la fachada (Esc cancela). "
                         + ambientes.natural_hint(doc, z))
         CmdGarageNatural.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
@@ -3294,6 +3315,7 @@ COMMANDS = {
     "RedAire_CountParking": CmdCountParking(),
     "RedAire_Structure": CmdStructure(),
     "RedAire_FirePanel": CmdFirePanel(),
+    "RedAire_GarageOutlet": CmdGarageOutlet(),
     "RedAire_FittingChoice": CmdFittingChoice(),
     "RedAire_GarageCheck": CmdGarageCheck(),
     "RedAire_Room": CmdRoom(),

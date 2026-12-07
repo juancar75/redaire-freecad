@@ -115,6 +115,11 @@ class FloorData:
     zonas: Optional[List[List[Tuple[float, float]]]] = None           # contornos de la planta (m)
     paneles_alarma: int = 0                    # paneles óptico-acústicos dibujados en la planta
     centrales: int = 0                         # centrales de detección del garaje (todas las plantas)
+    # guía de ventilación del Ayto. de Madrid (2026): ventilación natural (HS 3 3.1.4.1) y robotizados
+    ventilacion: str = "mecánica"              # garage_natural.VENTILACION
+    abierto: Optional[bool] = None             # natural: aparcamiento abierto (DB-SI anejo A), lo dice el técnico
+    robotizado: bool = False                   # aparcamiento robotizado (SI 5-2.2, ordenanza de 2011)
+    cuadros_bomberos: int = 0                  # cuadros de bomberos dibujados (robotizados: cuadro de mandos)
 
 
 @dataclass
@@ -226,6 +231,10 @@ class NaturalOpening:
     x: float
     y: float
     area_m2: Optional[float]
+    z: float = 0.0                             # cota del centro (mm)
+    alto: float = 0.0                          # alto de la rejilla (mm)
+    funcion: str = "admisión"                  # garage_natural.FUNCIONES (ventilación natural de la planta)
+    fachada: str = ""                          # garage_natural.FACHADAS
 
 
 def natural_area(ancho_mm: float, alto_mm: float, libre_pct: float) -> Optional[float]:
@@ -245,6 +254,7 @@ class Fan:
     model: str = ""
     fire: str = ""                             # clasificación de humos de la ficha («F400 120», «300ºC/2h»...)
     inmerso: Optional[bool] = None             # dentro de la zona de riesgo (le alcanzan los humos); None = sin dato
+    outlet: object = None                      # core.garage_outlet.Outlet: salida del aire (OCAS art. 20)
 
 
 @dataclass
@@ -327,6 +337,15 @@ def check_floor(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
     q_req, q_adm_max, why = required_flow(fd)
     rep = FloorReport(fd, q_req, q_adm_max)
     C = rep.checks.append
+    if fd.ventilacion == "natural":            # HS 3 3.1.4.1: sin extractores ni rejillas en conducto
+        from . import garage_natural as gn
+        rep.q_ext_req_ls = rep.q_adm_max_ls = None
+        rep.checks += gn.check(fd, [gn.NatOpening(n.name, n.x, n.y, n.z, n.alto, n.area_m2, n.funcion, n.fachada)
+                                    for n in naturals], fd.zonas, fd.abierto)
+        if fd.robotizado:
+            C(Check("Ventilación de un aparcamiento robotizado", "mecánica (extracción de humo de 3 ren/h)",
+                    "natural", False, gn.SRC_ROBOT_SI))
+        return rep
     ext = [o for o in openings if o.system == "extraccion"]
     adm = [o for o in openings if o.system == "admision"]
     q_ext = sum(o.q for o in ext) / 3.6
@@ -443,6 +462,13 @@ def check_floor(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
         if big:
             _gas_checks(fd, C)
 
+    if fd.robotizado:                          # SI 5-2.2 y ordenanza de robotizados de Madrid
+        from . import garage_natural as gn
+        floor_z = ceiling_z - fd.altura_libre if ceiling_z is not None and fd.altura_libre else None
+        rep.checks += gn.robot_checks(fd, q_ext, [o.z for o in adm] + [n.z for n in naturals], floor_z,
+                                      fd.cuadros_bomberos)
+    _outlet_checks(fd, fans, C)
+
     if fd.control_humo:
         C(Check("Activación automática en incendio", "por instalación de detección", "a proyectar", None, SRC_SI3))
         for f in fans:
@@ -456,6 +482,19 @@ def check_floor(fd: FloorData, openings: Sequence[Opening], fans: Sequence[Fan],
         C(Check("Conductos", "E300 60 en un sector; EI 60 si atraviesan elementos de sectorización",
                 "según material del proyecto", None, SRC_SI3 + " c)"))
     return rep
+
+
+def _outlet_checks(fd: FloorData, fans: Sequence[Fan], C) -> None:
+    """Salida del aire de cada extractor (OCAS art. 20 en Madrid; HS 3 3.2.1.4 en los demás)."""
+    from . import garage_outlet as go
+    madrid = _municipio(fd) == "Madrid"
+    for f in fans:
+        if f.system != "extraccion":
+            continue
+        o = f.outlet if f.outlet is not None else go.Outlet(f.name)
+        o.q_m3h = o.q_m3h or f.q
+        for c in go.check(o, madrid):
+            C(c)
 
 
 def _municipio(fd: FloorData) -> str:

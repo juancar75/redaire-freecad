@@ -54,6 +54,7 @@ def state(doc) -> dict:
         st["plantas"] = len(fls)
         if any(getattr(f, "CapasArq", "") for f in fls):
             st["plano_reconocido"] = True
+        st["garaje_natural"] = bool(fls) and all(str(getattr(f, "Ventilacion", "")) == "natural" for f in fls)
         st["garaje_datos"] = bool(fls) and all(
             int(getattr(f, "Plazas", 0) or 0) > 0 and float(getattr(f, "SuperficieUtil", 0) or 0) > 0
             and float(getattr(getattr(f, "AlturaLibre", 0), "Value", getattr(f, "AlturaLibre", 0)) or 0) > 0
@@ -82,13 +83,16 @@ def state(doc) -> dict:
             st["locales_vivienda"] = st.get("locales_vivienda", 0) + 1
         elif t == "RedAire_Room":
             st["locales"] = st.get("locales", 0) + 1
-            st["locales_mec"] = st.get("locales_mec", 0) + (0 if getattr(o, "VentilacionNatural", False) else 1)
             from . import zonas
+            humo = zonas.kind_of(o) in ("escalera_protegida", "vestibulo")     # sin extractor (DB-SI anejo A)
+            st["locales_mec"] = st.get("locales_mec", 0) + (0 if getattr(o, "VentilacionNatural", False) or humo
+                                                            else 1)
             if zonas.uses_recovery(o):
                 st["locales_rec"] = st.get("locales_rec", 0) + 1
             elif zonas.fan_pair(o):                 # sin recuperador: impulsor y extractor
                 st["locales_par"] = st.get("locales_par", 0) + 1
-            if zonas.kind_of(o) not in zonas.L.RECOVERY_KINDS:
+            if zonas.kind_of(o) not in zonas.L.RECOVERY_KINDS and \
+                    not (humo and str(getattr(o, "ProteccionHumo", "")) != "conductos"):
                 st["locales_aporte"] = st.get("locales_aporte", 0) + 1   # necesitan rejillas de aporte
             if getattr(o, "Tipo", "") != "Otro local" or float(getattr(o, "Renovaciones", 0) or 0) > 0:
                 st["locales_tipo"] = st.get("locales_tipo", 0) + 1
@@ -96,6 +100,10 @@ def state(doc) -> dict:
             st["ruido"] = st.get("ruido", 0) + 1
         elif t == "RedAire_FanPanel":
             st["cuadro_bomberos" if getattr(o, "TipoCuadro", "") == "bomberos" else "cuadro_mando"] += 1
+        if t == "RedAire_Source" and str(getattr(o, "FuncionGaraje", "")) == "extractor":
+            st["extractores"] = st.get("extractores", 0) + 1
+            if str(getattr(o, "SalidaAire", "sin decir") or "sin decir") != "sin decir":
+                st["salidas"] = st.get("salidas", 0) + 1
         if t == "RedAire_Source" and list(getattr(o, "AccesoriosMontaje", []) or []):
             st["accesorios"] += 1
         if t == "RedAire_NaturalOpening" or getattr(o, "FuncionGaraje", "") == "impulsor":

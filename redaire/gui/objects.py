@@ -1685,6 +1685,22 @@ class NaturalOpening(_Proxy):
             obj.addProperty("App::PropertyEnumeration", "Posicion", g,
                             "Ventilación natural de un local: hueco inferior (entrada) o superior (salida)")
             obj.Posicion = ["inferior", "superior"]
+        if list(obj.getEnumerationsOfProperty("Posicion") or []) != ["inferior", "superior", "mixta"]:
+            cur = obj.Posicion                     # 0.159: abertura mixta (HS 3 3.1.2.1 y 3.1.3.1)
+            obj.Posicion = ["inferior", "superior", "mixta"]
+            obj.Posicion = cur
+        if not hasattr(obj, "Funcion"):            # garaje con ventilación natural (HS 3 3.1.4.1)
+            from ..core.garage_natural import FACHADAS, FUNCIONES
+            obj.addProperty("App::PropertyEnumeration", "Funcion", g,
+                            "Garaje: admisión (con extracción mecánica), mixta (ventilación natural, HS 3 3.1.4.1) o "
+                            "extracción natural (garajes de ≤ 5 plazas y ≤ 100 m²)")
+            obj.Funcion = list(FUNCIONES)
+            obj.Funcion = "admisión"
+            obj.addProperty("App::PropertyEnumeration", "Fachada", g,
+                            "Garaje con ventilación natural: fachada A, la opuesta B o la equidistante (si A y B "
+                            "distan más de 30 m)")
+            obj.Fachada = ["sin decir"] + list(FACHADAS)
+            obj.Fachada = "sin decir"
 
     def onDocumentRestored(self, obj):
         self.ensure_props(obj)

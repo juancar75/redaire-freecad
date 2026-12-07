@@ -108,6 +108,10 @@ TYPES: Dict[str, tuple] = {
     "gimnasio": ("Gimnasio", "ocupacion", None, SRC_IDA),
     "presion_af": ("Grupo de presión de agua fría", "calor", 10.0, SRC_HS4),
     "acs": ("Sala técnica de ACS", "calor", 10.0, SRC_SM),
+    "escalera_protegida": ("Escalera protegida (humo, DB-SI)", "humo", None,
+                           "CTE DB-SI, anejo SI A (protección frente al humo)"),
+    "vestibulo": ("Vestíbulo de independencia (humo, DB-SI)", "humo", None,
+                  "CTE DB-SI, anejo SI A (protección frente al humo)"),
     "generico": ("Otro local", "ren/h", None, "criterio del proyectista"),
 }
 RATE_LS_M2 = {"basuras": 10.0, "trasteros": 0.7}       # HS 3 tabla 2.2
@@ -201,6 +205,18 @@ class Room:
     people: int = 0                   # reuniones, gimnasio: ocupación (0 = la del DB-SI)
     recovery: bool = True             # reuniones, gimnasio: con recuperador (False = impulsor y extractor)
     power_kw: float = 0.0             # grupo de presión: potencia eléctrica de las bombas; ACS: potencia térmica
+    # guía de ventilación del Ayto. de Madrid (2026): escaleras protegidas y trasteros (core/zonas_hs3.py)
+    smoke_mode: str = ""              # escalera / vestíbulo: ventanas | conductos | presión diferencial
+    window_m2: float = 0.0            # escalera: superficie útil de ventanas o huecos al exterior en la planta
+    vol_m3: float = 0.0               # escalera: volumen de escalera + vestíbulo de la planta (0 = área × altura)
+    duct_cm2: float = 0.0             # escalera: sección útil de cada conducto
+    duct_ratio: float = 0.0           # escalera: lado mayor / lado menor del conducto (0 = circular o sin dato)
+    vent_trasteros: str = ""          # trasteros: a través de la zona común | independiente
+    sep_paso_mm: float = 0.0          # trasteros: separación vertical entre las aberturas de paso (mm)
+
+    def smoke_volume(self) -> float:
+        """Volumen (m³) para la escalera protegida: el escrito o área × altura."""
+        return self.vol_m3 or self.area * self.height
 
 
 @dataclass
@@ -297,6 +313,8 @@ def fire_risk(r: Room) -> FireRisk:
             lv, why = "", f"{r.power_kw:g} kW ≤ 70: no es sala de máquinas (RITE IT 1.3.4.1.2) ni riesgo especial"
     elif k in ("reuniones", "gimnasio", "presion_af"):
         lv, why = "", "no figura en la tabla 2.1"
+    elif k in ("escalera_protegida", "vestibulo"):
+        lv, why = "", "recinto protegido de evacuación (no es local de riesgo especial)"
     else:
         lv, why = "", "sin clasificar: compruébalo con la tabla 2.1 (p. ej. salas de climatización: en todo caso)"
     f = FireRisk(lv, why)
@@ -317,6 +335,14 @@ def requirement(r: Room) -> Need:
     else:
         n.cte = SRC_HS31
     n.fire = fire_risk(r)
+    if r.kind in ("escalera_protegida", "vestibulo"):      # sin caudal: protección frente al humo (DB-SI)
+        from .zonas_hs3 import SRC_ESC, smoke_need_text, smoke_section_cm2
+        n.cte = SRC_ESC
+        n.how = smoke_need_text(r.smoke_mode, r.smoke_volume())
+        if r.smoke_mode == "conductos" and r.smoke_volume() > 0:
+            n.adm_cm2 = smoke_section_cm2(r.smoke_volume())
+        n.sources.append(SRC_ESC)
+        return n
     if n.fire.special:
         n.notes.append(f"Riesgo especial {n.fire.level} ({SRC_SI}): paredes y techos {n.fire.walls}, puertas "
                        f"{n.fire.doors}; cada conducto que las cruce lleva compuerta cortafuegos EI {n.fire.ei_min} "
@@ -548,6 +574,8 @@ def check(name: str, r: Room, q_ext: float, adm_cm2: float, shared_duct: bool = 
                         f"{f.why}" + (f" → {f.level}: paredes y techos {f.walls}, puertas {f.doors}"
                                       + (", vestíbulo de independencia" if f.vestibule else "") if f.special else ""),
                         SRC_SI))
+    if r.kind in ("escalera_protegida", "vestibulo"):      # partidas de humo: gui/zonas.py (zonas_hs3.smoke)
+        return c
     if nd.grille_m2 is not None:                           # CT natural: dos rejillas
         have = adm_cm2 / 1e4
         ok = n_adm >= 1 and have >= nd.grille_m2 - 1e-9
@@ -706,6 +734,13 @@ def grille_select(model: str, need_cm2: float):
 def natural_openings_need(r: Room):
     """Ventilación natural del local por dos huecos, inferior (entrada) y superior (salida): (cm² de cada uno,
     cómo sale, fuente). None si el local no es natural o faltan datos."""
+    if r.kind in ("escalera_protegida", "vestibulo"):              # rejillas = sección del conducto (DB-SI)
+        if r.smoke_mode != "conductos" or r.smoke_volume() <= 0:
+            return None
+        from .zonas_hs3 import SRC_ESC, smoke_section_cm2
+        s = smoke_section_cm2(r.smoke_volume())
+        return (s, f"rejillas con la sección del conducto: 50 cm²/m³ × {r.smoke_volume():.1f} m³ = {s:.0f} cm²; "
+                "entrada con su parte alta a < 1 m, salida enfrentada con su parte baja a > 1,80 m", SRC_ESC)
     if not r.natural:
         return None
     nd = requirement(r)

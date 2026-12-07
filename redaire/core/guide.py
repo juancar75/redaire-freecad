@@ -159,6 +159,9 @@ STEPS_GARAJE: List[Step] = [
          "Clic donde va el cuadro de mando y protección de los ventiladores; te pregunta el arranque.", "RedAire_FanPanel"),
     Step("bomberos", "Cuadro de bomberos",
          "Con control de humo: clic junto al acceso de bomberos.", "RedAire_FirePanel", optional=True),
+    Step("salida", "Salida del aire de cada extractor",
+         "Eliges el extractor y por dónde sale su aire: cubierta, zona pisable o calzada por rejilla (en Madrid, "
+         "OCAS art. 20). Te pide solo los datos de ese caso y te dice en vivo si cumple.", "RedAire_GarageOutlet"),
     Step("calcular", "Reparte el caudal y calcula",
          "Reparte el caudal exigido de cada planta en sus rejillas y en la admisión natural: calcula solo.",
          "RedAire_GarageDistribute"),
@@ -208,10 +211,13 @@ STEPS_ZONAS: List[Step] = [
     Step("locales", "Dibuja cada local",
          "Pincha dentro del cuarto (I: el contorno sale de los muros y puertas del plano), sus esquinas sobre el "
          "DXF por la cara interior de los muros (ves los m² mientras dibujas), o selecciona su polilínea cerrada: basuras, trasteros, CT, CGBT, contadores, RITI, bombas, "
-         "grupo electrógeno, grupo de presión, sala de ACS, sala de reuniones, gimnasio.", "RedAire_Room"),
+         "grupo electrógeno, grupo de presión, sala de ACS, sala de reuniones, gimnasio, escalera protegida o "
+         "vestíbulo de independencia (protección frente al humo).", "RedAire_Room"),
     Step("locales_datos", "Tipo y datos de cada local",
          "Un cuadro con todos: tipo, superficie útil (la del contorno o la tuya), altura, kVA del trafo, calor de "
-         "los cuadros… Sale al momento el caudal exigido, la admisión y el riesgo especial del DB-SI.",
+         "los cuadros… Trasteros: cómo se ventilan y la separación de las aberturas de paso (1,5 m); escalera "
+         "protegida: ventanas, conductos o presión diferencial. Sale al momento el caudal exigido (o lo que pide el "
+         "humo), la admisión y el riesgo especial del DB-SI.",
          "RedAire_RoomSetup"),
     Step("equipo", "Coloca el extractor (si el local no es de ventilación natural)",
          "Eliges el local (solo los de extracción mecánica) y la serie que RedAire te propone con su caudal "
@@ -404,7 +410,10 @@ def done_steps(state: Dict) -> Dict[str, bool]:
     n = lambda k: state.get(k, 0) > 0  # noqa: E731
     if state.get("todos_naturales"):              # zonas comunes sin extractor: no hay red que dibujar
         eq = ln = tm = calc = True
-    return {"equipo": eq, "conducto": ln, "ramales": te, "terminales": tm, "admision": adm,
+    garaje_nat = bool(state.get("garaje_natural"))    # garaje con ventilación natural (HS 3 3.1.4.1)
+    if garaje_nat:
+        eq = ln = tm = calc = True
+    out = {"equipo": eq, "conducto": ln, "ramales": te, "terminales": tm, "admision": adm,
             "calcular": calc, "vertical": n("verticales"), "recuperador": (n("recuperadores") or not n("locales_rec"))
             and state.get("impulsores_local", 0) >= state.get("locales_par", 0), "revisar": bool(state.get("comprobado")),
             "datos": bool(state.get("garaje_datos")), "silenciador": n("silenciadores"),
@@ -422,7 +431,11 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "locales_datos": bool(state.get("locales_datos")),
             "reconocer": bool(state.get("plano_reconocido")), "plazas": bool(state.get("plazas_contadas")),
             "locales_plano": n("locales_vivienda"), "impulsor": n("impulsores"), "fancoil": n("fancoils"),
-            "recuperador_equipo": n("recuperadores"), "laminas": bool(state.get("laminas"))}
+            "recuperador_equipo": n("recuperadores"), "laminas": bool(state.get("laminas")),
+            "salida": state.get("salidas", 0) >= state.get("extractores", 0)}
+    if garaje_nat:                                    # sin extractores: ni CO, ni cuadro de mando, ni salida
+        out.update(co=True, mando=True, salida=True)
+    return out
 
 
 def next_step(state: Dict, ambiente: str = "") -> Step:

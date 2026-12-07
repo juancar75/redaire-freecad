@@ -1,5 +1,25 @@
 # Cambios de RedAire
 
+## 0.168.0 — 2026-12-08
+
+Lo que pide la **guía de comprobación de ventilación del Ayuntamiento de Madrid** (uso residencial, enero de 2026)
+y RedAire aún no comprobaba. Cada cosa pregunta lo que necesita, dice en vivo si cumple y tiene su paso en Pasos.
+- **Garaje con ventilación natural** (HS 3 3.1.4.1): columna *Ventilación* en Datos del garaje. Sin extractores:
+  la rejilla natural pregunta función (mixta; o admisión y extracción en garajes de ≤ 5 plazas y ≤ 100 m²), fachada
+  (A, B opuesta, equidistante) y altura. Comprobar mira 8·qv por fachada, 25 m a la mixta más próxima, la
+  equidistante si A y B distan más de 30 m (± 5 %), la separación de 1,5 m y si es aparcamiento abierto (DB-SI).
+- **Aparcamiento robotizado**: 3 ren/h de extracción de humo (SI 5-2.2), 1 ren/h permanente, admisión abajo y
+  cuadro de mandos de bomberos (ordenanza de robotizados de Madrid, 2011).
+- **Salida del aire** (botón nuevo en la barra Garaje y paso de Pasos): cubierta (3 m a tomas; en Madrid 1 m sobre
+  los edificios de 15 m y obstáculos, OCAS anexo I), zona pisable (2,5 m, 15 m al hueco, protección de 2,5 m) o
+  calzada por rejilla (bajo rasante, ≤ 4 m/s), OCAS art. 20.
+- **Basuras y trasteros**: aberturas mixtas (nueva *Posición*), 15 m a la más próxima, 1,5 m entre admisión y
+  extracción y entre las aberturas de paso de cada trastero (HS 3 3.1.2 y 3.1.3).
+- **Escalera protegida y vestíbulo de independencia** (tipos de local nuevos, DB-SI anejo A): ventanas de 1 m²,
+  conductos de 50 cm²/m³ con rejillas a < 1 m y > 1,80 m, o presión diferencial (UNE-EN 12101-6, fuera de RedAire).
+- **Boca de expulsión en cubierta**: con ventilación híbrida pide la altura mínima (1 m, 2 m transitable, obstáculos
+  y 1,3 veces los cercanos, HS 3 3.2.1.5); con mecánica dice que el HS 3 no fija altura (RedAire deja 1 m).
+
 ## 0.167.0 — 2026-12-08
 
 **⚠ Cambia lo que pone «Sectorización» en las redes de humos de garaje: ya no pone compuertas cortafuegos.** Una
