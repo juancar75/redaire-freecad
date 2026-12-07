@@ -617,7 +617,7 @@ def vivienda():
     import FreeCAD as App
     from PySide6 import QtWidgets as W
     from redaire.core import plantas
-    from redaire.gui import commands, floor_wizard, floors, place_tool, plan_extras, route_tool, start
+    from redaire.gui import commands, floor_wizard, floors, objects, place_tool, plan_extras, route_tool, start
     from redaire.gui import viviendas
     LOG.append("== Vivienda (VMC individual, HS 3) de 1 dormitorio")
     doc = start.start(None, "ventilacion_viviendas")
@@ -671,9 +671,20 @@ def vivienda():
         except Exception as e:   # noqa: BLE001
             hint = f"excepción {e!r}"
         check("200 mm" in hint, f"guía del local bajo el ratón: {hint[:160]}")
+        LOG.append(f"    altura {t.panel.height.value()}, circuito {getattr(t.panel, 'circuit', None) and t.panel.circuit.currentData()}")
         m.click(x, 4000, z)
+        LOG.append(f"    estado: {t.panel.status.text()[:300]}")
         t.finish()
         pump(150)
+    terms = [(o.Label, tuple(round(c) for c in o.Placement.Base), getattr(o, "Sistema", "")) for o in doc.Objects
+             if objects.proxy_type(o) == "RedAire_Terminal"]
+    LOG.append(f"  bocas: {terms}")
+    commands.auto_calculate(doc, show=False)
+    for n in doc.Objects:
+        if objects.proxy_type(n) == "RedAire_Network" and n.Name in objects.RESULTS:
+            net, res = objects.RESULTS[n.Name]
+            LOG.append(f"  red {n.Label}: {getattr(n, 'TipoRed', '')}/{net.settings.system}; terminales "
+                       f"{[(t.name, tuple(round(c) for c in net.nodes[t.node].xyz)) for t in res.terminals.values()]}")
     LOG.append(f"  pasos: {todo(doc, 'ventilacion_viviendas')}")
     press("RedAire_DwDistribute")
     press("RedAire_DwCheck")

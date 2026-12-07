@@ -481,7 +481,7 @@ def start(doc=None, view=None):
     if ans is None:
         return None
     dwelling, dorm = ans
-    pts = zone_tool.selected_closed_wire()
+    pts = zone_tool.selected_closed_wire(zone_tool.MIN_ROOM_MM2)
     if pts:
         return finish_room(doc, pts, floor, dwelling, dorm)
     cls = _tool_class()

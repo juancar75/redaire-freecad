@@ -80,11 +80,14 @@ def floor_area(doc, floor) -> float:
 #: área mínima de una polilínea seleccionada para tomarla como zona de garaje (mm²): 20 m², criterio RedAire para
 #: no tomar por error la cara de un pilar o de un cuadro
 MIN_ZONE_MM2 = 20.0e6
+#: área mínima de la polilínea de un local (zonas comunes, viviendas): 1 m² (un aseo pequeño), criterio RedAire para
+#: no tomar el contorno de un símbolo o de una caja del DXF
+MIN_ROOM_MM2 = 1.0e6
 
 
-def selected_closed_wire():
+def selected_closed_wire(min_area_mm2: float = MIN_ZONE_MM2):
     """Esquinas [(x, y)] de la polilínea cerrada seleccionada (objeto propio o la del DXF que contiene la arista
-    pinchada); None si no hay."""
+    pinchada); None si no hay. ``min_area_mm2``: área mínima (garaje 20 m²; locales y viviendas, la suya)."""
     try:
         sels = Gui.Selection.getSelectionEx()
     except Exception:
@@ -105,7 +108,7 @@ def selected_closed_wire():
                     continue
             pts = [(v.Point.x, v.Point.y) for v in w.OrderedVertexes]
             zs = [v.Point.z for v in w.OrderedVertexes]
-            if len(pts) >= 3 and max(zs) - min(zs) < 1.0 and gar.polygon_area(pts) >= MIN_ZONE_MM2:
+            if len(pts) >= 3 and max(zs) - min(zs) < 1.0 and gar.polygon_area(pts) >= min_area_mm2:
                 return pts            # contorno horizontal y de tamaño de garaje (no la cara de una caja)
     return None
 

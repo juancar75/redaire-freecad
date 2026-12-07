@@ -172,11 +172,19 @@ def connect(t: Point, lines: Sequence[Line], drop_above: float = 0.0, min_tee: f
     for p in pts[1:]:
         if math.dist(p, clean[-1]) > 1.0:
             clean.append(p)
+    if len(clean) == 1:
+        # pinchado justo en el eje del conducto y a su cota o por encima: sin ramal ni bajada el terminal no
+        # quedaría en la red. Se baja ON_DUCT_DROP bajo el eje y se dice (criterio RedAire).
+        clean.append((tee[0], tee[1], zd - ON_DUCT_DROP))
+        br.notes.append(f"El terminal estaba sobre el eje del conducto y a su cota o por encima: se conecta con una "
+                        f"bajada de {ON_DUCT_DROP:.0f} mm bajo el eje (baja «Altura de la cara» si va más abajo)")
     br.lines = list(zip(clean, clean[1:]))
     br.end = clean[-1]
-    if not br.lines:
-        br.notes.append("El terminal ya está sobre el conducto: no hace falta ramal")
     return br
+
+
+#: bajada mínima (mm) bajo el eje cuando el terminal se pincha sobre el propio conducto (criterio RedAire)
+ON_DUCT_DROP = 150.0
 
 
 def _from_end(br: Branch, t: Point, line: Line, hit, drop_above: float) -> Branch:

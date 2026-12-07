@@ -10,6 +10,9 @@
   EA ISO C).
 - **Repartir caudal** en las bocas de los húmedos y **Comprobar HS 3**: informe por vivienda con la sección de los
   conductos (4.2.2) y la cocina de 50 l/s con conducto propio.
+- **Colocar y conectar**: una boca pinchada justo sobre el eje del conducto, a su cota o por encima, ya no queda
+  suelta: se conecta con una bajada corta y se avisa.
+- Los contornos cerrados de menos de 1 m² no se toman como local al dibujar locales.
 - Comprobado con el **DB-HS con comentarios** (feb. 2025): tabla 2.1, tabla 4.1, equilibrado de caudales (comentario
   a la tabla 4.1) y 4.2.2 (2,5·q junto a un local habitable, 1,5·q en cubierta, sin mínimo en patinillo DB-HR o
   cuarto de instalaciones).

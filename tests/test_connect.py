@@ -123,3 +123,13 @@ def test_rejilla_en_la_punta_libre_sin_te():
 def test_place_hint_en_la_punta():
     from redaire.core import guide
     assert "PUNTA" in guide.place_hint(0, ("punta", 50.0)) and "te, ramal" in guide.place_hint(0, 370.0)
+
+
+def test_terminal_on_duct_axis_never_left_loose():
+    """Pinchado sobre el eje y a la cota del conducto o por encima: bajada corta y aviso, nunca suelto."""
+    from redaire.core.connect import ON_DUCT_DROP
+    for z in (2800, 3000):
+        br = connect((4000, 0, z), MAIN)
+        assert br.lines, "el terminal no puede quedar sin ramal"
+        assert abs(br.end[2] - (2800 - ON_DUCT_DROP)) < 1.0
+        assert any("eje del conducto" in n for n in br.notes)
