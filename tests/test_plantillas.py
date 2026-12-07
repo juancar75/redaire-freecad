@@ -118,7 +118,7 @@ def test_dwg_ordenes_y_busqueda(tmp_path):
     src = str(tmp_path / "obra" / "planta.dwg")
     cmd = dwg.command(str(oda), src, "/tmp/sal")
     assert cmd[1:] == [str(tmp_path / "obra"), "/tmp/sal", dwg.ODA_VERSION, "DXF", "0", "1", "planta.dwg"]
-    assert dwg.command("/usr/bin/dwg2dxf", "/obra/p.dwg", "/s") == ["/usr/bin/dwg2dxf", "-y", "-o", "/s/p.dxf",
+    assert dwg.command("/usr/bin/dwg2dxf", "/obra/p.dwg", "/s") == ["/usr/bin/dwg2dxf", "-y", "-o", os.path.join("/s", "p.dxf"),
                                                                     "/obra/p.dwg"]
     assert dwg.candidates(str(oda))[0] == str(oda)
     assert dwg.find("/no/existe", str(oda)) == str(oda)
