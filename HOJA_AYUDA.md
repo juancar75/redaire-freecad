@@ -186,8 +186,11 @@ Al activar RedAire pregunta **¿Qué vas a hacer?**: elige el tipo de proyecto y
 ## Ambiente climatización (barra Edificio → Ambiente del proyecto)
 
 **Climatización de oficinas, residencias o viviendas** (RITE): deja el circuito de trazado en impulsión y enseña
-la barra **RedAire · Climatización** con difusores, flexibles, fancoils, recuperadores, «Simular con el ventilador
-real» (R, 7) y «Pérdidas térmicas del conducto» (R, 8). En un garaje esa barra no sale.
+solo lo que sigue Pasos: **Trazado climatización** (ventilador / UTA, recuperador, fancoil, conducto, ramal,
+montante, colocar y conectar), **Calcular climatización** (con «Simular con el ventilador real», R, 7, y «Pérdidas
+térmicas del conducto», R, 8) y **Documentos climatización**. Difusores, flexibles y lo poco usado de «Editar red»
+siguen en el menú RedAire. **Ventilación de viviendas** (HS 3): lo mismo sin fancoil, difusores, flexible ni
+pérdidas térmicas. En un garaje estas barras no salen.
 
 ## Ambiente zonas comunes (barra Edificio → Ambiente del proyecto)
 
@@ -490,7 +493,7 @@ remite a VDI 2081 o ASHRAE); los tramos rectos, 0 dB (del lado de la seguridad).
 
 ## Simular con el ventilador real (R, 7)
 
-**Simular con el ventilador real** (barra Climatización), guiado: no hay que seleccionar nada. El cuadro lista las
+**Simular con el ventilador real** (barra Calcular climatización), guiado: no hay que seleccionar nada. El cuadro lista las
 redes calculadas; eliges una y cómo está la red:
 
 - **Sin equilibrar (como se monta)**: cada rejilla solo con su pérdida de catálogo. Las ramas cortas se llevan más
@@ -506,7 +509,7 @@ cuadráticas con el caudal (error del 1-2 % en el reparto) y piezas con su coefi
 
 ## Pérdidas térmicas del conducto (R, 8)
 
-**Pérdidas térmicas del conducto** (barra Climatización), guiado: no hay que seleccionar nada. Eliges la red y
+**Pérdidas térmicas del conducto** (barra Calcular climatización), guiado: no hay que seleccionar nada. Eliges la red y
 pulsas **Verano** o **Invierno** (rellena aire tratado, ambiente del recorrido, local y humedad; cámbialos si tu
 caso es otro). RedAire usa el aislamiento de la red (TipoConducto, MaterialAislamiento y EspesorAislamiento, o el
 panel CLIMAVER) y da:

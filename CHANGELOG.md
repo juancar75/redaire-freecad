@@ -1,5 +1,22 @@
 # Cambios de RedAire
 
+## 0.157.0 — 2026-12-07
+
+**Barras de climatización y de ventilación de viviendas solo con lo que aplica**, como en zonas comunes (antes, unos
+55 botones de todo tipo):
+- Climatización de oficinas, residencias y viviendas: barras «Trazado climatización» (Pasos, ventilador / UTA,
+  recuperador, fancoil, conducto, ramal, montante, colocar y conectar), «Calcular climatización» y «Documentos
+  climatización»: unos 35 botones. Difusores, flexible, despiece, bloquear medida, consultar y el resto de «Editar
+  red» siguen en el menú RedAire.
+- Ventilación de viviendas: lo mismo sin fancoil, difusores de climatización, flexible ni pérdidas térmicas, que no
+  aplican a la ventilación del CTE DB-HS 3 (tampoco salen en el menú ni en Pasos).
+- Pasos: en climatización el paso del equipo dice ventilador / UTA, recuperador o fancoil; en ventilación de
+  viviendas, extractor o recuperador.
+- La red de aire general (sin ambiente) sigue con todas las barras.
+- Arreglado (visto con FreeCAD real): con el primer proyecto de la sesión, FreeCAD volvía a enseñar todas las barras
+  generales al abrir la vista, encima de las del ambiente (también en garaje y zonas comunes). Ahora RedAire deja
+  escrita en las preferencias de FreeCAD la visibilidad de sus barras, que es la que FreeCAD restaura.
+
 ## 0.156.0 — 2026-12-07
 
 **Plantillas en DWG, PDF e IFC**, además de DXF, en «Plantas» → *Cargar plano* y en el asistente de plantas. Cada

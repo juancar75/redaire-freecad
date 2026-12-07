@@ -53,6 +53,16 @@ def apply(key: str = None, ambiente: str = None):
     n = 0
     try:
         mw = Gui.getMainWindow()
+        # FreeCAD guarda y restaura la visibilidad de cada barra por su nombre (p. ej. al abrir la vista del primer
+        # documento de la sesión vuelve a enseñar las del banco): se deja escrita la de RedAire
+        try:
+            tbp = App.ParamGet("User parameter:BaseApp/MainWindow/Toolbars")
+            for nm in show:
+                tbp.SetBool(nm, True)
+            for nm in hide:
+                tbp.SetBool(nm, False)
+        except Exception:
+            pass
         for tb in mw.findChildren(QtWidgets.QToolBar):
             name = tb.objectName() or tb.windowTitle()
             if name in hide and tb.isVisible():

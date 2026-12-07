@@ -397,3 +397,26 @@ def test_rejilla_de_muro_en_el_local_de_su_planta(monkeypatch):
     txt = am.spacing_hint(doc, (2000, 1500, z1))
     assert r1.Label in txt and "exige" in txt and "reparte" in txt
     assert "Fuera de los locales" in am.spacing_hint(doc, (9000, 9000, z1))
+
+
+def test_climatizacion_y_ventilacion_solo_ensenan_lo_que_aplica():
+    """Climatización y ventilación de viviendas: en las barras, lo de Pasos y sus equipos; lo poco usado en el menú;
+    lo que no aplica (fancoil, difusores, flexible y pérdidas térmicas en ventilación), en ninguna parte."""
+    from redaire.core import guide
+    from redaire.gui import toolbars
+    for amb in ("clima_oficinas", "clima_residencias", "clima_viviendas", "ventilacion_viviendas"):
+        bar = toolbars.toolbar_commands("aire", amb)
+        menu = toolbars.visible_commands("aire", amb)
+        assert len(bar) <= 36, (amb, len(bar))
+        assert all(s.command in bar for s in guide.steps_for(amb)), amb
+        assert {"RedAire_Recovery", "RedAire_Source", "RedAire_Place"} <= set(bar)
+        assert {"RedAire_Workshop", "RedAire_LockSize", "RedAire_Query"} <= set(menu) - set(bar)
+        assert not {"RedAire_GarageCFD", "RedAire_Room"} & set(menu)
+    clima = toolbars.toolbar_commands("aire", "clima_oficinas")
+    assert {"RedAire_Fancoil", "RedAire_Thermal", "RedAire_Simulate"} <= set(clima)
+    vent = toolbars.visible_commands("aire", "ventilacion_viviendas")
+    assert not {"RedAire_Fancoil", "RedAire_Diffuser", "RedAire_Flex", "RedAire_Thermal"} & set(vent)
+    assert "termico" not in [s.key for s in guide.steps_for("ventilacion_viviendas")]
+    assert len(toolbars.toolbar_commands("aire", "")) > 50          # red de aire general: todo, como siempre
+    names = [n for n, _ in toolbars.GROUPS]
+    assert len(names) == len(set(names))

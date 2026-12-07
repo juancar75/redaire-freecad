@@ -61,12 +61,35 @@ BY_AMBIENTE = {
                       ("RedAire · Documentos zonas comunes", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet",
                                                              "RedAire_ExportBC3"])],
 }
+# climatización (oficinas, residencias, viviendas) y ventilación de viviendas: como zonas comunes, solo lo que
+# sigue Pasos y los equipos que aplican; lo poco usado, en el menú RedAire (MENU_IN_AMBIENTE)
+_CLIMA = [("RedAire · Trazado climatización", ["RedAire_Guide", "RedAire_Source", "RedAire_Recovery",
+                                                "RedAire_Fancoil", "RedAire_Route", "RedAire_Branch", "RedAire_Riser",
+                                                "RedAire_Place"]),
+          ("RedAire · Calcular climatización", ["RedAire_Calculate", "RedAire_Results", "RedAire_Warnings",
+                                                "RedAire_Balance", "RedAire_FireDampers", "RedAire_FireDamper",
+                                                "RedAire_Clash", "RedAire_Simulate", "RedAire_Thermal",
+                                                "RedAire_Noise"]),
+          ("RedAire · Documentos climatización", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet",
+                                                  "RedAire_ExportBC3"])]
+for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas"):
+    BY_AMBIENTE[_k] = _CLIMA
+BY_AMBIENTE["ventilacion_viviendas"] = [
+    ("RedAire · Trazado ventilación", ["RedAire_Guide", "RedAire_Source", "RedAire_Recovery", "RedAire_Route",
+                                       "RedAire_Branch", "RedAire_Riser", "RedAire_Place"]),
+    ("RedAire · Calcular ventilación", ["RedAire_Calculate", "RedAire_Results", "RedAire_Warnings", "RedAire_Balance",
+                                        "RedAire_FireDampers", "RedAire_FireDamper", "RedAire_Clash",
+                                        "RedAire_Simulate", "RedAire_Noise"]),
+    ("RedAire · Documentos ventilación", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet", "RedAire_ExportBC3"])]
 #: barras que sobran en un ambiente (garaje: sin UTA, fancoils ni recuperadores)
 HIDE_IN_AMBIENTE = {
     "garaje": ["RedAire · Trazado", "RedAire · Climatización"],
     "zonas_comunes": ["RedAire · Trazado", "RedAire · Climatización", "RedAire · Editar red", "RedAire · Cálculo",
                       "RedAire · Documentos"],
 }
+for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas", "ventilacion_viviendas"):
+    HIDE_IN_AMBIENTE[_k] = ["RedAire · Trazado", "RedAire · Climatización", "RedAire · Editar red",
+                            "RedAire · Cálculo", "RedAire · Documentos"]
 #: botones de las barras ocultas que siguen en el menú RedAire en ese ambiente (poco usados, pero aplican)
 MENU_IN_AMBIENTE = {
     "zonas_comunes": ["RedAire_Riser", "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_FanAccessories",
@@ -76,10 +99,22 @@ MENU_IN_AMBIENTE = {
                       "RedAire_Dimension", "RedAire_CutLine", "RedAire_ExportView", "RedAire_Workshop"],
 }
 
+_MENU_RED = ["RedAire_Terminal", "RedAire_Network", "RedAire_Series", "RedAire_Connect", "RedAire_ExtraLoss",
+             "RedAire_Silencer", "RedAire_FanAccessories", "RedAire_FittingChoice", "RedAire_CopyArea",
+             "RedAire_LockSize", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Query", "RedAire_Text",
+             "RedAire_Dimension", "RedAire_CutLine", "RedAire_ExportView", "RedAire_Workshop"]
+for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas"):
+    MENU_IN_AMBIENTE[_k] = ["RedAire_Diffuser", "RedAire_Flex"] + _MENU_RED
+# ventilación de viviendas (HS 3): sin fancoils, difusores de climatización, flexibles ni pérdidas térmicas
+MENU_IN_AMBIENTE["ventilacion_viviendas"] = list(_MENU_RED)
+
 #: todas las barras en orden (para registrar); compatibilidad: GROUPS
 #: (las de ambiente van antes: «Trazado garaje» queda donde estaría «Trazado»)
-GROUPS = (COMMON_TOP + [g for a in BY_AMBIENTE for g in BY_AMBIENTE[a]] + [g for p in PROFILES for g in BY_PROFILE[p]]
-          + COMMON_BOTTOM)
+GROUPS = []
+for _g in (COMMON_TOP + [g for a in BY_AMBIENTE for g in BY_AMBIENTE[a]] + [g for p in PROFILES for g in BY_PROFILE[p]]
+           + COMMON_BOTTOM):
+    if _g[0] not in [n for n, _ in GROUPS]:          # las tres climatizaciones comparten barras: una vez
+        GROUPS.append(_g)
 EXTRA_MENU = ["RedAire_Demo", "Separator", "RedAire_WhatsThis", "RedAire_Help", "RedAire_Update"]
 
 

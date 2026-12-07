@@ -251,9 +251,35 @@ STEPS_ZONAS: List[Step] = [
 ]
 
 
+def _with_equipment(title: str, help_: str, drop=()) -> List[Step]:
+    """Los pasos generales con el del equipo propio del ambiente (y sin los que no aplican)."""
+    return [Step("equipo", title, help_, "RedAire_Source") if s.key == "equipo" else s
+            for s in STEPS if s.key not in drop]
+
+
+#: climatización (oficinas, residencias, viviendas): UTA o ventilador, recuperador o fancoil (botones en su barra)
+STEPS_CLIMA: List[Step] = _with_equipment(
+    "Coloca el equipo: UTA o ventilador, recuperador o fancoil",
+    "Clic en la planta donde va el equipo: es el origen de la red. Ventilador / UTA con este botón; el recuperador "
+    "(te pregunta la serie y hacia dónde miran sus bocas) y el fancoil, con los suyos de la barra de trazado.")
+#: ventilación de viviendas (CTE DB-HS 3): extractor o recuperador de doble flujo; sin pérdidas térmicas
+STEPS_VENT: List[Step] = _with_equipment(
+    "Coloca el extractor o el recuperador",
+    "Clic en la planta donde va el extractor (o el recuperador de doble flujo, con su botón de la barra de "
+    "trazado): es el origen de la red.", drop=("termico",))
+
+
 def steps_for(ambiente: str = "") -> List[Step]:
     """Pasos del modo guiado según el ambiente del proyecto ("" = red de aire general)."""
-    return STEPS_GARAJE if ambiente == "garaje" else STEPS_ZONAS if ambiente == "zonas_comunes" else STEPS
+    if ambiente == "garaje":
+        return STEPS_GARAJE
+    if ambiente == "zonas_comunes":
+        return STEPS_ZONAS
+    if ambiente.startswith("clima_"):
+        return STEPS_CLIMA
+    if ambiente == "ventilacion_viviendas":
+        return STEPS_VENT
+    return STEPS
 
 
 def done_steps(state: Dict) -> Dict[str, bool]:
