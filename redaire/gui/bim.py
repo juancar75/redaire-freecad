@@ -319,7 +319,9 @@ def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = T
             items.append((o, garage_element("local_vivienda", o.Label, {      # banco RedAire VMC
                 "Tipo": getattr(o, "TipoRecinto", ""), "Vivienda": getattr(o, "Vivienda", ""),
                 "Funcion": getattr(o, "Funcion", ""), "Area_m2": float(getattr(o, "Area", 0) or 0),
-                "Planta": getattr(o, "Planta", "")})))
+                "Planta": getattr(o, "Planta", ""),
+                "CaudalImpulsion_ls": float(getattr(o, "CaudalImpulsion", 0) or 0),
+                "CaudalExtraccion_ls": float(getattr(o, "CaudalExtraccion", 0) or 0)})))
         elif t == "RedAire_Structure" and not getattr(o, "OrigenBIM", "") and want_structure:
             kind = "pilar" if getattr(o, "Tipo", "viga") == "pilar" else "viga"
             items.append((o, garage_element(kind, o.Label, {"Planta": getattr(o, "Planta", ""),

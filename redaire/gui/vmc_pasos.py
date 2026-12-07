@@ -21,7 +21,7 @@ _DOCK = None            # (QDockWidget, PasosPanel, QTimer)
 
 def state(doc) -> dict:
     """Lo que ``core.vmc.done_steps`` necesita del documento."""
-    st = {"plantas": 0, "viviendas": 0, "recintos": 0, "sin_recintos": 0, "con_avisos": 0}
+    st = {"plantas": 0, "viviendas": 0, "recintos": 0, "sin_recintos": 0, "con_avisos": 0, "sin_caudales": 0}
     if doc is None:
         return st
     from . import floors as fl
@@ -34,6 +34,7 @@ def state(doc) -> dict:
         d = vmc.definicion(v)
         st["sin_recintos"] += 0 if d.recintos else 1
         st["con_avisos"] += 1 if d.avisos else 0
+        st["sin_caudales"] += 0 if vmc.caudales_revisados(v) else 1
     return st
 
 
@@ -105,8 +106,8 @@ class PasosPanel:
             self.help.setText("<b>Ahora:</b> pulsa «Planta de la vivienda»: se crea el documento y se abre el "
                               "asistente de plantas.")
         elif all(done.values()):
-            self.help.setText("<b>Vivienda definida.</b> Lo siguiente (caudales del CTE DB-HS 3) llega en la "
-                              "próxima funcionalidad del banco.")
+            self.help.setText("<b>Vivienda definida y caudales revisados.</b> Lo siguiente (recuperador, colectores "
+                              "y bocas) llega en la próxima funcionalidad del banco.")
         else:
             self.help.setText(f"<b>Ahora:</b> {nxt.title}.<br>{nxt.help}")
         self.avisos.setText(("<b>Falta:</b><br>• " + "<br>• ".join(avisos[:8])) if avisos else "")

@@ -43,12 +43,38 @@ def test_definicion_y_avisos():
                                                          M.Recinto("B", "bano", 4, 2500)]).avisos)
 
 
+def test_caudales_hs3_a_mano():
+    """Tabla 2.1, fila de 2 dormitorios (l/s): principal 8, resto 4, estar 8; húmedos total 24, por local 7.
+    Secos 8 + 4 + 8 = 20 < húmedos máx(24, 2·7 = 14) = 24 → la vivienda mueve 24 l/s: los secos suben ×24/20 = 1,2
+    (9,6 + 4,8 + 9,6) y los húmedos 7·24/14 = 12 cada uno. Paso: máx(70, 8·q) → 76,8 ≈ 77, 70, 77, 96, 96.
+    Cocina: 50 l/s aparte."""
+    rs = [M.Recinto("D1", "dormitorio_principal", 12, 2500), M.Recinto("D2", "dormitorio", 9, 2500),
+          M.Recinto("S", "estar", 25, 2500), M.Recinto("C", "cocina", 8, 2500), M.Recinto("B", "bano", 4, 2500),
+          M.Recinto("P", "paso", 6, 2500)]
+    c = M.caudales("A", rs)
+    assert c.dorm == 2 and c.q_secos == 20 and c.q_humedos_min == 24 and c.q_total == 24 and c.m3h == 86.4
+    assert [r.q_imp for r in c.recintos] == [9.6, 4.8, 9.6, 0, 0, 0]
+    assert [r.q_ext for r in c.recintos] == [0, 0, 0, 12.0, 12.0, 0]
+    assert c.q_imp == c.q_ext == 24.0                                  # impulsa lo mismo que extrae
+    assert [r.paso_cm2 for r in c.recintos] == [77, 70, 77, 96, 96, 0]
+    assert c.q_cocina == 50 and any("recuperador" in f for f in c.fuentes)
+    assert any("equilibrada" in f for f in c.fuentes) and any("tabla 2.1" in f for f in c.fuentes)
+    assert "24 l/s (86,4 m³/h)" in M.resumen_caudales(c) and "cocina 50" in M.resumen_caudales(c)
+    # 1 dormitorio: secos 8 + 6 = 14 ≥ húmedos máx(12, 2·6) = 12 → 14 l/s; extracción 6·14/12 = 7 y 7
+    c = M.caudales("B", [M.Recinto("D", "dormitorio_principal", 10), M.Recinto("S", "estar", 20),
+                         M.Recinto("C", "cocina", 6), M.Recinto("B", "bano", 4)])
+    assert c.q_total == 14 and [r.q_imp for r in c.recintos[:2]] == [8, 6] and [r.q_ext for r in c.recintos[2:]] == [7, 7]
+    # dormitorios fijados por el técnico (3): fila de 3 o más
+    assert M.caudales("C", rs, 3).dorm == 3 and M.caudales("C", rs, 3).q_humedos_min == 33
+    assert M.huella(rs, None) != M.huella(rs, 3)
+
+
 def test_nombres_y_pasos():
     assert M.next_name(["A", "B"]) == "C"
     assert M.recinto_label("bano", "A", ["Baño A"]) == "Baño A (2)"
     assert M.recinto_label("estar", "B", []) == "Salón-comedor B"
     assert "Vivienda A · 3" in M.recinto_hint(4, "A", 12.5) and "12,5 m²" in M.recinto_hint(4, "A", 12.5)
-    st = {"plantas": 0, "viviendas": 0, "recintos": 0, "sin_recintos": 0, "con_avisos": 0}
+    st = {"plantas": 0, "viviendas": 0, "recintos": 0, "sin_recintos": 0, "con_avisos": 0, "sin_caudales": 1}
     assert M.next_step(st).key == "plantas"
     st["plantas"] = 1
     assert M.next_step(st).key == "vivienda"
@@ -57,9 +83,12 @@ def test_nombres_y_pasos():
     st.update(recintos=4, sin_recintos=0)
     assert M.next_step(st).key == "revisar"
     st["con_avisos"] = 0
+    st["sin_caudales"] = 1
+    assert M.next_step(st).key == "caudales"
+    st["sin_caudales"] = 0
     assert all(M.done_steps(st).values())
     assert [s.command for s in M.STEPS] == ["RedAireVMC_Plantas", "RedAireVMC_Vivienda", "RedAireVMC_Recinto",
-                                            "RedAireVMC_Datos"]
+                                            "RedAireVMC_Datos", "RedAireVMC_Caudales"]
 
 
 # ------------------------------------------------------------------ interfaz (FreeCAD simulado)
@@ -138,12 +167,21 @@ def test_vivienda_de_principio_a_fin(gui, monkeypatch):
     assert abs(rs[0].Puntos[0].z - (float(f.Cota) + 5.0)) < 1e-6           # a la cota de su planta
     assert all(o in viv.Group for o in rs)
     assert viv.NumRecintos == 5 and viv.DormitoriosDibujados == 1 and viv.Superficie == 48.0
-    assert todo(doc)[0] == "revisar" and todo(doc)[1]["revisar"]          # sin avisos: vivienda definida
+    assert todo(doc)[0] == "caudales" and todo(doc)[1]["revisar"]         # sin avisos: vivienda definida
+    # caudales (1 dormitorio): secos 8 + 6 = 14 ≥ húmedos 12 → impulsión 8 y 6, extracción 7 y 7; cocina 50 aparte
+    assert [o.CaudalImpulsion for o in rs] == [8, 6, 0, 0, 0] and [o.CaudalExtraccion for o in rs] == [0, 0, 7, 7, 0]
+    assert viv.CaudalVivienda == 14 and viv.CaudalViviendaM3h == 50.4 and viv.CaudalCocina == 50
+    assert rs[0].AreaPaso == 70 and "tabla 2.1 (1 dorm.)" in rs[0].CriterioCaudal
+    monkeypatch.setattr(vmc, "_exec", lambda dlg: True)
+    c = vmc.caudales_dialog(doc)
+    assert c.q_total == 14 and vmc.caudales_revisados(viv) and all(todo(doc)[1].values())
+    assert "14 l/s (50,4 m³/h)" in vmc.caudales_html(c) and "Campana de cocina" in vmc.caudales_html(c)
 
     # «Datos de la vivienda»: 2 dormitorios fijos (no cuadra) y altura PENDIENTE en el baño → avisos
     vmc.apply_data(doc, viv, 2, [(o, o.Label, vmc.kind_of(o), 0.0 if o.Label == "Baño A" else 2500.0) for o in rs])
     assert any("fijado 2" in a for a in viv.Avisos) and any("Baño A" in a for a in viv.Avisos)
-    assert not todo(doc)[1]["revisar"]
+    assert not todo(doc)[1]["revisar"] and not vmc.caudales_revisados(viv)   # cambian los caudales: a revisar
+    assert viv.CaudalVivienda == 24                                         # fila de 2 dormitorios
     vmc.apply_data(doc, viv, -1, [(o, o.Label, vmc.kind_of(o), 2500.0) for o in rs])
     vmc.apply_data(doc, viv, -1, [(rs[1], "Estudio A", "dormitorio", 2500.0)])
     assert rs[1].Label == "Estudio A" and rs[1].Funcion == "Impulsión" and viv.DormitoriosDibujados == 2
@@ -168,6 +206,7 @@ def test_vivienda_de_principio_a_fin(gui, monkeypatch):
         assert name in commands.COMMANDS
         assert name not in toolbars.all_commands()                       # RedAire no cambia
     assert {c for _n, cs in vmc_commands.TOOLBARS for c in cs} == set(vmc_commands.COMMANDS)
+    assert any("imp 8 l/s" in str(e.data) for e in ex)                     # caudales en el DXF
 
 
 def test_registro_sin_repetir(gui, monkeypatch):
@@ -177,7 +216,8 @@ def test_registro_sin_repetir(gui, monkeypatch):
     monkeypatch.setattr(Gui, "listCommands", lambda: ["RedAire_WhatsThis", "RedAireVMC_Pasos"], raising=False)
     monkeypatch.setattr(Gui, "addCommand", lambda n, c: added.append(n), raising=False)
     vmc_commands.register()
-    assert added == ["RedAireVMC_Plantas", "RedAireVMC_Vivienda", "RedAireVMC_Recinto", "RedAireVMC_Datos"]
+    assert added == ["RedAireVMC_Plantas", "RedAireVMC_Vivienda", "RedAireVMC_Recinto", "RedAireVMC_Datos",
+                     "RedAireVMC_Caudales"]
     added.clear()
     monkeypatch.setattr(Gui, "listCommands", lambda: list(vmc_commands.COMMANDS) + ["RedAire_WhatsThis"],
                         raising=False)

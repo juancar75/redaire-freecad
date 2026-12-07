@@ -31,6 +31,7 @@ GV = "Vivienda"
 CMD_VIV = "RedAireVMC_Vivienda"
 CMD_REC = "RedAireVMC_Recinto"
 CMD_DAT = "RedAireVMC_Datos"
+CMD_CAU = "RedAireVMC_Caudales"
 AUTO_DORM = "Los que dibuje (recomendado)"
 INFO_CSS = "QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }"
 
@@ -103,8 +104,29 @@ def make_vivienda(doc, name: str, floor=None, dorm: int = -1):
             g.setEditorMode(p, 1)
         except Exception:
             pass
+    ensure_caudal_props(g)
     update_vivienda(g)
     return g
+
+
+def ensure_caudal_props(viv) -> None:
+    """Caudales HS 3 de la vivienda (también en ficheros de la 0.160.0)."""
+    if hasattr(viv, "CaudalVivienda"):
+        return
+    c = "Caudales HS 3"
+    for p, desc in (("CaudalVivienda", "Impulsión = extracción de la vivienda (l/s), tabla 2.1 con equilibrio"),
+                    ("CaudalViviendaM3h", "Impulsión = extracción de la vivienda (m³/h)"),
+                    ("CaudalCocina", "Extracción de la cocción (l/s), HS 3 2.1.1: aparte, no pasa por el recuperador")):
+        viv.addProperty("App::PropertyFloat", p, c, desc)
+        try:
+            viv.setEditorMode(p, 1)
+        except Exception:
+            pass
+    viv.addProperty("App::PropertyString", "CaudalesRevisados", c, "Datos con los que el técnico aceptó los caudales")
+    try:
+        viv.setEditorMode("CaudalesRevisados", 2)
+    except Exception:
+        pass
 
 
 def floor_of(viv):
@@ -120,11 +142,43 @@ def definicion(viv) -> M.Definicion:
                                     for o in rs], None if dorm < 0 else dorm)
 
 
+def _dorm_fijados(viv):
+    dorm = int(getattr(viv, "Dormitorios", -1))
+    return None if dorm < 0 else dorm
+
+
+def caudales(viv) -> M.Caudales:
+    """Caudales HS 3 de la vivienda (core.vmc.caudales con sus recintos)."""
+    return M.caudales(viv.Label, definicion(viv).recintos, _dorm_fijados(viv))
+
+
+def huella(viv) -> str:
+    return M.huella(definicion(viv).recintos, _dorm_fijados(viv))
+
+
+def caudales_revisados(viv) -> bool:
+    """El técnico aceptó los caudales y desde entonces no ha cambiado nada que los cambie."""
+    return bool(getattr(viv, "CaudalesRevisados", "")) and viv.CaudalesRevisados == huella(viv)
+
+
 def update_vivienda(viv) -> M.Definicion:
-    """Resumen y avisos de la vivienda."""
+    """Resumen, avisos y caudales HS 3 de la vivienda y de sus recintos."""
     d = definicion(viv)
     viv.Superficie, viv.NumRecintos, viv.DormitoriosDibujados = d.superficie, len(d.recintos), d.dorm_dibujados
     viv.Avisos = list(d.avisos)
+    ensure_caudal_props(viv)
+    rs = recintos(viv.Document, viv)
+    if not rs:
+        viv.CaudalVivienda = viv.CaudalViviendaM3h = viv.CaudalCocina = 0.0
+        return d
+    c = M.caudales(viv.Label, d.recintos, _dorm_fijados(viv))
+    viv.CaudalVivienda, viv.CaudalViviendaM3h, viv.CaudalCocina = c.q_total, c.m3h, c.q_cocina
+    for o, cr in zip(rs, c.recintos):
+        ensure_props(o)
+        o.CaudalImpulsion, o.CaudalExtraccion, o.AreaPaso = cr.q_imp, cr.q_ext, cr.paso_cm2
+        crit = (f"tabla 2.1 ({c.dorm} dorm.): {cr.q_tabla:g} l/s" if cr.q_tabla else
+                "paso: sin caudal propio" if cr.kind == "paso" else "")
+        o.CriterioCaudal = "; ".join([x for x in [crit] + cr.notas if x])[:200]
     return d
 
 
@@ -155,9 +209,30 @@ class Recinto(objects._Proxy):
             obj.Shape = w
 
 
+def _caudal_props(obj) -> None:
+    """Caudales HS 3 del recinto (también en ficheros de la 0.160.0)."""
+    if hasattr(obj, "CaudalImpulsion"):
+        return
+    c = "Caudales HS 3"
+    for p, desc in (("CaudalImpulsion", "Impulsión de proyecto (l/s): tabla 2.1 con el equilibrio de la vivienda"),
+                    ("CaudalExtraccion", "Extracción de proyecto (l/s): mínimo por local con el equilibrio"),
+                    ("AreaPaso", "Abertura de paso de su puerta (cm²), tabla 4.1: máx(70, 8·q)")):
+        obj.addProperty("App::PropertyFloat", p, c, desc)
+        try:
+            obj.setEditorMode(p, 1)
+        except Exception:
+            pass
+    obj.addProperty("App::PropertyString", "CriterioCaudal", c, "Cómo sale el caudal")
+    try:
+        obj.setEditorMode("CriterioCaudal", 1)
+    except Exception:
+        pass
+
+
 def ensure_props(obj) -> None:
     """Propiedades del recinto (también en ficheros de versiones anteriores)."""
     if hasattr(obj, "TipoRecinto"):
+        _caudal_props(obj)
         return
     add = obj.addProperty
     add("App::PropertyVectorList", "Puntos", G, "Esquinas del contorno (cerrado), a la cota del suelo")
@@ -177,6 +252,7 @@ def ensure_props(obj) -> None:
             pass
     add("App::PropertyBool", "RedAirePlantilla", "RedAire", "Dibujo auxiliar (no es eje)")
     obj.RedAirePlantilla = True
+    _caudal_props(obj)
 
 
 def kind_of(obj) -> str:
@@ -405,7 +481,9 @@ def after_draw(obj, viv) -> str:
     d = update_vivienda(viv)
     alt = (f", altura {float(obj.AlturaLibre):.0f} mm" if obj.AlturaLibre > 0 else ", altura libre PENDIENTE")
     sup = f"{obj.Area:.1f}".replace(".", ",")
-    msg = f"{obj.Label}: {sup} m²{alt}, {obj.Funcion.lower()}. {M.resumen(d)}."
+    q = (f", impulsión {obj.CaudalImpulsion:g} l/s" if obj.CaudalImpulsion else "") + \
+        (f", extracción {obj.CaudalExtraccion:g} l/s" if obj.CaudalExtraccion else "")
+    msg = f"{obj.Label}: {sup} m²{alt}, {obj.Funcion.lower()}{q}. {M.resumen(d)}."
     if d.avisos:
         msg += " Falta: " + d.avisos[0] + "."
     return msg + " Siguiente: otro recinto o, con todos dibujados, «Datos de la vivienda»."
@@ -586,3 +664,72 @@ def data_dialog(doc=None):
     d = definicion(viv)
     _status(M.resumen(d) + (". Falta: " + d.avisos[0] if d.avisos else ". Sin avisos: vivienda definida") + ".")
     return d
+
+
+# ------------------------------------------------------------------ caudales del HS 3
+def caudales_html(c: M.Caudales) -> str:
+    """Tabla de caudales de la vivienda (para el cuadro y el informe)."""
+    import html as H
+    rows = "".join(
+        f"<tr><td>{H.escape(r.name)}</td><td>{H.escape(M.KINDS.get(r.kind, r.kind))}</td><td>{r.funcion}</td>"
+        f"<td align=right>{(f'{r.q_tabla:g}' if r.q_tabla else '–')}</td>"
+        f"<td align=right>{(f'{r.q_imp:g} / {r.imp_m3h:g}' if r.q_imp else '–')}</td>"
+        f"<td align=right>{(f'{r.q_ext:g} / {r.ext_m3h:g}' if r.q_ext else '–')}</td>"
+        f"<td align=right>{(f'{r.paso_cm2:g}' if r.paso_cm2 else '–')}</td>"
+        f"<td>{H.escape('; '.join(r.notas))}</td></tr>" for r in c.recintos)
+    tot = (f"<tr><td colspan=4><b>Total vivienda</b></td><td align=right><b>{c.q_imp:g} / {c.q_imp * 3.6:.1f}</b>"
+           f"</td><td align=right><b>{c.q_ext:g} / {c.q_ext * 3.6:.1f}</b></td><td colspan=2></td></tr>")
+    head = ("<tr><th>Recinto</th><th>Tipo</th><th>Función</th><th>Tabla 2.1 (l/s)</th><th>Impulsión (l/s / m³/h)"
+            "</th><th>Extracción (l/s / m³/h)</th><th>Paso puerta (cm²)</th><th>Notas</th></tr>")
+    out = (f"<p><b>{H.escape(M.resumen_caudales(c))}</b></p><p>Secos (tabla 2.1): {c.q_secos:g} l/s · mínimo de "
+           f"húmedos: {c.q_humedos_min:g} l/s → manda el mayor y los otros suben en proporción.</p>"
+           f"<table border=1 cellspacing=0 cellpadding=3>{head}{rows}{tot}</table>")
+    if c.q_cocina:
+        out += (f"<p>Campana de cocina: <b>{c.q_cocina:g} l/s ({c.q_cocina * 3.6:.0f} m³/h)</b> con conducto "
+                "propio, aparte del recuperador.</p>")
+    if c.avisos:
+        out += "<p style='color:#a05000'><b>Avisos:</b><br>• " + "<br>• ".join(H.escape(a) for a in c.avisos) + "</p>"
+    out += "<p><small>Fuentes: " + " · ".join(H.escape(f) for f in c.fuentes) + "</small></p>"
+    return out
+
+
+def caudales_dialog(doc=None):
+    """Botón «Caudales HS 3»: tabla de caudales de la vivienda; al aceptar quedan revisados (paso de Pasos)."""
+    import FreeCADGui as Gui
+    from .qt import QtWidgets
+    doc = doc or App.ActiveDocument
+    vs = viviendas(doc)
+    if not vs:
+        _msg("RedAire VMC · Caudales HS 3", "Aún no hay ninguna vivienda: pulsa «Nueva vivienda».", CMD_CAU,
+             warning=True)
+        return None
+    viv = ask_vivienda(doc, Gui.getMainWindow())
+    if viv is None:
+        return None
+    d = update_vivienda(viv)
+    if not d.recintos:
+        _msg("RedAire VMC · Caudales HS 3", f"La vivienda {viv.Label} no tiene recintos: dibújalos con «Recinto de "
+             "la vivienda».", CMD_CAU, warning=True)
+        return None
+    c = caudales(viv)
+    dlg = QtWidgets.QDialog(Gui.getMainWindow())
+    dlg.setWindowTitle(f"RedAire VMC · Caudales HS 3 de la vivienda {viv.Label}")
+    dlg.resize(900, 480)
+    lay = QtWidgets.QVBoxLayout(dlg)
+    lay.addWidget(_info("Doble flujo: cada recinto seco recibe su <b>impulsión</b> y cada húmedo su "
+                        "<b>extracción</b> (tabla 2.1 del CTE DB-HS 3 con el equilibrio de la vivienda: impulsa lo "
+                        "mismo que extrae). Los caudales cambian solos si cambias recintos o dormitorios."
+                        + ("<br><b>Ojo:</b> la vivienda tiene avisos en «Datos de la vivienda»: revísalos antes."
+                           if d.avisos else "")))
+    txt = QtWidgets.QTextBrowser()
+    txt.setHtml(caudales_html(c))
+    lay.addWidget(txt)
+    _buttons(dlg, lay, CMD_CAU)
+    if not _exec(dlg):
+        return c
+    objects.begin(doc, "Caudales HS 3")
+    viv.CaudalesRevisados = huella(viv)
+    objects.end(doc)
+    _status(M.resumen_caudales(c) + ". Caudales revisados. Siguiente funcionalidad (cuando la apruebes): "
+            "recuperador, colectores y bocas.")
+    return c

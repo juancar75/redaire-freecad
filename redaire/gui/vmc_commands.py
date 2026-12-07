@@ -68,6 +68,20 @@ class CmdVMCDatos(_Cmd):
         vmc.data_dialog(App.ActiveDocument)
 
 
+class CmdVMCCaudales(_Cmd):
+    """RedAire VMC: caudales del CTE DB-HS 3 de la vivienda."""
+    ICON = "RedAireVMC_Caudales.svg"
+    MENU = "Caudales HS 3 de la vivienda"
+    TIP = ("Impulsión de cada recinto seco y extracción de cada húmedo (tabla 2.1 del HS 3 con el equilibrio de la "
+           "vivienda), abertura de paso de cada puerta (tabla 4.1) y la campana de cocina de 50 l/s aparte, con sus "
+           "fuentes. Al aceptar quedan revisados.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import vmc
+        vmc.caudales_dialog(App.ActiveDocument)
+
+
 class CmdVMCPasos(_Cmd):
     """RedAire VMC: panel de pasos."""
     ICON = "RedAireVMC_Pasos.svg"
@@ -89,11 +103,12 @@ COMMANDS = {
     "RedAireVMC_Vivienda": CmdVMCVivienda(),
     "RedAireVMC_Recinto": CmdVMCRecinto(),
     "RedAireVMC_Datos": CmdVMCDatos(),
+    "RedAireVMC_Caudales": CmdVMCCaudales(),
 }
 
 #: barras del banco: (nombre, botones)
 TOOLBARS = [("RedAire VMC · Vivienda", ["RedAireVMC_Pasos", "RedAireVMC_Plantas", "RedAireVMC_Vivienda",
-                                         "RedAireVMC_Recinto", "RedAireVMC_Datos"])]
+                                         "RedAireVMC_Recinto", "RedAireVMC_Datos", "RedAireVMC_Caudales"])]
 #: menú «RedAire VMC»: lo de las barras y la ayuda de RedAire
 MENU = [c for _n, cs in TOOLBARS for c in cs] + ["Separator", "RedAire_WhatsThis"]
 

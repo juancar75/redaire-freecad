@@ -1,5 +1,13 @@
 # Cambios de RedAire
 
+## 0.161.0 — 2026-12-07
+
+**RedAire VMC: caudales del CTE DB-HS 3** de la vivienda de doble flujo, con el motor del ambiente de viviendas
+(tabla 2.1 y equilibrio de la vivienda). Cada recinto seco lleva su **impulsión** y cada húmedo su **extracción**
+(l/s y m³/h); la vivienda impulsa lo mismo que extrae. Abertura de paso de cada puerta (tabla 4.1) y campana de
+cocina de 50 l/s aparte. Botón **Caudales HS 3 de la vivienda** con la tabla y sus fuentes, y su paso en Pasos.
+Los caudales salen también en el DXF y en el IFC de cada recinto.
+
 ## 0.160.0 — 2026-12-07
 
 **Nuevo banco de trabajo «RedAire VMC»** (lista de bancos de FreeCAD), como EasyVMC: vivienda individual con

@@ -772,6 +772,13 @@ def vmc_doble_flujo():
     press("RedAireVMC_Datos")
     LOG.append(f"    avisos de la vivienda: {list(viv.Avisos)}")
     check(not list(viv.Avisos), f"vivienda sin avisos: {list(viv.Avisos)}")
+    # caudales HS 3 (1 dormitorio): impulsión 8 + 6 = 14 l/s, extracción 7 + 7, cocina 50 aparte
+    press("RedAireVMC_Caudales")
+    check([o.CaudalImpulsion for o in rs] == [8, 6, 0, 0, 0] and [o.CaudalExtraccion for o in rs] == [0, 0, 7, 7, 0],
+          f"caudales: imp {[o.CaudalImpulsion for o in rs]} ext {[o.CaudalExtraccion for o in rs]}")
+    check(viv.CaudalVivienda == 14 and viv.CaudalCocina == 50 and vmc.caudales_revisados(viv),
+          f"vivienda {viv.CaudalVivienda} l/s ({viv.CaudalViviendaM3h} m³/h), cocina {viv.CaudalCocina}, "
+          f"revisados {vmc.caudales_revisados(viv)}")
     vmc_pasos.refresh()
     pump(300)
     btns = [b.text() for b in vmc_pasos._DOCK[1].buttons]

@@ -5,7 +5,7 @@ Sin FreeCAD. Primera funcionalidad: **definir la vivienda y sus recintos** (lo q
 calcula ningún caudal: los caudales del CTE DB-HS 3 son la funcionalidad siguiente y saldrán de
 ``core/viviendas.py`` (tabla 2.1), que ya usa el ambiente «Ventilación de viviendas» de RedAire.
 
-Lo que sí hay aquí:
+Lo que hay aquí:
 
 * **Tipos de recinto**: los mismos de ``core/viviendas.KINDS`` (tabla 2.1 del HS 3 y sus notas: secos, húmedos,
   cocina-comedor con zona seca y húmeda, y pasos). Así una vivienda dibujada en un banco vale para el otro.
@@ -14,6 +14,12 @@ Lo que sí hay aquí:
   (vuelven al recuperador) y los pasos solo dejan pasar el aire (abertura de paso en la puerta, sin boca).
 * **Comprobación de la definición**: avisos de lo que falta para poder calcular (sin recintos secos o húmedos,
   sin altura libre, dormitorios fijados que no cuadran con los dibujados…). Nunca supone un dato en silencio.
+* **Caudales del CTE DB-HS 3** (``caudales``): los de ``core/viviendas.dwelling`` sin tocar nada (tabla 2.1 por
+  número de dormitorios, equilibrio de la vivienda según el DB-HS con comentarios y cocina de 50 l/s aparte, 2.1.1).
+  En el doble flujo (ventilación mecánica *equilibrada*: admisión y extracción mecánicas, HS 3 terminología) la
+  admisión de cada local seco es su caudal de **impulsión** y la de cada húmedo su **extracción**; la vivienda impulsa
+  lo mismo que extrae. La abertura de paso de cada puerta es la de la tabla 4.1 (máx(70, 8·q) cm²); las aberturas
+  de admisión y extracción son las bocas, que se eligen al colocarlas (funcionalidad siguiente).
 * **Pasos** del banco (panel «RedAire VMC · Pasos»), solo con lo que ya existe.
 """
 from __future__ import annotations
@@ -27,6 +33,10 @@ from .guide import Step
 SISTEMA = "Doble flujo con recuperación de calor (individual, una vivienda)"
 SRC_TIPOS = "CTE DB-HS 3, tabla 2.1 y sus notas (tipos de local)"
 SRC_FUNCION = "CTE DB-HS 3, 3.1.1 (el aire circula de los locales secos a los húmedos)"
+SRC_EQUILIBRADA = ("CTE DB-HS 3, terminología: ventilación mecánica equilibrada (admisión y extracción mecánicas): "
+                   "la admisión de la tabla 2.1 es la impulsión")
+SRC_COCINA_DF = ("CTE DB-HS 3, 2.1.1 y 3.1.1: extracción de la cocción, 50 l/s, independiente de la ventilación "
+                 "general y con conducto propio (no pasa por el recuperador)")
 
 #: tipos de recinto (clave → texto), en el orden en que se ofrecen
 KINDS: Dict[str, str] = {k: v[0] for k, v in V.KINDS.items()}
@@ -154,6 +164,85 @@ def recinto_label(kind: str, vivienda: str, taken: List[str]) -> str:
     return name
 
 
+# ------------------------------------------------------------------ caudales del HS 3
+@dataclass
+class CaudalRecinto:
+    """Caudales de proyecto de un recinto (l/s)."""
+    name: str
+    kind: str
+    funcion: str
+    q_tabla: float = 0.0            # tabla 2.1 (secos) o mínimo por local (húmedos)
+    q_imp: float = 0.0
+    q_ext: float = 0.0
+    paso_cm2: float = 0.0           # tabla 4.1: abertura de paso de su puerta
+    notas: List[str] = field(default_factory=list)
+
+    @property
+    def imp_m3h(self) -> float:
+        return round(self.q_imp * 3.6, 1)
+
+    @property
+    def ext_m3h(self) -> float:
+        return round(self.q_ext * 3.6, 1)
+
+
+@dataclass
+class Caudales:
+    """Caudales de la vivienda de doble flujo."""
+    name: str
+    dorm: int
+    recintos: List[CaudalRecinto] = field(default_factory=list)
+    q_total: float = 0.0            # l/s: impulsión = extracción
+    q_secos: float = 0.0            # suma de la tabla 2.1 de los secos
+    q_humedos_min: float = 0.0      # mínimo de los húmedos (total o n · por local)
+    q_cocina: float = 0.0           # 50 l/s de la cocción, aparte
+    fuentes: List[str] = field(default_factory=list)
+    avisos: List[str] = field(default_factory=list)
+
+    @property
+    def m3h(self) -> float:
+        return round(self.q_total * 3.6, 1)
+
+    @property
+    def q_imp(self) -> float:
+        return round(sum(r.q_imp for r in self.recintos), 1)
+
+    @property
+    def q_ext(self) -> float:
+        return round(sum(r.q_ext for r in self.recintos), 1)
+
+
+def caudales(name: str, recintos: List[Recinto], dorm_fijados: Optional[int] = None) -> Caudales:
+    """Caudales HS 3 de la vivienda con el motor de ``core/viviendas`` (tabla 2.1, equilibrio y cocina)."""
+    d = V.dwelling(name, [V.Local(r.name, r.kind, r.area) for r in recintos],
+                   None if dorm_fijados is None or dorm_fijados < 0 else int(dorm_fijados))
+    c = Caudales(name, d.n_dorm, q_total=d.q_total, q_secos=d.q_dry, q_humedos_min=d.q_wet_min,
+                 q_cocina=d.q_cocina)
+    for lr in d.locales:
+        c.recintos.append(CaudalRecinto(lr.name, lr.kind, funcion(lr.kind), lr.q_table, lr.q_adm, lr.q_ext,
+                                        lr.paso_cm2, list(lr.notes)))
+    c.fuentes = [s for s in d.sources if s != V.SRC_COC] + [SRC_EQUILIBRADA]
+    if d.q_cocina:
+        c.fuentes.append(SRC_COCINA_DF)
+    c.avisos = list(d.warnings)
+    return c
+
+
+def resumen_caudales(c: Caudales) -> str:
+    """«Vivienda A (2 dorm.): impulsión = extracción = 24 l/s (86,4 m³/h) + cocina 50 l/s aparte»."""
+    q = f"{c.q_total:g}".replace(".", ",")
+    m = f"{c.m3h:g}".replace(".", ",")
+    t = f"Vivienda {c.name} ({c.dorm} dorm.): impulsión = extracción = {q} l/s ({m} m³/h)"
+    if c.q_cocina:
+        t += f" + campana de cocina {c.q_cocina:g} l/s aparte"
+    return t
+
+
+def huella(recintos: List[Recinto], dorm_fijados: Optional[int]) -> str:
+    """Lo que, si cambia, cambia los caudales (para saber si ya se revisaron)."""
+    return f"{dorm_fijados}|" + ";".join(f"{r.name}:{r.kind}" for r in recintos)
+
+
 # ------------------------------------------------------------------ dibujo guiado
 def recinto_hint(n_points: int, vivienda: str, area_m2: float = 0.0) -> str:
     """Frase del recuadro amarillo mientras se dibuja el recinto."""
@@ -183,6 +272,10 @@ STEPS: List[Step] = [
     Step("revisar", "Revisa la vivienda",
          "Nombre, tipo y altura de cada recinto y los dormitorios de la vivienda, con los avisos de lo que falta. "
          "Cuando no quede ningún aviso, la vivienda está lista para calcular los caudales.", "RedAireVMC_Datos"),
+    Step("caudales", "Caudales del CTE DB-HS 3",
+         "Impulsión de cada recinto seco y extracción de cada húmedo (tabla 2.1 con el equilibrio de la vivienda), "
+         "abertura de paso de cada puerta (tabla 4.1) y la campana de cocina aparte. Revísalos y acepta.",
+         "RedAireVMC_Caudales"),
 ]
 
 
@@ -191,7 +284,9 @@ def done_steps(state: Dict) -> Dict[str, bool]:
     return {"plantas": state.get("plantas", 0) > 0,
             "vivienda": state.get("viviendas", 0) > 0,
             "recintos": state.get("recintos", 0) > 0 and state.get("sin_recintos", 1) == 0,
-            "revisar": state.get("viviendas", 0) > 0 and state.get("con_avisos", 1) == 0}
+            "revisar": state.get("viviendas", 0) > 0 and state.get("con_avisos", 1) == 0,
+            "caudales": state.get("viviendas", 0) > 0 and state.get("con_avisos", 1) == 0
+            and state.get("sin_caudales", 1) == 0}
 
 
 def next_step(state: Dict) -> Step:

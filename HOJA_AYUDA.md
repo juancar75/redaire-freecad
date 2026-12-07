@@ -358,10 +358,10 @@ RedAire.
 *RedAire VMC* es un **banco de trabajo aparte** (lista de bancos de FreeCAD → «RedAire VMC»), como EasyVMC: una
 vivienda individual con ventilación mecánica de **doble flujo y recuperación de calor**. Tiene sus propias barras y
 su panel **RedAire VMC · Pasos**; el banco RedAire y sus ambientes siguen igual. Lo que hay de momento: plantas,
-vivienda y recintos. Los caudales del CTE DB-HS 3, el recuperador, las bocas, los conductos, el cálculo y la
+vivienda, recintos y caudales del CTE DB-HS 3. El recuperador (S&P), las bocas, los conductos, el cálculo y la
 medición llegarán uno a uno.
 
-**Pasos de la vivienda**: abre el panel con los pasos (planta → vivienda → recintos → revisar), el que toca
+**Pasos de la vivienda**: abre el panel con los pasos (planta → vivienda → recintos → revisar → caudales), el que toca
 resaltado y un botón para hacerlo. Debajo, lo que falta de cada vivienda.
 
 **Planta de la vivienda**: el panel de plantas de RedAire y, si aún no hay ninguna, su asistente (cota, altura
@@ -381,6 +381,16 @@ Los recintos salen en el DXF de la planta (capa RA_VIVIENDAS) y como IfcSpace en
 **Datos de la vivienda**: los dormitorios y una tabla con el nombre, tipo, función, área y altura libre de cada
 recinto (0 = PENDIENTE). Los avisos dicen lo que falta para poder calcular: recintos secos o húmedos, dormitorios,
 dormitorio principal, alturas, nombres repetidos.
+
+**Caudales HS 3 de la vivienda**: los caudales del CTE DB-HS 3 con el mismo motor que el ambiente de viviendas de
+RedAire. Tabla 2.1 (l/s) por dormitorios: dormitorio principal 8, resto 4; estar 6 / 8 / 10 con 0-1 / 2 / 3 o más
+dormitorios; húmedos, mínimo total 12 / 24 / 33 y por local 6 / 7 / 8. **Equilibrio** (DB-HS con comentarios,
+comentario a la tabla 4.1): manda el mayor de la suma de los secos y del mínimo de húmedos, y los otros suben en
+proporción, nunca por debajo. En el doble flujo (ventilación mecánica *equilibrada*) la admisión de cada seco es su
+**impulsión** y la vivienda impulsa lo mismo que extrae. Sale también la abertura de paso de cada puerta (tabla 4.1:
+el mayor de 70 cm² y 8·q) y la **campana de cocina**, 50 l/s con conducto propio, aparte del recuperador (2.1.1 y
+3.1.1). Los caudales se guardan en cada recinto y cambian solos al cambiar recintos o dormitorios; al aceptar el
+cuadro quedan revisados (paso 5 de Pasos) y, si luego cambias algo, el paso vuelve a pedirse.
 
 ## Ambiente garaje (barra Edificio → Ambiente del proyecto)
 
