@@ -115,8 +115,9 @@ def test_dwg_ordenes_y_busqueda(tmp_path):
     oda = tmp_path / "ODAFileConverter"
     oda.write_text("")
     assert dwg.is_oda(str(oda)) and not dwg.is_oda("/usr/bin/dwg2dxf")
-    cmd = dwg.command(str(oda), "/obra/planta.dwg", "/tmp/sal")
-    assert cmd[1:] == ["/obra", "/tmp/sal", dwg.ODA_VERSION, "DXF", "0", "1", "planta.dwg"]
+    src = str(tmp_path / "obra" / "planta.dwg")
+    cmd = dwg.command(str(oda), src, "/tmp/sal")
+    assert cmd[1:] == [str(tmp_path / "obra"), "/tmp/sal", dwg.ODA_VERSION, "DXF", "0", "1", "planta.dwg"]
     assert dwg.command("/usr/bin/dwg2dxf", "/obra/p.dwg", "/s") == ["/usr/bin/dwg2dxf", "-y", "-o", "/s/p.dxf",
                                                                     "/obra/p.dwg"]
     assert dwg.candidates(str(oda))[0] == str(oda)
