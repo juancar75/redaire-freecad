@@ -201,9 +201,9 @@ STEPS_ZONAS: List[Step] = [
          "recuperador: el impulsor (toma de aire exterior), y lo que dibujes desde él es impulsión. Caudal por "
          "ocupación (RITE IT 1.1.4.2); el recuperador es obligatorio desde 0,28 m³/s, con eficiencia ≥ 73 %.",
          "RedAire_Recovery"),
-    Step("conducto", "Dibuja el conducto de extracción",
-         "Pincha en la boca del extractor y lleva el conducto hasta dentro del local. La subida a cubierta, con "
-         "«Vertical hasta cubierta».", "RedAire_Route"),
+    Step("conducto", "Dibuja el conducto de cada ventilador",
+         "Pincha en la boca del extractor (o del impulsor: el conducto toma el circuito de la boca) y lleva el "
+         "conducto hasta dentro del local. La subida a cubierta, con «Vertical hasta cubierta».", "RedAire_Route"),
     Step("ramales", "Saca los ramales",
          "Pincha sobre un conducto: ahí sale la te. Luego los puntos del ramal.", "RedAire_Branch", optional=True),
     Step("vertical", "Vertical hasta cubierta",
@@ -213,7 +213,8 @@ STEPS_ZONAS: List[Step] = [
          "tomas a menos de 3 m (HS 3, 3.2.1.4).",
          "RedAire_RoofRiser", optional=True),
     Step("terminales", "Pon las rejillas dentro de cada local",
-         "Pincha dentro del local: la rejilla se conecta sola al conducto más cercano del circuito elegido. Sala "
+         "Pincha dentro del local: la rejilla se conecta sola al conducto más cercano del circuito elegido (junto a la "
+         "punta del conducto, en la punta, sin te). Sala "
          "de reuniones o gimnasio: rejillas en la impulsión (KOOLAIR 20-DH de partida) y en la extracción (22-5); el caudal lo reparte "
          "«Informe y comprobación CTE».", "RedAire_Place"),
     Step("admision", "Aporte de aire: clic en el muro de cada local",
@@ -359,11 +360,11 @@ MAGNET_KEYS = ("Teclas: R gira la rejilla · T cambia la cara (abajo / arriba) �
                "Enter o Esc termina y calcula")
 
 
-def place_hint(n_placed: int, dist_mm: Optional[float] = None, has_ducts: bool = True) -> str:
+def place_hint(n_placed: int, dist_mm=None, has_ducts: bool = True) -> str:
     """Frase grande de *Colocar y conectar*: qué hacer ahora y qué pasará al pinchar.
 
     ``dist_mm``: distancia en planta del ratón al conducto al que se conectaría (None = ratón fuera
-    de la vista o sin conducto)."""
+    de la vista o sin conducto), o ``("punta", mm)`` si se conectaría en la punta libre del conducto."""
     if not has_ducts:
         return ("No hay conductos de este circuito: dibuja antes el conducto (o cambia el circuito "
                 "arriba). Si pinchas, el terminal queda suelto, sin conectar.")
@@ -373,7 +374,10 @@ def place_hint(n_placed: int, dist_mm: Optional[float] = None, has_ducts: bool =
     else:
         txt = ("Sigue pinchando donde va cada terminal. Para TERMINAR: botón «Terminar y calcular la "
                "red», Enter o Esc.")
-    if dist_mm is not None:
+    if isinstance(dist_mm, tuple):
+        txt += (f"\nRatón: se conectará en la PUNTA del conducto, a {dist_mm[1] / 1000:.2f} m (el conducto "
+                "sigue hasta la rejilla, sin te ni tramo en fondo de saco).")
+    elif dist_mm is not None:
         txt += f"\nRatón: se conectará al conducto a {dist_mm / 1000:.2f} m (te, ramal y bajada)."
     return txt
 

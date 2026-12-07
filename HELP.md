@@ -221,6 +221,9 @@ Botón **Colocar y conectar terminales**: eliges tipo, modelo, caudal y la **alt
 (el falso techo, 2600 mm por defecto) y vas pinchando donde va cada difusor o rejilla. Cada uno se
 conecta solo al **conducto horizontal más cercano**: te en el conducto, ramal perpendicular y
 bajada hasta el terminal.
+Si pinchas junto a la **punta libre** de un conducto (a menos de 30 cm, o más allá), no pone te:
+el conducto sigue desde su punta hasta el terminal (así no queda un tramo sin caudal en fondo de saco).
+En zonas comunes, el recuadro dice además en qué local está el ratón y su caudal exigido.
 
 **Modo guiado**: el recuadro amarillo de arriba dice qué hacer y, al mover el ratón por la planta,
 a qué distancia está el conducto al que se conectará; una línea naranja discontinua lo une con él.

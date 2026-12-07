@@ -14,6 +14,9 @@ la red, devuelve las líneas del ramal:
   cuello + placa que dibuja ``termgeo`` (así la cara queda donde se pinchó); para rejillas, 0.
 - Si el terminal está a la cota del conducto o por encima, no hay bajada: el terminal se lleva
   a la cota del conducto (se avisa).
+- **Punta libre** (``free_ends``: extremos de conducto sin nada conectado): si el terminal cae a
+  menos de ``min_tee`` de la punta, o más allá de ella, no se pone te (dejaría un tramo sin caudal en
+  fondo de saco): el conducto sigue desde la punta hasta encima del terminal y baja a él (se avisa).
 
 El resultado son líneas normales: el cálculo parte el conducto en la te y pone las piezas.
 """
@@ -36,6 +39,7 @@ class Branch:
     end: Optional[Point] = None          # donde queda el nudo del terminal
     target: Optional[int] = None         # índice de la línea a la que se conecta
     notes: List[str] = field(default_factory=list)
+    at_end: bool = False                 # conectado en la punta libre del conducto (sin te)
 
 
 def _plan_dist_to_segment(p, a, b) -> Tuple[float, float, float]:
@@ -71,8 +75,35 @@ def approach_length(d_mm: float) -> float:
     return max(1.5 * d_mm + 100.0, 300.0)
 
 
+def free_ends(lines: Sequence[Line], blocked: Sequence[Point] = (), tol: float = 1.0) -> List[Point]:
+    """Extremos de línea que no tocan otra línea ni un punto de ``blocked`` (bocas de equipo, terminales)."""
+    pts = [p for ln in lines for p in ln]
+    out = []
+    for p in pts:
+        if sum(1 for q in pts if math.dist(p, q) <= tol) > 1:
+            continue
+        if any(math.dist(p, q) <= tol for q in blocked):
+            continue
+        out.append(p)
+    return out
+
+
+def end_hit(t: Point, line: Line, ends: Sequence[Point], min_tee: float = MIN_TEE) -> Optional[Tuple[Point, float]]:
+    """(punta, s del terminal desde la punta hacia fuera) si t cae junto a una punta libre de la línea o más
+    allá de ella; None si va con te."""
+    a, b = line
+    _d, s, L = _plan_dist_to_segment(t, a, b)
+    if L < 1e-9:
+        return None
+    for end, out in ((b, s - L), (a, -s)):
+        if any(math.dist(end, e) <= 1.0 for e in ends) and out > -min_tee:
+            return end, out
+    return None
+
+
 def connect(t: Point, lines: Sequence[Line], drop_above: float = 0.0, min_tee: float = MIN_TEE,
-            target: Optional[int] = None, lateral: Optional[dict] = None) -> Branch:
+            target: Optional[int] = None, lateral: Optional[dict] = None,
+            ends: Sequence[Point] = ()) -> Branch:
     """Ramal desde el conducto ``lines[target]`` (o el más cercano) hasta el terminal en t.
 
     ``lateral`` (difusores con plenum de catálogo, ver ``termgeo.plenum_lateral``): el ramal llega
@@ -88,6 +119,9 @@ def connect(t: Point, lines: Sequence[Line], drop_above: float = 0.0, min_tee: f
     br.target = i
     a, b = lines[i]
     zd = a[2]
+    hit = end_hit(t, lines[i], ends, min_tee) if not lateral else None
+    if hit is not None:
+        return _from_end(br, t, lines[i], hit, drop_above)
     d, s, L = _plan_dist_to_segment(t, a, b)
     ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
     lo, hi = min_tee, L - min_tee
@@ -142,4 +176,39 @@ def connect(t: Point, lines: Sequence[Line], drop_above: float = 0.0, min_tee: f
     br.end = clean[-1]
     if not br.lines:
         br.notes.append("El terminal ya está sobre el conducto: no hace falta ramal")
+    return br
+
+
+def _from_end(br: Branch, t: Point, line: Line, hit, drop_above: float) -> Branch:
+    """El conducto sigue desde su punta libre: prolongación en su eje, tramo perpendicular y bajada.
+    Si el terminal cae antes de la punta (a menos de ``min_tee``), se lleva a la punta en el eje del conducto."""
+    a, b = line
+    end, out = hit
+    other = a if end is b else b
+    L = math.dist(other[:2], end[:2])
+    ux, uy = (end[0] - other[0]) / L, (end[1] - other[1]) / L          # de dentro hacia la punta
+    nx, ny = -uy, ux
+    zd = end[2]
+    off = (t[0] - end[0]) * nx + (t[1] - end[1]) * ny
+    ext = max(0.0, out)
+    p_ax = (end[0] + ux * ext, end[1] + uy * ext, zd)
+    q = (p_ax[0] + nx * off, p_ax[1] + ny * off, zd)
+    if out < -1.0:
+        br.notes.append(f"Rejilla a {-out:.0f} mm de la punta del conducto: se conecta en la punta (sin te ni "
+                        "tramo en fondo de saco)")
+    else:
+        br.notes.append("Conectada en la punta del conducto (sin te)")
+    pts = [end, p_ax, q]
+    z_end = t[2] + drop_above
+    if z_end < zd - 1.0:
+        pts.append((q[0], q[1], z_end))
+    else:
+        br.notes.append("El terminal está a la cota del conducto o por encima: se conecta sin bajada")
+    clean = [pts[0]]
+    for p in pts[1:]:
+        if math.dist(p, clean[-1]) > 1.0:
+            clean.append(p)
+    br.lines = list(zip(clean, clean[1:]))
+    br.end = clean[-1]
+    br.at_end = True
     return br

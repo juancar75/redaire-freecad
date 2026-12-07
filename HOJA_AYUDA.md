@@ -220,7 +220,8 @@ comprobación da NO CUMPLE (RITE IT 1.2.4.5.2). Con recuperador (botón «Recupe
 expulsa más de 0,28 m³/s, 1008 m³/h (RITE consolidado, IT 1.2.4.5.2.1), y la unidad cumple el diseño ecológico
 (IT 1.2.4.5.2.2: Reglamento UE 1253/2014, eficiencia térmica ≥ 73 %). La tabla 2.4.5.1 ya solo es exigible en
 piscinas climatizadas (IT 1.2.4.5.2.3); RedAire la da como referencia. La comprobación mira la impulsión y la extracción dentro del local. El botón
-«Recuperador de calor» te pregunta a qué local da servicio y pide el clic donde va; deja un arranque en cada boca
+«Recuperador de calor» te pregunta a qué local da servicio, la serie del catálogo y hacia dónde miran sus bocas, y
+pide el clic donde va; deja un arranque en cada boca
 y no se engancha a la red de otro extractor (la del basuras es exclusiva). Sus redes salen «PENDIENTE» hasta que
 pongas sus rejillas.
 

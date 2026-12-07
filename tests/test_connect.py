@@ -100,3 +100,26 @@ def test_diffuser_branch_takes_plenum_spigot_diameter():
     assert branch and all(s.section.label() == "Ø200" and "C=199" in s.size_src for s in branch)
     others = [s for s in res.segments.values() if s not in branch]
     assert all(not s.size_src for s in others)
+
+
+def test_rejilla_en_la_punta_libre_sin_te():
+    """Pinchada junto a la punta libre (o más allá), el conducto sigue hasta ella: sin te ni fondo de saco."""
+    from redaire.core.connect import connect, free_ends
+    lines = [((9000.0, 5000.0, 2500.0), (4000.0, 5000.0, 2500.0))]
+    ends = free_ends(lines, blocked=[(9000.0, 5000.0, 2500.0)])          # la boca del impulsor no es punta
+    assert ends == [(4000.0, 5000.0, 2500.0)]
+    br = connect((4050.0, 5000.0, 2400.0), lines, ends=ends)               # 5 cm antes de la punta
+    assert br.at_end and br.lines == [((4000.0, 5000.0, 2500.0), (4000.0, 5000.0, 2400.0))]
+    assert "punta" in br.notes[0]
+    br = connect((3000.0, 5600.0, 2400.0), lines, ends=ends)               # más allá y a un lado: L desde la punta
+    assert br.at_end and br.lines[0][0] == (4000.0, 5000.0, 2500.0)
+    assert br.lines[0][1] == (3000.0, 5000.0, 2500.0) and br.end == (3000.0, 5600.0, 2400.0)
+    br = connect((6000.0, 5600.0, 2400.0), lines, ends=ends)               # en medio: te, como siempre
+    assert not br.at_end and br.lines[0][0] == (6000.0, 5000.0, 2500.0)
+    br = connect((4050.0, 5000.0, 2400.0), lines)                          # sin puntas libres: te corrida
+    assert not br.at_end and "Te corrida" in br.notes[0]
+
+
+def test_place_hint_en_la_punta():
+    from redaire.core import guide
+    assert "PUNTA" in guide.place_hint(0, ("punta", 50.0)) and "te, ramal" in guide.place_hint(0, 370.0)

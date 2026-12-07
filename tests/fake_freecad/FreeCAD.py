@@ -41,7 +41,12 @@ class Vector:
 
 
 class Rotation:
-    pass
+    """Giro (eje, grados) como el de FreeCAD; Angle en radianes."""
+
+    def __init__(self, axis=None, angle=0.0):
+        import math
+        self.Axis = axis if isinstance(axis, Vector) else Vector(0, 0, 1)
+        self.Angle = math.radians(float(angle or 0.0))
 
 
 class Matrix:
@@ -53,6 +58,7 @@ class Matrix:
 class Placement:
     def __init__(self, base=None, rot=None):
         self.Base = base if isinstance(base, Vector) else Vector()
+        self.Rotation = rot if isinstance(rot, Rotation) else Rotation()
 
 
 class _Console:

@@ -1,5 +1,28 @@
 # Cambios de RedAire
 
+## 0.155.0 — 2026-12-07
+
+Revisión a fondo con FreeCAD real y clics de ratón de verdad (sala de reuniones, basuras con compuerta, garaje de 40
+plazas y oficina, de principio a fin; nueva prueba tests/freecad_real/clics_real.py). Arreglado:
+- **Colocar y conectar**: la rejilla pinchada junto a la punta de un conducto (a menos de 30 cm, o más allá) ya no
+  pone una te con un tramo sin caudal en fondo de saco (la red quedaba «no validada»): el conducto sigue desde su
+  punta hasta la rejilla y lo dice el recuadro al acercar el ratón («se conectará en la PUNTA del conducto»).
+- **Colocar extractor** (garaje) y **Ventilador / Recuperador** (zonas comunes) ya no usan lo que quedó
+  seleccionado de un clic anterior: antes, con un ramal seleccionado, el segundo extractor se ponía en el extremo
+  de ese ramal sin pedir el clic, y en zonas comunes sin preguntar el local. Ahora siempre piden el clic (que
+  engancha al extremo de un conducto si pinchas en él).
+- **Recuperador** (climatización): antes del clic pregunta la serie del catálogo y la orientación de las bocas
+  (impulsión y retorno hacia +X, +Y, −X o −Y); recuerda lo último elegido.
+- **IFC de garaje**: las rejillas de admisión natural (210-TA) van en su planta y en el sistema «Admisión natural ·
+  planta», con su ΔP de ficha; los detectores, centrales y cuadros, en su planta (antes colgaban del edificio y el
+  IDS de RedAire fallaba en «Rejillas y difusores» en todo garaje con admisión natural).
+- **Aporte de aire** en el muro (V60, 210-TA, 25-H): con locales uno encima del otro (trasteros de dos sótanos) la
+  rejilla iba al local de otra planta; ahora al de la planta activa.
+- **Colocar y conectar** en zonas comunes: el recuadro dice en qué local está el ratón y su caudal exigido (el
+  caudal de partida de la rejilla lo reparte después «Informe y comprobación CTE»).
+- Pasos de zonas comunes: «Dibuja el conducto de cada ventilador» (también el del impulsor). La nota de ruido de
+  la comprobación habla del recinto donde va el extractor, no del local.
+
 ## 0.154.0 — 2026-12-07
 
 Sala de reuniones (o gimnasio) de zonas comunes **sin recuperador**, con impulsor y extractor:

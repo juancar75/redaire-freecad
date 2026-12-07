@@ -789,10 +789,24 @@ def extraction_points(doc, z: float, exclude=()) -> list:
 
 
 def spacing_hint(doc, p) -> str:
-    """Frase del recuadro amarillo al colocar una rejilla en un garaje ("" si no es garaje)."""
-    if doc is None or current(doc) != "garaje" or p is None:
+    """Frase del recuadro amarillo al colocar una rejilla: en un garaje, la separación entre rejillas; en zonas
+    comunes, el local bajo el ratón y su caudal exigido (el caudal de partida de la rejilla no es el del local:
+    lo reparte «Informe y comprobación CTE», y se dice). "" en otro ambiente."""
+    if doc is None or p is None:
         return ""
-    return gar.spacing_hint(p, extraction_points(doc, p[2]))
+    amb = current(doc)
+    if amb == "garaje":
+        return gar.spacing_hint(p, extraction_points(doc, p[2]))
+    if amb == "zonas_comunes":
+        from . import zonas
+        r = zonas.room_at(doc, p[0], p[1], tol=0.0, z=p[2])
+        if r is None:
+            return "Fuera de los locales: la rejilla no contará para ningún local."
+        q = float(getattr(r, "CaudalExigido", 0) or 0)
+        return (f"Dentro de {r.Label}: exige {q:.0f} m³/h. El caudal de cada rejilla lo reparte «Informe y "
+                "comprobación CTE» entre las rejillas del local." if q > 0 else
+                f"Dentro de {r.Label}: aún sin caudal exigido (rellena sus datos con «Datos de los locales»).")
+    return ""
 
 
 @objects.undoable("Zonas de extracción")

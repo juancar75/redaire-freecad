@@ -13,12 +13,14 @@ También: :func:`connect_selected` conecta terminales ya colocados (comando *Con
 """
 from __future__ import annotations
 
+import math
+
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
 
 from ..core import guide
-from ..core.connect import _plan_dist_to_segment, connect, nearest_line
+from ..core.connect import _plan_dist_to_segment, connect, end_hit, free_ends, nearest_line
 from ..core.termgeo import REPR_PLACA, REPR_PLENUM
 from . import objects
 from .qt import QtWidgets
@@ -81,8 +83,36 @@ def _make_lines(doc, lines, label="Ramal"):
     return out
 
 
+def open_ends(doc, lines, skip=None):
+    """Puntas libres de los conductos: extremos sin otra línea, sin terminal ni accesorio encima y fuera de
+    los ventiladores y recuperadores (su boca también es un extremo de línea)."""
+    pts, boxes = [], []
+    for o in doc.Objects:
+        pt = objects.proxy_type(o)
+        if o is skip:
+            continue
+        if pt in objects.ITEM_TYPES:
+            b = o.Placement.Base
+            pts.append((b.x, b.y, b.z))
+        if pt in ("RedAire_Source", "RedAire_Recovery"):
+            try:
+                bb = o.Shape.BoundBox
+                if bb.isValid():
+                    boxes.append(bb)
+            except Exception:
+                pass
+    out = []
+    for e in free_ends(lines, pts):
+        if any(bb.XMin - 50 <= e[0] <= bb.XMax + 50 and bb.YMin - 50 <= e[1] <= bb.YMax + 50
+               and bb.ZMin - 50 <= e[2] <= bb.ZMax + 50 for bb in boxes):
+            continue
+        out.append(e)
+    return out
+
+
 def connect_terminal_obj(doc, term, lines_objs, drop: float = None):
-    """Conecta un objeto Terminal ya colocado: crea el ramal y lo lleva al final. Devuelve (líneas, avisos)."""
+    """Conecta un objeto Terminal ya colocado: crea el ramal y lo lleva al final. Junto a la punta libre de un
+    conducto (o más allá) lo conecta en la punta, sin te. Devuelve (líneas, avisos)."""
     p = term.Placement.Base
     t = (p.x, p.y, p.z)
     lines = [ln for ln, _ in lines_objs]
@@ -91,8 +121,10 @@ def connect_terminal_obj(doc, term, lines_objs, drop: float = None):
                           getattr(term, "LwAMax", 35.0) or 35.0)
     if drop is None:
         drop = drop_for(term.Tipo, model)
-    br = connect(t, lines, drop_above=drop, lateral=lateral)
+    br = connect(t, lines, drop_above=drop, lateral=lateral, ends=open_ends(doc, [ln for ln, _ in existing_lines(doc)], skip=term))
     if not br.lines:
+        if br.at_end and br.end is not None:         # a la cota del conducto, en su punta
+            term.Placement = App.Placement(App.Vector(*br.end), App.Rotation())
         return [], br.notes
     made = _make_lines(doc, br.lines)
     target = lines_objs[br.target][1]
@@ -244,6 +276,7 @@ class PlaceTool:
         self.placed = []                           # [(terminal, [líneas])]
         self.active = True
         self.temp = None                           # línea provisional: terminal → conducto al que irá
+        self._ends = None                          # puntas libres de los conductos (se rehacen al colocar)
         self.panel = PlacePanel(self)
         self.cb = self.view.addEventCallback("SoEvent", self.on_event)
         try:
@@ -264,6 +297,12 @@ class PlaceTool:
                 u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L) if L > 1e-9 else (0.0, 0.0)
                 sc = max(0.0, min(L, s))
                 seg = (pt, (a[0] + u[0] * sc, a[1] + u[1] * sc, a[2]))
+                if self._ends is None:
+                    self._ends = open_ends(self.doc, [ln for ln, _ in existing_lines(self.doc)])
+                hit = end_hit(pt, lines[i], self._ends)
+                if hit is not None:
+                    seg = (pt, hit[0])
+                    dist = ("punta", math.dist(pt[:2], hit[0][:2]))
         txt = guide.place_hint(len(self.placed), dist, bool(lines))
         try:
             from . import ambientes
@@ -342,6 +381,7 @@ class PlaceTool:
             made, notes = connect_terminal_obj(self.doc, term, self.lines_objs)
         objects.end(self.doc)
         self.placed.append((term, made))
+        self._ends = None
         p.status.setText(f"{len(self.placed)} terminal(es) colocados" + ("\n" + "\n".join(notes) if notes else ""))
         self.hint()
         return term
@@ -355,6 +395,7 @@ class PlaceTool:
                 self.doc.removeObject(o.Name)
             except Exception:
                 pass
+        self._ends = None
         self.panel.status.setText(f"Deshecho. {len(self.placed)} terminal(es) colocados")
         self.hint()
 

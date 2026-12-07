@@ -1,0 +1,487 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Proyectos de principio a fin con la interfaz REAL de FreeCAD y CLICS DE VERDAD (eventos de ratón de Qt sobre
+la vista 3D, sin pantalla):
+
+    LANG=C.UTF-8 xvfb-run -a -s "-screen 0 1600x1000x24" freecad tests/freecad_real/clics_real.py
+
+Pulsa los botones como el técnico, siguiendo Pasos, y pincha en la vista con QTest (los eventos pasan por Coin
+igual que con el ratón). Recorridos: sala de reuniones de zonas comunes sin recuperador (impulsor IM-, extractor
+EX-, conductos desde sus bocas, rejillas KOOLAIR 20-DH y 22-5), basuras con compuerta cortafuegos con imán, y
+garaje con extractor, rejillas y aporte natural. Apunta los cuadros que aparecen (título y texto) para revisar
+que cada herramienta pregunta lo que necesita. Resultado en clics_real_result.txt.
+"""
+import os
+import sys
+import time
+import traceback
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, ROOT)
+OUTF = os.path.join(ROOT, "clics_real_result.txt")
+LOG, FAIL, SEEN = [], [], []
+CHOICE = []          # botón que se pulsa en el siguiente cuadro de opciones
+
+
+def check(ok, msg):
+    (LOG if ok else FAIL).append(("OK " if ok else "") + msg)
+
+
+def pump(ms=60):
+    from PySide import QtWidgets
+    end = time.time() + ms / 1000
+    while time.time() < end:
+        QtWidgets.QApplication.processEvents()
+
+
+def patch_dialogs(tmp):
+    """Cuadros aceptados con lo propuesto; se apunta su título y su texto (lo que lee el técnico)."""
+    from PySide6 import QtGui, QtWidgets as W
+
+    def _texts(dlg):
+        return " | ".join(x.text()[:160] for x in dlg.findChildren(W.QLabel) if x.text().strip())[:400]
+
+    def ex(self, *a):
+        SEEN.append(("cuadro", self.windowTitle(), _texts(self)))
+        want = CHOICE.pop(0) if CHOICE else ""
+        if want:                                   # cuadros de botones (p. ej. detección de CO): pulsa ese
+            b = next((b for b in self.findChildren(W.QPushButton) if b.text().startswith(want)), None)
+            if b is not None:
+                b.click()
+                return 1
+        return 1
+    W.QDialog.exec = ex
+    W.QDialog.exec_ = ex
+    MB = W.QMessageBox
+
+    def mbexec(self, *a):
+        SEEN.append(("mensaje", self.windowTitle(), self.text()[:400]))
+        return MB.StandardButton.Yes
+    MB.exec = mbexec
+    MB.exec_ = mbexec
+    MB.clickedButton = lambda self: self.defaultButton()
+    for n in ("warning", "information", "critical", "question"):
+        setattr(MB, n, staticmethod(lambda *a, _n=n, **k: (SEEN.append((_n, a[1] if len(a) > 1 else "",
+                                                                       (a[2] if len(a) > 2 else "")[:400])),
+                                                          MB.StandardButton.Yes)[1]))
+    ID = W.QInputDialog
+
+    def _item(*a, **k):
+        SEEN.append(("pregunta", a[1] if len(a) > 1 else "", (a[2] if len(a) > 2 else "")[:300]))
+        items = a[3] if len(a) > 3 else k.get("items", [""])
+        cur = a[4] if len(a) > 4 else 0
+        return (items[cur] if items else ""), True
+    ID.getItem = staticmethod(_item)
+    ID.getText = staticmethod(lambda *a, **k: (SEEN.append(("pregunta", a[1] if len(a) > 1 else "", str(a[2:3]))),
+                                              (k.get("text", a[4] if len(a) > 4 else ""), True))[1])
+    ID.getInt = staticmethod(lambda *a, **k: (SEEN.append(("pregunta", a[1], a[2])), (a[3] if len(a) > 3 else 0, True))[1])
+    ID.getDouble = staticmethod(lambda *a, **k: (SEEN.append(("pregunta", a[1], a[2])), (a[3] if len(a) > 3 else 0.0, True))[1])
+    W.QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (os.path.join(tmp, "salida.txt"), ""))
+    QtGui.QDesktopServices.openUrl = staticmethod(lambda *a, **k: True)
+
+
+class Mouse:
+    """Clics de verdad en la vista 3D: coordenadas del modelo (mm) → píxel → QTest."""
+
+    def __init__(self):
+        import FreeCADGui as Gui
+        from PySide6 import QtOpenGLWidgets
+        self.view = Gui.ActiveDocument.ActiveView
+        mw = Gui.getMainWindow()
+        gls = [g for g in mw.findChildren(QtOpenGLWidgets.QOpenGLWidget) if g.isVisible()]
+        self.gl = max(gls, key=lambda g: g.width() * g.height())
+
+    def px(self, x, y, z=0.0):
+        """Píxel de la vista en planta: se invierte getPoint (lo que usan las herramientas) con tres puntos."""
+        from PySide6 import QtCore
+        p0, p1, p2 = (self.view.getPoint(0, 0), self.view.getPoint(100, 0), self.view.getPoint(0, 100))
+        ax, ay = (p1.x - p0.x) / 100.0, (p1.y - p0.y) / 100.0      # mm por píxel en u
+        bx, by = (p2.x - p0.x) / 100.0, (p2.y - p0.y) / 100.0      # mm por píxel en v
+        det = ax * by - ay * bx
+        dx, dy = x - p0.x, y - p0.y
+        u = (dx * by - dy * bx) / det
+        v = (ax * dy - ay * dx) / det
+        return QtCore.QPoint(int(round(u)), int(round(self.gl.height() - v)))
+
+    def move(self, x, y, z=0.0):
+        from PySide6 import QtCore, QtGui, QtWidgets
+        p = self.px(x, y, z)
+        ev = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(p), QtCore.QPointF(self.gl.mapToGlobal(p)),
+                               QtCore.Qt.NoButton, QtCore.Qt.NoButton, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(self.gl, ev)
+        pump(40)
+
+    def click(self, x, y, z=0.0):
+        from PySide6 import QtCore, QtTest
+        self.move(x, y, z)
+        QtTest.QTest.mouseClick(self.gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, self.px(x, y, z))
+        pump(80)
+
+    def key(self, k):
+        from PySide6 import QtCore, QtTest
+        QtTest.QTest.keyClick(self.gl, getattr(QtCore.Qt, k))
+        pump(80)
+
+    def where(self, x, y, z=0.0):
+        """Punto del modelo que la vista da para ese píxel (comprueba que el ida y vuelta cuadra)."""
+        p = self.px(x, y, z)
+        q = self.view.getPoint(p.x(), self.gl.height() - p.y())
+        return q
+
+
+def frame(doc, x0, y0, x1, y1, z=0.0):
+    """Encuadra la planta: caja provisional, vista superior, ajustar y borrarla."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    import Part
+    b = doc.addObject("Part::Feature", "Encuadre")
+    b.Shape = Part.makeBox(x1 - x0, y1 - y0, 10, App.Vector(x0, y0, z))
+    doc.recompute()
+    Gui.ActiveDocument.ActiveView.viewTop()
+    Gui.SendMsgToActiveView("ViewFit")
+    pump(200)
+    doc.removeObject(b.Name)
+    doc.recompute()
+    pump(100)
+
+
+def todo(doc, amb):
+    from redaire.core import guide
+    from redaire.gui import guide_panel
+    d = guide.done_steps(guide_panel.state(doc))
+    return [s.key for s in guide.steps_for(amb) if not s.optional and not d.get(s.key)]
+
+
+def press(name):
+    from redaire.gui import commands
+    n0 = len(SEEN)
+    cmd = commands.COMMANDS[name]
+    if not cmd.IsActive():
+        FAIL.append(f"{name} no está activo")
+        return []
+    cmd.Activated()
+    pump(150)
+    new = SEEN[n0:]
+    with open(OUTF + ".progress", "a", encoding="utf-8") as pf:
+        pf.write(name + "\n")
+    for s in new:
+        LOG.append(f"    [{name}] {s[0]} «{s[1]}»: {s[2][:220]}")
+    return new
+
+
+def sala():
+    """Sala de reuniones de zonas comunes sin recuperador, con clics de verdad."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    from redaire.core import locales as L, plantas
+    from redaire.gui import commands, floor_wizard, floors, objects, place_tool, route_tool, start, zonas
+    LOG.append("== Sala de reuniones (zonas comunes) sin recuperador")
+    doc = start.start(None, "zonas_comunes")
+    App.setActiveDocument(doc.Name)
+    floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=2700.0))
+    fl = floors.floors(doc)[0]
+    floors.activate(fl)
+    z = float(fl.Cota)
+    pump(200)
+    frame(doc, -1000, -1000, 12000, 8000, z)
+    m = Mouse()
+    q = m.where(4000, 3000, z)
+    check(abs(q.x - 4000) < 60 and abs(q.y - 3000) < 60, f"ida y vuelta píxel↔modelo: {q.x:.0f}, {q.y:.0f}")
+    LOG.append(f"  pasos al empezar: {todo(doc, 'zonas_comunes')}")
+    # 1. local por clics
+    press("RedAire_Room")
+    for x, y in [(0, 0), (8000, 0), (8000, 6000), (0, 6000)]:
+        m.click(x, y, z)
+    m.key("Key_Return")
+    pump(200)
+    rs = zonas.rooms(doc)
+    check(len(rs) == 1, f"local dibujado con 4 clics: {[(r.Label, round(r.Area, 1)) for r in rs]}")
+    if not rs:
+        return
+    sala_ = rs[0]
+    zonas.apply_rows(doc, {sala_.Name: {"Tipo": L.TYPES["reuniones"][0], "Personas": 12, "Altura": 2.7}})
+    check(not sala_.ConRecuperador and zonas.fan_pair(sala_), f"{sala_.Label}: sin recuperador, impulsor+extractor")
+    LOG.append(f"  siguiente: {zonas.next_hint(doc)[:200]}")
+    LOG.append(f"  pasos: {todo(doc, 'zonas_comunes')}")
+    # 2. extractor y 3. impulsor (paso «Recuperador o impulsor»)
+    press("RedAire_Source")
+    m.click(9000, 1000, z)
+    press("RedAire_Recovery")
+    m.click(9000, 5000, z)
+    ex = zonas.fans_of(doc, sala_, "extractor")
+    im = zonas.fans_of(doc, sala_, "impulsor")
+    check(len(ex) == 1 and len(im) == 1, f"extractor {[o.Label for o in ex]} e impulsor {[o.Label for o in im]}")
+    check(not [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Recovery"], "sin recuperador")
+    LOG.append(f"  pasos: {todo(doc, 'zonas_comunes')}")
+    # 4. conductos desde la boca de cada ventilador (el último circuito usado era extracción)
+    App.ParamGet("User parameter:BaseApp/Preferences/Mod/RedAire").SetString("Circuito", "extraccion")
+    systems = []
+    for pts in ([(9000, 5000), (4000, 5000)], [(9000, 1000), (4000, 1000)]):
+        press("RedAire_Route")
+        t = route_tool.ACTIVE[-1] if route_tool.ACTIVE else None
+        for x, y in pts:
+            m.click(x, y, z)
+        systems.append(getattr(t, "system", None))
+        if t is not None:
+            LOG.append(f"    trazado: {t.panel.step.text()[:200] if hasattr(t, 'panel') else ''}")
+        m.key("Key_Escape")
+        pump(150)
+        if t is not None and route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
+            t.finish()
+    check(systems == ["impulsion", "extraccion"], f"cada conducto toma el circuito de su boca: {systems}")
+    # 5. rejillas
+    for sysname, (x, y) in (("impulsion", (4000, 5000)), ("extraccion", (4000, 1000))):
+        press("RedAire_Place")
+        t = place_tool.ACTIVE[-1]
+        i = t.panel.circuit.findData(sysname)
+        if i >= 0:
+            t.panel.circuit.setCurrentIndex(i)
+        LOG.append(f"    rejilla {sysname}: modelo propuesto {t.panel.model.currentText() if hasattr(t.panel, 'model') else '?'}")
+        m.move(x, y, z)
+        LOG.append(f"    guía: {t.panel.step.text()[:200]}")
+        m.click(x, y, z)
+        t.finish()
+        pump(150)
+    kinds = {o.Modelo: o.Tipo for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"}
+    check(kinds == {"KOOLAIR 22-5": "rejilla", "KOOLAIR 20-DH": "rejilla"}, f"rejillas de partida: {kinds}")
+    LOG.append(f"  pasos: {todo(doc, 'zonas_comunes')}")
+    # 6. comprobación
+    press("RedAire_RoomCheck")
+    commands.auto_calculate(doc, show=False)
+    checks = zonas.check_all(doc)
+    for c in checks:
+        for it in c.items:
+            LOG.append(f"    {c.room}: {it[0]}: {it[1]} {it[2][:120]}")
+    nets = {n.TipoRed: n.Estado for n in commands._networks(doc)}
+    check(set(nets) == {"impulsion", "extraccion"} and all(e.startswith("CÁLCULO") for e in nets.values()),
+          f"redes: {nets}")
+    for n in commands._networks(doc):
+        _n, r = objects.RESULTS.get(n.Name, (None, None))
+        if r is not None:
+            LOG.append(f"    {n.Label}: avisos {r.warnings[:4]}")
+    LOG.append(f"  pasos pendientes al final: {todo(doc, 'zonas_comunes')}")
+    for b in ("RedAire_Report", "RedAire_ExportBC3", "RedAire_Labels", "RedAire_IFC"):
+        press(b)
+    LOG.append(f"  pasos pendientes tras informe, BC3, DXF e IFC: {todo(doc, 'zonas_comunes')}")
+    path = os.path.join(ROOT, "artefactos", "sala_reuniones_real.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+
+
+def basuras():
+    """Basuras con extractor, conducto, rejilla y compuerta cortafuegos con imán."""
+    import FreeCAD as App
+    from redaire.core import locales as L, plantas
+    from redaire.gui import commands, damper_tool, floor_wizard, floors, objects, place_tool, route_tool, start, zonas
+    LOG.append("== Basuras con compuerta cortafuegos con imán")
+    doc = start.start(None, "zonas_comunes")
+    App.setActiveDocument(doc.Name)
+    floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=2700.0))
+    fl = floors.floors(doc)[0]
+    floors.activate(fl)
+    z = float(fl.Cota)
+    frame(doc, -1000, -1000, 7000, 4000, z)
+    m = Mouse()
+    press("RedAire_Room")
+    for x, y in [(0, 0), (3000, 0), (3000, 2500), (0, 2500)]:
+        m.click(x, y, z)
+    m.key("Key_Return")
+    bas = zonas.rooms(doc)[0]
+    zonas.apply_rows(doc, {bas.Name: {"Tipo": L.TYPES["basuras"][0], "Altura": 2.7}})
+    LOG.append(f"  {bas.Label}: riesgo {getattr(bas, 'RiesgoDBSI', '')} pasos {todo(doc, 'zonas_comunes')}")
+    press("RedAire_Source")
+    m.click(4500, 1250, z)
+    press("RedAire_Route")
+    t = route_tool.ACTIVE[-1]
+    m.click(4500, 1250, z)
+    m.click(1500, 1250, z)
+    m.key("Key_Escape")
+    if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
+        t.finish()
+    press("RedAire_Place")
+    t = place_tool.ACTIVE[-1]
+    m.click(1500, 1250, z)
+    t.finish()
+    pump(150)
+    press("RedAire_FireDamper")
+    tool = damper_tool.ACTIVE[-1]
+    LOG.append(f"    guía: {tool.panel.step.text()[:200]}")
+    m.move(3300, 1350, z)
+    LOG.append(f"    cerca del muro: {tool.status} {tool.panel.step.text()[:200]} | {tool.panel.info.text()[:200]}")
+    check(tool.status == "ok" and abs(tool.snap.point[0] - 3000) < 1, "la compuerta salta al muro del basuras")
+    m.click(3300, 1350, z)
+    cfs = damper_tool.existing(doc)
+    from redaire.gui.fire_tool import _existing
+    check(len(cfs) == 1, f"compuerta puesta: {[(c.Label, c.ResistenciaFuego) for c in _existing(doc)]}")
+    m.move(3050, 1250, z)
+    check(tool.status == "mal", f"segunda en el mismo paso: {tool.status} {tool.panel.step.text()[:120]}")
+    tool.finish()
+    commands.auto_calculate(doc, show=False)
+    ext = commands._networks(doc)[0]
+    _n, res = objects.RESULTS[ext.Name]
+    check(any("FDR" in f.source and f.dp > 0 for f in res.fittings.values()), f"ΔP de la compuerta en la red {ext.Estado}")
+    LOG.append(f"  pasos pendientes: {todo(doc, 'zonas_comunes')}")
+    App.closeDocument(doc.Name)
+
+
+def garaje():
+    """Garaje de 40 plazas, 40 × 25 m, de principio a fin pulsando los botones de Pasos y con clics de verdad."""
+    import FreeCAD as App
+    from redaire.core import plantas
+    from redaire.gui import ambientes, commands, floor_wizard, floors, objects, place_tool, route_tool, start
+    LOG.append("== Garaje de 40 plazas")
+    doc = start.start(None, "garaje")
+    App.setActiveDocument(doc.Name)
+    floor_wizard.apply_plan(doc, plantas.plan(1, 0, baja=False, libre=2900.0))
+    f = floors.floors(doc)[0]
+    floors.activate(f)
+    z = float(f.Cota)
+    frame(doc, -2000, -2000, 42000, 27000, z)
+    m = Mouse()
+    LOG.append(f"  pasos: {todo(doc, 'garaje')}")
+    press("RedAire_GarageSetup")
+    ambientes.apply_garage_rows(doc, {f.Label: {"Plazas": 40}})
+    press("RedAire_GarageArea")
+    for x, y in ((0, 0), (39900, 0), (39900, 24950), (0, 24950)):      # 995 m² (un píxel son ~3 cm)
+        m.click(x, y, z)
+    m.key("Key_Return")
+    check(abs(float(f.SuperficieUtil) - 995.5) < 10.0, f"zona por clics: {float(f.SuperficieUtil):.1f} m²")
+    LOG.append(f"  pasos: {todo(doc, 'garaje')}")
+    for k, y in enumerate((7500, 17500)):
+        if k == 1:                                 # algo seleccionado de antes (un ramal): no debe contar
+            import FreeCADGui as Gui
+            Gui.Selection.addSelection(doc.Name, next(o.Name for o in doc.Objects if o.Label.startswith("Ramal")))
+        press("RedAire_GarageExtractor")
+        m.click(500, y, z)
+        press("RedAire_Route")
+        t = route_tool.ACTIVE[-1]
+        m.move(500, y, z)
+        m.click(500, y, z)
+        m.click(37000, y, z)
+        LOG.append(f"    trazado: circuito {t.system}; {t.panel.step.text()[:160]}")
+        m.key("Key_Escape")
+        if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
+            t.finish()
+        press("RedAire_Place")
+        t = place_tool.ACTIVE[-1]
+        for x in (5000, 13000, 21000, 29000, 37000):
+            m.move(x, y + 500, z)
+            if x == 37000:
+                LOG.append(f"    guía en la punta: {t.panel.step.text()[-160:]}")
+            m.click(x, y + 500, z)
+        t.finish()
+        pump(200)
+    fans = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Source"]
+    check(len(fans) == 2 and abs(fans[1].Placement.Base.y - fans[0].Placement.Base.y) > 5000,
+          f"dos extractores donde se pinchó: {[tuple(round(v) for v in o.Placement.Base) for o in fans]}")
+    terms = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]
+    check(len(terms) == 10, f"{len(terms)} rejillas de extracción ({sorted({o.Modelo for o in terms})})")
+    LOG.append(f"  pasos: {todo(doc, 'garaje')}")
+    for x in (2000, 10000, 18000, 26000, 34000):
+        for y in (0, 25000):
+            press("RedAire_GarageNatural")
+            m.click(x, y, z)
+    nat = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_NaturalOpening"]
+    check(len(nat) == 10, f"{len(nat)} rejillas de admisión natural 210-TA")
+    CHOICE.append("Repartir detectores")
+    press("RedAire_GarageCO")
+    CHOICE.append("Central de detección")
+    press("RedAire_GarageCO")
+    m.click(1000, 1000, z)
+    det = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_CODetector"]
+    LOG.append(f"  detección: {sorted(getattr(o, 'Elemento', '?') for o in det)}")
+    press("RedAire_FanPanel")
+    m.click(1000, 2000, z)
+    LOG.append(f"  pasos: {todo(doc, 'garaje')}")
+    press("RedAire_GarageDistribute")
+    nets = commands._networks(doc)
+    LOG.append(f"  redes: {[(n.Label, n.Estado[:60]) for n in nets]}")
+    for n in nets:
+        _n, r = objects.RESULTS.get(n.Name, (None, None))
+        if r is not None:
+            LOG.append(f"    {n.Label}: avisos {r.warnings[:5]}")
+            check(not [w for w in r.warnings if "fondo de saco" in w or "sin caudal" in w],
+                  f"{n.Label}: sin fondo de saco")
+    press("RedAire_GarageCheck")
+    rep = ambientes.check_garage(doc)[0]
+    big = float(f.SuperficieUtil) > 1000.0        # unos cm de más al pinchar: pide 11 aberturas en vez de 10
+    bad = [(c.item, c.required, c.actual) for c in rep.checks if c.ok is False
+           and not (big and c.item.startswith("Aberturas de"))]
+    check(not bad, f"Comprobar CTE sin NO CUMPLE: {bad}")
+    for b in ("RedAire_Report", "RedAire_ExportBC3", "RedAire_Labels", "RedAire_IFC"):
+        press(b)
+    LOG.append(f"  pasos pendientes al final: {todo(doc, 'garaje')}")
+    doc.saveAs(os.path.join(ROOT, "artefactos", "garaje_clics_real.FCStd"))
+    App.closeDocument(doc.Name)
+
+
+def oficina():
+    """Climatización de oficinas: recuperador guiado, conducto desde su boca de impulsión, difusores y cálculo."""
+    import FreeCAD as App
+    from redaire.core import plantas
+    from redaire.gui import commands, floor_wizard, floors, objects, place_tool, route_tool, start
+    LOG.append("== Oficina (climatización) con recuperador")
+    doc = start.start(None, "clima_oficinas")
+    App.setActiveDocument(doc.Name)
+    floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=2700.0))
+    f = floors.floors(doc)[0]
+    floors.activate(f)
+    z = float(f.Cota)
+    frame(doc, -2000, -2000, 16000, 10000, z)
+    m = Mouse()
+    LOG.append(f"  pasos: {todo(doc, '')}")
+    press("RedAire_Recovery")
+    m.click(1000, 4000, z)
+    recs = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Recovery"]
+    check(len(recs) == 1, f"recuperador: {[(o.Label, getattr(o, 'Catalogo', ''), getattr(o, 'Modelo', '')) for o in recs]}")
+    LOG.append(f"  pasos: {todo(doc, '')}")
+    if recs:
+        from redaire.gui import objects as ob
+        try:
+            ports = ob.recovery_ports(recs[0])
+            LOG.append(f"  bocas: {[(k, tuple(round(c) for c in v[0])) for k, v in ports.items()] if isinstance(ports, dict) else ports}")
+        except Exception as e:   # noqa: BLE001
+            LOG.append(f"  bocas: {e}")
+    press("RedAire_Route")
+    t = route_tool.ACTIVE[-1]
+    LOG.append(f"    trazado: circuito {t.system}; {t.panel.step.text()[:200]}")
+    m.key("Key_Escape")
+    if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
+        t.finish()
+    LOG.append(f"  pasos pendientes: {todo(doc, '')}")
+    doc.saveAs(os.path.join(ROOT, "artefactos", "oficina_clics_real.FCStd"))
+    App.closeDocument(doc.Name)
+
+
+def run():
+    import tempfile
+    import FreeCADGui as Gui
+    exec(open(os.path.join(ROOT, "InitGui.py"), encoding="utf-8").read(), {"__name__": "InitGui"})
+    Gui.activateWorkbench("RedAireWorkbench")
+    mw = Gui.getMainWindow()
+    mw.showMaximized()
+    pump(400)
+    os.makedirs(os.path.join(ROOT, "artefactos"), exist_ok=True)
+    patch_dialogs(tempfile.mkdtemp(prefix="redaire_clics_"))
+    for f in (oficina, sala, basuras, garaje):
+        try:
+            f()
+        except Exception:
+            FAIL.append(f"{f.__name__}: excepción:\n" + traceback.format_exc())
+
+
+def _hook(t, v, tb):
+    FAIL.append(f"excepción en Qt: {t.__name__}: {v}\n" + "".join(traceback.format_tb(tb)[-4:]))
+
+
+sys.excepthook = _hook
+import faulthandler  # noqa: E402
+_FH = open(OUTF + ".pila", "w")
+faulthandler.dump_traceback_later(int(os.environ.get("REDAIRE_PILA_S", "240")), repeat=True, file=_FH)
+try:
+    run()
+except Exception:
+    FAIL.append("excepción:\n" + traceback.format_exc())
+with open(OUTF, "w", encoding="utf-8") as fh:
+    fh.write("\n".join(LOG + ["FALLO " + f for f in FAIL] + ["RESULTADO: " + ("TODO OK" if not FAIL else f"FALLOS {len(FAIL)}")]))
+    fh.write("\n")
+os._exit(0)

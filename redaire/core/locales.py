@@ -530,8 +530,8 @@ def _fire_noise(c: Check, crossings: Optional[int], dampers: int, has_fan: bool)
         c.items.append(("Riesgo especial (DB-SI)", "PENDIENTE", f.why, SRC_SI))
     if has_fan:
         c.items.append(("Ruido del extractor", "NOTA",
-                        "recinto de instalaciones: DnT,A ≥ 55 dBA con los recintos protegidos colindantes y nivel "
-                        "de inmisión en los vecinos; compruébalo con «Ruido»", SRC_HR))
+                        "el recinto donde va el extractor es recinto de instalaciones: DnT,A ≥ 55 dBA con los "
+                        "recintos protegidos colindantes y nivel de inmisión en los vecinos; compruébalo con «Ruido»", SRC_HR))
 
 
 def check(name: str, r: Room, q_ext: float, adm_cm2: float, shared_duct: bool = False,

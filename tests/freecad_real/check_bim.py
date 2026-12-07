@@ -166,6 +166,11 @@ def run():
     objects.make_source(App.Vector(0, 0, 2800), doc4)
     zt4.make_zone([(-1000, -3000), (8000, -3000), (8000, 3000), (-1000, 3000)], f4, doc4)
     st4.make_element("pilar", [(3000, 1000), (3300, 1000), (3300, 1300), (3000, 1300)], f4, doc4)
+    # admisión natural (KOOLAIR 210-TA) y detector de CO: con su planta y, la rejilla, en el sistema «Admisión
+    # natural» con su ΔP (IDS «Rejillas y difusores»; antes fallaba en todo garaje con admisión natural)
+    an = objects.make_natural_opening(App.Vector(7000, 3000, 2800), doc4)
+    an.Caudal, an.Medida = 1500.0, "1000x500"
+    objects.make_co_detector(App.Vector(2000, 2000, 1500), doc4)
     commands.auto_calculate(doc4, show=False)
     info4 = bim.make_bim(doc4)
     LOG.append(f"garaje BIM: {info4}")
@@ -175,6 +180,17 @@ def run():
     f4i = ifcopenshell.open(path4)
     check(len(f4i.by_type("IfcSpace")) == 1, f"garaje: zona como IfcSpace ({len(f4i.by_type('IfcSpace'))})")
     check(len(f4i.by_type("IfcColumn")) == 1, f"garaje: pilar como IfcColumn ({len(f4i.by_type('IfcColumn'))})")
+    import ifcopenshell.util.element as ue4
+    lv = [t for t in f4i.by_type("IfcAirTerminal") if t.PredefinedType == "LOUVRE"]
+    st_of = {e.id(): r.RelatingStructure.Name for r in f4i.by_type("IfcRelContainedInSpatialStructure")
+             for e in r.RelatedElements}
+    sy_of = {e.id(): r.RelatingGroup.Name for r in f4i.by_type("IfcRelAssignsToGroup") for e in r.RelatedObjects}
+    ps4 = ue4.get_psets(lv[0]).get("RedAire_Calculo", {}) if lv else {}
+    check(lv and st_of.get(lv[0].id()) == "Sótano 1" and "Admisión natural" in sy_of.get(lv[0].id(), ""),
+          f"garaje: admisión natural en su planta y su sistema ({st_of.get(lv[0].id()) if lv else None}, "
+          f"{sy_of.get(lv[0].id()) if lv else None}, ΔP {ps4.get('DP_terminal_Pa')})")
+    sens = f4i.by_type("IfcSensor")
+    check(sens and st_of.get(sens[0].id()) == "Sótano 1", "garaje: detector de CO en su planta")
     dx4 = commands.plan_labels(doc4, OUT, open_it=False, texts=False)
     txt4 = open(dx4[0], encoding="cp1252").read() if dx4 else ""
     check("RA_ZONA_GARAJE" in txt4 and "RA_ESTRUCTURA" in txt4, "garaje: DXF con zona y estructura")

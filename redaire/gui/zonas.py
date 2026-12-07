@@ -910,12 +910,18 @@ def sector_walls(doc):
     return out
 
 
-def room_at(doc, x: float, y: float, tol: float = 600.0):
-    """Local que contiene el punto (o el más cercano a menos de ``tol`` mm de su contorno, al pinchar el muro)."""
+def room_at(doc, x: float, y: float, tol: float = 600.0, z: float = None):
+    """Local que contiene el punto (o el más cercano a menos de ``tol`` mm de su contorno, al pinchar el muro).
+    Con ``z`` (cota de la planta activa), solo los locales de esa planta: los trasteros de dos sótanos suelen
+    estar uno encima del otro y, sin la cota, se cogería el primero del documento."""
     best, dmin = None, tol
     for r in rooms(doc):
         if len(r.Puntos) < 3:
             continue
+        if z is not None:
+            z0 = float(r.Puntos[0].z) - 10.0
+            if not z0 <= z <= z0 + _height_mm(doc, r) + 600.0:
+                continue
         pl = poly(r)
         if point_in_poly((x, y), pl):
             return r
@@ -969,11 +975,12 @@ def dxf_segments(doc, room):
     return out
 
 
-def make_v60_pair(doc, x: float, y: float, segments=None, model: str = L.V60):
+def make_v60_pair(doc, x: float, y: float, segments=None, model: str = L.V60, z: float = None):
     """Ventilación natural del local en el punto pinchado (en su muro): rejilla intumescente V60 inferior (a 30 cm
     del suelo) y superior (a 30 cm del techo), con su medida por los cm² exigidos. Pone el local en ventilación
-    natural. Devuelve (local, [rejillas], espesor del muro en mm o None) o (None, [], None)."""
-    r = room_at(doc, x, y)
+    natural. Con ``z`` (planta activa), solo los locales de esa planta. Devuelve (local, [rejillas], espesor del muro
+    en mm o None) o (None, [], None)."""
+    r = room_at(doc, x, y, z=z)
     if r is None:
         return None, [], None
     mech = bool(contents(doc).get(r.Name, {}).get("ext"))     # con rejillas de extracción: solo la admisión

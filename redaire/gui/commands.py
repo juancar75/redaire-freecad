@@ -1689,7 +1689,7 @@ class CmdRoomVent(_CmdZonas):
         def done(pts):
             x, y = pts[0][:2]
             objects.begin(doc, "Ventilación natural del local")
-            r, made, e = zonas.make_v60_pair(doc, x, y, model=model)
+            r, made, e = zonas.make_v60_pair(doc, x, y, model=model, z=_work_point_z(doc))
             objects.end(doc)
             if r is None:
                 _warn("Ese punto no está en ningún local ni junto a su muro: pincha dentro del local o en su contorno.")
@@ -1902,12 +1902,13 @@ class CmdSource(_Cmd):
 
     def Activated(self):
         """Coloca el ventilador en el extremo pinchado y recalcula."""
+        from . import ambientes
+        if ambientes.current(App.ActiveDocument) == "zonas_comunes":
+            from . import zonas                      # pregunta el local y la serie, aunque haya algo
+            Gui.Selection.clearSelection()           # seleccionado de un clic anterior
+            return zonas.start_extractor(App.ActiveDocument)
         pts = _picked_endpoints()
         if not pts and not Gui.Selection.getSelectionEx():
-            from . import ambientes
-            if ambientes.current(App.ActiveDocument) == "zonas_comunes":
-                from . import zonas
-                return zonas.start_extractor(App.ActiveDocument)    # pregunta el local y la serie
             return _pick_source_point()          # proyecto en blanco: clic en la planta, como en EasyDuct
         if len(pts) != 1:
             _warn("Pincha UNA línea cerca de su extremo (o un vértice) para colocar el ventilador, "
@@ -1924,18 +1925,11 @@ class _CmdGarageFan(_Cmd):
     ROLE = ""
 
     def Activated(self):
-        pts = _picked_endpoints()
-        if not pts and not Gui.Selection.getSelectionEx():
-            return _pick_source_point(self.ROLE)
-        if len(pts) != 1:
-            _warn(f"Pincha UNA línea cerca de su extremo para colocar el {self.ROLE}, "
-                  "o no selecciones nada y haz clic en la planta.")
-            return
-        objects.begin(App.ActiveDocument, self.ROLE.capitalize())
-        src = objects.make_source(pts[0], role=self.ROLE)
-        objects.end(App.ActiveDocument)
-        fan_setup_dialog(src)
-        auto_calculate(App.ActiveDocument)
+        """Siempre pide el clic en la planta (engancha al extremo de un conducto con los enganches de Draft).
+        No usa lo que quedó seleccionado: un clic anterior en la vista (una rejilla, un ramal) lo dejaría en
+        el extremo de esa línea sin preguntar."""
+        Gui.Selection.clearSelection()
+        return _pick_source_point(self.ROLE)
 
 
 class CmdGarageExtractor(_CmdGarageFan):
@@ -2618,6 +2612,12 @@ class CmdExportBC3(_Cmd):
             _mark("bc3")
 
 
+#: orientación del recuperador en planta → giro (grados): hacia dónde mira la cara del lado del local (impulsión y
+#: retorno); la de admisión y expulsión, al lado contrario (core/recovery_geom.py)
+_REC_ORIENT = {"impulsión y retorno hacia +X (derecha en planta)": 0.0,
+               "impulsión y retorno hacia +Y (arriba en planta)": 90.0,
+               "impulsión y retorno hacia −X (izquierda en planta)": 180.0,
+               "impulsión y retorno hacia −Y (abajo en planta)": 270.0}
 _REC_SIDES = {"RedImpulsion": "impulsión", "RedAdmision": "admisión", "RedRetorno": "extracción del local",
               "RedExpulsion": "expulsión"}
 
@@ -2630,7 +2630,11 @@ class CmdRecovery(_Cmd):
            "admisión, retorno/extracción y expulsión. Comprueba los dos ventiladores.")
 
     def Activated(self):
-        """Pregunta el local (zonas comunes) y pide el clic donde va; con un conducto seleccionado, ahí."""
+        """Pregunta el local (zonas comunes) y pide el clic donde va; con un conducto seleccionado, ahí (salvo en
+        zonas comunes: allí siempre pregunta el local, y lo que quedó seleccionado de un clic anterior no cuenta)."""
+        from . import ambientes
+        if ambientes.current(App.ActiveDocument) == "zonas_comunes":
+            Gui.Selection.clearSelection()
         pts = _picked_on_route() if Gui.Selection.getSelectionEx() else []
         if pts:
             self.create(App.ActiveDocument, pts[0])
@@ -2649,30 +2653,56 @@ class CmdRecovery(_Cmd):
             App.Console.PrintMessage("RedAire: " + ", ".join(r.Label for r in pair) + " va(n) sin recuperador "
                                      "(«Recuperador» sin marcar en sus datos): coloca el impulsor.\n")
             return zonas.start_extractor(doc)
+        # un cuadro antes del clic: local (zonas comunes), serie del catálogo y orientación de las bocas
+        from ..core import equipment as eq
+        fams = eq.fan_families("recuperador")
+        prm = App.ParamGet("User parameter:BaseApp/Preferences/Mod/RedAire")
+        dlg = QtWidgets.QDialog(Gui.getMainWindow())
+        dlg.setWindowTitle("RedAire · Recuperador de calor")
+        lay = QtWidgets.QVBoxLayout(dlg)
+        info = QtWidgets.QLabel()
+        info.setWordWrap(True)
+        info.setStyleSheet(YELLOW)
+        lay.addWidget(info)
+        form = QtWidgets.QFormLayout()
+        lay.addLayout(form)
+        cb = None
         if cand:
-            dlg = QtWidgets.QDialog(Gui.getMainWindow())
-            dlg.setWindowTitle("RedAire · Recuperador de calor")
-            lay = QtWidgets.QVBoxLayout(dlg)
-            info = QtWidgets.QLabel()
-            info.setWordWrap(True)
-            info.setStyleSheet(YELLOW)
-            lay.addWidget(info)
             cb = QtWidgets.QComboBox()
             cb.addItems([f"{r.Label} ({ff.Label if ff is not None else 'sin planta'})" for r, ff in cand])
-            form = QtWidgets.QFormLayout()
             form.addRow("Local al que da servicio", cb)
-            lay.addLayout(form)
             cb.currentIndexChanged.connect(lambda i: info.setText(zonas.recovery_hint(doc, cand[i][0])))
             info.setText(zonas.recovery_hint(doc, cand[0][0]))
-            bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
-            from .whatsthis import add_help
-            add_help(bb, "RedAire_Recovery")
-            bb.accepted.connect(dlg.accept)
-            bb.rejected.connect(dlg.reject)
-            lay.addWidget(bb)
-            if not (dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()):
-                return
+        else:
+            info.setText("Recuperador de calor: elige la serie del catálogo (RedAire elige el modelo más pequeño que "
+                         "cumple con el caudal y la presión de sus redes) y hacia dónde miran sus bocas; luego clic "
+                         "donde va el equipo, a la altura de los conductos. Obligatorio desde 0,28 m³/s expulsados "
+                         "(RITE IT 1.2.4.5.2.1), eficiencia ≥ 73 % (Reglamento (UE) 1253/2014).")
+        fam = QtWidgets.QComboBox()
+        fam.addItems(fams)
+        last = prm.GetString("RecuperadorFamilia", "")
+        if last in fams:
+            fam.setCurrentIndex(fams.index(last))
+        form.addRow("Serie del catálogo", fam)
+        rot = QtWidgets.QComboBox()
+        rot.addItems(list(_REC_ORIENT))
+        lastr = prm.GetString("RecuperadorGiro", "")
+        if lastr in _REC_ORIENT:
+            rot.setCurrentIndex(list(_REC_ORIENT).index(lastr))
+        form.addRow("Orientación de las bocas", rot)
+        bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+        from .whatsthis import add_help
+        add_help(bb, "RedAire_Recovery")
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        lay.addWidget(bb)
+        if not (dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()):
+            return
+        if cb is not None:
             room, f = cand[cb.currentIndex()]
+        family, orient = fam.currentText(), rot.currentText()
+        prm.SetString("RecuperadorFamilia", family)
+        prm.SetString("RecuperadorGiro", orient)
         fls = fl.floors(doc)
         if f is None and fls:                          # sin local: la planta activa
             f = next((x for x in fls if x.Label == fl._active_label()), fls[0])
@@ -2684,17 +2714,23 @@ class CmdRecovery(_Cmd):
 
         def done(p):
             STATE["pick"] = None
-            self.create(doc, App.Vector(p[0][0], p[0][1], z), room)
+            self.create(doc, App.Vector(p[0][0], p[0][1], z), room, family, _REC_ORIENT.get(orient, 0.0))
 
         bar.showMessage(f"RedAire · Recuperador: clic donde va el equipo {where} (a la altura de los conductos). "
                         "Esc cancela.")
         STATE["pick"] = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
                                    lambda t: bar.showMessage("RedAire · Recuperador: " + t))
 
-    def create(self, doc, point, room=None):
-        """Crea el recuperador, enlaza redes por tipo, calcula y muestra la pestaña Equipos."""
+    def create(self, doc, point, room=None, family: str = "", angle: float = 0.0):
+        """Crea el recuperador (con la serie y el giro en planta elegidos), enlaza redes por tipo, calcula y
+        muestra la pestaña Equipos."""
         objects.begin(doc, "Recuperador")
         rec = objects.make_recovery(point, doc)
+        if family and family in (rec.getEnumerationsOfProperty("Familia") or []):
+            rec.Familia = family
+            rec.Proxy.update_enums(rec)
+        if angle:
+            rec.Placement = App.Placement(rec.Placement.Base, App.Rotation(App.Vector(0, 0, 1), angle))
         if room is not None:
             rec.addProperty("App::PropertyString", "Local", "Recuperador", "Local al que da servicio")
             rec.Local = room.Label

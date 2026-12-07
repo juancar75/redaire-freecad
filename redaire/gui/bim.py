@@ -226,6 +226,16 @@ def _space_shape(doc, o):
     return face.extrude(App.Vector(0, 0, h))
 
 
+def _floor_label(doc, o) -> str:
+    """Nombre de la planta de un objeto por su cota (vacío si no hay plantas)."""
+    from . import floors as fl
+    try:
+        f = fl.floor_for_z(doc, float(o.Placement.Base.z))
+    except Exception:
+        f = None
+    return f.Label if f is not None else ""
+
+
 def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = True) -> None:
     """Grupo «BIM · Garaje y accesorios»: detectores y central de CO, cuadros de mando y de bomberos, rejillas
     de admisión natural, silenciadores, zonas de garaje (IfcSpace) y vigas y pilares dibujados en RedAire (los
@@ -249,10 +259,17 @@ def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = T
                                              "Arranque": "" if bomb else getattr(o, "Arranque", ""),
                                              "ControlHumo": "sí" if getattr(o, "ControlHumo", False) else "no"})))
         elif t == "RedAire_NaturalOpening":
-            items.append((o, garage_element("natural", o.Label,
-                                            {"Modelo": getattr(o, "ModeloRejilla", ""),
-                                             "Medida": getattr(o, "Medida", ""),
-                                             "Caudal_m3h": float(getattr(o, "Caudal", 0) or 0)})))
+            q = float(getattr(o, "Caudal", 0) or 0)
+            data = {"Modelo": getattr(o, "ModeloRejilla", ""), "Medida": getattr(o, "Medida", ""),
+                    "Caudal_m3h": q}
+            fl_ = _floor_label(doc, o)
+            # sistema «Admisión natural» de su planta (IfcDistributionSystem) y su ΔP de catálogo, como las
+            # rejillas de las redes (IDS «Rejillas y difusores»); sin caudal repartido no hay ΔP: no se escribe 0
+            data.update({"Circuito": f"Admisión natural · {fl_ or 'sin planta'}", "SistemaIfc": "VENTILATION",
+                         "TipoRed": "Admisión"})
+            if q > 0 and float(getattr(o, "PerdidaCarga", 0) or 0) > 0:
+                data["DP_terminal_Pa"] = float(o.PerdidaCarga)
+            items.append((o, garage_element("natural", o.Label, data)))
         elif t == "RedAire_GarageZone" and len(getattr(o, "Puntos", []) or []) >= 3 and want_spaces:
             items.append((o, garage_element("zona", o.Label, {"Area_m2": float(getattr(o, "Area", 0) or 0),
                                                               "Planta": getattr(o, "Planta", "")})))
@@ -272,6 +289,11 @@ def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = T
                                              "Longitud": o.SilLongitud})))
     if not items:
         return
+    for o, el in items:                              # cada elemento cuelga de su planta (IfcBuildingStorey)
+        if "Planta" not in el.props:
+            fl_ = _floor_label(doc, o)
+            if fl_:
+                el.props["Planta"] = ("IfcLabel", fl_)
     _clear(doc, "garaje")
     g = _group(doc, "garaje", "BIM · Garaje y accesorios")
     uid = doc_uid(doc)

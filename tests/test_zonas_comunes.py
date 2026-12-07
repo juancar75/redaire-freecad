@@ -371,3 +371,29 @@ def test_zonas_comunes_solo_ensena_lo_que_sigue_pasos():
     menu = toolbars.visible_commands("aire", "zonas_comunes")
     assert {"RedAire_Riser", "RedAire_Balance", "RedAire_Workshop"} <= set(menu) - set(bar)
     assert not {"RedAire_GarageCFD", "RedAire_Fancoil", "RedAire_Diffuser"} & set(menu)
+
+
+def test_rejilla_de_muro_en_el_local_de_su_planta(monkeypatch):
+    """Trasteros de dos sótanos, uno encima del otro: la rejilla de muro va al local de la planta activa."""
+    import FreeCAD as App
+    monkeypatch.setattr(App, "ParamGet", lambda path: type("P", (), {"__getattr__": lambda s, n: (
+        lambda *a, **k: (a[1] if len(a) > 1 else None))})(), raising=False)
+    from redaire.core import plantas
+    from redaire.gui import ambientes, floor_wizard, floors, zonas
+    doc = App.newDocument("trasteros_apilados")
+    ambientes.apply(doc, "zonas_comunes")
+    floor_wizard.apply_plan(doc, plantas.plan(2, 0, baja=True, libre=2700.0))
+    s2, s1 = floors.floors(doc)[:2]
+    sq = [(0, 0), (4000, 0), (4000, 3000), (0, 3000)]
+    r2 = zonas.make_room(sq, s2, doc, "trasteros")
+    r1 = zonas.make_room(sq, s1, doc, "trasteros")
+    z1 = float(s1.Cota) + float(s1.AlturaInstalacion)
+    assert zonas.room_at(doc, 0, 1500, z=z1) is r1
+    assert zonas.room_at(doc, 0, 1500, z=float(s2.Cota) + 1000.0) is r2
+    room, made, _e = zonas.make_v60_pair(doc, 0, 1500, [], z=z1)
+    assert room is r1 and all(float(s1.Cota) < o.Placement.Base.z < float(s1.Cota) + 2700.0 for o in made)
+    # al colocar rejillas, el recuadro dice en qué local está el ratón y su caudal exigido
+    from redaire.gui import ambientes as am
+    txt = am.spacing_hint(doc, (2000, 1500, z1))
+    assert r1.Label in txt and "exige" in txt and "reparte" in txt
+    assert "Fuera de los locales" in am.spacing_hint(doc, (9000, 9000, z1))
