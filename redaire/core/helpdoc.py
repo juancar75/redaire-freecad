@@ -57,7 +57,7 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
         "RedAire_FirePanel": (_src("garage", "SRC_SI3"), []),
         "RedAire_DwRoom": (_src("viviendas", "SRC_T21", "SRC_311"), []),
         "RedAire_DwSetup": (_src("viviendas", "SRC_T21", "SRC_T41", "SRC_COC", "SRC_422", "SRC_EQ", "SRC_SEL"),
-                            ["Equilibrio de la vivienda y selección de módulos: criterios RedAire (VERIFICAR)."]),
+                            ["Selección de bocas y aireadores como la justificación CTE de Siber (simple flujo autorregulable)."]),
         "RedAire_DwDistribute": (_src("viviendas", "SRC_T21", "SRC_SEL"),
                                  ["El caudal del módulo de la boca, repartido a partes iguales si hay varias."]),
         "RedAire_DwCheck": (_src("viviendas", "SRC_T21", "SRC_T41", "SRC_422", "SRC_COC", "SRC_EQ"), []),

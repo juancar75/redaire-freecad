@@ -664,7 +664,13 @@ def vivienda():
         press("RedAire_Place")
         t = place_tool.ACTIVE[-1]
         m.move(x, 4000, z)
-        LOG.append(f"    guía boca: {t.panel.step.text()[:200]}")
+        LOG.append(f"    guía boca: {t.panel.step.text()[:300]}")
+        from redaire.gui import ambientes
+        try:
+            hint = ambientes.spacing_hint(doc, (x, 4000, z + 2400))
+        except Exception as e:   # noqa: BLE001
+            hint = f"excepción {e!r}"
+        check("200 mm" in hint, f"guía del local bajo el ratón: {hint[:160]}")
         m.click(x, 4000, z)
         t.finish()
         pump(150)

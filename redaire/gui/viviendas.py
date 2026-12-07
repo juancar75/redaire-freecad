@@ -5,8 +5,8 @@ con su modelo Siber o S&P, el reparto en las bocas de extracción y la comprobac
 
 - **Local de vivienda**: pregunta la vivienda (y sus dormitorios si es nueva), contorno por clics o de una
   polilínea cerrada del DXF y, al cerrar, el tipo de local.
-- **Datos de las viviendas**: dormitorios, marca de bocas, serie de aireadores y si el conducto es contiguo a un
-  local habitable, con los caudales y aberturas de cada local al momento.
+- **Datos de las viviendas**: dormitorios, marca de bocas, serie de aireadores y dónde va el conducto de extracción
+  (4.2.2), con los caudales y aberturas de cada local al momento.
 - **Repartir caudal de las viviendas**: el caudal de la boca elegida en cada boca de extracción de los húmedos.
 - **Comprobar HS 3**: informe HTML por vivienda (CUMPLE / NO CUMPLE / PENDIENTE con su fuente).
 """
@@ -66,9 +66,28 @@ class DwellingRoom(objects._Proxy):
             obj.Shape = w
 
 
+PLACE_LABELS = list(V.DUCT_PLACE_LABELS.values())
+LABEL_PLACE = {v: k for k, v in V.DUCT_PLACE_LABELS.items()}
+
+
+def _duct_place_prop(obj) -> None:
+    if hasattr(obj, "SituacionConducto"):
+        return
+    obj.addProperty("App::PropertyEnumeration", "SituacionConducto", GV,
+                    "Dónde va el conducto de extracción (HS 3 4.2.2): junto a un local habitable S ≥ 2,5·q cm², en "
+                    "cubierta S ≥ 1,5·q; en patinillo que cumple el DB-HR o cuarto de instalaciones no fija mínimo")
+    obj.SituacionConducto = PLACE_LABELS
+    obj.SituacionConducto = PLACE_LABELS[0]
+
+
+def place_of(obj) -> str:
+    return LABEL_PLACE.get(str(getattr(obj, "SituacionConducto", "") or ""), "habitable")
+
+
 def ensure_props(obj) -> None:
     """Propiedades del local de vivienda (también en ficheros de versiones anteriores)."""
     if hasattr(obj, "TipoLocal"):
+        _duct_place_prop(obj)
         return
     add = obj.addProperty
     add("App::PropertyVectorList", "Puntos", G, "Esquinas del contorno (cerrado)")
@@ -85,10 +104,7 @@ def ensure_props(obj) -> None:
     obj.MarcaBocas = BOCAS
     add("App::PropertyEnumeration", "SerieAireadores", GV, "Aireadores autorregulables de la vivienda (a 20 Pa)")
     obj.SerieAireadores = AIR_LABELS
-    add("App::PropertyBool", "ConductoContiguo", GV,
-        "El conducto de extracción es contiguo a un local habitable (HS 3 4.2.2: S ≥ 2,5·q; sin marcar 1,5·q: "
-        "en cubierta, cuarto de instalaciones o patinillo que cumple el DB-HR)")
-    obj.ConductoContiguo = True
+    _duct_place_prop(obj)
     r = "Resultado"
     for p, desc in (("CaudalAdmision", "Admisión de proyecto (l/s)"), ("CaudalExtraccion", "Extracción de proyecto (l/s)"),
                     ("AreaAdmision", "Área efectiva de admisión exigida (cm², 4·q)"),
@@ -133,10 +149,10 @@ def settings(doc, dwelling: str) -> dict:
     return dict(dorm=int(getattr(o, "Dormitorios", -1)) if o else -1,
                 bocas=str(getattr(o, "MarcaBocas", BOCAS[0])) if o else BOCAS[0],
                 aireadores=str(getattr(o, "SerieAireadores", AIR_LABELS[0])) if o else AIR_LABELS[0],
-                contiguo=bool(getattr(o, "ConductoContiguo", True)) if o else True)
+                place=place_of(o) if o else "habitable")
 
 
-def set_settings(doc, dwelling: str, dorm=None, bocas=None, aireadores=None, contiguo=None) -> None:
+def set_settings(doc, dwelling: str, dorm=None, bocas=None, aireadores=None, place=None) -> None:
     for o in rooms(doc, dwelling):
         if dorm is not None:
             o.Dormitorios = int(dorm)
@@ -144,8 +160,8 @@ def set_settings(doc, dwelling: str, dorm=None, bocas=None, aireadores=None, con
             o.MarcaBocas = bocas
         if aireadores is not None:
             o.SerieAireadores = aireadores
-        if contiguo is not None:
-            o.ConductoContiguo = bool(contiguo)
+        if place is not None:
+            o.SituacionConducto = V.DUCT_PLACE_LABELS[place]
 
 
 def compute(doc, dwelling: str, kinds: dict = None, st: dict = None):
@@ -160,51 +176,31 @@ def _air(st):
     return next(((f, p) for t, f, p in AIREADORES if t == st["aireadores"]), (AIREADORES[0][1], AIREADORES[0][2]))
 
 
-def adm_factor(d: V.Dwelling, st: dict) -> float:
-    """Las bocas son módulos fijos que suelen dar algo más de lo exigido: la admisión de los secos sube en la
-    misma proporción para que los aireadores den lo que sacan las bocas (3.1.1)."""
-    ext = 0.0
-    for lr in d.locales:
-        if lr.q_ext:
-            m = V.select(st["bocas"], lr.q_ext)
-            ext += m["q_m3h"] if m else lr.q_ext * 3.6
-    q = d.q_total * 3.6
-    return max(1.0, ext / q) if q > 0 else 1.0
+def picks(d: V.Dwelling, st: dict):
+    """core.viviendas.select_dwelling con los datos de la vivienda: (sel, Σ adm m³/h, Σ ext m³/h, avisos)."""
+    fam, pre = _air(st)
+    return V.select_dwelling(d, st["bocas"], fam, pre)
 
 
 def choose(d: V.Dwelling, st: dict):
-    """{nombre del local: (texto del modelo, caudal del modelo l/s)} con las bocas y aireadores de la vivienda."""
-    fam_a, pre_a = _air(st)
-    k = adm_factor(d, st)
+    """{nombre del local: (texto del modelo, caudal del módulo l/s)} con las bocas y aireadores de la vivienda."""
+    sel, _a, _e, _w = picks(d, st)
     out = {}
     for lr in d.locales:
-        txt, q = "", 0.0
+        boca, air = sel.get(lr.name, (None, None))
+        parts = []
         if lr.q_ext:
-            m = V.select(st["bocas"], lr.q_ext)
-            txt = (f"boca {m['ref']} ({st['bocas'].split()[0]})" if m else
-                   f"NO HAY boca de {lr.q_ext * 3.6:.0f} m³/h en {st['bocas']}: pon dos")
-            q = m["q_m3h"] / 3.6 if m else 0.0
+            parts.append(boca.text if boca and boca.ref else f"NO HAY boca de {lr.q_ext * 3.6:.0f} m³/h")
         if lr.q_adm:
-            m, n = V.select_aireadores(fam_a, lr.q_adm * k, pre_a)
-            a = (f"{n} × aireador {m['ref']}" if m else f"NO HAY aireador de {lr.q_adm * 3.6:.0f} m³/h")
-            txt = f"{txt} + {a}" if txt else a
-            q = q if lr.q_ext else (n * m["q_m3h"] / 3.6 if m else 0.0)
-        out[lr.name] = (txt, q)
+            parts.append(air.text if air and air.ref else f"NO HAY aireador de {lr.q_adm * 3.6:.0f} m³/h")
+        q = (boca.q_m3h if lr.q_ext and boca else (air.q_m3h if air else 0.0)) / 3.6
+        out[lr.name] = (" + ".join(parts), q)
     return out
 
 
 def module_totals(d: V.Dwelling, st: dict):
     """(m³/h de los aireadores elegidos, m³/h de las bocas elegidas) de la vivienda."""
-    fam_a, pre_a = _air(st)
-    k = adm_factor(d, st)
-    adm = ext = 0.0
-    for lr in d.locales:
-        if lr.q_ext:
-            m = V.select(st["bocas"], lr.q_ext)
-            ext += m["q_m3h"] if m else 0.0
-        if lr.q_adm:
-            m, n = V.select_aireadores(fam_a, lr.q_adm * k, pre_a)
-            adm += n * m["q_m3h"] if m else 0.0
+    _s, adm, ext, _w = picks(d, st)
     return adm, ext
 
 
@@ -257,7 +253,7 @@ def make_room(points, floor=None, doc=None, dwelling: str = "A", kind: str = "es
     obj.TipoLocal = KIND_LABELS.get(kind, KIND_LABELS["estar"])
     if st:                                          # la vivienda ya existe: sus datos
         obj.Dormitorios, obj.MarcaBocas, obj.SerieAireadores = st["dorm"], st["bocas"], st["aireadores"]
-        obj.ConductoContiguo = st["contiguo"]
+        obj.SituacionConducto = V.DUCT_PLACE_LABELS[st["place"]]
     else:
         obj.Dormitorios = dorm
     auto_label(doc, obj)
@@ -443,7 +439,6 @@ def setup_dialog(doc):
     aberturas y modelos al momento."""
     import FreeCADGui as Gui
     from .qt import QtCore, QtWidgets
-    from .ambientes import QtCore_checked
     mw = Gui.getMainWindow()
     vs = dwellings(doc)
     if not vs:
@@ -455,15 +450,15 @@ def setup_dialog(doc):
     dlg.setWindowTitle("RedAire · Datos de las viviendas")
     lay = QtWidgets.QVBoxLayout(dlg)
     info = QtWidgets.QLabel("Arriba, cada vivienda: dormitorios (fila de la tabla 2.1 del HS 3; -1 = los dormitorios "
-                            "dibujados), bocas autorregulables (Siber BE o S&P ALIZE BAR), aireadores Siber EA y si el "
-                            "conducto de extracción va junto a un local habitable (4.2.2). Abajo, el tipo de cada "
+                            "dibujados), bocas autorregulables (Siber BE o S&P ALIZE BAR), aireadores Siber EA y dónde va "
+                            "el conducto de extracción (4.2.2: junto a un local habitable, en cubierta u otro). Abajo, el tipo de cada "
                             "local y lo que sale: caudal, aberturas y modelo.")
     info.setWordWrap(True)
     info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
     lay.addWidget(info)
     tv = QtWidgets.QTableWidget(len(vs), 5)
     tv.setHorizontalHeaderLabels(["Dormitorios (-1 = contar)", "Bocas de extracción", "Aireadores",
-                                  "Conducto junto a habitable", "Resultado"])
+                                  "Conducto de extracción (4.2.2)", "Resultado"])
     tv.setVerticalHeaderLabels(vs)
     rs = rooms(doc)
     tr = QtWidgets.QTableWidget(len(rs), 6)
@@ -477,7 +472,7 @@ def setup_dialog(doc):
         except (ValueError, AttributeError):
             dorm = -1
         return dict(dorm=dorm, bocas=tv.cellWidget(i, 1).currentText(), aireadores=tv.cellWidget(i, 2).currentText(),
-                    contiguo=tv.item(i, 3).checkState() == QtCore_checked(True))
+                    place=LABEL_PLACE.get(tv.cellWidget(i, 3).currentText(), "habitable"))
 
     def kinds():
         return {o.Name: LABEL_KIND.get(tr.cellWidget(j, 1).currentText(), "estar") for j, o in enumerate(rs)}
@@ -521,9 +516,11 @@ def setup_dialog(doc):
             cb.setCurrentText(cur)
             cb.currentIndexChanged.connect(refresh)
             tv.setCellWidget(i, col, cb)
-        it = QtWidgets.QTableWidgetItem("")
-        it.setCheckState(QtCore_checked(st["contiguo"]))
-        tv.setItem(i, 3, it)
+        cb = QtWidgets.QComboBox()
+        cb.addItems(PLACE_LABELS)
+        cb.setCurrentText(V.DUCT_PLACE_LABELS[st["place"]])
+        cb.currentIndexChanged.connect(refresh)
+        tv.setCellWidget(i, 3, cb)
     for j, o in enumerate(rs):
         tr.setItem(j, 0, ro(o.Vivienda))
         cb = QtWidgets.QComboBox()
@@ -571,7 +568,7 @@ def apply_data(doc, data: dict) -> None:
             o.TipoLocal = KIND_LABELS[k]
             auto_label(doc, o)
     for v, st in data.get("viviendas", {}).items():
-        set_settings(doc, v, st["dorm"], st["bocas"], st["aireadores"], st["contiguo"])
+        set_settings(doc, v, st["dorm"], st["bocas"], st["aireadores"], st["place"])
         recompute_dwelling(doc, v)
     doc.recompute()
 
@@ -658,7 +655,7 @@ def run_distribute(doc):
 
 
 # ------------------------------------------------------------------ comprobación HS 3
-def _duct_rows(doc, net_names, contiguo: bool):
+def _duct_rows(doc, net_names, place: str):
     """[(tramo, q l/s, sección cm², exigida cm², ok)] de los tramos de las redes de la vivienda (4.2.2)."""
     out = []
     for n in doc.Objects:
@@ -671,8 +668,8 @@ def _duct_rows(doc, net_names, contiguo: bool):
             if sec is None or q_ls <= 0:
                 continue
             area = sec.area_m2 * 1e4
-            need = V.duct_section_cm2(q_ls, contiguo)
-            out.append((str(sid), q_ls, area, need, area + 1e-6 >= need))
+            need = V.duct_section_cm2(q_ls, place)
+            out.append((str(sid), q_ls, area, need, need is None or area + 1e-6 >= need))
     return out
 
 
@@ -707,7 +704,7 @@ def check_all(doc):
         if bal:
             warns.append(bal)
             status = _worse(status, "NO CUMPLE")
-        ducts = _duct_rows(doc, nets, st["contiguo"])
+        ducts = _duct_rows(doc, nets, st["place"])
         if any(not r[4] for r in ducts):
             status = _worse(status, "NO CUMPLE")
         if not nets:
@@ -749,12 +746,12 @@ def report_html(doc, checks, path=None) -> str:
             h.append(f"<p>Cocina: extracción de la zona de cocción de {d.q_cocina:g} l/s con conducto propio, "
                      f"independiente de la ventilación general ({e(V.SRC_COC)}).</p>")
         if ducts:
-            h.append(f"<h3>Conductos de extracción ({e(V.SRC_422)}: S ≥ "
-                     f"{'2,5' if st['contiguo'] else '1,5'}·q cm²)</h3><table><tr><th>Tramo</th><th>q (l/s)</th>"
+            h.append(f"<h3>Conductos de extracción ({e(V.SRC_422)}: {e(V.DUCT_PLACE_LABELS[st['place']])})</h3><table><tr><th>Tramo</th><th>q (l/s)</th>"
                      "<th>Sección (cm²)</th><th>Exigida (cm²)</th><th>Estado</th></tr>")
             for name, q, a, need, ok in ducts:
                 s = "CUMPLE" if ok else "NO CUMPLE"
-                h.append(f"<tr><td>{e(name)}</td><td>{q:.1f}</td><td>{a:.0f}</td><td>{need:.0f}</td>"
+                h.append(f"<tr><td>{e(name)}</td><td>{q:.1f}</td><td>{a:.0f}</td>"
+                         f"<td>{'sin mínimo' if need is None else f'{need:.0f}'}</td>"
                          f"<td style='color:{col[s]}'>{s}</td></tr>")
             h.append("</table>")
         if warns:

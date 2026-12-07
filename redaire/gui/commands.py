@@ -1757,7 +1757,7 @@ class CmdDwSetup(_CmdViv):
     ICON = "RedAire_DwSetup.svg"
     MENU = "Datos de las viviendas"
     TIP = ("Por vivienda: dormitorios (tabla 2.1), bocas autorregulables Siber BE o S&P ALIZE BAR, aireadores Siber EA "
-           "y si el conducto va junto a un local habitable (4.2.2). Por local: el tipo. Ves al momento caudales, "
+           "y dónde va el conducto (4.2.2: junto a un local habitable, en cubierta u otro). Por local: el tipo. Ves al momento caudales, "
            "aberturas de admisión, paso y extracción (tabla 4.1) y el modelo de cada boca y aireador.")
 
     def Activated(self):

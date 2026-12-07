@@ -74,12 +74,12 @@ def test_vmc_vivienda_de_principio_a_fin(monkeypatch, tmp_path):
     # tabla 2.1 (1 dormitorio): secos 8 + 6 = 14; húmedos máx(12, 2·6) = 12 → 14 l/s, 7 + 7 de extracción
     assert [o.CaudalAdmision for o in rs[:2]] == [8, 6] and [o.CaudalExtraccion for o in rs[2:]] == [7, 7]
     assert rs[2].AreaExtraccion == 28 and rs[0].AreaPaso == 70 and "BE 30" in rs[2].Abertura
-    # bocas 2 × BE 30 = 60 m³/h > 50,4: los aireadores suben ×60/50,4 → 8 l/s → 34,3 m³/h: EA M 45
-    assert "EA M 45" in rs[0].Abertura and "EA M 30" in rs[1].Abertura
+    # bocas 2 × BE 30 = 60 m³/h; aireadores EA M 30 + EA M 22 = 52 < 60: sube el del salón a EA M 30 (60)
+    assert "EA M 30" in rs[0].Abertura and "EA M 30" in rs[1].Abertura
     assert todo()[0] == "viviendas_datos"
     viviendas.apply_data(doc, {"viviendas": {"A": dict(dorm=1, bocas="S&P ALIZE BAR", aireadores=viviendas.AIR_LABELS[1],
-                                                       contiguo=True)}, "locales": {}})
-    assert "BARP 30" in rs[2].Abertura and "EA ISO 45" in rs[0].Abertura
+                                                       place="habitable")}, "locales": {}})
+    assert "BARP 30" in rs[2].Abertura and "EA ISO 30" in rs[0].Abertura
     guide_panel.mark(doc, "viviendas_datos")
     assert todo()[0] == "equipo"
 

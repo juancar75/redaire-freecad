@@ -44,8 +44,8 @@ def test_dormitorios_que_dice_el_tecnico():
 
 def test_seccion_conducto_422():
     assert V.duct_section_cm2(33) == 82.5
-    assert V.duct_section_cm2(33, next_to_habitable=False) == 49.5
-    assert not V.duct_ok(33, 80) and V.duct_ok(33, 80, next_to_habitable=False)
+    assert V.duct_section_cm2(33, "cubierta") == 49.5 and V.duct_section_cm2(33, "otro") is None
+    assert not V.duct_ok(33, 80) and V.duct_ok(33, 80, "cubierta") and V.duct_ok(33, 1, "otro")
 
 
 def test_avisos():
@@ -61,3 +61,24 @@ def test_catalogos_siber_y_sp():
     m, n = V.select_aireadores("Siber EA", 20.0, "EA M")          # 72 m³/h → 2 × EA M 45
     assert (m["ref"], n) == ("EA M 45 K", 2)
     assert V.balance_check(60, 90) and not V.balance_check(90, 90)
+
+
+def test_como_la_justificacion_de_siber_4d_3b():
+    """Justificación CTE HS 3 de Siber FV-25-0027 (vivienda de 4 dormitorios, 3 baños y cocina): aireadores 30 + 3×15 +
+    45 = 120 m³/h y bocas 3×30 + 30 = 120 m³/h."""
+    locs = [Local("Dp", "dormitorio_principal")] + [Local(f"D{i}", "dormitorio") for i in range(3)] + \
+        [Local("Salón", "estar"), Local("Cocina", "cocina")] + [Local(f"B{i}", "bano") for i in range(3)]
+    d = V.dwelling("A", locs)
+    assert d.q_dry == 30 and d.q_total == 33
+    sel, adm, ext, warns = V.select_dwelling(d, "Siber BE", "Siber EA", "EA M")
+    assert adm == ext == 120 and not warns
+    assert sel["Dp"][1].ref == "EA M 30 K" and sel["D0"][1].ref == "EA M 15 K" and sel["Salón"][1].ref == "EA M 45 K"
+    assert all(sel[k][0].ref == "BE 30" for k in ("Cocina", "B0", "B1", "B2"))
+
+
+def test_aireadores_suben_hasta_las_bocas():
+    # 1 dormitorio: secos 8 + 6; bocas 2 × BE 30 = 60 > 50,4: los aireadores suben hasta ≥ 60
+    d = V.dwelling("B", [Local("D", "dormitorio_principal"), Local("E", "estar"), Local("C", "cocina"),
+                         Local("B", "bano")])
+    sel, adm, ext, warns = V.select_dwelling(d, "Siber BE", "Siber EA", "EA M")
+    assert ext == 60 and adm >= 60 and not warns

@@ -273,8 +273,8 @@ STEPS_VENT: List[Step] = [
          "o selecciona su polilínea, y elige el tipo: dormitorio, salón, cocina, baño, aseo, lavadero, pasillo.",
          "RedAire_DwRoom"),
     Step("viviendas_datos", "Datos de las viviendas",
-         "Dormitorios (tabla 2.1), bocas Siber BE o S&P ALIZE BAR, aireadores Siber EA y si el conducto va junto a "
-         "un local habitable. Ves caudales, aberturas de admisión, paso y extracción y el modelo de cada una.",
+         "Dormitorios (tabla 2.1), bocas Siber BE o S&P ALIZE BAR, aireadores Siber EA y dónde va el conducto (4.2.2: "
+         "junto a un local habitable, en cubierta u otro). Ves caudales, aberturas de admisión, paso y extracción y el modelo de cada una.",
          "RedAire_DwSetup"),
     Step("equipo", "Coloca el extractor de cada vivienda",
          "Clic donde va el extractor individual (falso techo del baño o de la cocina, o en cubierta): es el origen "

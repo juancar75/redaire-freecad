@@ -24,17 +24,19 @@ Sin FreeCAD. Fuentes (solo valores y apartados):
   a menos de 200 mm del techo y a más de 100 mm de un rincón).
 * **HS 3, tabla 4.1** (área efectiva, cm², q en l/s): admisión 4·q, extracción 4·q, paso 70 cm² o 8·q
   (el mayor), mixtas 8·q.
-* **HS 3, 4.2.2** (conductos de extracción mecánica): S ≥ 2,50·qvt cm² si el conducto es contiguo a un local
-  habitable (salvo en cubierta, cuartos de instalaciones o patinillos que cumplan el DB-HR); S ≥ 1,50·qvt en
-  los demás casos (qvt en l/s, el caudal del tramo).
+* **HS 3, 4.2.2** (conductos de extracción mecánica): S ≥ 2,5·qvt cm² (fórmula 4.1) si el conducto es contiguo a
+  un local habitable, salvo que esté en cubierta, en locales de instalaciones o en patinillos que cumplan el DB-HR;
+  S ≥ 1,5·qvt (fórmula 4.2) si está en la cubierta; en los demás casos el apartado no fija sección mínima
+  (qvt en l/s, el caudal del tramo).
 * **HS 3, 3.2.1**: la boca de expulsión en cubierta, a 3 m como mínimo de toda toma de aire, abertura de
   admisión, puerta o ventana exterior y de las zonas de estancia (terrazas, balcones).
 
-**Equilibrio (criterio RedAire, VERIFICAR con el técnico):** la extracción de la vivienda es el mayor de la suma
-de los secos y del mínimo total de húmedos (y de n.º de húmedos · mínimo por local). Si sale más extracción que
-admisión, el exceso se reparte en la admisión de los secos en proporción a su caudal de la tabla, para que entre
-lo que sale (el aire va de secos a húmedos, 3.1.1). El exceso de extracción sobre los mínimos por local se
-reparte en los húmedos en proporción a su mínimo. El paso de cada puerta lleva el caudal de su local.
+**Equilibrio** (DB-HS con comentarios, feb. 2025, comentario a la tabla 4.1, y apéndice A «Equilibrado de
+caudales»): el caudal total de la vivienda es único, el mayor de la suma de admisiones y de la de extracciones de la
+tabla 2.1; los caudales menores se incrementan hasta igualar a los mayores, de forma proporcional a los de la tabla
+2.1 y nunca por debajo de ellos. RedAire toma como extracción de partida de los húmedos el mayor del mínimo total y
+de n.º de húmedos · mínimo por local. El paso de cada puerta lleva el caudal de su local (hipótesis de circulación
+directa de cada local seco o húmedo al pasillo).
 """
 from __future__ import annotations
 
@@ -49,7 +51,8 @@ SRC_COC = "CTE DB-HS 3, 2.1.1 y 3.1.1 (cocina: 50 l/s, conducto propio)"
 SRC_T41 = "CTE DB-HS 3, tabla 4.1"
 SRC_422 = "CTE DB-HS 3, 4.2.2"
 SRC_311 = "CTE DB-HS 3, 3.1.1"
-SRC_EQ = "Equilibrio de la vivienda: criterio RedAire (VERIFICAR)"
+SRC_EQ = ("Equilibrado de caudales: DB-HS con comentarios (2025), comentario a la tabla 4.1 (proporcional a la "
+          "tabla 2.1, nunca por debajo)")
 
 #: tipos de local de vivienda: (nombre, seco o húmedo)
 KINDS: Dict[str, tuple] = {
@@ -193,13 +196,21 @@ def dwelling(name: str, locales: List[Local], n_dorm: Optional[int] = None) -> D
     return d
 
 
-def duct_section_cm2(qvt_ls: float, next_to_habitable: bool = True) -> float:
-    """Sección mínima (cm²) del conducto de extracción mecánica, HS 3 4.2.2."""
-    return (2.5 if next_to_habitable else 1.5) * qvt_ls
+#: situación del conducto de extracción mecánica (4.2.2) → factor de la sección mínima (None = sin mínimo)
+DUCT_PLACES = {"habitable": 2.5, "cubierta": 1.5, "otro": None}
+DUCT_PLACE_LABELS = {"habitable": "Junto a un local habitable (S ≥ 2,5·q)", "cubierta": "En cubierta (S ≥ 1,5·q)",
+                     "otro": "Patinillo DB-HR, cuarto de instalaciones u otro (sin mínimo en 4.2.2)"}
 
 
-def duct_ok(qvt_ls: float, section_cm2: float, next_to_habitable: bool = True) -> bool:
-    return section_cm2 + 1e-9 >= duct_section_cm2(qvt_ls, next_to_habitable)
+def duct_section_cm2(qvt_ls: float, place: str = "habitable") -> Optional[float]:
+    """Sección mínima (cm²) del conducto de extracción mecánica, HS 3 4.2.2; None si el apartado no la fija."""
+    k = DUCT_PLACES.get(place)
+    return None if k is None else k * qvt_ls
+
+
+def duct_ok(qvt_ls: float, section_cm2: float, place: str = "habitable") -> bool:
+    need = duct_section_cm2(qvt_ls, place)
+    return need is None or section_cm2 + 1e-9 >= need
 
 
 def summary(d: Dwelling) -> str:
@@ -212,9 +223,12 @@ def summary(d: Dwelling) -> str:
 
 # ------------------------------------------------------------------ catálogos (Siber y S&P)
 VMC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "catalogs", "vmc")
-#: criterio de selección (VERIFICAR con el técnico): módulo autorregulable con caudal nominal ≥ el exigido; el
-#: caudal de proyecto pasa a ser el del módulo (los aireadores, a 20 Pa).
-SRC_SEL = "Selección: módulo autorregulable de caudal nominal ≥ el exigido (criterio RedAire, VERIFICAR)"
+#: selección de módulos autorregulables, como la justificación CTE HS 3 de Siber (simple flujo autorregulable): cada
+#: boca ≥ la extracción equilibrada del húmedo; cada aireador ≥ el caudal de la tabla 2.1 del seco; si los aireadores
+#: dan menos que las bocas, se suben (el seco más corto respecto a su parte proporcional primero) hasta igualar. El
+#: caudal de proyecto es el de los módulos (aireadores a 20 Pa) y admisión = extracción.
+SRC_SEL = ("Selección de módulos: boca ≥ extracción equilibrada; aireador ≥ tabla 2.1, subidos hasta Σ admisión ≥ "
+           "Σ extracción (como la justificación CTE de Siber; caudal del aireador a 20 Pa)")
 
 
 def vmc_catalogs() -> Dict[str, dict]:
@@ -253,6 +267,71 @@ def select_aireadores(family: str, q_ls: float, prefix: str = "", max_units: int
         if m:
             return m, n
     return None, 0
+
+
+@dataclass
+class Pick:
+    """Módulo elegido para un local: modelo, unidades y caudal total (m³/h)."""
+    ref: str = ""
+    n: int = 0
+    q_m3h: float = 0.0
+    kind: str = ""                      # boca | aireador
+
+    @property
+    def text(self) -> str:
+        if not self.ref:
+            return ""
+        return f"{self.n} × aireador {self.ref}" if self.kind == "aireador" else f"boca {self.ref}"
+
+
+def select_dwelling(d: Dwelling, boca_family: str, air_family: str, air_prefix: str = "", max_units: int = 4):
+    """Bocas y aireadores de la vivienda: ({local: (boca o None, aireador o None)}, Σ admisión, Σ extracción, avisos).
+
+    Bocas: la más pequeña ≥ la extracción equilibrada. Aireadores: ≥ el caudal de la tabla 2.1 del local; si en total
+    dan menos que las bocas, se sube el del seco que más se queda corto frente a su parte proporcional (qva) hasta
+    que Σ admisión ≥ Σ extracción."""
+    warns = []
+    bocas, airs = {}, {}
+    for lr in d.locales:
+        if lr.q_ext:
+            m = select(boca_family, lr.q_ext)
+            if m is None:
+                warns.append(f"{lr.name}: no hay boca de {ls_to_m3h(lr.q_ext):.0f} m³/h en {boca_family}: pon dos")
+                bocas[lr.name] = Pick("", 0, 0.0, "boca")
+            else:
+                bocas[lr.name] = Pick(m["ref"], 1, float(m["q_m3h"]), "boca")
+    ms = sorted((m for m in vmc_catalogs()[air_family]["models"] if m["ref"].startswith(air_prefix)),
+                key=lambda m: m["q_m3h"])
+    steps = [(m, n) for n in range(1, max_units + 1) for m in ms]
+    steps.sort(key=lambda x: (x[1], x[0]["q_m3h"]))          # menos unidades primero, luego el más pequeño
+    dry = [lr for lr in d.locales if lr.q_adm]
+    idx = {}
+    for lr in dry:
+        need = ls_to_m3h(lr.q_table or lr.q_adm)
+        i = next((k for k, (m, n) in enumerate(steps) if m["q_m3h"] * n + 1e-9 >= need), None)
+        if i is None:
+            warns.append(f"{lr.name}: no hay aireadores para {need:.0f} m³/h")
+            continue
+        idx[lr.name] = i
+    ext = sum(p.q_m3h for p in bocas.values())
+    tot = lambda: sum(steps[i][0]["q_m3h"] * steps[i][1] for i in idx.values())  # noqa: E731
+    while idx and tot() + 1e-6 < ext:
+        cand = [lr for lr in dry if lr.name in idx and idx[lr.name] + 1 < len(steps)]
+        if not cand:
+            break
+        lr = max(cand, key=lambda x: ls_to_m3h(x.q_adm) - steps[idx[x.name]][0]["q_m3h"] * steps[idx[x.name]][1])
+        cur = steps[idx[lr.name]][0]["q_m3h"] * steps[idx[lr.name]][1]
+        idx[lr.name] = next(k for k in range(idx[lr.name] + 1, len(steps))
+                            if steps[k][0]["q_m3h"] * steps[k][1] > cur + 1e-9)
+    for name, i in idx.items():
+        m, n = steps[i]
+        airs[name] = Pick(m["ref"], n, float(m["q_m3h"]) * n, "aireador")
+    out = {lr.name: (bocas.get(lr.name), airs.get(lr.name)) for lr in d.locales}
+    adm = sum(p.q_m3h for p in airs.values())
+    msg = balance_check(adm, ext)
+    if msg:
+        warns.append(msg)
+    return out, adm, ext, warns
 
 
 def balance_check(adm_m3h: float, ext_m3h: float) -> str:
