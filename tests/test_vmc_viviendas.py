@@ -109,6 +109,22 @@ def test_vmc_vivienda_de_principio_a_fin(monkeypatch, tmp_path):
     assert open(tmp_path / "hs3.html", encoding="utf-8").read() == txt
     assert "tabla 2.1" in txt and "4.2.2" in txt and "50 l/s" in txt
 
+    # higrorregulable Aldes (DIT 556R/18), zona D: 1 habitación y 1 baño → cocina C12 (10-20), baño B13 (11-36)
+    viviendas.apply_data(doc, {"viviendas": {"A": dict(dorm=1, bocas="S&P ALIZE BAR", aireadores=viviendas.AIR_LABELS[1],
+                                                       place="habitable", sistema="Aldes higrorregulable (DIT 556R/18)",
+                                                       zona="sin elegir")}, "locales": {}})
+    (_v, _d, _st, _rows, _ducts, status, warns), = viviendas.check_all(doc)
+    assert status == "PENDIENTE" and any("zona climática" in w for w in warns)
+    viviendas.set_settings(doc, "A", zona="D")
+    viviendas.recompute_dwelling(doc, "A")
+    assert "C12" in rs[2].Abertura and "B13" in rs[3].Abertura and "2 × entrada EH" in rs[1].Abertura
+    out = viviendas.distribute(doc)
+    assert out[rs[2].Label][2] == 20 and out[rs[3].Label][2] == 36        # caudal máximo de cada boca
+    (_v, _d, _st, _rows, _ducts, status, warns), = viviendas.check_all(doc)
+    assert status == "CUMPLE", warns
+    txt = viviendas.report_html(doc, viviendas.check_all(doc))
+    assert "DIT 556R/18" in txt and "80-160 Pa" in txt
+
     # vertical a cubierta desde un húmedo, plano DXF e IFC
     assert any("vivienda A" in t for t, _r, _f in riser_tool.origins(doc))
     ex = plan_extras.collect(doc)

@@ -15,6 +15,9 @@
   cuarto de instalaciones).
 - Bocas y aireadores como la **justificación CTE HS 3 de Siber** (simple flujo autorregulable): aireador ≥ tabla
   2.1 por local y, si suman menos que las bocas, se suben hasta igualar.
+- **Multifabricante**: cada vivienda elige autorregulable (Siber, S&P) o **higrorregulable por DIT** de Aldes
+  (DIT 556R/18) o Siber (DIT 597R/23), con su zona climática; bocas y entradas de la tabla del DIT y red al caudal
+  máximo.
 - Barra «RedAire · Viviendas», Pasos propios, vertical hasta cubierta desde un local húmedo, locales en el DXF y
   como IfcSpace en el IFC. Montante, equilibrar, interferencias y simular pasan al menú.
 

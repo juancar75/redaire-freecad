@@ -82,3 +82,22 @@ def test_aireadores_suben_hasta_las_bocas():
                          Local("B", "bano")])
     sel, adm, ext, warns = V.select_dwelling(d, "Siber BE", "Siber EA", "EA M")
     assert ext == 60 and adm >= 60 and not warns
+
+
+def test_higro_multifabricante():
+    """Higrorregulable por DIT: Aldes 556R/18 tabla V y Siber 597R/23 tabla VI (3 habitaciones, 2 baños)."""
+    assert {"Aldes higrorregulable (DIT 556R/18)", "Siber higrorregulable (DIT 597R/23)"} <= set(V.higro_systems())
+    locs = [Local("Dp", "dormitorio_principal"), Local("D1", "dormitorio"), Local("D2", "dormitorio"),
+            Local("Salón", "estar"), Local("Cocina", "cocina"), Local("B1", "bano"), Local("B2", "bano"),
+            Local("Aseo", "aseo")]
+    d = V.dwelling("A", locs)
+    sel, ext, warns = V.select_higro(d, "Aldes higrorregulable (DIT 556R/18)", "D")
+    assert not warns and sel["Cocina"].ref == "C13" and sel["B1"].ref == "B13" and sel["Aseo"].ref == "W13"
+    assert (sel["Salón"].n, sel["Dp"].n) == (2, 1) and sel["Cocina"].q_max == 44
+    assert ext == 44 + 36 + 36 + 23
+    sel, ext, warns = V.select_higro(d, "Siber higrorregulable (DIT 597R/23)", "E")
+    assert sel["Cocina"].ref == "BH 15/75" and sel["B2"].ref == "BH 5/45" and not warns
+    # 3 habitaciones y 1 baño: ninguno de los dos DIT lo recoge
+    d1 = V.dwelling("B", locs[:5] + [Local("B1", "bano")])
+    _s, _e, warns = V.select_higro(d1, "Aldes higrorregulable (DIT 556R/18)", "C")
+    assert warns and "PENDIENTE" in warns[0]

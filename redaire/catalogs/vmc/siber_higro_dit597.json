@@ -1,0 +1,257 @@
+{
+ "family": "Siber higrorregulable (DIT 597R/23)",
+ "brand": "Siber",
+ "kind": "higro",
+ "source": "IETcc, DIT 597R/23 «Ventilación Mecánica Higrorregulable Siber»: tabla VI (configuraciones), tabla V (caudales de diseño), tabla I (entradas EA HY a 20 Pa), bocas de 80 a 160 Pa. Datos tomados de la copia pública en memoria.ietcc.csic.es: VERIFICAR con el DIT",
+ "pressure_pa": [
+  80,
+  160
+ ],
+ "bocas": {
+  "BH 5/30": [
+   5,
+   30
+  ],
+  "BH 5/45": [
+   15,
+   45
+  ],
+  "BH 10/40": [
+   10,
+   40
+  ],
+  "BH 15/25": [
+   15,
+   25
+  ],
+  "BH 15/75": [
+   25,
+   75
+  ]
+ },
+ "entrada": {
+  "ref": "EA ISO HY",
+  "q_m3h": [
+   10,
+   45
+  ]
+ },
+ "configs": [
+  {
+   "hab": [
+    0,
+    1
+   ],
+   "banos": [
+    1,
+    1
+   ],
+   "zonas": {
+    "A": [
+     "BH 10/40",
+     "BH 5/30"
+    ],
+    "B": [
+     "BH 10/40",
+     "BH 5/30"
+    ],
+    "C": [
+     "BH 10/40",
+     "BH 5/30"
+    ],
+    "D": [
+     "BH 5/45",
+     "BH 5/30"
+    ],
+    "E": [
+     "BH 5/45",
+     "BH 5/30"
+    ]
+   },
+   "entradas": {
+    "habitacion": 1,
+    "salon": 1
+   }
+  },
+  {
+   "hab": [
+    2,
+    2
+   ],
+   "banos": [
+    1,
+    1
+   ],
+   "zonas": {
+    "A": [
+     "BH 15/75",
+     "BH 5/30"
+    ],
+    "B": [
+     "BH 15/75",
+     "BH 5/30"
+    ],
+    "C": [
+     "BH 15/75",
+     "BH 5/30"
+    ],
+    "D": [
+     "BH 15/75",
+     "BH 5/45"
+    ],
+    "E": [
+     "BH 15/75",
+     "BH 5/45"
+    ]
+   },
+   "entradas": {
+    "habitacion": 1,
+    "salon": 2
+   }
+  },
+  {
+   "hab": [
+    2,
+    2
+   ],
+   "banos": [
+    2,
+    99
+   ],
+   "zonas": {
+    "A": [
+     "BH 10/40",
+     "BH 5/30"
+    ],
+    "B": [
+     "BH 10/40",
+     "BH 5/30"
+    ],
+    "C": [
+     "BH 5/45",
+     "BH 5/30"
+    ],
+    "D": [
+     "BH 5/45",
+     "BH 15/25"
+    ],
+    "E": [
+     "BH 5/45",
+     "BH 5/45"
+    ]
+   },
+   "entradas": {
+    "habitacion": 1,
+    "salon": 2
+   }
+  },
+  {
+   "hab": [
+    3,
+    3
+   ],
+   "banos": [
+    2,
+    99
+   ],
+   "zonas": {
+    "A": [
+     "BH 15/75",
+     "BH 15/25"
+    ],
+    "B": [
+     "BH 15/75",
+     "BH 15/25"
+    ],
+    "C": [
+     "BH 15/75",
+     "BH 15/25"
+    ],
+    "D": [
+     "BH 15/75",
+     "BH 5/45"
+    ],
+    "E": [
+     "BH 15/75",
+     "BH 5/45"
+    ]
+   },
+   "entradas": {
+    "habitacion": 1,
+    "salon": 2
+   }
+  },
+  {
+   "hab": [
+    4,
+    99
+   ],
+   "banos": [
+    2,
+    2
+   ],
+   "zonas": {
+    "A": [
+     "BH 15/75",
+     "BH 15/25"
+    ],
+    "B": [
+     "BH 15/75",
+     "BH 15/25"
+    ],
+    "C": [
+     "BH 15/75",
+     "BH 15/25"
+    ],
+    "D": [
+     "BH 15/75",
+     "BH 5/45"
+    ],
+    "E": [
+     "BH 15/75",
+     "BH 5/45"
+    ]
+   },
+   "entradas": {
+    "habitacion": 1,
+    "salon": 2
+   }
+  },
+  {
+   "hab": [
+    4,
+    99
+   ],
+   "banos": [
+    3,
+    99
+   ],
+   "zonas": {
+    "A": [
+     "BH 15/75",
+     "BH 5/30"
+    ],
+    "B": [
+     "BH 15/75",
+     "BH 5/30"
+    ],
+    "C": [
+     "BH 15/75",
+     "BH 5/30"
+    ],
+    "D": [
+     "BH 15/75",
+     "BH 5/30"
+    ],
+    "E": [
+     "BH 15/75",
+     "BH 15/25"
+    ]
+   },
+   "entradas": {
+    "habitacion": 1,
+    "salon": 2
+   }
+  }
+ ]
+}

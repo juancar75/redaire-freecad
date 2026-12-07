@@ -333,6 +333,14 @@ del seco; si los aireadores suman menos que las bocas, sube el del seco que más
 (p. ej. 4 dormitorios y 3 baños: aireadores 30 + 3 × 15 + 45 = 120 m³/h y bocas 4 × 30 = 120 m³/h).
 La cocina lleva además la extracción de la zona de cocción, 50 l/s con conducto propio (HS 3 2.1.1 y 3.1.1).
 
+**Sistema de cada vivienda** (multifabricante, en «Datos de las viviendas»): **autorregulable** (tabla 2.1, bocas
+Siber BE o S&P ALIZE BAR y aireadores Siber EA) o **higrorregulable** de un fabricante con su DIT: **Aldes** (DIT
+556R/18, tabla V y VI; bocas Cn/Bn BAHIA y entradas EH) o **Siber** (DIT 597R/23; bocas BH y entradas EA ISO HY).
+En la higro eliges además la **zona climática** (A a E): las bocas de cocina y baño y las entradas por local salen de
+la tabla del DIT según habitaciones (dormitorios), baños y zona, y la red se dimensiona con el **caudal máximo** de
+cada boca (presión de trabajo 80-160 Pa). Si el DIT no recoge esa vivienda (p. ej. 3 habitaciones y 1 baño), sale
+PENDIENTE. El DIT de Aldes tenía validez hasta octubre de 2023: compruébalo con el fabricante.
+
 **Repartir caudal de las viviendas**: pone en las bocas de extracción dibujadas dentro de cada local húmedo el
 caudal de su módulo (repartido si hay varias) y calcula. Avisa de los húmedos sin boca.
 

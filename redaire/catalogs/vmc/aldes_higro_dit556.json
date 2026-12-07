@@ -1,0 +1,289 @@
+{
+ "family": "Aldes higrorregulable (DIT 556R/18)",
+ "brand": "Aldes",
+ "kind": "higro",
+ "source": "IETcc, DIT 556R/18 «Ventilación mecánica higrorregulable Aldes» (validez 29/10/2018 a 29/10/2023, condicionada a seguimiento anual): tabla V (configuraciones), tabla VI (caudales de diseño), tabla I (entradas EH a 20 Pa), 9.3 (80 a 160 Pa)",
+ "pressure_pa": [
+  80,
+  160
+ ],
+ "valid_until": "2023-10-29",
+ "bocas": {
+  "C6": [
+   35,
+   56
+  ],
+  "C11": [
+   5,
+   20
+  ],
+  "C12": [
+   10,
+   20
+  ],
+  "C13": [
+   20,
+   44
+  ],
+  "C14": [
+   10,
+   34
+  ],
+  "C15": [
+   14,
+   39
+  ],
+  "B13": [
+   11,
+   36
+  ],
+  "BW13": [
+   11,
+   36
+  ],
+  "W13": [
+   5,
+   23
+  ],
+  "BAP/SI 30": [
+   30,
+   30
+  ],
+  "B11": [
+   6,
+   20
+  ]
+ },
+ "entrada": {
+  "ref": "EH (EHB2, EHC, EHL, EHT)",
+  "q_m3h": [
+   6,
+   44
+  ]
+ },
+ "entrada_unica": {
+  "ref": "EA autorregulable (MINI EMMA, EMMA, MINI EA, EA, ELLIA)",
+  "note": "loft/estudio: 2 EA"
+ },
+ "aseo": "W13",
+ "lavadero": "B11",
+ "configs": [
+  {
+   "hab": [
+    0,
+    0
+   ],
+   "banos": [
+    1,
+    1
+   ],
+   "zonas": {
+    "A": [
+     "C11",
+     "B13"
+    ],
+    "B": [
+     "C11",
+     "B13"
+    ],
+    "C": [
+     "C11",
+     "B13"
+    ],
+    "D": [
+     "C12",
+     "B13"
+    ],
+    "E": [
+     "C12",
+     "B13"
+    ]
+   },
+   "entradas": {
+    "habitacion": 0,
+    "salon": 2
+   },
+   "entrada_tipo": "EA"
+  },
+  {
+   "hab": [
+    1,
+    1
+   ],
+   "banos": [
+    1,
+    1
+   ],
+   "zonas": {
+    "A": [
+     "C11",
+     "B13"
+    ],
+    "B": [
+     "C11",
+     "B13"
+    ],
+    "C": [
+     "C11",
+     "B13"
+    ],
+    "D": [
+     "C12",
+     "B13"
+    ],
+    "E": [
+     "C12",
+     "B13"
+    ]
+   },
+   "entradas": {
+    "habitacion": 1,
+    "salon": 2
+   }
+  },
+  {
+   "hab": [
+    2,
+    2
+   ],
+   "banos": [
+    1,
+    1
+   ],
+   "zonas": {
+    "A": [
+     "C14",
+     "B13"
+    ],
+    "B": [
+     "C14",
+     "B13"
+    ],
+    "C": [
+     "C14",
+     "B13"
+    ],
+    "D": [
+     "C13",
+     "B13"
+    ],
+    "E": [
+     "C13",
+     "B13"
+    ]
+   },
+   "entradas": {
+    "habitacion": 1,
+    "salon": 2
+   }
+  },
+  {
+   "hab": [
+    2,
+    2
+   ],
+   "banos": [
+    2,
+    99
+   ],
+   "zonas": {
+    "A": [
+     "C11",
+     "B13"
+    ],
+    "B": [
+     "C11",
+     "B13"
+    ],
+    "C": [
+     "C11",
+     "B13"
+    ],
+    "D": [
+     "C12",
+     "B13"
+    ],
+    "E": [
+     "C12",
+     "B13"
+    ]
+   },
+   "entradas": {
+    "habitacion": 1,
+    "salon": 2
+   }
+  },
+  {
+   "hab": [
+    3,
+    3
+   ],
+   "banos": [
+    2,
+    99
+   ],
+   "zonas": {
+    "A": [
+     "C14",
+     "B13"
+    ],
+    "B": [
+     "C14",
+     "B13"
+    ],
+    "C": [
+     "C15",
+     "B13"
+    ],
+    "D": [
+     "C13",
+     "B13"
+    ],
+    "E": [
+     "C6",
+     "B13"
+    ]
+   },
+   "entradas": {
+    "habitacion": 1,
+    "salon": 2
+   }
+  },
+  {
+   "hab": [
+    4,
+    99
+   ],
+   "banos": [
+    2,
+    99
+   ],
+   "zonas": {
+    "A": [
+     "C15",
+     "B13"
+    ],
+    "B": [
+     "C15",
+     "B13"
+    ],
+    "C": [
+     "C13",
+     "B13"
+    ],
+    "D": [
+     "C13",
+     "B13"
+    ],
+    "E": [
+     "C6",
+     "B13"
+    ]
+   },
+   "entradas": {
+    "habitacion": 1,
+    "salon": 2
+   }
+  }
+ ]
+}

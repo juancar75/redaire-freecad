@@ -84,10 +84,30 @@ def place_of(obj) -> str:
     return LABEL_PLACE.get(str(getattr(obj, "SituacionConducto", "") or ""), "habitable")
 
 
+AUTO = "Autorregulable (tabla 2.1)"
+SISTEMAS = [AUTO] + V.higro_systems()
+ZONA_LABELS = ["sin elegir"] + V.ZONAS
+
+
+def _system_props(obj) -> None:
+    """Sistema (autorregulable o higrorregulable de un fabricante con DIT) y zona climática de la vivienda."""
+    if hasattr(obj, "Sistema"):
+        return
+    obj.addProperty("App::PropertyEnumeration", "Sistema", GV,
+                    "Autorregulable con caudales de la tabla 2.1, o higrorregulable de un fabricante con su DIT "
+                    "(bocas y entradas según su tabla de configuraciones)")
+    obj.Sistema = SISTEMAS
+    obj.Sistema = AUTO
+    obj.addProperty("App::PropertyEnumeration", "ZonaClimatica", GV,
+                    "Zona climática de invierno (CTE DB-HE): la piden los DIT de la higrorregulable")
+    obj.ZonaClimatica = ZONA_LABELS
+
+
 def ensure_props(obj) -> None:
     """Propiedades del local de vivienda (también en ficheros de versiones anteriores)."""
     if hasattr(obj, "TipoLocal"):
         _duct_place_prop(obj)
+        _system_props(obj)
         return
     add = obj.addProperty
     add("App::PropertyVectorList", "Puntos", G, "Esquinas del contorno (cerrado)")
@@ -105,6 +125,7 @@ def ensure_props(obj) -> None:
     add("App::PropertyEnumeration", "SerieAireadores", GV, "Aireadores autorregulables de la vivienda (a 20 Pa)")
     obj.SerieAireadores = AIR_LABELS
     _duct_place_prop(obj)
+    _system_props(obj)
     r = "Resultado"
     for p, desc in (("CaudalAdmision", "Admisión de proyecto (l/s)"), ("CaudalExtraccion", "Extracción de proyecto (l/s)"),
                     ("AreaAdmision", "Área efectiva de admisión exigida (cm², 4·q)"),
@@ -149,11 +170,18 @@ def settings(doc, dwelling: str) -> dict:
     return dict(dorm=int(getattr(o, "Dormitorios", -1)) if o else -1,
                 bocas=str(getattr(o, "MarcaBocas", BOCAS[0])) if o else BOCAS[0],
                 aireadores=str(getattr(o, "SerieAireadores", AIR_LABELS[0])) if o else AIR_LABELS[0],
-                place=place_of(o) if o else "habitable")
+                place=place_of(o) if o else "habitable",
+                sistema=str(getattr(o, "Sistema", AUTO)) if o else AUTO,
+                zona=str(getattr(o, "ZonaClimatica", "sin elegir")) if o else "sin elegir")
 
 
-def set_settings(doc, dwelling: str, dorm=None, bocas=None, aireadores=None, place=None) -> None:
+def set_settings(doc, dwelling: str, dorm=None, bocas=None, aireadores=None, place=None, sistema=None,
+                 zona=None) -> None:
     for o in rooms(doc, dwelling):
+        if sistema is not None:
+            o.Sistema = sistema
+        if zona is not None:
+            o.ZonaClimatica = zona
         if dorm is not None:
             o.Dormitorios = int(dorm)
         if bocas is not None:
@@ -176,30 +204,57 @@ def _air(st):
     return next(((f, p) for t, f, p in AIREADORES if t == st["aireadores"]), (AIREADORES[0][1], AIREADORES[0][2]))
 
 
+def is_higro(st) -> bool:
+    return st.get("sistema", AUTO) != AUTO
+
+
+def _zona(st) -> str:
+    z = st.get("zona", "sin elegir")
+    return "" if z == "sin elegir" else z
+
+
 def picks(d: V.Dwelling, st: dict):
-    """core.viviendas.select_dwelling con los datos de la vivienda: (sel, Σ adm m³/h, Σ ext m³/h, avisos)."""
+    """Autorregulable: core.viviendas.select_dwelling → (sel, Σ adm, Σ ext, avisos), sel = {local: (boca, aireador)}.
+    Higrorregulable: core.viviendas.select_higro → sel = {local: (boca, entrada)}, Σ con el caudal máximo."""
+    if is_higro(st):
+        hs, ext, warns = V.select_higro(d, st["sistema"], _zona(st))
+        if not _zona(st):
+            warns = ["Elige la zona climática de la vivienda (la pide el DIT): PENDIENTE"] + warns[1:]
+        sel = {lr.name: ((hs.get(lr.name) if hs.get(lr.name) and hs[lr.name].kind == "boca" else None),
+                         (hs.get(lr.name) if hs.get(lr.name) and hs[lr.name].kind == "entrada" else None))
+               for lr in d.locales}
+        adm = sum(p.q_max for p in hs.values() if p.kind == "entrada")
+        return sel, adm, ext, warns
     fam, pre = _air(st)
     return V.select_dwelling(d, st["bocas"], fam, pre)
 
 
+def _q(p) -> float:
+    """Caudal de diseño del módulo (m³/h): el máximo en la higrorregulable."""
+    return float(getattr(p, "q_max", None) or getattr(p, "q_m3h", 0.0) or 0.0)
+
+
 def choose(d: V.Dwelling, st: dict):
-    """{nombre del local: (texto del modelo, caudal del módulo l/s)} con las bocas y aireadores de la vivienda."""
+    """{nombre del local: (texto del modelo, caudal de diseño del módulo l/s)} de la vivienda."""
     sel, _a, _e, _w = picks(d, st)
     out = {}
+    higro = is_higro(st)
     for lr in d.locales:
         boca, air = sel.get(lr.name, (None, None))
         parts = []
         if lr.q_ext:
-            parts.append(boca.text if boca and boca.ref else f"NO HAY boca de {lr.q_ext * 3.6:.0f} m³/h")
+            parts.append(boca.text if boca and boca.ref else
+                         ("PENDIENTE (DIT)" if higro else f"NO HAY boca de {lr.q_ext * 3.6:.0f} m³/h"))
         if lr.q_adm:
-            parts.append(air.text if air and air.ref else f"NO HAY aireador de {lr.q_adm * 3.6:.0f} m³/h")
-        q = (boca.q_m3h if lr.q_ext and boca else (air.q_m3h if air else 0.0)) / 3.6
+            parts.append(air.text if air and air.ref else
+                         ("PENDIENTE (DIT)" if higro else f"NO HAY aireador de {lr.q_adm * 3.6:.0f} m³/h"))
+        q = (_q(boca) if lr.q_ext and boca else (_q(air) if air else 0.0)) / 3.6
         out[lr.name] = (" + ".join(parts), q)
     return out
 
 
 def module_totals(d: V.Dwelling, st: dict):
-    """(m³/h de los aireadores elegidos, m³/h de las bocas elegidas) de la vivienda."""
+    """(m³/h de los aireadores elegidos, m³/h de las bocas elegidas) de la vivienda (máximos en higro)."""
     _s, adm, ext, _w = picks(d, st)
     return adm, ext
 
@@ -254,6 +309,7 @@ def make_room(points, floor=None, doc=None, dwelling: str = "A", kind: str = "es
     if st:                                          # la vivienda ya existe: sus datos
         obj.Dormitorios, obj.MarcaBocas, obj.SerieAireadores = st["dorm"], st["bocas"], st["aireadores"]
         obj.SituacionConducto = V.DUCT_PLACE_LABELS[st["place"]]
+        obj.Sistema, obj.ZonaClimatica = st["sistema"], st["zona"]
     else:
         obj.Dormitorios = dorm
     auto_label(doc, obj)
@@ -456,9 +512,9 @@ def setup_dialog(doc):
     info.setWordWrap(True)
     info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
     lay.addWidget(info)
-    tv = QtWidgets.QTableWidget(len(vs), 5)
+    tv = QtWidgets.QTableWidget(len(vs), 7)
     tv.setHorizontalHeaderLabels(["Dormitorios (-1 = contar)", "Bocas de extracción", "Aireadores",
-                                  "Conducto de extracción (4.2.2)", "Resultado"])
+                                  "Conducto de extracción (4.2.2)", "Sistema", "Zona climática", "Resultado"])
     tv.setVerticalHeaderLabels(vs)
     rs = rooms(doc)
     tr = QtWidgets.QTableWidget(len(rs), 6)
@@ -472,7 +528,8 @@ def setup_dialog(doc):
         except (ValueError, AttributeError):
             dorm = -1
         return dict(dorm=dorm, bocas=tv.cellWidget(i, 1).currentText(), aireadores=tv.cellWidget(i, 2).currentText(),
-                    place=LABEL_PLACE.get(tv.cellWidget(i, 3).currentText(), "habitable"))
+                    place=LABEL_PLACE.get(tv.cellWidget(i, 3).currentText(), "habitable"),
+                    sistema=tv.cellWidget(i, 4).currentText(), zona=tv.cellWidget(i, 5).currentText())
 
     def kinds():
         return {o.Name: LABEL_KIND.get(tr.cellWidget(j, 1).currentText(), "estar") for j, o in enumerate(rs)}
@@ -488,10 +545,15 @@ def setup_dialog(doc):
             st = read_v(i)
             d = compute(doc, v, ks, st)
             sel = choose(d, st)
-            adm, ext = module_totals(d, st)
+            _s, adm, ext, pw = picks(d, st)
             txt = V.summary(d) + (" · ⚠ " + d.warnings[0] if d.warnings else "")
-            bal = V.balance_check(adm, ext)
-            tv.setItem(i, 4, ro(txt + (" · ⚠ " + bal if bal else "")))
+            if is_higro(st):
+                txt = (f"{v}: {st['sistema']}: entradas {adm:.0f} m³/h y bocas {ext:.0f} m³/h como máximo"
+                       + (" · ⚠ " + pw[0] if pw else ""))
+                bal = ""
+            else:
+                bal = V.balance_check(adm, ext)
+            tv.setItem(i, 6, ro(txt + (" · ⚠ " + bal if bal else "")))
             byname = {lr.name: lr for lr in d.locales}
             for j, o in enumerate(rs):
                 if o.Vivienda != v:
@@ -510,7 +572,8 @@ def setup_dialog(doc):
     for i, v in enumerate(vs):
         st = settings(doc, v)
         tv.setItem(i, 0, QtWidgets.QTableWidgetItem(str(st["dorm"])))
-        for col, opts, cur in ((1, BOCAS, st["bocas"]), (2, AIR_LABELS, st["aireadores"])):
+        for col, opts, cur in ((1, BOCAS, st["bocas"]), (2, AIR_LABELS, st["aireadores"]), (4, SISTEMAS, st["sistema"]),
+                               (5, ZONA_LABELS, st["zona"])):
             cb = QtWidgets.QComboBox()
             cb.addItems(opts)
             cb.setCurrentText(cur)
@@ -568,7 +631,8 @@ def apply_data(doc, data: dict) -> None:
             o.TipoLocal = KIND_LABELS[k]
             auto_label(doc, o)
     for v, st in data.get("viviendas", {}).items():
-        set_settings(doc, v, st["dorm"], st["bocas"], st["aireadores"], st["place"])
+        set_settings(doc, v, st["dorm"], st["bocas"], st["aireadores"], st["place"], st.get("sistema"),
+                     st.get("zona"))
         recompute_dwelling(doc, v)
     doc.recompute()
 
@@ -618,8 +682,8 @@ def distribute(doc) -> dict:
         for o, lr in zip(rooms(doc, v), d.locales):
             if not lr.q_ext:
                 continue
-            m = V.select(st["bocas"], lr.q_ext)
-            q_mod = float(m["q_m3h"]) if m else round(lr.q_ext * 3.6, 0)
+            boca = picks(d, st)[0].get(lr.name, (None, None))[0]
+            q_mod = _q(boca) if boca is not None and boca.ref else round(lr.q_ext * 3.6, 0)
             ext = [t[0] for t in cont.get(o.Name, {}).get("ext", []) if t[0] is not None]
             each = round(q_mod / len(ext), 1) if ext else 0.0
             for t in ext:
@@ -693,17 +757,24 @@ def check_all(doc):
                 if not c["ext"]:
                     st_r = "PENDIENTE"
                     warns.append(f"{o.Label}: falta la boca de extracción")
-                elif q_real + 1e-6 < lr.q_ext:
+                elif q_real + 1e-6 < (sel[lr.name][1] if is_higro(st) else lr.q_ext):
                     st_r = "NO CUMPLE"
             if "NO HAY" in sel[lr.name][0]:
                 st_r = "NO CUMPLE"
+            elif "PENDIENTE" in sel[lr.name][0]:
+                st_r = _worse(st_r, "PENDIENTE")
             rows.append((o, lr, sel[lr.name][0], q_real, st_r))
             status = _worse(status, st_r)
-        adm, ext = module_totals(d, st)
-        bal = V.balance_check(adm, ext)
-        if bal:
-            warns.append(bal)
-            status = _worse(status, "NO CUMPLE")
+        _sel, adm, ext, pw = picks(d, st)
+        if is_higro(st):                    # caudales justificados por el DIT (no por la tabla 2.1)
+            for w in pw:
+                warns.append(w)
+                status = _worse(status, "PENDIENTE")
+        else:
+            bal = V.balance_check(adm, ext)
+            if bal:
+                warns.append(bal)
+                status = _worse(status, "NO CUMPLE")
         ducts = _duct_rows(doc, nets, st["place"])
         if any(not r[4] for r in ducts):
             status = _worse(status, "NO CUMPLE")
@@ -731,7 +802,14 @@ def report_html(doc, checks, path=None) -> str:
          "<h1>Ventilación de viviendas · CTE DB-HS 3</h1>"]
     for v, d, st, rows, ducts, status, warns in checks:
         h.append(f"<h2>Vivienda {e(v)} · <span style='color:{col[status]}'>{status}</span></h2>")
-        h.append(f"<p>{e(V.summary(d))}. Bocas: {e(st['bocas'])}; aireadores: {e(st['aireadores'])}.</p>")
+        if is_higro(st):
+            c = V.vmc_catalogs()[st["sistema"]]
+            h.append(f"<p>{e(v)}: {e(st['sistema'])}, zona climática {e(_zona(st) or 'sin elegir')}. Caudales "
+                     "variables por humedad justificados por el DIT (HS 3, 2.1: concentración de CO₂), no por la "
+                     f"tabla 2.1; la red se dimensiona con el caudal máximo de cada boca. Presión de trabajo de las "
+                     f"bocas: {c['pressure_pa'][0]}-{c['pressure_pa'][1]} Pa.</p>")
+        else:
+            h.append(f"<p>{e(V.summary(d))}. Bocas: {e(st['bocas'])}; aireadores: {e(st['aireadores'])}.</p>")
         h.append("<table><tr><th>Local</th><th>Tipo</th><th>m²</th><th>Tabla 2.1 (l/s)</th><th>Admisión (l/s)</th>"
                  "<th>Extracción (l/s)</th><th>Admisión 4·q (cm²)</th><th>Extracción 4·q (cm²)</th>"
                  "<th>Paso (cm²)</th><th>Modelo</th><th>Extracción dibujada (l/s)</th><th>Estado</th></tr>")
@@ -756,7 +834,8 @@ def report_html(doc, checks, path=None) -> str:
             h.append("</table>")
         if warns:
             h.append("<ul>" + "".join(f"<li>{e(w)}</li>" for w in warns) + "</ul>")
-        h.append("<p style='color:#555'>Fuentes: " + e("; ".join(d.sources + [V.SRC_SEL])) + ".</p>")
+        src = d.sources + ([V.vmc_catalogs()[st["sistema"]]["source"]] if is_higro(st) else [V.SRC_SEL])
+        h.append("<p style='color:#555'>Fuentes: " + e("; ".join(src)) + ".</p>")
     h.append("</body></html>")
     txt = "\n".join(h)
     if path:

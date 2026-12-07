@@ -340,3 +340,91 @@ def balance_check(adm_m3h: float, ext_m3h: float) -> str:
         return (f"Los aireadores dan {adm_m3h:.0f} m³/h y las bocas {ext_m3h:.0f} m³/h: sube algún aireador "
                 "(el aire que sale por los húmedos entra por los secos, HS 3 3.1.1)")
     return ""
+
+
+# ------------------------------------------------------------------ higrorregulable (por DIT, varios fabricantes)
+ZONAS = ["A", "B", "C", "D", "E"]       # zona climática de invierno (CTE DB-HE)
+
+
+def higro_systems() -> List[str]:
+    """Sistemas higrorregulables con DIT en catalogs/vmc (uno por fabricante)."""
+    return families("higro")
+
+
+def higro_config(system: str, n_hab: int, n_banos: int, zona: str):
+    """Fila de la tabla de configuraciones del DIT: dict con 'cocina', 'bano', 'entradas' o None si el DIT no
+    recoge esa vivienda. ``n_hab``: locales secos sin contar el salón (dormitorios, estudios…)."""
+    c = vmc_catalogs()[system]
+    z = (zona or "").strip().upper()[:1]
+    for row in c["configs"]:
+        if row["hab"][0] <= n_hab <= row["hab"][1] and row["banos"][0] <= n_banos <= row["banos"][1]:
+            if z not in row["zonas"]:
+                return None
+            k, b = row["zonas"][z]
+            return {"cocina": k, "bano": b, "entradas": row["entradas"], "entrada_tipo": row.get("entrada_tipo", "")}
+    return None
+
+
+@dataclass
+class HigroPick:
+    """Boca o entradas higrorregulables de un local: modelo, unidades y caudales de diseño (m³/h)."""
+    ref: str = ""
+    n: int = 0
+    q_min: float = 0.0
+    q_max: float = 0.0
+    kind: str = ""                      # boca | entrada
+
+    @property
+    def text(self) -> str:
+        if not self.ref:
+            return ""
+        rng = f"{self.q_min:g}-{self.q_max:g} m³/h"
+        return (f"{self.n} × entrada {self.ref} ({rng})" if self.kind == "entrada"
+                else f"boca {self.ref} ({rng})")
+
+
+def select_higro(d: Dwelling, system: str, zona: str, n_banos: Optional[int] = None):
+    """Bocas y entradas higrorregulables de la vivienda según la tabla del DIT: ({local: HigroPick}, Σ q_max de
+    extracción m³/h, avisos). La red se dimensiona con el caudal máximo de las bocas (DIT, dimensionado)."""
+    c = vmc_catalogs()[system]
+    warns = []
+    n_hab = sum(1 for lr in d.locales if lr.kind in ("dormitorio_principal", "dormitorio"))
+    banos = [lr for lr in d.locales if lr.kind == "bano"]
+    nb = len(banos) if n_banos is None else n_banos
+    cfg = higro_config(system, n_hab, nb, zona)
+    out = {}
+    if cfg is None:
+        warns.append(f"{c['family']}: el DIT no recoge una vivienda de {n_hab} habitaciones y {nb} baño(s) en zona "
+                     f"{zona or '?'}: PENDIENTE (consulta al fabricante o usa la autorregulable)")
+        return out, 0.0, warns
+    bocas = c["bocas"]
+
+    def boca(ref):
+        lo, hi = bocas[ref]
+        return HigroPick(ref, 1, float(lo), float(hi), "boca")
+    ent = c["entrada"]
+    for lr in d.locales:
+        if lr.kind in ("cocina", "cocina_comedor"):
+            out[lr.name] = boca(cfg["cocina"])
+        elif lr.kind == "bano":
+            out[lr.name] = boca(cfg["bano"])
+        elif lr.kind == "aseo":
+            ref = c.get("aseo") or cfg["bano"]
+            out[lr.name] = boca(ref)
+        elif lr.kind == "lavadero":
+            ref = c.get("lavadero")
+            if ref:
+                out[lr.name] = boca(ref)
+            else:
+                warns.append(f"{lr.name}: el DIT de {c['brand']} no da boca para lavaderos: PENDIENTE")
+        if lr.kind in ("dormitorio_principal", "dormitorio", "estar"):
+            n = cfg["entradas"]["salon" if lr.kind == "estar" else "habitacion"]
+            if n:
+                tipo = cfg.get("entrada_tipo") == "EA" and c.get("entrada_unica")
+                if tipo:
+                    out[lr.name] = HigroPick(tipo["ref"], n, 0.0, 0.0, "entrada")
+                else:
+                    out[lr.name] = HigroPick(ent["ref"], n, float(ent["q_m3h"][0]) * n, float(ent["q_m3h"][1]) * n,
+                                             "entrada")
+    ext = sum(p.q_max for p in out.values() if p.kind == "boca")
+    return out, ext, warns

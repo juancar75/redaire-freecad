@@ -57,7 +57,9 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
         "RedAire_FirePanel": (_src("garage", "SRC_SI3"), []),
         "RedAire_DwRoom": (_src("viviendas", "SRC_T21", "SRC_311"), []),
         "RedAire_DwSetup": (_src("viviendas", "SRC_T21", "SRC_T41", "SRC_COC", "SRC_422", "SRC_EQ", "SRC_SEL"),
-                            ["Selección de bocas y aireadores como la justificación CTE de Siber (simple flujo autorregulable)."]),
+                            ["Selección de bocas y aireadores como la justificación CTE de Siber (simple flujo autorregulable). "
+                             "Higrorregulable: tabla de configuraciones del DIT de cada fabricante (Aldes 556R/18, "
+                             "Siber 597R/23)."]),
         "RedAire_DwDistribute": (_src("viviendas", "SRC_T21", "SRC_SEL"),
                                  ["El caudal del módulo de la boca, repartido a partes iguales si hay varias."]),
         "RedAire_DwCheck": (_src("viviendas", "SRC_T21", "SRC_T41", "SRC_422", "SRC_COC", "SRC_EQ"), []),
