@@ -1,5 +1,5 @@
 {
- "source": "S&P (Soler & Palau), catálogo «Accesorios de montaje», «Silenciadores (atenuadores acústicos)» (fichero FLEXIREC_FLEXICIR que pasó el técnico, 2026-12-07, PDF pp. 18-19): dimensiones, atenuación por bandas de SIL-CZ y SIL-CZO y pérdida de carga del SIL-CZO para L = Ø×1 y Ø×2 a 5, 10 y 15 m/s. Las columnas 10/15/20 de la atenuación son L = Ø×1; ×1,5 y ×2 (VERIFICAR: la tabla no lo rotula). ΔP con L = Ø×1,5: media de Ø×1 y Ø×2 (la ΔP crece con la longitud; HIPÓTESIS). La edición anterior (págs. 662-663) traía las mismas dos tablas de ΔP, y RedAire las había tomado por SIL-CZ y SIL-CZO.",
+ "source": "S&P (Soler & Palau), catálogo «Accesorios de montaje», «Silenciadores (atenuadores acústicos)» (fichero FLEXIREC_FLEXICIR que pasó el técnico, 2026-12-07, PDF pp. 18-19): dimensiones, atenuación por bandas de SIL-CZ y SIL-CZO y pérdida de carga del SIL-CZO para L = Ø×1 y Ø×2 a 5, 10 y 15 m/s. Las columnas 10/15/20 de la atenuación son L = Ø×1; ×1,5 y ×2 (VERIFICAR: la tabla no lo rotula). ΔP con L = Ø×1,5: media de Ø×1 y Ø×2 (la ΔP crece con la longitud; HIPÓTESIS). La edición anterior (págs. 662-663) daba una sola tabla por modelo, sin longitud.",
  "families": {
   "S&P SIL-CZ": {
    "model": "SIL-CZ",
@@ -722,7 +722,7 @@
      }
     }
    },
-   "dp_note": "El catálogo no da la ΔP del SIL-CZ (sin bulbo): se toma la del SIL-CZO de la misma longitud, cota superior (el bulbo solo añade pérdida). HIPÓTESIS del lado de la seguridad; VERIFICAR con S&P."
+   "dp_note": "El catálogo nuevo no da la ΔP del SIL-CZ (sin bulbo): se toma la del SIL-CZO de la misma longitud, cota superior (el bulbo solo añade pérdida). La edición anterior (págs. 662-663) sí traía una tabla SIL-CZ, sin longitud, que coincide ±10 % con la del SIL-CZO Ø×1. HIPÓTESIS del lado de la seguridad para L = Ø×1,5 y Ø×2; VERIFICAR con S&P."
   },
   "S&P SIL-CZO": {
    "model": "SIL-CZO",
