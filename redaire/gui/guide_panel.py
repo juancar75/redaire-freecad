@@ -44,7 +44,7 @@ def state(doc) -> dict:
         st[k] = True
     try:                                      # garaje: calcular sin repartir el caudal exigido no basta
         from . import ambientes
-        if ambientes.current(doc) in ("garaje", "zonas_comunes"):
+        if ambientes.current(doc) in ("garaje", "zonas_comunes", "ventilacion_viviendas"):
             st.setdefault("repartido", False)
     except Exception:
         pass
@@ -72,6 +72,8 @@ def state(doc) -> dict:
             st["estructura"] = st.get("estructura", 0) + 1
         elif t == "RedAire_GarageZone":
             st["zonas_garaje"] = st.get("zonas_garaje", 0) + 1
+        elif t == "RedAire_DwellingRoom":
+            st["locales_vivienda"] = st.get("locales_vivienda", 0) + 1
         elif t == "RedAire_Room":
             st["locales"] = st.get("locales", 0) + 1
             st["locales_mec"] = st.get("locales_mec", 0) + (0 if getattr(o, "VentilacionNatural", False) else 1)

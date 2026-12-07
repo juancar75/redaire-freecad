@@ -75,11 +75,11 @@ _CLIMA = [("RedAire · Trazado climatización", ["RedAire_Guide", "RedAire_Sourc
 for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas"):
     BY_AMBIENTE[_k] = _CLIMA
 BY_AMBIENTE["ventilacion_viviendas"] = [
+    ("RedAire · Viviendas", ["RedAire_DwRoom", "RedAire_DwSetup", "RedAire_DwDistribute", "RedAire_DwCheck"]),
     ("RedAire · Trazado ventilación", ["RedAire_Guide", "RedAire_Source", "RedAire_Recovery", "RedAire_Route",
-                                       "RedAire_Branch", "RedAire_Riser", "RedAire_Place"]),
-    ("RedAire · Calcular ventilación", ["RedAire_Calculate", "RedAire_Results", "RedAire_Warnings", "RedAire_Balance",
-                                        "RedAire_FireDampers", "RedAire_FireDamper", "RedAire_Clash",
-                                        "RedAire_Simulate", "RedAire_Noise"]),
+                                       "RedAire_Branch", "RedAire_RoofRiser", "RedAire_Place"]),
+    ("RedAire · Calcular ventilación", ["RedAire_Calculate", "RedAire_Results", "RedAire_Warnings",
+                                        "RedAire_FireDampers", "RedAire_FireDamper", "RedAire_Noise"]),
     ("RedAire · Documentos ventilación", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet", "RedAire_ExportBC3"])]
 #: barras que sobran en un ambiente (garaje: sin UTA, fancoils ni recuperadores)
 HIDE_IN_AMBIENTE = {
@@ -106,7 +106,8 @@ _MENU_RED = ["RedAire_Terminal", "RedAire_Network", "RedAire_Series", "RedAire_C
 for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas"):
     MENU_IN_AMBIENTE[_k] = ["RedAire_Diffuser", "RedAire_Flex"] + _MENU_RED
 # ventilación de viviendas (HS 3): sin fancoils, difusores de climatización, flexibles ni pérdidas térmicas
-MENU_IN_AMBIENTE["ventilacion_viviendas"] = list(_MENU_RED)
+MENU_IN_AMBIENTE["ventilacion_viviendas"] = ["RedAire_Riser", "RedAire_Balance", "RedAire_Clash",
+                                             "RedAire_Simulate"] + _MENU_RED
 
 #: todas las barras en orden (para registrar); compatibilidad: GROUPS
 #: (las de ambiente van antes: «Trazado garaje» queda donde estaría «Trazado»)

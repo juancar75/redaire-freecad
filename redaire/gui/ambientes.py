@@ -2,8 +2,8 @@
 """Ambientes de proyecto: plantillas por tipo de instalación que dejan el proyecto preparado (circuito por
 defecto, sección, datos que pide la normativa en cada planta) y añaden sus comprobaciones.
 
-Ambientes: ventilación de garajes y climatización de oficinas, residencias y viviendas (hechos); ventilación
-de viviendas (pendiente).
+Ambientes: ventilación de garajes, de zonas comunes y de viviendas (VMC individual, gui/viviendas.py), y
+climatización de oficinas, residencias y viviendas.
 
 Climatización (RITE): circuito de trazado «impulsión» y la barra «RedAire · Climatización» con difusores,
 fancoils, recuperadores, «Simular con el ventilador real» y «Pérdidas térmicas del conducto».
@@ -40,7 +40,7 @@ def _wt_message(parent, title, text, command="", warning=False):
 PARAMS = "User parameter:BaseApp/Preferences/Mod/RedAire"
 AMBIENTES = {
     "garaje": ("Ventilación de garajes", "CTE DB-HS HS 3 (3.1.4.2) y DB-SI SI 3 apdo. 8", True),
-    "ventilacion_viviendas": ("Ventilación de viviendas", "CTE DB-HS HS 3", False),
+    "ventilacion_viviendas": ("Ventilación de viviendas (VMC)", "CTE DB-HS 3", True),
     "zonas_comunes": ("Ventilación de zonas comunes", "CTE DB-HS 3, DB-SI, DB-HR y RITE", True),
     "clima_oficinas": ("Climatización de oficinas", "RITE", True),
     "clima_residencias": ("Climatización de residencias", "RITE", True),
@@ -133,6 +133,10 @@ def apply(doc, key: str) -> str:
         p.SetString("Seccion", "rectangular")
     elif key.startswith("clima_"):
         App.ParamGet(PARAMS).SetString("Circuito", "impulsion")
+    elif key == "ventilacion_viviendas":             # VMC individual: bocas Ø125 y conducto circular
+        p = App.ParamGet(PARAMS)
+        p.SetString("Circuito", "extraccion")
+        p.SetString("Seccion", "circular")
     elif key == "zonas_comunes":                     # TD, CAB y CVAB tienen bocas circulares: helicoidal
         p = App.ParamGet(PARAMS)
         p.SetString("Circuito", "extraccion")
@@ -908,6 +912,16 @@ def applied_message(doc, key: str) -> str:
                 "\n\nTe acompaña el panel «Pasos» de la derecha: pulsa el paso resaltado.")
         msg += ("\nSiguiente: dibuja cada local (R, 9) sobre el DXF." if fl.floors(doc) else
                 "\nSiguiente: crea las plantas (R, P) con su DXF; luego dibuja cada local (R, 9).")
+    elif key == "ventilacion_viviendas":
+        msg += ("\n\n· VMC individual por vivienda (HS 3): el aire entra por aireadores en los secos y sale por "
+                "bocas autorregulables en los húmedos."
+                "\n· Circuito de trazado: extracción, conducto circular (bocas Ø125)."
+                "\n· Barra «RedAire · Viviendas»: Local de vivienda, Datos de las viviendas, Repartir caudal y "
+                "Comprobar HS 3."
+                "\n\nTe acompaña el panel «Pasos» de la derecha: pulsa el paso resaltado.")
+        msg += ("\nSiguiente: «Local de vivienda»: eliges la vivienda y dibujas cada local sobre el DXF."
+                if fl.floors(doc) else "\nSiguiente: crea las plantas (R, P) con su DXF; luego cada local de "
+                "vivienda.")
     elif key.startswith("clima_"):
         msg += ("\n\n· Circuito de trazado: impulsión."
                 "\n· Barra «RedAire · Climatización»: difusores, flexibles, fancoils, recuperadores, «Simular con el "

@@ -55,6 +55,12 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
         "RedAire_GarageCheck": (_src("garage", "SRC_T22", "SRC_3142", "SRC_SI3", "SRC_T41", "SRC_OCAS_CO",
                                      "SRC_UNE"), []),
         "RedAire_FirePanel": (_src("garage", "SRC_SI3"), []),
+        "RedAire_DwRoom": (_src("viviendas", "SRC_T21", "SRC_311"), []),
+        "RedAire_DwSetup": (_src("viviendas", "SRC_T21", "SRC_T41", "SRC_COC", "SRC_422", "SRC_EQ", "SRC_SEL"),
+                            ["Equilibrio de la vivienda y selección de módulos: criterios RedAire (VERIFICAR)."]),
+        "RedAire_DwDistribute": (_src("viviendas", "SRC_T21", "SRC_SEL"),
+                                 ["El caudal del módulo de la boca, repartido a partes iguales si hay varias."]),
+        "RedAire_DwCheck": (_src("viviendas", "SRC_T21", "SRC_T41", "SRC_422", "SRC_COC", "SRC_EQ"), []),
         "RedAire_Room": (_src("locales", "SRC_T22", "SRC_HS31"),
                          ["Área = la del contorno dibujado (cara interior de los muros); manda la superficie útil "
                           "escrita si la hay.", "Aviso si el contorno se cruza, si mide menos de 1 m² o si es muy "

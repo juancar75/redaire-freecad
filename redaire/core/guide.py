@@ -262,11 +262,51 @@ STEPS_CLIMA: List[Step] = _with_equipment(
     "Coloca el equipo: UTA o ventilador, recuperador o fancoil",
     "Clic en la planta donde va el equipo: es el origen de la red. Ventilador / UTA con este botón; el recuperador "
     "(te pregunta la serie y hacia dónde miran sus bocas) y el fancoil, con los suyos de la barra de trazado.")
-#: ventilación de viviendas (CTE DB-HS 3): extractor o recuperador de doble flujo; sin pérdidas térmicas
-STEPS_VENT: List[Step] = _with_equipment(
-    "Coloca el extractor o el recuperador",
-    "Clic en la planta donde va el extractor (o el recuperador de doble flujo, con su botón de la barra de "
-    "trazado): es el origen de la red.", drop=("termico",))
+#: ventilación de viviendas (CTE DB-HS 3, VMC individual): locales de cada vivienda, sus datos, el extractor de la
+#: vivienda, bocas en los húmedos, vertical a cubierta, repartir y comprobar HS 3
+STEPS_VENT: List[Step] = [
+    Step("plantas", "Plantas y su plano (DXF, DWG, PDF o IFC)",
+         "El asistente: plantas, cota, altura libre y plano de cada una. Los locales se dibujan sobre él.",
+         "RedAire_Floors", optional=True),
+    Step("viviendas", "Dibuja los locales de cada vivienda",
+         "Te pregunta la vivienda (y sus dormitorios si es nueva); pincha las esquinas de cada local sobre el DXF "
+         "o selecciona su polilínea, y elige el tipo: dormitorio, salón, cocina, baño, aseo, lavadero, pasillo.",
+         "RedAire_DwRoom"),
+    Step("viviendas_datos", "Datos de las viviendas",
+         "Dormitorios (tabla 2.1), bocas Siber BE o S&P ALIZE BAR, aireadores Siber EA y si el conducto va junto a "
+         "un local habitable. Ves caudales, aberturas de admisión, paso y extracción y el modelo de cada una.",
+         "RedAire_DwSetup"),
+    Step("equipo", "Coloca el extractor de cada vivienda",
+         "Clic donde va el extractor individual (falso techo del baño o de la cocina, o en cubierta): es el origen "
+         "de la red de extracción de la vivienda.", "RedAire_Source"),
+    Step("conducto", "Dibuja el conducto de extracción",
+         "Desde la boca del extractor hasta los locales húmedos. Medidas y piezas salen solas.", "RedAire_Route"),
+    Step("ramales", "Saca los ramales a cada húmedo",
+         "Pincha sobre el conducto: ahí sale la te. Luego los puntos del ramal hasta la cocina, el baño o el aseo.",
+         "RedAire_Branch", optional=True),
+    Step("terminales", "Pon una boca de extracción en cada húmedo",
+         "Pincha dentro de la cocina, el baño o el aseo, a menos de 200 mm del techo y a más de 100 mm de un rincón "
+         "(HS 3, 3.1.1): se conecta sola al conducto.", "RedAire_Place"),
+    Step("vertical", "Expulsión a cubierta",
+         "Origen (el local o la planta) y destino (la cubierta): sube hasta la boca de expulsión, a 3 m de tomas, "
+         "ventanas y terrazas (HS 3, 3.2.1).", "RedAire_RoofRiser", optional=True),
+    Step("calcular", "Reparte el caudal y calcula",
+         "Pone en cada boca el caudal de su módulo autorregulable y calcula la red.", "RedAire_DwDistribute"),
+    Step("revisar", "Comprobar HS 3 de las viviendas",
+         "Informe por vivienda: tabla 2.1, equilibrio, aberturas (tabla 4.1) con su modelo, bocas dibujadas, "
+         "sección de los conductos (4.2.2) y cocina de 50 l/s aparte; CUMPLE / NO CUMPLE / PENDIENTE.",
+         "RedAire_DwCheck"),
+    Step("informe", "Informe de cálculo de la red",
+         "Tramos, piezas, presiones y extractor, con la fuente de cada dato.", "RedAire_Report"),
+    Step("bc3", "Mediciones BC3", "Mediciones para Presto por circuito y planta.", "RedAire_ExportBC3"),
+    Step("ruido", "Ruido del extractor (opcional)",
+         "DB-HR: nivel en los dormitorios y en los vecinos frente al RD 1367/2007.", "RedAire_Noise", optional=True),
+    Step("planos", "Plano DXF por planta (opcional)",
+         "Los locales salen en su capa con tipo, caudal y modelo de boca o aireador.", "RedAire_Labels",
+         optional=True),
+    Step("ifc", "Exportar IFC (opcional)", "Cada local va como IfcSpace con sus caudales.", "RedAire_IFC",
+         optional=True),
+]
 
 
 def steps_for(ambiente: str = "") -> List[Step]:
@@ -316,6 +356,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "interferencias": bool(state.get("interferencias")), "planos": bool(state.get("planos")),
             "ifc": bool(state.get("ifc")), "ruido": n("ruido"), "simular": bool(state.get("simular")),
             "termico": bool(state.get("termico")), "locales": n("locales"),
+            "viviendas": n("locales_vivienda"), "viviendas_datos": bool(state.get("viviendas_datos")),
             "locales_datos": bool(state.get("locales_datos"))}
 
 

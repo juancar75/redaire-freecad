@@ -1,0 +1,102 @@
+{
+ "family": "Siber BE",
+ "brand": "Siber",
+ "kind": "boca_extraccion",
+ "source": "Siber Zone: ficha técnica «Boca autorregulable BE» (siberzone.es, sin fecha)",
+ "regulation_pa": [
+  50,
+  150
+ ],
+ "dn": 125,
+ "note": "Caudal constante entre 50 y 150 Pa; Lw dB(A) a 70/100/130/160 Pa",
+ "models": [
+  {
+   "ref": "BE 15",
+   "q_m3h": 15,
+   "dn": 125,
+   "lw": [
+    23,
+    27,
+    32,
+    35
+   ]
+  },
+  {
+   "ref": "BE 30",
+   "q_m3h": 30,
+   "dn": 125,
+   "lw": [
+    25,
+    30,
+    35,
+    38
+   ]
+  },
+  {
+   "ref": "BE 45",
+   "q_m3h": 45,
+   "dn": 125,
+   "lw": [
+    34,
+    36,
+    39,
+    41
+   ]
+  },
+  {
+   "ref": "BE 60",
+   "q_m3h": 60,
+   "dn": 125,
+   "lw": [
+    35,
+    38,
+    40,
+    43
+   ]
+  },
+  {
+   "ref": "BE 75",
+   "q_m3h": 75,
+   "dn": 125,
+   "lw": [
+    36,
+    38,
+    41,
+    43
+   ]
+  },
+  {
+   "ref": "BE 90",
+   "q_m3h": 90,
+   "dn": 125,
+   "lw": [
+    39,
+    41,
+    44,
+    46
+   ]
+  },
+  {
+   "ref": "BE 120",
+   "q_m3h": 120,
+   "dn": 125,
+   "lw": [
+    44,
+    45,
+    46,
+    48
+   ]
+  },
+  {
+   "ref": "BE 150",
+   "q_m3h": 150,
+   "dn": 125,
+   "lw": [
+    44,
+    45,
+    48,
+    49
+   ]
+  }
+ ]
+}

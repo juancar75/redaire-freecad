@@ -314,6 +314,7 @@ def garage_element(kind: str, name: str, data: Dict[str, object]) -> BimElement:
         "silenciador": ("Duct Silencer", "ROUND", "Silenciador circular"),
         "zona": ("Space", "INTERNAL", "Zona de garaje (aparcamiento)"),
         "local": ("Space", "INTERNAL", "Local de zonas comunes (ventilación CTE DB-HS 3 / RITE)"),
+        "local_vivienda": ("Space", "INTERNAL", "Local de vivienda (ventilación CTE DB-HS 3, tabla 2.1)"),
         "viga": ("Beam", "BEAM", "Viga dibujada en RedAire (descuelgue)"),
         "pilar": ("Column", "COLUMN", "Pilar dibujado en RedAire"),
     }[kind]

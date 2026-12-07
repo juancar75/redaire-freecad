@@ -153,6 +153,7 @@ def ifc_counts(doc) -> list:
             ("Paneles de alarma", c.get("panel", 0)), ("Cuadros (mando y bomberos)", c.get("RedAire_FanPanel", 0)),
             ("Zonas de garaje → IfcSpace", c.get("RedAire_GarageZone", 0)),
             ("Locales de zonas comunes → IfcSpace", c.get("RedAire_Room", 0)),
+            ("Locales de vivienda → IfcSpace", c.get("RedAire_DwellingRoom", 0)),
             ("Vigas y pilares dibujados en RedAire", c.get("estructura", 0)),
             ("Vigas y pilares del modelo BIM (no se duplican)", c.get("estructura_bim", 0))]
     return [(t, n) for t, n in rows if n]

@@ -304,6 +304,43 @@ y estado) y el detalle: extracción, admisión, conducto exclusivo de basuras (H
 cada paso por las paredes de un local de riesgo especial (DB-SI SI 1, 3) y la nota del DB-HR sobre el ruido del
 extractor. Los locales de riesgo especial cuentan como sector en «Compuertas cortafuegos».
 
+## Ambiente ventilación de viviendas (barra Edificio → Ambiente del proyecto)
+
+*Ventilación de viviendas (VMC)*, CTE DB-HS 3 (versión de 2019), **individual por vivienda**: el aire entra por
+aireadores en los locales secos (dormitorios, salón-comedor), pasa por las puertas y sale por bocas de extracción
+autorregulables en los húmedos (cocina, baño, aseo, lavadero) hacia el extractor de la vivienda. El panel **Pasos**
+acompaña: plantas → locales de cada vivienda → datos → extractor → conducto → bocas → expulsión a cubierta →
+repartir → comprobar HS 3. Circuito de trazado: extracción, conducto circular (bocas Ø125).
+
+**Local de vivienda** (barra Viviendas): primero te pregunta de qué vivienda es el local (o creas una nueva con su
+nombre y sus dormitorios); luego pinchas las esquinas sobre el DXF (Enter o la primera esquina cierra) o
+seleccionas antes su polilínea cerrada. Al cerrar eliges el tipo: dormitorio principal, dormitorio, salón-comedor
+(estudio y parecidos cuentan como estar), cocina, cocina-comedor (zona seca y húmeda, cada una con su caudal),
+baño, aseo, lavadero o pasillo. En la barra de estado sale su caudal y el de toda la vivienda, y lo que le falta.
+
+**Datos de las viviendas**: arriba, por vivienda: dormitorios (fila de la tabla 2.1; -1 = los dormitorios
+dibujados), bocas autorregulables **Siber BE** o **S&P ALIZE BAR**, aireadores **Siber EA M**, **EA ISO** (acústico
+30 dB) o **EA ISO C** (35 dB) y si el conducto de extracción va junto a un local habitable. Abajo, por local: el tipo
+y, al momento, el caudal, las aberturas y el modelo. Caudales (tabla 2.1, l/s): dormitorio principal 8, resto 4;
+estar 6 / 8 / 10 con 0-1 / 2 / 3 o más dormitorios; húmedos, mínimo total 12 / 24 / 33 y por local 6 / 7 / 8.
+**Equilibrio** (criterio RedAire, VERIFICAR): la vivienda extrae el mayor de la suma de los secos y del mínimo de
+húmedos; si manda la extracción, la admisión de los secos sube en proporción para que entre lo que sale.
+Aberturas (tabla 4.1): admisión y extracción 4·q cm², paso el mayor de 70 cm² y 8·q. Cada boca y aireador es el
+módulo de catálogo más pequeño con caudal ≥ el exigido (los aireadores, a 20 Pa; hasta 4 iguales por local).
+La cocina lleva además la extracción de la zona de cocción, 50 l/s con conducto propio (HS 3 2.1.1 y 3.1.1).
+
+**Repartir caudal de las viviendas**: pone en las bocas de extracción dibujadas dentro de cada local húmedo el
+caudal de su módulo (repartido si hay varias) y calcula. Avisa de los húmedos sin boca.
+
+**Comprobar HS 3 de las viviendas**: reparte, calcula y abre el informe por vivienda: caudales de la tabla 2.1,
+equilibrio, aberturas con su modelo, extracción dibujada frente a la exigida, aireadores frente a bocas, sección de
+cada tramo frente a la 4.2.2 (S ≥ 2,5·q cm² junto a un local habitable, 1,5·q en cubierta, cuarto de instalaciones
+o patinillo que cumple el DB-HR) y la cocina de 50 l/s. CUMPLE / NO CUMPLE / PENDIENTE con su fuente.
+
+La **Vertical hasta cubierta** también sale de un local húmedo de la vivienda: boca de expulsión a 3 m de tomas,
+ventanas y terrazas (HS 3, 3.2.1). Montante entre plantas, equilibrar, interferencias y simular siguen en el menú
+RedAire.
+
 ## Ambiente garaje (barra Edificio → Ambiente del proyecto)
 
 **Modo guiado**: al elegir el garaje se abre el panel **Pasos** con el flujo completo (datos del garaje →

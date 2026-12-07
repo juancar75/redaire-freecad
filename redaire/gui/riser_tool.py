@@ -221,7 +221,8 @@ def roof_floor(doc):
 
 
 def origins(doc):
-    """[(texto, local o None, planta)]: locales de zonas comunes con su planta, y luego las plantas de uso."""
+    """[(texto, local o None, planta)]: locales de zonas comunes y húmedos de vivienda con su planta, y luego las
+    plantas de uso."""
     from . import floors as fl
     from . import zonas
     out = []
@@ -230,6 +231,14 @@ def origins(doc):
         f = fl.floor_for_z(doc, float(pts[0].z)) if pts else None
         if f is not None and not fl.is_roof(f):
             out.append((f"Local {r.Label} ({f.Label})", r, f))
+    from . import viviendas
+    for r in viviendas.rooms(doc):
+        if not viviendas.V.is_wet(viviendas.kind_of(r)):
+            continue
+        pts = list(getattr(r, "Puntos", []) or [])
+        f = fl.floor_for_z(doc, float(pts[0].z)) if pts else None
+        if f is not None and not fl.is_roof(f):
+            out.append((f"Local {r.Label}, vivienda {r.Vivienda} ({f.Label})", r, f))
     out += [(f"Planta {f.Label} (suelo {f.Cota:.0f} mm), sin local", None, f)
             for f in fl.floors(doc) if not fl.is_roof(f)]
     return out

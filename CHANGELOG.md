@@ -1,5 +1,18 @@
 # Cambios de RedAire
 
+## 0.159.0 — 2026-12-07
+
+**Ventilación de viviendas (VMC individual, CTE DB-HS 3)**: el ambiente ya se puede elegir al crear un proyecto.
+- **Local de vivienda**: pregunta la vivienda (y sus dormitorios si es nueva), dibujas el local sobre el DXF y
+  eliges su tipo (dormitorio, salón, cocina, baño, aseo, lavadero, pasillo, cocina-comedor).
+- **Datos de las viviendas**: caudales de la tabla 2.1, equilibrio de la vivienda, aberturas de admisión, paso y
+  extracción (tabla 4.1) y el modelo de cada boca (Siber BE o S&P ALIZE BAR) y aireador (Siber EA M, EA ISO,
+  EA ISO C).
+- **Repartir caudal** en las bocas de los húmedos y **Comprobar HS 3**: informe por vivienda con la sección de los
+  conductos (4.2.2) y la cocina de 50 l/s con conducto propio.
+- Barra «RedAire · Viviendas», Pasos propios, vertical hasta cubierta desde un local húmedo, locales en el DXF y
+  como IfcSpace en el IFC. Montante, equilibrar, interferencias y simular pasan al menú.
+
 ## 0.158.0 — 2026-12-07
 
 Repaso del garaje con FreeCAD real y clics de verdad, ahora con **dos sótanos** con lo mismo en el mismo sitio en

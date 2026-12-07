@@ -1,0 +1,74 @@
+{
+ "family": "S&P ALIZE BAR",
+ "brand": "S&P",
+ "kind": "boca_extraccion",
+ "source": "Soler & Palau: catálogo de bocas, ALIZE BAR, págs. 671-672 (copia en generadordeprecios.info)",
+ "regulation_pa": null,
+ "dn": 125,
+ "note": "Rango de regulación no legible en la copia: VERIFICAR con la ficha de S&P. BARP 15 y 30 también en Ø80. Lw dB(A) a 70/100/130/160 Pa donde la tabla lo da",
+ "models": [
+  {
+   "ref": "BARP 15",
+   "q_m3h": 15,
+   "dn": 125,
+   "lw": [
+    19,
+    27,
+    31,
+    34
+   ]
+  },
+  {
+   "ref": "BARP 30",
+   "q_m3h": 30,
+   "dn": 125,
+   "lw": [
+    27,
+    30,
+    33,
+    36
+   ]
+  },
+  {
+   "ref": "BARP 45",
+   "q_m3h": 45,
+   "dn": 125,
+   "lw": [
+    27,
+    33,
+    34,
+    37
+   ]
+  },
+  {
+   "ref": "BARP 60",
+   "q_m3h": 60,
+   "dn": 125,
+   "lw": null
+  },
+  {
+   "ref": "BARP 75",
+   "q_m3h": 75,
+   "dn": 125,
+   "lw": null
+  },
+  {
+   "ref": "BARP 90",
+   "q_m3h": 90,
+   "dn": 125,
+   "lw": null
+  },
+  {
+   "ref": "BARP 120",
+   "q_m3h": 120,
+   "dn": 125,
+   "lw": null
+  },
+  {
+   "ref": "BARP 150",
+   "q_m3h": 150,
+   "dn": 125,
+   "lw": null
+  }
+ ]
+}

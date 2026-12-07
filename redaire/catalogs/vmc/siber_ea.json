@@ -1,0 +1,59 @@
+{
+ "family": "Siber EA",
+ "brand": "Siber",
+ "kind": "aireador",
+ "source": "Siber: catálogo VMC, entradas de aire autorregulables, págs. 223-224 (copia en generadordeprecios.info); caudal a 20 Pa",
+ "pressure_pa": 20,
+ "models": [
+  {
+   "ref": "EA M 15 K",
+   "q_m3h": 15,
+   "dnew_ctr": 35
+  },
+  {
+   "ref": "EA M 22 K",
+   "q_m3h": 22,
+   "dnew_ctr": 35
+  },
+  {
+   "ref": "EA M 30 K",
+   "q_m3h": 30,
+   "dnew_ctr": 34
+  },
+  {
+   "ref": "EA M 45 K",
+   "q_m3h": 45,
+   "dnew_ctr": 33
+  },
+  {
+   "ref": "EA ISO 22 K",
+   "q_m3h": 22,
+   "dnew_ctr": 37
+  },
+  {
+   "ref": "EA ISO 30 K",
+   "q_m3h": 30,
+   "dnew_ctr": 37
+  },
+  {
+   "ref": "EA ISO 45 K",
+   "q_m3h": 45,
+   "dnew_ctr": 36
+  },
+  {
+   "ref": "EA ISO 22 C K",
+   "q_m3h": 22,
+   "dnew_ctr": 41
+  },
+  {
+   "ref": "EA ISO 30 C K",
+   "q_m3h": 30,
+   "dnew_ctr": 41
+  },
+  {
+   "ref": "EA ISO 45 C K",
+   "q_m3h": 45,
+   "dnew_ctr": 41
+  }
+ ]
+}

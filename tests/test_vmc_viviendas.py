@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Ambiente «Ventilación de viviendas» (VMC individual, HS 3) de principio a fin, siguiendo Pasos: plantas → locales
+de la vivienda por clics → datos → extractor → conducto → bocas en los húmedos → repartir → comprobar HS 3."""
+import os
+import sys
+
+import pytest
+
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests", "fake_freecad"))
+
+from PySide6 import QtWidgets  # noqa: E402
+
+APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+from test_garaje_de_principio_a_fin import _View, _click, _enter, _move  # noqa: E402
+
+
+def test_vmc_vivienda_de_principio_a_fin(monkeypatch, tmp_path):
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from redaire.core import guide, plantas
+    from redaire.gui import (ambientes, bim, commands, floor_wizard, floors, guide_panel, objects, place_tool,
+                             plan_extras, riser_tool, route_tool, start, toolbars, viviendas)
+    params = {}
+
+    class _P:
+        def __getattr__(self, name):
+            if name.startswith("Get"):
+                return lambda k, d=None: params.get(k, d)
+            if name.startswith("Set"):
+                return lambda k, v: params.__setitem__(k, v)
+            return lambda *a, **k: None
+    monkeypatch.setattr(App, "ParamGet", lambda path: _P(), raising=False)
+    kinds = iter(["dormitorio_principal", "estar", "cocina", "bano"])
+    monkeypatch.setattr(viviendas, "ask_kind", lambda parent=None, area=0.0: next(kinds))
+
+    def todo():
+        d = guide.done_steps(guide_panel.state(doc))
+        return [s.key for s in guide.steps_for("ventilacion_viviendas") if not s.optional and not d.get(s.key)]
+
+    assert ambientes.AMBIENTES["ventilacion_viviendas"][2]               # ya se puede elegir
+    doc = start.start(None, "ventilacion_viviendas")
+    App.ActiveDocument = doc
+    assert params.get("Circuito") == "extraccion" and params.get("Seccion") == "circular"
+    assert "Local de vivienda" in ambientes.applied_message(doc, "ventilacion_viviendas")
+    bar = toolbars.toolbar_commands("aire", "ventilacion_viviendas")
+    assert {"RedAire_DwRoom", "RedAire_DwSetup", "RedAire_DwDistribute", "RedAire_DwCheck",
+            "RedAire_RoofRiser"} <= set(bar)
+    assert commands.COMMANDS["RedAire_DwRoom"].IsActive() and commands.COMMANDS["RedAire_RoofRiser"].IsActive()
+    assert todo()[0] == "viviendas"
+
+    floor_wizard.apply_plan(doc, plantas.plan(1, 0, baja=False, libre=2600.0))
+    f = floors.floors(doc)[0]
+    z = float(f.Cota) + 2400.0
+
+    # cuatro locales de la vivienda A (1 dormitorio) por clics: dormitorio, salón, cocina, baño
+    view = _View()
+    boxes = [((0, 0), (300, 0), (300, 300), (0, 300)), ((300, 0), (700, 0), (700, 300), (300, 300)),
+             ((0, 300), (300, 300), (300, 500), (0, 500)), ((300, 300), (500, 300), (500, 500), (300, 500))]
+    for b in boxes:
+        cls = viviendas._tool_class()
+        cls.dwelling, cls.dorm = "A", 1
+        tool = cls(doc, f, view)
+        for x, y in b:
+            _click(view, x, y)
+        assert "Vivienda A" in tool.panel.step.text()
+        _enter(view)
+    rs = viviendas.rooms(doc, "A")
+    assert len(rs) == 4 and [viviendas.kind_of(o) for o in rs] == ["dormitorio_principal", "estar", "cocina", "bano"]
+    # tabla 2.1 (1 dormitorio): secos 8 + 6 = 14; húmedos máx(12, 2·6) = 12 → 14 l/s, 7 + 7 de extracción
+    assert [o.CaudalAdmision for o in rs[:2]] == [8, 6] and [o.CaudalExtraccion for o in rs[2:]] == [7, 7]
+    assert rs[2].AreaExtraccion == 28 and rs[0].AreaPaso == 70 and "BE 30" in rs[2].Abertura
+    # bocas 2 × BE 30 = 60 m³/h > 50,4: los aireadores suben ×60/50,4 → 8 l/s → 34,3 m³/h: EA M 45
+    assert "EA M 45" in rs[0].Abertura and "EA M 30" in rs[1].Abertura
+    assert todo()[0] == "viviendas_datos"
+    viviendas.apply_data(doc, {"viviendas": {"A": dict(dorm=1, bocas="S&P ALIZE BAR", aireadores=viviendas.AIR_LABELS[1],
+                                                       contiguo=True)}, "locales": {}})
+    assert "BARP 30" in rs[2].Abertura and "EA ISO 45" in rs[0].Abertura
+    guide_panel.mark(doc, "viviendas_datos")
+    assert todo()[0] == "equipo"
+
+    # extractor, conducto por cocina y baño, una boca en cada uno
+    objects.make_source(Vector(6000, 4000, z), doc)
+    tool = route_tool.start(doc, view)
+    _move(view, 600, 400)
+    _click(view, 600, 400)
+    _click(view, 100, 400)
+    tool.finish()
+    for x in (150, 400):
+        tool = place_tool.start(doc, view)
+        _move(view, x, 410)
+        _click(view, x, 410)
+        tool.finish()
+    out = viviendas.distribute(doc)
+    assert out[rs[2].Label][0] == 1 and out[rs[2].Label][1] == pytest.approx(30)   # BARP 30: 30 m³/h
+    assert out[rs[3].Label][0] == 1
+
+    (v, d, st, rows, ducts, status, warns), = viviendas.check_all(doc)
+    assert v == "A" and d.q_cocina == 50 and ducts and all(r[4] for r in ducts)     # Ø ≥ 2,5·q cm²
+    assert status == "CUMPLE", warns
+    txt = viviendas.report_html(doc, viviendas.check_all(doc), str(tmp_path / "hs3.html"))
+    assert open(tmp_path / "hs3.html", encoding="utf-8").read() == txt
+    assert "tabla 2.1" in txt and "4.2.2" in txt and "50 l/s" in txt
+
+    # vertical a cubierta desde un húmedo, plano DXF e IFC
+    assert any("vivienda A" in t for t, _r, _f in riser_tool.origins(doc))
+    ex = plan_extras.collect(doc)
+    assert any(e.kind == "local_vivienda" and "Vivienda A" in (e.data or "") for e in ex)
+    from redaire.gui import export_dialog
+    assert ("Locales de vivienda → IfcSpace", 4) in export_dialog.ifc_counts(doc)
+    assert hasattr(bim, "_space_shape")
+
+
+def test_cocina_comedor_y_sin_humedos_avisa():
+    from redaire.core import viviendas as V
+    d = V.dwelling("B", [V.Local("Coc-com", "cocina_comedor"), V.Local("D", "dormitorio_principal")])
+    lr = d.locales[0]
+    assert lr.q_adm and lr.q_ext and lr.paso_cm2 == 0          # zona seca y húmeda en el mismo local
+    d = V.dwelling("C", [V.Local("D", "dormitorio_principal")])
+    assert d.warnings

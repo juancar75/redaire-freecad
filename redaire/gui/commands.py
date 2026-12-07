@@ -1730,6 +1730,68 @@ class CmdRoomCheck(_CmdZonas):
         zonas.run_check(App.ActiveDocument)
 
 
+class _CmdViv(_Cmd):
+    """Base de los botones de ventilación de viviendas: activos solo con el ambiente «ventilacion_viviendas»."""
+
+    def IsActive(self):
+        from . import ambientes
+        doc = App.ActiveDocument
+        return doc is not None and ambientes.current(doc) == "ventilacion_viviendas"
+
+
+class CmdDwRoom(_CmdViv):
+    """Ventilación de viviendas: dibujar un local de una vivienda (dormitorio, salón, cocina, baño…)."""
+    ICON = "RedAire_DwRoom.svg"
+    MENU = "Local de vivienda"
+    TIP = ("Pregunta de qué vivienda es (o crea una con sus dormitorios), pinchas las esquinas del local sobre el DXF "
+           "(o seleccionas su polilínea cerrada) y, al cerrar, eliges el tipo: dormitorio, salón, cocina, baño… "
+           "Sale su caudal de la tabla 2.1 del HS 3 y el de toda la vivienda.")
+
+    def Activated(self):
+        from . import viviendas
+        viviendas.start(App.ActiveDocument)
+
+
+class CmdDwSetup(_CmdViv):
+    """Ventilación de viviendas: dormitorios, bocas, aireadores y tipo de cada local, con caudales y aberturas."""
+    ICON = "RedAire_DwSetup.svg"
+    MENU = "Datos de las viviendas"
+    TIP = ("Por vivienda: dormitorios (tabla 2.1), bocas autorregulables Siber BE o S&P ALIZE BAR, aireadores Siber EA "
+           "y si el conducto va junto a un local habitable (4.2.2). Por local: el tipo. Ves al momento caudales, "
+           "aberturas de admisión, paso y extracción (tabla 4.1) y el modelo de cada boca y aireador.")
+
+    def Activated(self):
+        from . import viviendas
+        viviendas.setup_dialog(App.ActiveDocument)
+
+
+class CmdDwDistribute(_CmdViv):
+    """Ventilación de viviendas: el caudal del módulo elegido en las bocas de extracción de cada local húmedo."""
+    ICON = "RedAire_DwDistribute.svg"
+    MENU = "Repartir caudal de las viviendas"
+    TIP = ("Pone en las bocas de extracción dibujadas dentro de cada cocina, baño y aseo el caudal de su boca "
+           "autorregulable (repartido si hay varias) y calcula. Avisa de los locales húmedos sin boca.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import viviendas
+        viviendas.run_distribute(App.ActiveDocument)
+
+
+class CmdDwCheck(_CmdViv):
+    """Ventilación de viviendas: informe y comprobación CTE DB-HS 3 por vivienda."""
+    ICON = "RedAire_DwCheck.svg"
+    MENU = "Comprobar HS 3 de las viviendas"
+    TIP = ("Reparte, calcula y abre el informe para la memoria: por vivienda, caudales de la tabla 2.1, equilibrio, "
+           "aberturas de la tabla 4.1 con su modelo, bocas dibujadas, sección de los conductos (4.2.2), cocina de "
+           "50 l/s aparte y CUMPLE / NO CUMPLE / PENDIENTE con su fuente.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import viviendas
+        viviendas.run_check(App.ActiveDocument)
+
+
 class CmdConnect(_Cmd):
     """Conectar al conducto los terminales seleccionados que estén fuera de la ruta."""
     ICON = "RedAire_Connect.svg"
@@ -2873,6 +2935,11 @@ class CmdRoofRiser(_CmdZonas):
            "transitable), avisa de tomas a menos de 3 m (HS 3, 3.2.1.4) y de la sectorización de cada forjado.")
     UNDO = ""
 
+    def IsActive(self):
+        from . import ambientes
+        doc = App.ActiveDocument
+        return doc is not None and ambientes.current(doc) in ("zonas_comunes", "ventilacion_viviendas")
+
     def Activated(self):
         from . import riser_tool
         riser_tool.start_roof(App.ActiveDocument)
@@ -3023,6 +3090,10 @@ COMMANDS = {
     "RedAire_RoomVent": CmdRoomVent(),
     "RedAire_RoomDistribute": CmdRoomDistribute(),
     "RedAire_RoomCheck": CmdRoomCheck(),
+    "RedAire_DwRoom": CmdDwRoom(),
+    "RedAire_DwSetup": CmdDwSetup(),
+    "RedAire_DwDistribute": CmdDwDistribute(),
+    "RedAire_DwCheck": CmdDwCheck(),
     "RedAire_Assistant": CmdAssistant(),
     "RedAire_Update": CmdUpdate(),
     "RedAire_Profile": CmdProfile(),

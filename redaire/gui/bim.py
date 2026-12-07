@@ -306,6 +306,13 @@ def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = T
                 "Tipo": getattr(o, "Tipo", ""), "Area_m2": float(getattr(o, "Area", 0) or 0),
                 "Planta": getattr(o, "Planta", ""), "CaudalExigido_m3h": float(getattr(o, "CaudalExigido", 0) or 0),
                 "RiesgoEspecial": getattr(o, "RiesgoEspecial", "")})))
+        elif t == "RedAire_DwellingRoom" and len(getattr(o, "Puntos", []) or []) >= 3 and want_spaces:
+            items.append((o, garage_element("local_vivienda", o.Label, {
+                "Tipo": getattr(o, "TipoLocal", ""), "Vivienda": getattr(o, "Vivienda", ""),
+                "Area_m2": float(getattr(o, "Area", 0) or 0), "Planta": getattr(o, "Planta", ""),
+                "CaudalAdmision_ls": float(getattr(o, "CaudalAdmision", 0) or 0),
+                "CaudalExtraccion_ls": float(getattr(o, "CaudalExtraccion", 0) or 0),
+                "Abertura": getattr(o, "Abertura", "")})))
         elif t == "RedAire_Structure" and not getattr(o, "OrigenBIM", "") and want_structure:
             kind = "pilar" if getattr(o, "Tipo", "viga") == "pilar" else "viga"
             items.append((o, garage_element(kind, o.Label, {"Planta": getattr(o, "Planta", ""),
@@ -328,7 +335,7 @@ def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = T
     for o, el in items:
         el.props["GuidRedAire"] = ("IfcText", stable(uid, "garaje", o.Name))
         try:
-            if objects.proxy_type(o) in ("RedAire_GarageZone", "RedAire_Room"):
+            if objects.proxy_type(o) in ("RedAire_GarageZone", "RedAire_Room", "RedAire_DwellingRoom"):
                 shape = _space_shape(doc, o)
             else:
                 if getattr(o, "Shape", None) is None:
