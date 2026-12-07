@@ -106,7 +106,9 @@ def test_sala_de_reuniones_con_impulsor_y_extractor(monkeypatch, tmp_path):
     place("impulsion", 4000, 5000)
     place("extraccion", 4000, 1000)
     d = guide.done_steps(guide_panel.state(doc))
-    assert d["terminales"] and d["admision"], todo()     # la sala no lleva rejillas de aporte en el muro
+    assert d["terminales"] and d["admision"], todo()
+    kinds = {o.Modelo: o.Tipo for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"}
+    assert kinds.get("KOOLAIR 22-5") == "rejilla" and "difusor" in kinds.values(), kinds   # la 22-5 no es difusor     # la sala no lleva rejillas de aporte en el muro
 
     # 6. Comprobación: reparte el mismo caudal en la impulsión y en la extracción
     checks = zonas.run_check(doc)

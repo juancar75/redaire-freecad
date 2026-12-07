@@ -185,6 +185,13 @@ class PlacePanel:
             i = self.model.findText("KOOLAIR 22-5")
             if i >= 0:
                 self.model.setCurrentIndex(i)
+                j = self.kind.findText("rejilla")             # la 22-5 es una rejilla, no un difusor
+                if j >= 0:
+                    self.kind.setCurrentIndex(j)
+                    self._auto_kind = True
+        elif getattr(self, "_auto_kind", False):              # vuelta a impulsión: el difusor de antes
+            self.kind.setCurrentIndex(max(self.kind.findText("difusor"), 0))
+            self._auto_kind = False
 
     def _circuit(self, *_):
         """Cambia el circuito: solo modelos de ese tipo y solo se conecta a sus conductos."""
