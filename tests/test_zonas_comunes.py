@@ -225,7 +225,7 @@ def test_gimnasio_con_recuperador_en_zonas_comunes(monkeypatch):
                           doc=doc, kind="gimnasio")
     assert hasattr(gym, "Personas") and gym.Tipo == "Gimnasio"
     gym.Altura = 3.0
-    zonas.apply_rows(doc, {gym.Name: {"Personas": 30}})
+    zonas.apply_rows(doc, {gym.Name: {"Personas": 30, "ConRecuperador": True}})
     assert gym.CaudalExigido == round(30 * 8 * 3.6)
     row = zonas.summary_row(zonas.room_data(gym))
     assert "impulsión y extracción (30 pers.)" in row[1] and row[2] == "recuperador"

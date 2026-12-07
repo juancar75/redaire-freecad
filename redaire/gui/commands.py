@@ -2622,6 +2622,11 @@ class CmdRecovery(_Cmd):
         from .riser_tool import STATE, YELLOW
         room, f = None, None
         cand = zonas.recovery_rooms(doc)
+        pair = [r for r in zonas.rooms(doc) if zonas.fan_pair(r)]
+        if not cand and pair:                         # salas sin recuperador: su impulsor (lo pregunta el cuadro)
+            App.Console.PrintMessage("RedAire: " + ", ".join(r.Label for r in pair) + " va(n) sin recuperador "
+                                     "(«Recuperador» sin marcar en sus datos): coloca el impulsor.\n")
+            return zonas.start_extractor(doc)
         if cand:
             dlg = QtWidgets.QDialog(Gui.getMainWindow())
             dlg.setWindowTitle("RedAire · Recuperador de calor")

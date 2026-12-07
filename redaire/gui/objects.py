@@ -571,7 +571,13 @@ class DuctNetwork(_Proxy):
                             "Conducto en el interior o en el exterior del edificio (RITE)")
             obj.Ubicacion = ["interior", "exterior"]
             obj.addProperty("App::PropertyBool", "AireTratado", GROUP,
-                            "Aire calentado o enfriado: se comprueba el aislamiento RITE en impulsión").AireTratado = True
+                            "Aire calentado o enfriado: se comprueba el aislamiento RITE en impulsión (en garajes y "
+                            "zonas comunes, ventilación con aire exterior sin tratar, sale desmarcado)")
+            try:                                     # ventilación (garaje, zonas comunes): aire exterior sin tratar
+                from .ambientes import current
+                obj.AireTratado = current(obj.Document) not in ("garaje", "zonas_comunes")
+            except Exception:
+                obj.AireTratado = True
         if not hasattr(obj, "ParedDoble"):
             from ..core.insulation import DOUBLE_WALL, UNIONS
             obj.addProperty("App::PropertyEnumeration", "ParedDoble", GROUP,

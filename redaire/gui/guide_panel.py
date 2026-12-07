@@ -72,8 +72,13 @@ def state(doc) -> dict:
         elif t == "RedAire_Room":
             st["locales"] = st.get("locales", 0) + 1
             st["locales_mec"] = st.get("locales_mec", 0) + (0 if getattr(o, "VentilacionNatural", False) else 1)
-            if getattr(o, "Tipo", "") in ("Sala de reuniones (comunitaria)", "Gimnasio"):
+            from . import zonas
+            if zonas.uses_recovery(o):
                 st["locales_rec"] = st.get("locales_rec", 0) + 1
+            elif zonas.fan_pair(o):                 # sin recuperador: impulsor y extractor
+                st["locales_par"] = st.get("locales_par", 0) + 1
+            if zonas.kind_of(o) not in zonas.L.RECOVERY_KINDS:
+                st["locales_aporte"] = st.get("locales_aporte", 0) + 1   # necesitan rejillas de aporte
             if getattr(o, "Tipo", "") != "Otro local" or float(getattr(o, "Renovaciones", 0) or 0) > 0:
                 st["locales_tipo"] = st.get("locales_tipo", 0) + 1
         elif t == "RedAire_NoisePoint":
@@ -84,6 +89,8 @@ def state(doc) -> dict:
             st["accesorios"] += 1
         if t == "RedAire_NaturalOpening" or getattr(o, "FuncionGaraje", "") == "impulsor":
             st["admision"] += 1                 # garaje: admisión natural o impulsor
+        if getattr(o, "FuncionGaraje", "") == "impulsor" and str(getattr(o, "Local", "")):
+            st["impulsores_local"] = st.get("impulsores_local", 0) + 1   # zonas comunes: impulsor de una sala
         if hasattr(o, "Forjados") and hasattr(o, "CotaCubierta"):
             st["verticales"] = st.get("verticales", 0) + 1
         if t == "RedAire_Recovery":
@@ -104,7 +111,8 @@ def state(doc) -> dict:
     try:
         from .route_tool import existing_lines
         lns = existing_lines(doc)
-        st["lineas"] = len(lns)
+        # los arranques de 600 mm que deja el recuperador en sus bocas no son conducto dibujado
+        st["lineas"] = sum(1 for _ln, o in lns if not str(getattr(o, "Name", "")).startswith("Arranque"))
         st["montantes"] = sum(1 for (a, b), _o in lns if abs(a[2] - b[2]) > 1000.0)
     except Exception:
         pass

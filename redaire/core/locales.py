@@ -43,9 +43,10 @@ Por tipo de local:
 * **Sala de reuniones (comunitaria) y gimnasio**: aire exterior por ocupación, RITE IT 1.1.4.2.2 y tabla 1.4.2.1
   (método A): sala de reuniones IDA 2, 12,5 l/s·persona; gimnasio IDA 3, 8 l/s·persona. Sin ocupación del
   proyecto, la de evacuación del DB-SI (SI 3 tabla 2.1: salón de uso múltiple 1 m²/persona; gimnasio con
-  aparatos 5 m²/persona). Impulsión y extracción mecánicas equilibradas con recuperador de calor, obligatorio si
-  se expulsan más de 0,28 m³/s (RITE IT 1.2.4.5.2 según el RD 178/2021) y con eficiencia térmica ≥ 73 %
-  (Reglamento (UE) 1253/2014, unidades bidireccionales no residenciales).
+  aparatos 5 m²/persona). Impulsión y extracción mecánicas equilibradas, con recuperador de calor o con impulsor y
+  extractor (lo elige el técnico en «Datos de los locales»). El recuperador es obligatorio si se expulsan más de
+  0,28 m³/s (RITE IT 1.2.4.5.2 según el RD 178/2021), con eficiencia térmica ≥ 73 % (Reglamento (UE) 1253/2014,
+  unidades bidireccionales no residenciales); sin recuperador por encima de ese caudal, la comprobación da NO CUMPLE.
 * **Grupo de presión de agua fría**: el CTE DB-HS 4 no fija la ventilación del cuarto: calor de los motores
   (W, de la ficha; sin él, 10 % de la potencia eléctrica de las bombas, criterio RedAire) con ΔT 10 K, y como
   mínimo 2 renovaciones/hora (criterio RedAire).
@@ -198,6 +199,7 @@ class Room:
     air_m3h: float = 0.0              # grupo: aire del radiador; bomba diésel: aire de refrigeración (m³/h)
     comb_m3h: float = 0.0             # grupo: aire de combustión del motor (m³/h)
     people: int = 0                   # reuniones, gimnasio: ocupación (0 = la del DB-SI)
+    recovery: bool = True             # reuniones, gimnasio: con recuperador (False = impulsor y extractor)
     power_kw: float = 0.0             # grupo de presión: potencia eléctrica de las bombas; ACS: potencia térmica
 
 
@@ -213,7 +215,8 @@ class Need:
     notes: List[str] = field(default_factory=list)
     cte: str = ""                     # criterio principal del CTE para este local
     fire: Optional["FireRisk"] = None
-    supply_m3h: Optional[float] = None  # impulsión mecánica (recuperador): igual a la extracción
+    supply_m3h: Optional[float] = None  # impulsión mecánica (recuperador o impulsor): igual a la extracción
+    recovery: bool = True             # la impulsión y la extracción van por un recuperador
     people: int = 0
 
     @property
@@ -356,15 +359,23 @@ def requirement(r: Room) -> Need:
         n.how = f"IDA {ida}: {lsp:g} l/s·persona × {occ} = {pers * lsp:.0f} l/s"
         n.sources.insert(0, SRC_IDA)
         n.cte = "CTE DB-HS 3, 1.1: fuera de su tabla 2.2; RITE IT 1.1.4.2 (calidad del aire interior)"
-        if n.q_m3h > RECOVERY_Q:
+        n.recovery = r.recovery
+        if r.recovery and n.q_m3h > RECOVERY_Q:
             n.notes.append(f"Expulsa {n.q_m3h:.0f} m³/h > 1008 m³/h (0,28 m³/s): recuperador de calor obligatorio "
                            "(RITE IT 1.2.4.5.2) con eficiencia térmica ≥ 73 % (Reglamento (UE) 1253/2014)")
-        else:
+        elif r.recovery:
             n.notes.append(f"Expulsa {n.q_m3h:.0f} m³/h ≤ 1008 m³/h: el RITE no obliga a recuperar; con recuperador, "
                            "eficiencia térmica ≥ 73 % (Reglamento (UE) 1253/2014)")
+        elif n.q_m3h > RECOVERY_Q:
+            n.notes.append(f"Sin recuperador: expulsa {n.q_m3h:.0f} m³/h > 1008 m³/h (0,28 m³/s) y el RITE obliga a "
+                           "recuperar el calor (IT 1.2.4.5.2): baja la ocupación o pon recuperador")
+        else:
+            n.notes.append(f"Sin recuperador: expulsa {n.q_m3h:.0f} m³/h ≤ 1008 m³/h (0,28 m³/s), el RITE no obliga "
+                           "a recuperar el calor (IT 1.2.4.5.2)")
         n.sources.append(SRC_REC)
-        n.notes.append("Impulsión y extracción mecánicas equilibradas (recuperador); filtros según IT 1.1.4.2.4 "
-                       "(ODA del emplazamiento e IDA del local)")
+        n.notes.append(("Impulsión y extracción mecánicas equilibradas (recuperador)" if r.recovery else
+                        "Impulsión y extracción mecánicas equilibradas (impulsor y extractor)")
+                       + "; filtros según IT 1.1.4.2.4 (ODA del emplazamiento e IDA del local)")
         return n
     elif r.kind == "presion_af" and r.heat_w <= 0 and r.power_kw > 0:
         heat = r.power_kw * 1000.0 * MOTOR_LOSS
@@ -558,15 +569,19 @@ def check(name: str, r: Room, q_ext: float, adm_cm2: float, shared_duct: bool = 
             ok = q_ext >= nd.q_m3h * 0.999
             c.items.append(("Extracción", "CUMPLE" if ok else "NO CUMPLE",
                             f"{q_ext:.0f} m³/h frente a {nd.q_m3h:.0f} m³/h ({nd.how})", nd.sources[0]))
-    if nd.supply_m3h is not None:                          # recuperador: impulsión mecánica, no rejilla de paso
+    if nd.supply_m3h is not None:                          # recuperador o impulsor: impulsión mecánica
+        what = "Impulsión (recuperador)" if nd.recovery else "Impulsión (impulsor)"
         if n_sup == 0:
-            c.items.append(("Impulsión (recuperador)", "PENDIENTE",
+            c.items.append((what, "PENDIENTE",
                             f"pon las rejillas o difusores de impulsión ({nd.supply_m3h:.0f} m³/h)", SRC_IDA))
         else:
             ok = q_sup >= nd.supply_m3h * 0.999
-            c.items.append(("Impulsión (recuperador)", "CUMPLE" if ok else "NO CUMPLE",
+            c.items.append((what, "CUMPLE" if ok else "NO CUMPLE",
                             f"{q_sup:.0f} m³/h frente a {nd.supply_m3h:.0f} m³/h ({nd.how})", SRC_IDA))
-        c.items.append(("Recuperador de calor", "NOTA", next(x for x in nd.notes if "recuper" in x), SRC_REC))
+        rec_note = next(x for x in nd.notes if "recuper" in x)
+        must = nd.q_m3h > RECOVERY_Q
+        c.items.append(("Recuperador de calor", "NO CUMPLE" if must and not nd.recovery else "NOTA", rec_note,
+                        SRC_REC))
     elif n_adm == 0:
         c.items.append(("Admisión de aire", "PENDIENTE",
                         f"pon rejillas de aporte con {nd.adm_cm2:.0f} cm² efectivos", SRC_T41))

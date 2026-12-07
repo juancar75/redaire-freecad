@@ -187,11 +187,12 @@ STEPS_ZONAS: List[Step] = [
          "transformación, CHAT en el grupo electrógeno); clic donde va. Basuras: extractor y conducto propios "
          "(HS 3, 3.1.2). Si todos los locales son de ventilación natural, salta al aporte de aire.",
          "RedAire_Source"),
-    Step("recuperador", "Recuperador de la sala de reuniones o del gimnasio",
-         "Eliges el local y clic donde va: deja un arranque en cada boca (impulsión, admisión, extracción y "
-         "expulsión), sin engancharse a la red de otro extractor. Caudal por ocupación (RITE IT 1.1.4.2); "
-         "obligatorio desde 0,28 m³/s y con diseño ecológico, eficiencia ≥ 73 %.", "RedAire_Recovery",
-         optional=True),
+    Step("recuperador", "Recuperador o impulsor de la sala de reuniones o del gimnasio",
+         "Con «Recuperador» marcado en sus datos: eliges el local y clic donde va; deja un arranque en cada boca "
+         "(impulsión, admisión, extracción y expulsión), sin engancharse a la red de otro extractor. Sin "
+         "recuperador: el impulsor (toma de aire exterior), y lo que dibujes desde él es impulsión. Caudal por "
+         "ocupación (RITE IT 1.1.4.2); el recuperador es obligatorio desde 0,28 m³/s, con eficiencia ≥ 73 %.",
+         "RedAire_Recovery"),
     Step("conducto", "Dibuja el conducto de extracción",
          "Pincha en la boca del extractor y lleva el conducto hasta dentro del local. La subida a cubierta, con "
          "«Vertical hasta cubierta».", "RedAire_Route"),
@@ -203,8 +204,10 @@ STEPS_ZONAS: List[Step] = [
          "conducto y clic en el plano de cubierta donde va la boca: cuenta los forjados que cruza y avisa de "
          "tomas a menos de 3 m (HS 3, 3.2.1.4).",
          "RedAire_RoofRiser", optional=True),
-    Step("terminales", "Pon las rejillas de extracción dentro de cada local",
-         "Pincha dentro del local: la rejilla se conecta sola al conducto más cercano.", "RedAire_Place"),
+    Step("terminales", "Pon las rejillas dentro de cada local",
+         "Pincha dentro del local: la rejilla se conecta sola al conducto más cercano del circuito elegido. Sala "
+         "de reuniones o gimnasio: difusores en la impulsión y rejillas en la extracción; el caudal lo reparte "
+         "«Informe y comprobación CTE».", "RedAire_Place"),
     Step("admision", "Aporte de aire: clic en el muro de cada local",
          "Eliges la rejilla: KOOLAIR V60 intumescente (pared con la zona común) o 210-TA / 25-H (fachada), y clic "
          "en el muro: va centrada y con su medida. Sin extractor, abajo y arriba (ventilación natural); con "
@@ -251,11 +254,14 @@ def done_steps(state: Dict) -> Dict[str, bool]:
     tm = state.get("terminales", 0) > 0
     calc = bool(state.get("calculada")) and ln and state.get("repartido", True)   # garaje: tras «Repartir»
     adm = state.get("admision", 0) > 0          # garaje: rejillas naturales o impulsor
+    if state.get("locales", 0):                 # zonas comunes: solo salas con recuperador o impulsor
+        adm = adm or not state.get("locales_aporte", 0)
     n = lambda k: state.get(k, 0) > 0  # noqa: E731
     if state.get("todos_naturales"):              # zonas comunes sin extractor: no hay red que dibujar
         eq = ln = tm = calc = True
     return {"equipo": eq, "conducto": ln, "ramales": te, "terminales": tm, "admision": adm,
-            "calcular": calc, "vertical": n("verticales"), "recuperador": n("recuperadores") or not n("locales_rec"), "revisar": bool(state.get("comprobado")),
+            "calcular": calc, "vertical": n("verticales"), "recuperador": (n("recuperadores") or not n("locales_rec"))
+            and state.get("impulsores_local", 0) >= state.get("locales_par", 0), "revisar": bool(state.get("comprobado")),
             "datos": bool(state.get("garaje_datos")), "silenciador": n("silenciadores"),
             "accesorios": n("accesorios"), "co": n("co_detectores") and n("co_central"),
             "mando": n("cuadro_mando"), "bomberos": n("cuadro_bomberos"),

@@ -156,6 +156,12 @@ def _upgrade(obj) -> None:
                         "Sala de reuniones o gimnasio: ocupación (0 = la del DB-SI, SI 3 tabla 2.1)")
         obj.addProperty("App::PropertyFloat", "PotenciaKW", d,
                         "Grupo de presión: potencia eléctrica de las bombas (kW); ACS: potencia térmica nominal (kW)")
+    if not hasattr(obj, "ConRecuperador"):
+        obj.addProperty("App::PropertyBool", "ConRecuperador", d,
+                        "Sala de reuniones o gimnasio: impulsión y extracción por un recuperador de calor (marcado) o "
+                        "por un impulsor y un extractor (sin marcar). Obligatorio si expulsa más de 0,28 m³/s "
+                        "(RITE IT 1.2.4.5.2)")
+        obj.ConRecuperador = kind_of(obj) in L.RECOVERY_KINDS   # ficheros anteriores: como estaban
 
 
 def kind_of(obj) -> str:
@@ -173,7 +179,17 @@ def room_data(obj) -> L.Room:
                   air_m3h=v("AireFabricante"), comb_m3h=v("AireCombustion"),
                   company="" if str(getattr(obj, "Compania", "-")) == "-" else str(getattr(obj, "Compania", "")),
                   losses_kw=v("PerdidasKW"), people=int(getattr(obj, "Personas", 0) or 0),
-                  power_kw=v("PotenciaKW"))
+                  power_kw=v("PotenciaKW"), recovery=uses_recovery(obj))
+
+
+def uses_recovery(obj) -> bool:
+    """¿El local va con recuperador? Solo salas de reuniones y gimnasios con «Recuperador» marcado."""
+    return kind_of(obj) in L.RECOVERY_KINDS and bool(getattr(obj, "ConRecuperador", True))
+
+
+def fan_pair(obj) -> bool:
+    """¿El local va con impulsor y extractor? (sala de reuniones o gimnasio sin recuperador)."""
+    return kind_of(obj) in L.RECOVERY_KINDS and not bool(getattr(obj, "ConRecuperador", True))
 
 
 def rooms(doc):
@@ -339,6 +355,7 @@ COLS = [("Tipo", "Tipo de local", "kind"), ("SuperficieUtil", "Sup. útil (m², 
         ("AireFabricante", "Aire radiador/fab. (m³/h)", float),
         ("AireCombustion", "Aire combustión (m³/h)", float),
         ("Renovaciones", "ren/h", float), ("Personas", "Personas (0 = DB-SI)", int),
+        ("ConRecuperador", "Recuperador (reuniones, gimnasio)", bool),
         ("PotenciaKW", "kW bombas / ACS", float)]
 OUT_COLS = ["Área usada (m²)", "Caudal exigido", "Admisión", "Riesgo DB-SI", "Natural: rejillas V60",
             "Criterio CTE"]
@@ -351,11 +368,16 @@ def summary_row(r: L.Room):
         q = f"natural: 2 rejillas de {nd.grille_m2:.2f} m²"
     elif nd.supply_m3h is not None:
         q = f"{nd.q_m3h:.0f} m³/h impulsión y extracción ({nd.people} pers.)"
+        if r.people <= 0:
+            q += " · ocupación ESTIMADA (DB-SI): escribe las personas"
     else:
         q = f"{nd.q_m3h:.0f} m³/h" if nd.q_m3h is not None else "PENDIENTE: " + ("; ".join(nd.notes)[:60])
     adm = f"{nd.adm_cm2:.0f} cm²" if nd.adm_cm2 else "-"
-    if nd.supply_m3h is not None:
+    if nd.supply_m3h is not None and nd.recovery:
         adm = "recuperador" + (" (obligatorio)" if nd.q_m3h > L.RECOVERY_Q else "")
+    elif nd.supply_m3h is not None:
+        adm = ("impulsor: NO CUMPLE, > 1008 m³/h obliga a recuperador (RITE)" if nd.q_m3h > L.RECOVERY_Q
+               else "impulsor y extractor")
     f = nd.fire
     risk = (f"{f.level} · {f.walls}" if f.special else ("PENDIENTE" if f.level == "PENDIENTE" else "no")) if f else ""
     return [f"{r.area:.1f}", q, adm, risk, L.natural_grilles_text(r) or "-", nd.cte]
@@ -400,7 +422,10 @@ def setup_dialog(doc, focus=None):
     lay = QtWidgets.QVBoxLayout(dlg)
     info = QtWidgets.QLabel("Elige el tipo de cada local y rellena sus datos: el caudal sale del CTE DB-HS 3 "
                             "(basuras, trasteros) o del calor que hay que sacar (CT, cuadros, bombas); "
-                            "a la derecha, el caudal, la admisión y el riesgo especial del DB-SI al momento.")
+                            "a la derecha, el caudal, la admisión y el riesgo especial del DB-SI al momento. "
+                            "Sala de reuniones y gimnasio: escribe las personas (sillas, aforo del proyecto; en blanco "
+                            "se toma la ocupación del DB-SI, que suele salir muy alta) y marca «Recuperador» si va "
+                            "con recuperador; sin marcar, impulsor y extractor.")
     info.setWordWrap(True)
     info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
     lay.addWidget(info)
@@ -437,11 +462,14 @@ def setup_dialog(doc, focus=None):
         r.company = "" if v["Compania"] == "-" else v["Compania"]
         r.losses_kw = v["PerdidasKW"]
         r.people, r.power_kw = v["Personas"], v["PotenciaKW"]
+        r.recovery = v["Tipo"] in L.RECOVERY_KINDS and v["ConRecuperador"]
         for k, txt in enumerate(summary_row(r)):
             it = QtWidgets.QTableWidgetItem(txt)
             it.setFlags(it.flags() & ~QtCore.Qt.ItemIsEditable)
             if txt.startswith("PENDIENTE"):
                 it.setForeground(QtGui_color("#b06000"))
+            elif "NO CUMPLE" in txt or "ESTIMADA" in txt:
+                it.setForeground(QtGui_color("#d62828"))
             t.setItem(i, len(COLS) + k, it)
 
     for i, o in enumerate(rs):
@@ -497,13 +525,18 @@ def setup_dialog(doc, focus=None):
 def next_hint(doc) -> str:
     """Siguiente paso tras los datos, en una frase: natural → V60 en el muro; con extractor → extractor y rejillas."""
     rs = rooms(doc)
-    rec = [r.Label for r in rs if kind_of(r) in L.RECOVERY_KINDS]
+    rec = [r.Label for r in rs if uses_recovery(r)]
+    pair = [r.Label for r in rs if fan_pair(r)]
     nat = [r.Label for r in rs if r.VentilacionNatural and kind_of(r) not in L.RECOVERY_KINDS]
     mec = [r.Label for r in rs if not r.VentilacionNatural and kind_of(r) not in L.RECOVERY_KINDS]
     parts = []
     if rec:
         parts.append(f"con recuperador ({', '.join(rec)}): «Recuperador de calor», sus redes de impulsión y "
                      "extracción hasta el local y las rejillas de cada una dentro")
+    if pair:
+        parts.append(f"con impulsor y extractor ({', '.join(pair)}): «Ventilador» dos veces (el cuadro pregunta "
+                     "extractor o impulsor), el conducto de cada uno hasta el local, difusores de impulsión y "
+                     "rejillas de extracción dentro")
     if mec:
         parts.append(f"con extractor ({', '.join(mec)}): coloca el extractor, dibuja su conducto y pon una rejilla "
                      "dentro de cada local")
@@ -990,7 +1023,7 @@ def recovery_rooms(doc):
     out = []
     for r in rooms(doc):
         pts = list(getattr(r, "Puntos", []) or [])
-        if kind_of(r) in L.RECOVERY_KINDS and pts:
+        if uses_recovery(r) and pts:
             out.append((r, fl.floor_for_z(doc, float(pts[0].z))))
     return out
 
@@ -1015,16 +1048,26 @@ def extractor_rooms(doc):
     out = []
     for r in rooms(doc):
         pts = list(getattr(r, "Puntos", []) or [])
-        if not r.VentilacionNatural and kind_of(r) not in L.RECOVERY_KINDS and pts:
+        if not r.VentilacionNatural and not uses_recovery(r) and pts:
             out.append((r, fl.floor_for_z(doc, float(pts[0].z))))
     return out
 
 
-def extractor_hint(doc, room, family: str = "") -> str:
+def extractor_hint(doc, room, family: str = "", role: str = "extractor") -> str:
     """Recuadro antes del clic: caudal exigido, serie propuesta y dónde se pone."""
     n = L.requirement(room_data(room))
     q = float(n.q_m3h or 0.0)
     fam, _m, why = L.suggest_fan(kind_of(room), q)
+    if fan_pair(room):
+        txt = (f"{'Impulsor' if role == 'impulsor' else 'Extractor'} de {room.Label}: {q:.0f} m³/h ({n.how}); "
+               f"la impulsión y la extracción llevan el mismo caudal. Propuesto {why}.")
+        if q > L.RECOVERY_Q:
+            txt += " ⚠ Expulsa más de 1008 m³/h: sin recuperador NO CUMPLE el RITE (IT 1.2.4.5.2)."
+        if family and family != fam:
+            txt += f" Has elegido {family}."
+        return txt + (" Clic donde va el impulsor (toma de aire exterior en fachada o patio): lo que dibujes desde "
+                      "él es impulsión." if role == "impulsor" else
+                      " Clic donde va el extractor: lo que dibujes desde él es extracción.")
     txt = f"Extractor de {room.Label}: {q:.0f} m³/h exigidos ({n.cte or n.how}). Propuesto {why}."
     if family and family != fam:
         txt += f" Has elegido {family}."
@@ -1033,22 +1076,33 @@ def extractor_hint(doc, room, family: str = "") -> str:
     return txt + " Clic donde va el extractor (junto al local, en el patinillo o en cubierta)."
 
 
-def make_extractor(doc, room, xyz, family: str = ""):
-    """Extractor del local: rol extractor (lo que se dibuje desde él es extracción), su serie y el local."""
+def make_extractor(doc, room, xyz, family: str = "", role: str = "extractor"):
+    """Extractor del local: rol extractor (lo que se dibuje desde él es extracción), su serie y el local. Con
+    ``role="impulsor"`` (sala de reuniones o gimnasio sin recuperador), el impulsor: lo que se dibuje desde él es
+    impulsión."""
     from . import commands
-    s = objects.make_source(App.Vector(*xyz), doc, "extractor")
-    s.Label = f"EX-{room.Label}"
+    from .route_tool import save_circuit
+    s = objects.make_source(App.Vector(*xyz), doc, role)
+    s.Label = f"{'IM' if role == 'impulsor' else 'EX'}-{room.Label}"
+    if role == "impulsor":
+        save_circuit("impulsion")                      # en zonas comunes el impulsor da la impulsión del local
     s.addProperty("App::PropertyString", "Local", "Zonas comunes", "Local al que da servicio")
     s.Local = room.Label
     commands.apply_fan_setup(s, family or L.suggest_fan(kind_of(room), float(getattr(room, "CaudalExigido", 0)
                                                                               or 0))[0], "-", "")
     from . import riser_tool
-    for v in riser_tool.roof_verticals(doc):          # su vertical ya dibujada: si no está en la boca, es descarga
+    for v in (riser_tool.roof_verticals(doc) if role == "extractor" else []):   # su vertical: descarga
         top = v.Shape.Vertexes[-1].Point
         if getattr(v, "Origen", "") == room.Label and (abs(top.x - xyz[0]) > 1 or abs(top.y - xyz[1]) > 1
                                                       or abs(top.z - xyz[2]) > 1):
             riser_tool.ensure_outlet(doc, v)
     return s
+
+
+def fans_of(doc, room, role: str = "extractor"):
+    """Extractores (o impulsores) ya colocados para el local."""
+    return [o for o in doc.Objects if getattr(o, "FuncionGaraje", "") == role
+            and str(getattr(o, "Local", "")) == room.Label]
 
 
 def start_extractor(doc):
@@ -1062,7 +1116,8 @@ def start_extractor(doc):
     cand = extractor_rooms(doc)
     if not cand:
         _wt_message(Gui.getMainWindow(), "RedAire · Extractor",
-                    "Ningún local va con extractor: los que hay son de ventilación natural o con recuperador. "
+                    "Ningún local va con extractor ni impulsor: los que hay son de ventilación natural o con "
+                    "recuperador. "
                     + next_hint(doc), "RedAire_Source", warning=True)
         return None
     dlg = QtWidgets.QDialog(Gui.getMainWindow())
@@ -1075,11 +1130,21 @@ def start_extractor(doc):
     form = QtWidgets.QFormLayout()
     lay.addLayout(form)
     cb = QtWidgets.QComboBox()
-    have = {str(getattr(o, "Local", "")) for o in doc.Objects if hasattr(o, "FuncionGaraje")}
-    cand.sort(key=lambda t: t[0].Label in have)            # primero los que aún no tienen extractor
+    def missing(r):
+        """Lo que le falta al local: extractor, impulsor (solo sin recuperador) o nada."""
+        if not fans_of(doc, r, "extractor"):
+            return "extractor"
+        return "impulsor" if fan_pair(r) and not fans_of(doc, r, "impulsor") else ""
+    cand.sort(key=lambda t: not missing(t[0]))             # primero los que aún no tienen sus ventiladores
     cb.addItems([f"{r.Label} ({f.Label if f is not None else 'sin planta'})"
-                 + (" · ya tiene extractor" if r.Label in have else "") for r, f in cand])
+                 + ("" if missing(r) else " · ya tiene " + ("extractor e impulsor" if fan_pair(r) else "extractor"))
+                 for r, f in cand])
     form.addRow("Local al que da servicio", cb)
+    role = QtWidgets.QComboBox()
+    role.addItems(["extractor", "impulsor"])
+    role.setToolTip("Sala de reuniones o gimnasio sin recuperador: un extractor y un impulsor. El resto de locales, "
+                    "solo extractor.")
+    form.addRow("Qué colocas", role)
     fam = QtWidgets.QComboBox()
     fams = eq.fan_families("ventilador")
     fam.addItems(fams)
@@ -1087,6 +1152,10 @@ def start_extractor(doc):
 
     def pick_room(*_):
         r = cand[cb.currentIndex()][0]
+        role.blockSignals(True)
+        role.setCurrentText("impulsor" if missing(r) == "impulsor" else "extractor")
+        role.setEnabled(fan_pair(r))
+        role.blockSignals(False)
         f0 = L.suggest_fan(kind_of(r), float(L.requirement(room_data(r)).q_m3h or 0.0))[0]
         if f0 in fams:
             fam.blockSignals(True)
@@ -1095,10 +1164,11 @@ def start_extractor(doc):
         update()
 
     def update(*_):
-        info.setText(extractor_hint(doc, cand[cb.currentIndex()][0], fam.currentText()))
+        info.setText(extractor_hint(doc, cand[cb.currentIndex()][0], fam.currentText(), role.currentText()))
 
     cb.currentIndexChanged.connect(pick_room)
     fam.currentIndexChanged.connect(update)
+    role.currentIndexChanged.connect(update)
     bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
     from .whatsthis import add_help
     add_help(bb, "RedAire_Source")
@@ -1110,6 +1180,7 @@ def start_extractor(doc):
         return None
     room, f = cand[cb.currentIndex()]
     family = fam.currentText()
+    what = role.currentText() if fan_pair(room) else "extractor"
     f = f or (fl.floors(doc)[0] if fl.floors(doc) else None)
     z = float(f.Cota) + float(getattr(f, "AlturaInstalacion", 2500.0) or 2500.0) if f is not None else 0.0
     if f is not None:
@@ -1118,8 +1189,8 @@ def start_extractor(doc):
 
     def done(pts):
         STATE["pick"] = None
-        objects.begin(doc, "Extractor")
-        s = make_extractor(doc, room, (pts[0][0], pts[0][1], z), family)
+        objects.begin(doc, what.capitalize())
+        s = make_extractor(doc, room, (pts[0][0], pts[0][1], z), family, what)
         objects.end(doc)
         doc.recompute()
         try:
@@ -1127,13 +1198,19 @@ def start_extractor(doc):
             guide_panel.refresh()
         except Exception:
             pass
-        msg = (f"{s.Label} ({family}) para {room.Label}. Siguiente: «Dibujar conducto» (R, T) desde su boca hasta "
-               f"el local y una rejilla dentro con «Colocar y conectar».")
+        if what == "impulsor":
+            msg = (f"{s.Label} ({family}) para {room.Label}. Siguiente: «Dibujar conducto» (R, T) desde su boca "
+                   "(circuito impulsión) hasta el local y los difusores dentro con «Colocar y conectar».")
+        else:
+            msg = (f"{s.Label} ({family}) para {room.Label}. Siguiente: «Dibujar conducto» (R, T) desde su boca hasta "
+                   f"el local y una rejilla dentro con «Colocar y conectar».")
+            if fan_pair(room) and not fans_of(doc, room, "impulsor"):
+                msg += " Luego, «Ventilador» otra vez para el impulsor."
         App.Console.PrintMessage("RedAire: " + msg + "\n")
         bar.showMessage("RedAire: " + msg, 20000)
 
-    bar.showMessage(f"RedAire · Extractor de {room.Label}: clic donde va (Esc cancela).")
+    bar.showMessage(f"RedAire · {what.capitalize()} de {room.Label}: clic donde va (Esc cancela).")
     STATE["pick"] = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
-                               lambda t: bar.showMessage("RedAire · Extractor: " + t))
+                               lambda t: bar.showMessage(f"RedAire · {what.capitalize()}: " + t))
     return STATE["pick"]
 

@@ -1,5 +1,22 @@
 # Cambios de RedAire
 
+## 0.154.0 — 2026-12-07
+
+Sala de reuniones (o gimnasio) de zonas comunes **sin recuperador**, con impulsor y extractor:
+- «Datos de los locales» tiene la columna «Recuperador»: sin marcar (lo que trae un local nuevo), la sala va con
+  impulsor y extractor; marcado, con recuperador. Con más de 1008 m³/h sin recuperador, NO CUMPLE (RITE
+  IT 1.2.4.5.2) en rojo en el cuadro y en la comprobación.
+- «Ventilador» pregunta el local y si colocas el **extractor o el impulsor** (IM-<local>; lo que dibujes desde él es
+  impulsión). El paso de Pasos «Recuperador o impulsor» coloca el impulsor que falta.
+- La comprobación pide la misma impulsión que extracción y no pide rejillas de aporte en el muro de la sala.
+- Sin personas, la ocupación del DB-SI sale **ESTIMADA** en rojo para que escribas las reales.
+- **Dibujar conducto**: si el primer clic es en la boca de un equipo o en el final de un conducto de otro circuito,
+  toma ese circuito y lo dice (antes seguía con el último usado y la impulsión salía como extracción).
+- Pasos: los arranques de 600 mm del recuperador ya no dan por hecho el conducto, y los locales que solo llevan
+  recuperador o impulsor no piden «Aporte de aire» en el muro.
+- En garajes y zonas comunes las redes nuevas salen sin «aire tratado» (ventilación con aire exterior): no piden el
+  aislamiento del RITE en la impulsión.
+
 ## 0.153.0 — 2026-12-06
 
 - **Asistente Claude** (barra Perfil, R, 0): chat con Claude dentro de FreeCAD. Mira el proyecto abierto (ambiente,

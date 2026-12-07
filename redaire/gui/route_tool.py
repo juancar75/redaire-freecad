@@ -503,6 +503,8 @@ class RouteTool:
             warn = self.structure_hint(snap.point)
             self.panel.update(extra, warn)
         elif t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "DOWN":
+            if not self.route.points:            # primer punto en la boca o el final de otro circuito: lo sigue
+                self.adopt_circuit(info["Position"])
             snap = self._snap(info["Position"])
             if self.mode == "ramal" and not self.route.points and not guide.starts_branch(snap.kind):
                 self.panel.update("El ramal tiene que salir de un conducto: pincha encima de uno.")
@@ -550,6 +552,52 @@ class RouteTool:
         except Exception:
             pass
         return self.route.propose(raw, tol)
+
+    def circuit_at(self, p, tol: float):
+        """Circuito de lo que hay en ``p`` (a menos de ``tol`` mm): final de un conducto con circuito, boca de un
+        recuperador o un extractor / impulsor. "" si no hay nada."""
+        def near(q):
+            return math.dist((q[0], q[1]), (p[0], p[1])) <= tol and abs(q[2] - p[2]) <= max(tol, 300.0)
+        for (a, b), o in self.all_lines:
+            c = str(getattr(o, objects.CIRCUIT_PROP, "") or "")
+            if c and (near(a) or near(b)):
+                return c
+        for o in self.doc.Objects:
+            try:
+                if objects.proxy_type(o) == "RedAire_Recovery":
+                    for side, prt in objects.recovery_ports(o).items():
+                        if near(prt.tip):
+                            return side
+                role = str(getattr(o, "FuncionGaraje", "") or "")
+                if role and near(tuple(o.Placement.Base)):
+                    return "extraccion" if role == "extractor" else (
+                        "impulsion" if str(getattr(o, "Local", "")) else "admision")
+            except Exception:
+                continue
+        return ""
+
+    def adopt_circuit(self, pos) -> str:
+        """Antes del primer punto: si se pincha en la boca de un equipo o en el final de un conducto de otro
+        circuito, el trazado toma ese circuito (y lo dice) en vez de seguir con el último usado."""
+        try:
+            p = plane_point(self.view, pos, self.route.z)
+            c = self.circuit_at(p, max(pixel_size(self.view, pos), 150.0))
+        except Exception:
+            return ""
+        if not c or c == self.system:
+            return ""
+        self.set_system(c)
+        try:
+            cb = self.panel.circuit
+            cb.blockSignals(True)
+            cb.setCurrentIndex(max(cb.findData(c), 0))
+            cb.blockSignals(False)
+        except Exception:
+            pass
+        from ..core.model import SYSTEM_LABELS
+        self.message(f"Circuito: {SYSTEM_LABELS.get(c, c).lower()}, el de la boca o el conducto donde has pinchado "
+                     "(cámbialo arriba si no es este).")
+        return c
 
     # ------------------------------------------------------------ acciones
     def set_system(self, system: str):

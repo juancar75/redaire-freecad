@@ -88,6 +88,11 @@ def _dialogs(monkeypatch, tmp_path, said):
     monkeypatch.setattr(QtGui.QDesktopServices, "openUrl", staticmethod(lambda *a, **k: True))
 
 
+def _after_rec(todo):
+    """Primer paso pendiente sin contar el del recuperador (el gimnasio lo tiene más adelante en esta prueba)."""
+    return [k for k in todo if k != "recuperador"][0]
+
+
 def test_zonas_comunes_de_principio_a_fin(monkeypatch, tmp_path):
     import FreeCAD as App
     import FreeCADGui as Gui
@@ -146,7 +151,8 @@ def test_zonas_comunes_de_principio_a_fin(monkeypatch, tmp_path):
                                       "VentilacionNatural": False, "Altura": 2.7},
                            ct.Name: {"Tipo": L.TYPES["ct"][0], "PotenciaTrafoKVA": 630.0, "Compania": "i-DE",
                                      "VentilacionNatural": True, "Altura": 2.7},
-                           gym.Name: {"Tipo": L.TYPES["gimnasio"][0], "Personas": 30, "Altura": 2.7}})
+                           gym.Name: {"Tipo": L.TYPES["gimnasio"][0], "Personas": 30, "Altura": 2.7,
+                                     "ConRecuperador": True}})
     assert zonas.kind_of(bas) == "basuras" and zonas.kind_of(ct) == "ct" and zonas.kind_of(gym) == "gimnasio"
     assert done()["locales_datos"], todo()
     assert todo()[0] == "equipo", todo()
@@ -159,7 +165,7 @@ def test_zonas_comunes_de_principio_a_fin(monkeypatch, tmp_path):
     ex = next(o for o in doc.Objects if hasattr(o, "FuncionGaraje"))
     assert ex.Label == "EX-Basuras Sótano 1" and ex.Local == bas.Label and ex.Catalogo.startswith("S&P")
     assert (ex.Placement.Base.x, ex.Placement.Base.y, ex.Placement.Base.z) == pytest.approx((3500, 1250, z))
-    assert done()["equipo"] and todo()[0] == "conducto", todo()
+    assert done()["equipo"] and _after_rec(todo()) == "conducto", todo()
 
     # 6. Conducto desde el extractor hasta dentro del basuras
     tool = route_tool.start(doc, view)
@@ -167,7 +173,7 @@ def test_zonas_comunes_de_principio_a_fin(monkeypatch, tmp_path):
     _click(view, 350, 125)
     _click(view, 150, 125)
     tool.finish()
-    assert done()["conducto"] and todo()[0] == "terminales", todo()
+    assert done()["conducto"] and _after_rec(todo()) == "terminales", todo()
 
     # 7. Rejilla de extracción dentro del basuras (KOOLAIR 22-5 de partida)
     tool = place_tool.start(doc, view)
@@ -176,7 +182,7 @@ def test_zonas_comunes_de_principio_a_fin(monkeypatch, tmp_path):
     tool.finish()
     terms = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]
     assert len(terms) == 1 and terms[0].Modelo == "KOOLAIR 22-5", [t.Modelo for t in terms]
-    assert done()["terminales"] and todo()[0] == "admision", todo()
+    assert done()["terminales"] and _after_rec(todo()) == "admision", todo()
 
     # 8. Aporte: rejilla en el muro del basuras (V60, la propuesta) y 210-TA en la fachada del CT (natural)
     commands.COMMANDS["RedAire_RoomVent"].Activated()

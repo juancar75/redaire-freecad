@@ -210,7 +210,12 @@ cambies el nombre a mano.
 **Sala de reuniones y gimnasio**: aire exterior por ocupación (RITE IT 1.1.4.2, tabla 1.4.2.1): reuniones IDA 2,
 12,5 l/s·persona; gimnasio IDA 3, 8 l/s·persona. Escribe las «Personas» del proyecto; si no, RedAire usa la
 ocupación del DB-SI (SI 3 tabla 2.1: 1 m²/persona en salón de uso múltiple, 5 m²/persona en gimnasio con aparatos)
-y te avisa. Van con **recuperador de calor** (botón «Recuperador de calor» en la barra de trazado): obligatorio si
+y te avisa (sale ESTIMADA en rojo: suele dar mucho más caudal que las sillas reales). En sus datos eliges cómo va:
+con «Recuperador» marcado, recuperador de calor; sin marcar (lo que trae un local nuevo), **impulsor y extractor**:
+«Ventilador» te pregunta el local y si colocas el extractor o el impulsor (lo que dibujes desde el impulsor es
+impulsión), y el paso «Recuperador o impulsor» de Pasos coloca el impulsor que falta. La comprobación pide la misma
+impulsión que extracción y no pide rejillas de aporte en el muro. Sin recuperador y con más de 1008 m³/h, la
+comprobación da NO CUMPLE (RITE IT 1.2.4.5.2). Con recuperador (botón «Recuperador de calor» en la barra de trazado): obligatorio si
 expulsa más de 0,28 m³/s, 1008 m³/h (RITE consolidado, IT 1.2.4.5.2.1), y la unidad cumple el diseño ecológico
 (IT 1.2.4.5.2.2: Reglamento UE 1253/2014, eficiencia térmica ≥ 73 %). La tabla 2.4.5.1 ya solo es exigible en
 piscinas climatizadas (IT 1.2.4.5.2.3); RedAire la da como referencia. La comprobación mira la impulsión y la extracción dentro del local. El botón
