@@ -135,3 +135,25 @@ def test_local_de_vivienda_pinchando_dentro(params, tmp_path, monkeypatch):
     _enter(view)
     room, = viviendas.rooms(doc, "B")
     assert room.Area == pytest.approx(17.42, abs=0.02) and viviendas.kind_of(room) == "cocina"
+
+
+def test_superficie_eligiendo_una_polilinea_del_plano(params, tmp_path):
+    """Zona de garaje y local de zonas comunes eligiendo una polilínea cerrada del DXF con un clic (tecla L)."""
+    from redaire.gui import zonas, zone_tool
+    doc, f = _doc("garaje", "garaje.dxf", tmp_path, P.garaje())
+    view = _View()
+    tool = zone_tool.ZoneTool(doc, f, view)
+    tool.set_poly(True)
+    _click(view, 1500, 1400)                         # dentro del muro interior (40 × 20 m)
+    assert tool.region.area_m2 == pytest.approx(800.0) and len(tool.pts) == 4
+    tool.set_poly(True)
+    _click(view, 4025, 1000)                         # sobre el lado derecho de la cara exterior (40,6 × 20,6 m)
+    assert tool.region.area_m2 == pytest.approx(40.6 * 20.6, abs=0.01)
+    _enter(view)
+    assert f.SuperficieUtil == pytest.approx(836.4, abs=0.1)
+    doc2, f2 = _doc("zonas_comunes", "garaje2.dxf", tmp_path, P.garaje())
+    tool = zonas._tool_class()(doc2, f2, view)
+    tool.set_poly(True)
+    _click(view, 900, 1000)                          # dentro del rectángulo de plaza de 2,4 × 4,8 m (≥ 1 m²)
+    assert tool.region.area_m2 == pytest.approx(11.52, abs=0.01)
+    tool.cancel()

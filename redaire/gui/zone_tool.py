@@ -145,14 +145,20 @@ class ZonePanel:
         lay = QtWidgets.QVBoxLayout(w)
         self.step = step_label()
         lay.addWidget(self.step)
-        lay.addWidget(keys_label("Teclas: Retroceso deshace la última esquina · I pinchar dentro · Enter termina · "
-                                 "Esc cancela"))
+        lay.addWidget(keys_label("Teclas: Retroceso deshace la última esquina · I pinchar dentro · L elegir "
+                                 "polilínea · Enter termina · Esc cancela"))
         self.inside = QtWidgets.QPushButton("▣ Pinchar dentro (contorno sacado del plano)")
         self.inside.setCheckable(True)
         self.inside.setToolTip("Un clic dentro del recinto: RedAire saca su contorno cerrado de los muros, pilares y "
                                "puertas del plano y te enseña el área para que la aceptes.")
         self.inside.toggled.connect(tool.set_inside)
         lay.addWidget(self.inside)
+        self.poly = QtWidgets.QPushButton("⬚ Elegir una polilínea cerrada del plano")
+        self.poly.setCheckable(True)
+        self.poly.setToolTip("Un clic sobre (o dentro de) una polilínea cerrada del DXF: su contorno pasa a ser el del "
+                             "recinto y ves su área para aceptarla.")
+        self.poly.toggled.connect(tool.set_poly)
+        lay.addWidget(self.poly)
         b = QtWidgets.QPushButton(getattr(tool, "FINISH", "✔ Terminar la zona"))
         b.setMinimumHeight(30)
         b.clicked.connect(tool.finish)
@@ -179,6 +185,7 @@ class ZoneTool:
         self.region = None             # recinto sacado del plano al pinchar dentro (arq.Region)
         self.preview = None
         self.inside = False
+        self.polymode = False
         self.panel = ZonePanel(self)
         self.cb = self.view.addEventCallback("SoEvent", self.on_event)
         try:
@@ -203,11 +210,56 @@ class ZoneTool:
         self.inside = bool(on)
         if self.panel.inside.isChecked() != self.inside:
             self.panel.inside.setChecked(self.inside)
+        if on and self.polymode:
+            self.set_poly(False)
         if on:
             show_step(self.panel.step, "Pincha DENTRO del recinto: saco su contorno de los muros, pilares y puertas "
                                        "del plano y te enseño el área.")
         else:
             self.hint()
+
+    #: área mínima de la polilínea elegida (garaje 20 m²; locales, la suya)
+    MIN_MM2 = MIN_ZONE_MM2
+
+    def set_poly(self, on: bool) -> None:
+        """Modo «elegir polilínea»: el siguiente clic toma la polilínea cerrada del plano que toca."""
+        from . import arq_tool
+        if on and not arq_tool.has_plan(self.floor):
+            show_step(self.panel.step, "Esta planta no tiene plano cargado: carga su DXF, DWG o PDF en «Plantas», o "
+                                       "pincha las esquinas.")
+            self.panel.poly.setChecked(False)
+            return
+        self.polymode = bool(on)
+        if self.panel.poly.isChecked() != self.polymode:
+            self.panel.poly.setChecked(self.polymode)
+        if on and self.inside:
+            self.set_inside(False)
+        if on:
+            show_step(self.panel.step, "Pincha SOBRE una polilínea cerrada del plano (o dentro de ella): tomo su "
+                                       "contorno y te enseño el área.")
+        else:
+            self.hint()
+
+    def pick_poly(self, x: float, y: float):
+        """Contorno de la polilínea cerrada del plano junto al clic; queda como esquinas propuestas."""
+        from . import arq_tool
+        try:
+            reg = arq_tool.polyline_at(self.floor, x, y, self.MIN_MM2)
+        except (OSError, ValueError) as e:
+            show_step(self.panel.step, f"No se pudo leer el plano: {e}")
+            return None
+        if reg is None:
+            show_step(self.panel.step, f"Ahí no hay una polilínea cerrada de al menos {self.MIN_MM2 / 1e6:g} m². "
+                      "Pincha sobre otra, usa «Pinchar dentro» (I) si el contorno son líneas sueltas, o pincha las "
+                      "esquinas.")
+            return None
+        self.region = reg
+        self.pts = list(reg.outline)
+        self._show_preview()
+        self.hint()
+        show_step(self.panel.step, f"Polilínea del plano: {len(self.pts)} esquinas, {reg.area_m2:.2f} m².\nSi es esta, "
+                  "Enter o «Terminar». Si no, pincha otra; Retroceso la quita.")
+        return reg
 
     def _show_preview(self) -> None:
         from . import arq_tool
@@ -268,6 +320,8 @@ class ZoneTool:
                 self.hint()
             elif k == "I":
                 self.set_inside(not self.inside)
+            elif k == "L":
+                self.set_poly(not self.polymode)
             return
         if not (t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "DOWN"):
             return
@@ -275,6 +329,9 @@ class ZoneTool:
         x, y, _ = plane_point(self.view, pos, self.z)
         if self.inside:
             self.pick_inside(x, y)
+            return
+        if self.polymode:
+            self.pick_poly(x, y)
             return
         if self.region is not None:                # se sigue a mano: el contorno propuesto pasa a esquinas
             self.region = None

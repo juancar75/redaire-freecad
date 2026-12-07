@@ -764,6 +764,14 @@ def plano():
           f"zona pinchando dentro: {float(f.SuperficieUtil):.2f} m², descuento {zs and zs[0].Descuento}")
     check(doc.getObject("ContornoPropuesto") is None and doc.getObject("PlazasReconocidas") is None,
           "sin dibujos provisionales al terminar")
+    press("RedAire_GarageArea")                    # otra zona eligiendo la polilínea cerrada del DXF (tecla L)
+    m.key("Key_L")
+    LOG.append("    tras L: " + Gui.getMainWindow().statusBar().currentMessage()[:200])
+    m.click(15000, 14000, z)
+    LOG.append("    tras el clic: " + Gui.getMainWindow().statusBar().currentMessage()[:300])
+    m.key("Key_Return")
+    pump(200)
+    check(abs(float(f.SuperficieUtil) - 1599.8) < 1.0, f"zona eligiendo la polilínea: {float(f.SuperficieUtil):.2f} m²")
     App.closeDocument(doc.Name)
 
     doc = start.start(None, "ventilacion_viviendas")

@@ -521,6 +521,35 @@ def _region_in(segs, p, box, tol):
     return reg, touches
 
 
+def polyline_at(polylines: Sequence[Sequence[Pt]], p: Pt, tol: float = 300.0,
+                min_area_mm2: float = 1.0e6) -> Optional[Region]:
+    """Polilínea CERRADA del plano elegida con un clic: la que tiene un lado a menos de ``tol`` del punto (la
+    más cercana) o, si no, la más pequeña que lo contiene. Solo las de al menos ``min_area_mm2``. None si no hay."""
+    best, best_key = None, None
+    for pl in polylines:
+        if len(pl) < 4 or _dist(pl[0], pl[-1]) > 1.0:
+            continue
+        poly = list(pl[:-1])
+        a = abs(polygon_area(poly))
+        if a < min_area_mm2:
+            continue
+        d = min(_proj(p, x, y)[1] for x, y in zip(pl, pl[1:]))
+        inside = point_in_polygon(p, poly)
+        if d <= tol:
+            key = (0, d, a)
+        elif inside:
+            key = (1, a, 0)
+        else:
+            continue
+        if best_key is None or key < best_key:
+            best, best_key = poly, key
+    if best is None:
+        return None
+    if polygon_area(best) < 0:
+        best = list(reversed(best))
+    return Region(_simplify(best, 1.0), abs(polygon_area(best)) / 1e6, note="polilínea del plano")
+
+
 # ------------------------------------------------------------------ plazas de aparcamiento
 CAR = ((3500.0, 6000.0), (1500.0, 3600.0))     # coche (≈ 4,4 × 1,8) o plaza (≈ 4,5 × 2,25): largo, ancho (mm)
 MOTO = ((1600.0, 2800.0), (700.0, 1600.0))

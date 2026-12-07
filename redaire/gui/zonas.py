@@ -279,6 +279,7 @@ def _tool_class():
     class RoomTool(zone_tool.ZoneTool):
         """Contorno del local por clics en la planta activa; al cerrar, el cuadro de datos."""
         TITLE = "RedAire · local de zonas comunes"
+        MIN_MM2 = zone_tool.MIN_ROOM_MM2
         HELP = CMD
         FINISH = "✔ Cerrar el local"
 

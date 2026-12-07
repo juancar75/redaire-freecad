@@ -455,6 +455,7 @@ def _tool_class():
     class DwRoomTool(zone_tool.ZoneTool):
         """Contorno del local de vivienda por clics; al cerrar, su tipo."""
         TITLE = "RedAire · local de vivienda"
+        MIN_MM2 = zone_tool.MIN_ROOM_MM2
         HELP = CMD
         FINISH = "✔ Cerrar el local"
         dwelling, dorm = "A", -1

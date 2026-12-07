@@ -321,7 +321,7 @@ cuentan sus dormitorios. Lo que no salga, con **Local de vivienda**.
 
 **Local de vivienda** (barra Viviendas): primero te pregunta de qué vivienda es el local (o creas una nueva con su
 nombre y sus dormitorios); luego pinchas dentro del local (**Pinchar dentro** o la tecla I: el contorno sale del
-plano), pinchas las esquinas sobre el DXF (Enter o la primera esquina cierra) o
+plano), eliges su polilínea cerrada con un clic (tecla L), pinchas las esquinas sobre el DXF (Enter o la primera esquina cierra) o
 seleccionas antes su polilínea cerrada. Al cerrar eliges el tipo: dormitorio principal, dormitorio, salón-comedor
 (estudio y parecidos cuentan como estar), cocina, cocina-comedor (zona seca y húmeda, cada una con su caudal),
 baño, aseo, lavadero o pasillo. En la barra de estado sale su caudal y el de toda la vivienda, y lo que le falta.
@@ -418,7 +418,9 @@ la planta.
 **Zona de garaje** (barra Garaje, Pasos): con la planta activa, pulsa **Pinchar dentro** (o la tecla I) y haz un
 clic dentro del garaje: el contorno sale de los muros, pilares, puertas y ventanas del plano, se dibuja en naranja y
 ves su área. Si dentro quedan núcleos de escalera, ascensores o pilares, te pregunta si se descuentan de la
-superficie útil. También puedes pinchar las esquinas sobre el DXF (Retroceso deshace, Enter o clic en la primera
+superficie útil. Con **Elegir una polilínea cerrada del plano** (o la tecla L) haces un clic sobre una polilínea
+cerrada del DXF (o dentro de ella) y su contorno pasa a ser el de la zona, con su área a la vista para aceptarla.
+También puedes pinchar las esquinas sobre el DXF (Retroceso deshace, Enter o clic en la primera
 termina) o seleccionar antes una polilínea cerrada. Su área pasa a la superficie útil de la planta (suma de sus
 zonas) y su contorno recorta las zonas de extracción.
 

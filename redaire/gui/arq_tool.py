@@ -138,6 +138,18 @@ def region_at(floor, x: float, y: float):
     return reg, how
 
 
+def polyline_at(floor, x: float, y: float, min_area_mm2: float, tol_mm: float = 300.0):
+    """Polilínea cerrada del plano de la planta junto al clic (o que lo contiene), en coordenadas del modelo."""
+    d = drawing(floor)
+    pls = [pl for v in d.layers.values() for pl in v]
+    k = float(getattr(floor, "Escala", 1.0) or 1.0)
+    p = to_dxf(floor, [(x, y)])[0]
+    reg = arq.polyline_at(pls, p, tol_mm / k, min_area_mm2 / (k * k))
+    if reg is None:
+        return None
+    return arq.Region(to_model(floor, reg.outline), reg.area_m2 * k * k, note=reg.note)
+
+
 def region_text(reg) -> str:
     """Frase con el área del recinto y lo que hay dentro."""
     txt = f"{reg.area_m2:.2f} m²"

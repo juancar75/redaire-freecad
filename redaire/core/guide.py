@@ -110,7 +110,8 @@ STEPS_GARAJE: List[Step] = [
          "propongo el número de la planta para que lo confirmes.", "RedAire_CountParking", optional=True),
     Step("zona", "Marca la zona de garaje",
          "Pincha dentro del garaje (I: el contorno sale de muros, pilares y puertas del plano y eliges si se "
-         "descuentan núcleos y pilares), pincha sus esquinas (Enter termina) o selecciona una polilínea cerrada. Su "
+         "descuentan núcleos y pilares), elige una polilínea cerrada del plano con un clic (L) o pincha sus esquinas "
+         "(Enter termina). Su "
          "área pasa a la superficie útil de la planta.", "RedAire_GarageArea"),
     Step("estructura", "Vigas y pilares",
          "Dibuja sobre el DXF las vigas (eje, ancho y descuelgue) y los pilares (centro y sección): al trazar, "
@@ -196,7 +197,8 @@ STEPS_ZONAS: List[Step] = [
          "cota, altura libre y plano de cada una (DXF, DWG, PDF o IFC; del IFC salen también los locales de sus "
          "espacios).", "RedAire_Floors", optional=True),
     Step("locales", "Dibuja cada local",
-         "Pincha dentro del cuarto (I: el contorno sale de los muros y puertas del plano), sus esquinas sobre el "
+         "Pincha dentro del cuarto (I: el contorno sale de los muros y puertas del plano), elige su polilínea cerrada "
+         "con un clic (L), sus esquinas sobre el "
          "DXF por la cara interior de los muros (ves los m² mientras dibujas), o selecciona su polilínea cerrada: basuras, trasteros, CT, CGBT, contadores, RITI, bombas, "
          "grupo electrógeno, grupo de presión, sala de ACS, sala de reuniones, gimnasio.", "RedAire_Room"),
     Step("locales_datos", "Tipo y datos de cada local",
@@ -287,7 +289,7 @@ STEPS_VENT: List[Step] = [
          optional=True),
     Step("viviendas", "Dibuja los locales de cada vivienda",
          "Te pregunta la vivienda (y sus dormitorios si es nueva); pincha dentro de cada local (I: el contorno sale "
-         "del plano), sus esquinas sobre el DXF o selecciona su polilínea, y elige el tipo: dormitorio, salón, "
+         "del plano), elige su polilínea cerrada con un clic (L) o pincha sus esquinas, y elige el tipo: dormitorio, salón, "
          "cocina, baño, aseo, lavadero, pasillo.", "RedAire_DwRoom"),
     Step("viviendas_datos", "Datos de las viviendas",
          "Dormitorios (tabla 2.1), bocas Siber BE o S&P ALIZE BAR, aireadores Siber EA y dónde va el conducto (4.2.2: "

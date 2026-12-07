@@ -1,5 +1,13 @@
 # Cambios de RedAire
 
+## 0.164.0 — 2026-12-08
+
+**Superficie útil desde un polígono del plano**: en Zona de garaje, Local de vivienda y Local de zonas comunes,
+el botón **Elegir una polilínea cerrada del plano** (tecla L) toma con un clic la polilínea cerrada del DXF que
+tocas (o la más pequeña que contiene el clic), la dibuja en naranja y enseña su área para aceptarla con Enter. Ya no
+hace falta seleccionarla antes de pulsar el botón (sigue funcionando así). Junto a «Pinchar dentro» (I) y las
+esquinas por clics, son tres maneras guiadas de sacar la superficie.
+
 ## 0.163.0 — 2026-12-07
 
 **Rejillas a lo largo del conducto** (garaje, barra Trazado garaje y paso «Pon las rejillas de extracción»): pinchas
