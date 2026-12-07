@@ -276,8 +276,10 @@ def _storeys(f, owner, context=None) -> list:
         elif cota is not None and st.Elevation is None:
             st.Elevation = float(cota) * k
         ids = {p.id() for p in prods}
+        already = set()                               # ya colgados de esta planta: no se cuelgan dos veces
         for rel in list(f.by_type("IfcRelContainedInSpatialStructure")):
             if rel.RelatingStructure == st:
+                already |= {e.id() for e in rel.RelatedElements if e.id() in ids}
                 continue
             rest = [e for e in rel.RelatedElements if e.id() not in ids]
             if len(rest) != len(rel.RelatedElements):
@@ -285,7 +287,9 @@ def _storeys(f, owner, context=None) -> list:
                     rel.RelatedElements = rest
                 else:
                     f.remove(rel)
-        f.createIfcRelContainedInSpatialStructure(ifcopenshell.guid.new(), owner, None, None, prods, st)
+        rest = [p for p in prods if p.id() not in already]
+        if rest:
+            f.createIfcRelContainedInSpatialStructure(ifcopenshell.guid.new(), owner, None, None, rest, st)
     return list(by_floor)
 
 

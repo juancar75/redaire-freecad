@@ -341,3 +341,25 @@ def test_garaje_zona_estructura_y_plano():
     (title, head, rows), = px.legend(ex)
     assert ["D-01, D-02", "Detector (CO+NO2)", "2"] in rows
     assert len(px.by_floor(ex, [("S1", 0), ("PB", 3000)])["S1"]) == 3
+
+
+def test_ifc_planta_ya_existente_no_cuelga_dos_veces(tmp_path):
+    """Si los elementos ya están en la planta de su propiedad «Planta», no se cuelgan otra vez (IFC válido)."""
+    ifcopenshell = pytest.importorskip("ifcopenshell")
+    import ifcopenshell.api
+    import ifcopenshell.validate
+    from redaire.ifc_post import postprocess
+    path = str(tmp_path / "planta.ifc")
+    _full_ifc(path)
+    f = ifcopenshell.open(path)
+    bld = f.by_type("IfcBuilding")[0]
+    st = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcBuildingStorey", name="Planta 1")
+    ifcopenshell.api.run("aggregate.assign_object", f, relating_object=bld, products=[st])
+    ifcopenshell.api.run("spatial.assign_container", f, relating_structure=st, products=f.by_type("IfcElement"))
+    f.write(path)
+    postprocess(path)
+    g = ifcopenshell.open(path)
+    assert all(len(e.ContainedInStructure) == 1 for e in g.by_type("IfcElement"))
+    log = ifcopenshell.validate.json_logger()
+    ifcopenshell.validate.validate(g, log)
+    assert not [m for m in log.statements if m.get("level") == "error"], log.statements[:2]
