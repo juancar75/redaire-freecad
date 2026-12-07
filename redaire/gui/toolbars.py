@@ -47,7 +47,7 @@ BY_AMBIENTE = {
                                             "RedAire_Route", "RedAire_Branch", "RedAire_Riser", "RedAire_Place",
                                             "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_Silencer", "RedAire_FireDamper",
                                             "RedAire_FanAccessories", "RedAire_FittingChoice"]),
-               ("RedAire · Garaje", ["RedAire_GarageSetup", "RedAire_GarageArea", "RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_GarageDistribute", "RedAire_GarageZones", "RedAire_GarageCFD", "RedAire_GarageCheck"])],
+               ("RedAire · Garaje", ["RedAire_GarageSetup", "RedAire_ReadPlan", "RedAire_CountParking", "RedAire_GarageArea", "RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_GarageDistribute", "RedAire_GarageZones", "RedAire_GarageCFD", "RedAire_GarageCheck"])],
     # zonas comunes de viviendas: solo lo que sigue Pasos (lo demás, en el menú RedAire: ZONAS_MENU)
     "zonas_comunes": [("RedAire · Trazado zonas comunes", ["RedAire_Guide", "RedAire_Source", "RedAire_Recovery",
                                                          "RedAire_Route", "RedAire_Branch", "RedAire_RoofRiser",
@@ -75,7 +75,7 @@ _CLIMA = [("RedAire · Trazado climatización", ["RedAire_Guide", "RedAire_Sourc
 for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas"):
     BY_AMBIENTE[_k] = _CLIMA
 BY_AMBIENTE["ventilacion_viviendas"] = [
-    ("RedAire · Viviendas", ["RedAire_DwRoom", "RedAire_DwSetup", "RedAire_DwDistribute", "RedAire_DwCheck"]),
+    ("RedAire · Viviendas", ["RedAire_ReadPlan", "RedAire_DwFromPlan", "RedAire_DwRoom", "RedAire_DwSetup", "RedAire_DwDistribute", "RedAire_DwCheck"]),
     ("RedAire · Trazado ventilación", ["RedAire_Guide", "RedAire_Source", "RedAire_Recovery", "RedAire_Route",
                                        "RedAire_Branch", "RedAire_RoofRiser", "RedAire_Place"]),
     ("RedAire · Calcular ventilación", ["RedAire_Calculate", "RedAire_Results", "RedAire_Warnings",

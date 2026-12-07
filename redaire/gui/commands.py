@@ -1515,13 +1515,46 @@ class CmdGarageArea(_CmdGarage):
     """Garaje: dibujar la zona de garaje de la planta activa (contorno y área = superficie útil)."""
     ICON = "RedAire_GarageArea.svg"
     MENU = "Zona de garaje"
-    TIP = ("Marca el contorno del garaje en la planta activa: pincha sus esquinas sobre el DXF (Enter termina) o "
-           "selecciona antes una polilínea cerrada. Su área es la superficie útil de la planta y su contorno el "
+    TIP = ("Marca el contorno del garaje en la planta activa: pincha sus esquinas sobre el DXF (Enter termina), "
+           "pincha dentro (I: el contorno sale de muros y pilares del plano) o selecciona antes una polilínea cerrada. Su área es la superficie útil de la planta y su contorno el "
            "de las zonas de extracción.")
 
     def Activated(self):
         from . import zone_tool
         zone_tool.start(App.ActiveDocument)
+
+
+class CmdReadPlan(_Cmd):
+    """Reconocer el plano de arquitectura de la planta activa: qué es cada capa (gui/arq_tool.py)."""
+    ICON = "RedAire_ReadPlan.svg"
+    MENU = "Reconocer plano"
+    TIP = ("Lee el plano de la planta activa (DXF, DWG o PDF) y te propone qué es cada capa: muros, pilares, puertas, "
+           "ventanas, rótulos de locales, plazas, coches, superficies… con el porqué. Lo corriges y aceptas; se "
+           "recuerda para el siguiente plano. Con ello se cuentan plazas, se leen los locales y se pincha dentro.")
+    UNDO = ""
+
+    def IsActive(self):
+        from . import ambientes
+        doc = App.ActiveDocument
+        return doc is not None and ambientes.current(doc) in ("garaje", "ventilacion_viviendas")
+
+    def Activated(self):
+        from . import arq_tool
+        arq_tool.run_recognize(App.ActiveDocument)
+
+
+class CmdCountParking(_CmdGarage):
+    """Garaje: contar las plazas de la planta activa en su plano (bloques, rectángulos y rayas)."""
+    ICON = "RedAire_CountParking.svg"
+    MENU = "Contar plazas"
+    TIP = ("Busca las plazas en el plano de la planta activa (dentro de la zona de garaje si ya está marcada): bloques "
+           "de coche o plaza, recintos con tamaño de plaza y huecos entre rayas. Marca cada una en la vista y te "
+           "propone el número; al aceptar pasa a las plazas de la planta.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import arq_tool
+        arq_tool.start_count(App.ActiveDocument)
 
 
 class CmdGarageZones(_CmdGarage):
@@ -1750,6 +1783,20 @@ class CmdDwRoom(_CmdViv):
     def Activated(self):
         from . import viviendas
         viviendas.start(App.ActiveDocument)
+
+
+class CmdDwFromPlan(_CmdViv):
+    """Ventilación de viviendas: locales de una vivienda leídos de los rótulos del plano (gui/arq_tool.py)."""
+    ICON = "RedAire_DwFromPlan.svg"
+    MENU = "Locales desde el plano"
+    TIP = ("Pincha dos esquinas que abarquen una vivienda: leo sus rótulos (DORMITORIO, SALÓN, COCINA, BAÑO…) y la "
+           "superficie escrita, saco el contorno de cada local de los muros y puertas y te propongo la tabla con tipo "
+           "y área. Al aceptar se crean los locales y se cuentan los dormitorios.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import arq_tool
+        arq_tool.start_rooms(App.ActiveDocument)
 
 
 class CmdDwSetup(_CmdViv):
@@ -3081,6 +3128,8 @@ COMMANDS = {
     "RedAire_GarageZones": CmdGarageZones(),
     "RedAire_GarageCFD": CmdGarageCFD(),
     "RedAire_GarageArea": CmdGarageArea(),
+    "RedAire_ReadPlan": CmdReadPlan(),
+    "RedAire_CountParking": CmdCountParking(),
     "RedAire_Structure": CmdStructure(),
     "RedAire_FirePanel": CmdFirePanel(),
     "RedAire_FittingChoice": CmdFittingChoice(),
@@ -3091,6 +3140,7 @@ COMMANDS = {
     "RedAire_RoomDistribute": CmdRoomDistribute(),
     "RedAire_RoomCheck": CmdRoomCheck(),
     "RedAire_DwRoom": CmdDwRoom(),
+    "RedAire_DwFromPlan": CmdDwFromPlan(),
     "RedAire_DwSetup": CmdDwSetup(),
     "RedAire_DwDistribute": CmdDwDistribute(),
     "RedAire_DwCheck": CmdDwCheck(),

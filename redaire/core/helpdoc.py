@@ -115,6 +115,14 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                "derivaciones, reflexión final E.4); codos: UFC 3-450-01 tabla 7-6; tramos rectos 0 dB.",
                                "Absorción del local: UNE-EN 12354-6:2004, tablas B.1 (materiales), C.1 (personas) "
                                "y 1 (aire)."]),
+        "RedAire_ReadPlan": ([], ["Rol de cada capa propuesto por su nombre (español e inglés, AIA) o por lo que "
+                                  "contiene; siempre lo confirma el técnico (criterio RedAire)."]),
+        "RedAire_CountParking": ([], ["Reconocimiento (no son exigencias): coche o plaza de 1,5-3,6 × 3,5-6,0 m, "
+                                      "rayas de 4,0-6,0 m separadas 2,0-3,6 m; una plaza vista por dos vías cuenta "
+                                      "una vez (criterio RedAire). El número lo confirma el técnico."]),
+        "RedAire_DwFromPlan": (_src("viviendas", "SRC_T21"),
+                               ["Contorno del local desde muros, pilares, puertas y ventanas; la puerta abierta se "
+                                "cierra por su hoja (criterio RedAire)."]),
         "RedAire_Silencer": ([], ["ΔP de la ficha del fabricante al caudal (S&P SIL-CZ / SIL-CZO)."]),
         "RedAire_Calculate": ([], ["Pérdidas de las piezas con las tablas SMACNA; pantalón: K de la Y como "
                                    "HIPÓTESIS."]),

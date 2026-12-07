@@ -1,5 +1,23 @@
 # Cambios de RedAire
 
+## 0.162.0 — 2026-12-07
+
+**Reconocer el plano de arquitectura** (garaje y viviendas): RedAire lee del DXF, DWG o PDF también textos,
+atributos y bloques, y propone; el técnico confirma.
+- **Reconocer plano**: qué es cada capa (muros, pilares, puertas, ventanas, rótulos, contornos de superficie,
+  plazas, coches, mobiliario, cotas) y por qué. Se corrige en una tabla, se guarda en la planta y se recuerda para
+  el siguiente plano con las mismas capas.
+- **Contar plazas** (garaje): bloques de plaza o coche, recintos con tamaño de plaza (aunque cada lado sea una
+  línea suelta cortada por el número) y huecos entre rayas; marca cada plaza en la vista y propone el número de la
+  planta. Probado con los planos de un garaje real de tres sótanos: sale el número de plazas del plano en cada uno.
+- **Pinchar dentro** (tecla I) en Zona de garaje, Local de vivienda y Local de zonas comunes: el contorno cerrado
+  sale de muros, pilares, puertas y ventanas (las puertas abiertas se cierran por su hoja) y se ve su área. En el
+  garaje pregunta si se descuentan los núcleos y pilares que quedan dentro (propiedad Descuento de la zona).
+- **Locales desde el plano** (viviendas): dos esquinas que abarquen la vivienda; lee los rótulos (DORMITORIO,
+  SALÓN, COCINA, BAÑO…) y la superficie escrita, saca el contorno de cada local y propone la tabla con tipo y área;
+  al aceptar crea los locales y cuenta los dormitorios.
+- Pasos de garaje y de viviendas con los pasos nuevos (opcionales).
+
 ## 0.160.0 — 2026-12-07
 
 **Ventilación de viviendas (VMC individual, CTE DB-HS 3)**: el ambiente ya se puede elegir al crear un proyecto.

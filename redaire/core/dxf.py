@@ -7,8 +7,10 @@ Qué lee (en el espacio modelo, sección ENTITIES, y dentro de los bloques):
   LINE · LWPOLYLINE (con bulges: arcos) · POLYLINE/VERTEX · ARC · CIRCLE · INSERT (bloques
   anidados, con escala, giro y punto base; las entidades de la capa «0» toman la capa del INSERT)
   · extrusión −Z (simetría de bloques en planta).
-Qué no lee: textos, cotas, sombreados, splines, elipses, sólidos 3D, referencias externas y
-DXF binario (se avisa). Los DWG no: hay que guardarlos como DXF desde el CAD.
+Textos: TEXT, MTEXT (sin códigos de formato) y ATTRIB de los bloques no se dibujan, pero se guardan en
+``Drawing.texts`` (capa, texto, posición, altura) para reconocer locales y plazas (``core/arq.py``). De cada INSERT
+se guarda el nombre del bloque, su capa y su caja en ``Drawing.inserts`` (coches, plazas, mobiliario).
+Qué no lee: cotas, sombreados, splines, elipses, sólidos 3D, referencias externas y DXF binario (se avisa).
 
 Unidades: $INSUNITS de la cabecera (pulgadas, pies, mm, cm, m) → mm. Sin unidades: se supone
 mm y se avisa (se puede forzar con ``units``).
@@ -18,6 +20,7 @@ Resultado: :class:`Drawing` con polilíneas 2D (lista de puntos en mm) agrupadas
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Dict, Iterator, List, Optional, Tuple
 
@@ -31,9 +34,32 @@ MAX_BLOCK_DEPTH = 8
 
 
 @dataclass
+class Text:
+    """Texto del plano (TEXT, MTEXT o ATTRIB) en mm: ``pos`` es el centro aproximado del rótulo."""
+    layer: str
+    text: str
+    pos: Pt
+    height: float = 0.0
+
+
+@dataclass
+class Insert:
+    """Bloque insertado: nombre, capa, punto de inserción y caja (xmin, ymin, xmax, ymax) de lo dibujado, en mm.
+    ``size`` = (lado largo, lado corto) de la caja girada con el bloque (aproximado por sus ejes)."""
+    name: str
+    layer: str
+    pos: Pt
+    box: Tuple[float, float, float, float]
+    size: Tuple[float, float] = (0.0, 0.0)
+    depth: int = 0
+
+
+@dataclass
 class Drawing:
-    """Plano leído: polilíneas por capa (mm), unidades y avisos."""
+    """Plano leído: polilíneas por capa (mm), textos, bloques, unidades y avisos."""
     layers: Dict[str, List[List[Pt]]] = field(default_factory=dict)
+    texts: List[Text] = field(default_factory=list)
+    inserts: List[Insert] = field(default_factory=list)
     scale_to_mm: float = 1.0
     units_src: str = ""
     warnings: List[str] = field(default_factory=list)
@@ -245,7 +271,7 @@ def parse(data, units: Optional[str] = None) -> Drawing:
     return dwg
 
 
-SKIP_QUIET = {"TEXT", "MTEXT", "DIMENSION", "HATCH", "ATTRIB", "ATTDEF", "POINT", "VIEWPORT", "LEADER",
+SKIP_QUIET = {"DIMENSION", "HATCH", "ATTDEF", "POINT", "VIEWPORT", "LEADER",
               "MLEADER", "MULTILEADER", "SEQEND", "VERTEX", "SOLID", "WIPEOUT", "IMAGE", "OLE2FRAME"}
 
 
@@ -294,6 +320,8 @@ def _emit(ents, t: _T, layer_over: Optional[str], dwg: Drawing, blocks, depth: i
         elif etype == "CIRCLE":
             c = _ocs(d, (_f(d, 10), _f(d, 20)))
             dwg.add(layer, [t(p) for p in _arc_pts(c[0], c[1], _f(d, 40), 0.0, 360.0)])
+        elif etype in ("TEXT", "MTEXT", "ATTRIB"):
+            _text(dwg, etype, g, d, layer, t)
         elif etype == "INSERT":
             name = d.get(2, "")
             if name not in blocks:
@@ -302,6 +330,7 @@ def _emit(ents, t: _T, layer_over: Optional[str], dwg: Drawing, blocks, depth: i
                 dwg.skipped["bloques demasiado anidados"] = dwg.skipped.get("bloques demasiado anidados", 0) + 1
             else:
                 base, bents = blocks[name]
+                before = {n: len(v) for n, v in dwg.layers.items()}
                 cols, rows = int(_f(d, 70, 1)) or 1, int(_f(d, 71, 1)) or 1
                 dc, dr = _f(d, 44), _f(d, 45)
                 for ci in range(cols):
@@ -312,9 +341,78 @@ def _emit(ents, t: _T, layer_over: Optional[str], dwg: Drawing, blocks, depth: i
                         g2[10] = _f(d, 10) + ox * math.cos(rot) - oy * math.sin(rot)
                         g2[20] = _f(d, 20) + ox * math.sin(rot) + oy * math.cos(rot)
                         _emit(bents, _insert_t(g2, base).then(t), layer, dwg, blocks, depth + 1)
+                _record_insert(dwg, name, layer, d, t, before, depth)
         elif etype not in SKIP_QUIET:
             dwg.skipped[etype] = dwg.skipped.get(etype, 0) + 1
         i += 1
+
+
+#: códigos de formato de MTEXT: {\\fArial|b0;…}, \\P (párrafo), \\H2.5x; …
+_MTEXT_CODES = re.compile(r"\\[ACcFfHhQqTtWw][^;]*;|\\[LlOoKk]|\\S([^;]*);|[{}]")
+
+
+def clean_mtext(raw: str) -> str:
+    """Texto de un MTEXT sin códigos de formato; los párrafos (\\P) pasan a espacio. %%c, %%d → Ø, °."""
+    s = raw.replace("\\P", " ").replace("\\~", " ").replace("\\n", " ")
+    s = _MTEXT_CODES.sub(lambda m: (m.group(1) or "").replace("^", "/").replace("#", "/"), s)
+    s = s.replace("%%c", "Ø").replace("%%C", "Ø").replace("%%d", "°").replace("%%D", "°").replace("%%p", "±")
+    s = re.sub(r"%%[uUoO]", "", s)
+    s = re.sub(r"\\U\+([0-9A-Fa-f]{4})", lambda m: chr(int(m.group(1), 16)), s)
+    return " ".join(s.split())
+
+
+def _text(dwg: Drawing, etype: str, g, d: dict, layer: str, t: _T) -> None:
+    """Guarda un TEXT, MTEXT o ATTRIB con su centro aproximado (ancho ≈ 0,6·altura por carácter)."""
+    if etype == "MTEXT":
+        raw = "".join(v for c, v in g if c == 3) + d.get(1, "")
+        txt = clean_mtext(raw)
+    else:
+        txt = clean_mtext(d.get(1, ""))
+    if not txt:
+        return
+    h = _f(d, 40, 0.0)
+    rot = math.radians(_f(d, 50))
+    x, y = _f(d, 10), _f(d, 20)
+    w = 0.6 * h * len(txt)
+    if etype == "MTEXT":
+        if 11 in d:                                # dirección del texto
+            rot = math.atan2(_f(d, 21), _f(d, 11))
+        ap = int(_f(d, 71, 1)) or 1                # punto de anclaje 1..9 (1 = arriba izquierda)
+        width = _f(d, 41, 0.0) or w
+        col, row = (ap - 1) % 3, (ap - 1) // 3
+        dx = (0.5 - col / 2.0) * min(width, w if w else width)
+        dy = (row / 2.0 - 0.5) * h
+    else:
+        h72, v73 = int(_f(d, 72)), int(_f(d, 73 if etype == "TEXT" else 74))
+        if h72 or v73:
+            x, y = _f(d, 11, x), _f(d, 21, y)
+            dx = {0: 0.5, 1: 0.0, 2: -0.5, 3: 0.0, 4: 0.0, 5: 0.0}.get(h72, 0.0) * w
+            dy = {0: 0.5, 1: 0.5, 2: 0.0, 3: -0.5}.get(v73, 0.0) * h
+        else:
+            dx, dy = w / 2.0, h / 2.0
+    cx = x + dx * math.cos(rot) - dy * math.sin(rot)
+    cy = y + dx * math.sin(rot) + dy * math.cos(rot)
+    k = math.hypot(t.m[0], t.m[1]) or 1.0
+    dwg.texts.append(Text(layer, txt, t((cx, cy)), h * k))
+
+
+def _record_insert(dwg: Drawing, name: str, layer: str, d: dict, t: _T, before: Dict[str, int], depth: int) -> None:
+    """Guarda el INSERT con la caja de lo que acaba de dibujar (si dibujó algo)."""
+    xs, ys = [], []
+    for n, v in dwg.layers.items():
+        for pl in v[before.get(n, 0):]:
+            xs += [p[0] for p in pl]
+            ys += [p[1] for p in pl]
+    if not xs:
+        return
+    rot = math.radians(_f(d, 50))
+    cs, sn = math.cos(rot), math.sin(rot)
+    # tamaño en los ejes del bloque (girado), con la escala de unidades de ``t``
+    us = [p[0] * cs + p[1] * sn for p in zip(xs, ys)]
+    vs = [-p[0] * sn + p[1] * cs for p in zip(xs, ys)]
+    a, b = max(us) - min(us), max(vs) - min(vs)
+    dwg.inserts.append(Insert(name, layer, t((_f(d, 10), _f(d, 20))), (min(xs), min(ys), max(xs), max(ys)),
+                              (max(a, b), min(a, b)), depth))
 
 
 def _poly(dwg, layer, pts, bul, closed, t, mirrored) -> None:

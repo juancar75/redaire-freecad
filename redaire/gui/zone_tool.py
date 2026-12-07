@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Zona de garaje: el contorno real del garaje en cada planta, dibujado por clics (modo guiado) o tomado de
-una polilínea cerrada del DXF. Su área es la superficie útil de la planta y su contorno el de las zonas de
+"""Zona de garaje: el contorno real del garaje en cada planta, dibujado por clics (modo guiado), tomado de
+una polilínea cerrada del DXF o **pinchando dentro** (contorno cerrado sacado de muros, pilares y puertas del
+plano, ``gui/arq_tool.region_at``; los núcleos y pilares que quedan dentro se descuentan si el técnico lo dice). Su área es la superficie útil de la planta y su contorno el de las zonas de
 extracción (Voronoi)."""
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ class GarageZone(objects._Proxy):
         obj.addProperty("App::PropertyString", "Planta", g, "Planta a la que pertenece")
         obj.addProperty("App::PropertyFloat", "Area", g, "Área de la zona (m²)")
         obj.setEditorMode("Area", 1)
+        _discount_prop(obj)
         obj.addProperty("App::PropertyBool", "RedAirePlantilla", "RedAire", "Dibujo auxiliar (no es eje)")
         obj.RedAirePlantilla = True
 
@@ -35,7 +37,7 @@ class GarageZone(objects._Proxy):
         pts = list(obj.Puntos)
         if len(pts) < 3:
             return
-        obj.Area = gar.polygon_area([(p.x, p.y) for p in pts]) / 1e6
+        obj.Area = gar.polygon_area([(p.x, p.y) for p in pts]) / 1e6 - float(getattr(obj, "Descuento", 0.0) or 0.0)
         w = Part.makePolygon(pts + [pts[0]])
         try:
             obj.Shape = Part.Face(w)
@@ -43,9 +45,16 @@ class GarageZone(objects._Proxy):
             obj.Shape = w
 
 
-def make_zone(points, floor=None, doc=None):
+def _discount_prop(obj) -> None:
+    if not hasattr(obj, "Descuento"):
+        obj.addProperty("App::PropertyFloat", "Descuento", "Zona de garaje",
+                        "Superficie que se descuenta del contorno (m²): núcleos, pilares y huecos que quedan dentro, "
+                        "si el técnico lo eligió al pinchar dentro")
+
+
+def make_zone(points, floor=None, doc=None, discount: float = 0.0):
     """Crea la zona con sus esquinas [(x, y)] a la cota del suelo de ``floor`` y pone su área (sumada a las
-    otras zonas de la planta) como superficie útil de la planta."""
+    otras zonas de la planta) como superficie útil de la planta. ``discount``: m² que se restan (huecos)."""
     doc = doc or App.ActiveDocument
     z = float(floor.Cota) + 5.0 if floor is not None else 0.0
     obj = doc.addObject("Part::FeaturePython", "ZonaGaraje")
@@ -53,6 +62,9 @@ def make_zone(points, floor=None, doc=None):
     obj.Puntos = [App.Vector(x, y, z) for x, y in points]
     obj.Planta = floor.Label if floor is not None else ""
     obj.Label = f"Zona garaje {obj.Planta}".strip()
+    if discount:
+        _discount_prop(obj)
+        obj.Descuento = float(discount)
     try:
         obj.ViewObject.ShapeColor = (0.95, 0.85, 0.35)
         obj.ViewObject.Transparency = 75
@@ -74,7 +86,8 @@ def zones_of(doc, floor):
 
 def floor_area(doc, floor) -> float:
     """Suma de las áreas (m²) de las zonas de garaje de la planta."""
-    return sum(gar.polygon_area([(p.x, p.y) for p in o.Puntos]) / 1e6 for o in zones_of(doc, floor))
+    return sum(gar.polygon_area([(p.x, p.y) for p in o.Puntos]) / 1e6 - float(getattr(o, "Descuento", 0.0) or 0.0)
+               for o in zones_of(doc, floor))
 
 
 #: área mínima de una polilínea seleccionada para tomarla como zona de garaje (mm²): 20 m², criterio RedAire para
@@ -132,7 +145,14 @@ class ZonePanel:
         lay = QtWidgets.QVBoxLayout(w)
         self.step = step_label()
         lay.addWidget(self.step)
-        lay.addWidget(keys_label("Teclas: Retroceso deshace la última esquina · Enter termina · Esc cancela"))
+        lay.addWidget(keys_label("Teclas: Retroceso deshace la última esquina · I pinchar dentro · Enter termina · "
+                                 "Esc cancela"))
+        self.inside = QtWidgets.QPushButton("▣ Pinchar dentro (contorno sacado del plano)")
+        self.inside.setCheckable(True)
+        self.inside.setToolTip("Un clic dentro del recinto: RedAire saca su contorno cerrado de los muros, pilares y "
+                               "puertas del plano y te enseña el área para que la aceptes.")
+        self.inside.toggled.connect(tool.set_inside)
+        lay.addWidget(self.inside)
         b = QtWidgets.QPushButton(getattr(tool, "FINISH", "✔ Terminar la zona"))
         b.setMinimumHeight(30)
         b.clicked.connect(tool.finish)
@@ -156,6 +176,9 @@ class ZoneTool:
         self.z = float(floor.Cota) if floor is not None else 0.0
         self.pts = []
         self.result = None
+        self.region = None             # recinto sacado del plano al pinchar dentro (arq.Region)
+        self.preview = None
+        self.inside = False
         self.panel = ZonePanel(self)
         self.cb = self.view.addEventCallback("SoEvent", self.on_event)
         try:
@@ -168,6 +191,66 @@ class ZoneTool:
         area = gar.polygon_area(self.pts) / 1e6 if len(self.pts) >= 3 else 0.0
         show_step(self.panel.step, gar.zone_hint(len(self.pts), area))
 
+    # ---------------------------------------------------------- pinchar dentro
+    def set_inside(self, on: bool) -> None:
+        """Modo «pinchar dentro»: el siguiente clic saca el contorno del plano."""
+        from . import arq_tool
+        if on and not arq_tool.has_plan(self.floor):
+            show_step(self.panel.step, "Esta planta no tiene plano cargado: carga su DXF, DWG o PDF en «Plantas», o "
+                                       "pincha las esquinas.")
+            self.panel.inside.setChecked(False)
+            return
+        self.inside = bool(on)
+        if self.panel.inside.isChecked() != self.inside:
+            self.panel.inside.setChecked(self.inside)
+        if on:
+            show_step(self.panel.step, "Pincha DENTRO del recinto: saco su contorno de los muros, pilares y puertas "
+                                       "del plano y te enseño el área.")
+        else:
+            self.hint()
+
+    def _show_preview(self) -> None:
+        from . import arq_tool
+        arq_tool.remove_obj(self.doc, self.preview)
+        self.preview = None
+        if len(self.pts) < 3:
+            return
+        z = self.z + 15.0
+        o = self.preview = self.doc.addObject("Part::Feature", "ContornoPropuesto")
+        o.addProperty("App::PropertyBool", "RedAirePlantilla", "RedAire", "Dibujo auxiliar (no es eje)")
+        o.RedAirePlantilla = True
+        o.Shape = Part.makePolygon([App.Vector(x, y, z) for x, y in self.pts + [self.pts[0]]])
+        try:
+            o.ViewObject.LineColor = (0.95, 0.4, 0.0)
+            o.ViewObject.LineWidth = 4.0
+        except Exception:
+            pass
+        try:
+            self.doc.recompute()
+        except Exception:
+            pass
+
+    def pick_inside(self, x: float, y: float):
+        """Contorno del recinto alrededor de (x, y) desde el plano de la planta; queda como esquinas propuestas."""
+        from . import arq_tool
+        try:
+            reg, how = arq_tool.region_at(self.floor, x, y)
+        except (OSError, ValueError) as e:
+            show_step(self.panel.step, f"No se pudo leer el plano: {e}")
+            return None
+        if reg is None:
+            show_step(self.panel.step, "Ahí no hay un recinto cerrado en el plano (" + how + "). Pincha en otro "
+                      "sitio, revisa las capas en «Reconocer plano» o desactiva «Pinchar dentro» y pincha las "
+                      "esquinas.")
+            return None
+        self.region = reg
+        self.pts = list(reg.outline)
+        self._show_preview()
+        self.hint()
+        show_step(self.panel.step, f"Contorno sacado del plano: {arq_tool.region_text(reg)} ({how}).\nSi es este, "
+                  "Enter o «Terminar». Si no, pincha dentro de otro sitio; Retroceso lo quita.")
+        return reg
+
     def on_event(self, info):
         t = info.get("Type")
         if t == "SoKeyboardEvent" and info.get("State") == "DOWN":
@@ -177,13 +260,24 @@ class ZoneTool:
             elif k == "ESCAPE":
                 self.cancel()
             elif k in ("BACKSPACE", "DELETE") and self.pts:
-                self.pts.pop()
+                if self.region is not None:        # el contorno del plano se quita entero
+                    self.pts, self.region = [], None
+                else:
+                    self.pts.pop()
+                self._show_preview()
                 self.hint()
+            elif k == "I":
+                self.set_inside(not self.inside)
             return
         if not (t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "DOWN"):
             return
         pos = info["Position"]
         x, y, _ = plane_point(self.view, pos, self.z)
+        if self.inside:
+            self.pick_inside(x, y)
+            return
+        if self.region is not None:                # se sigue a mano: el contorno propuesto pasa a esquinas
+            self.region = None
         from .floors import draft_snap
         x, y = draft_snap(pos, x, y, self.z)
         if len(self.pts) >= 3:
@@ -197,6 +291,9 @@ class ZoneTool:
         self.hint()
 
     def _stop(self):
+        from . import arq_tool
+        arq_tool.remove_obj(self.doc, self.preview)
+        self.preview = None
         try:
             self.view.removeEventCallback("SoEvent", self.cb)
         except Exception:
@@ -210,13 +307,36 @@ class ZoneTool:
         if len(self.pts) < 3:
             show_step(self.panel.step, "Faltan esquinas: pincha al menos 3 (o Esc para salir).")
             return None
+        discount = self.ask_discount()
+        if discount is None:
+            return None
         self._stop()
         objects.begin(self.doc, "Zona de garaje")
-        self.result = make_zone(self.pts, self.floor, self.doc)
+        self.result = make_zone(self.pts, self.floor, self.doc, discount)
         objects.end(self.doc)
+        extra = f", descontados {discount:.2f} m² de núcleos y pilares" if discount else ""
         App.Console.PrintMessage(f"RedAire: {self.result.Label}: {self.result.Area:.1f} m² "
-                                 "(superficie útil de la planta).\n")
+                                 f"(superficie útil de la planta{extra}).\n")
         return self.result
+
+    def ask_discount(self):
+        """Si el contorno salió del plano con huecos dentro (núcleos, pilares): ¿se descuentan? 0, m² o None."""
+        reg = self.region
+        if reg is None or not reg.holes:
+            return 0.0
+        try:
+            from .qt import QtWidgets
+            mb = QtWidgets.QMessageBox
+            ans = mb.question(Gui.getMainWindow(), "RedAire · Superficie útil",
+                              f"El contorno mide {reg.area_m2:.2f} m² y dentro hay {len(reg.holes)} núcleo(s), pilar(es) o "
+                              f"hueco(s) que suman {reg.holes_m2:.2f} m².\n\n¿Los descuento de la superficie útil? "
+                              f"(Sí: {reg.net_m2:.2f} m²; No: {reg.area_m2:.2f} m²)",
+                              mb.Yes | mb.No | mb.Cancel, mb.Yes)
+        except Exception:
+            return reg.holes_m2
+        if ans == mb.Cancel:
+            return None
+        return reg.holes_m2 if ans == mb.Yes else 0.0
 
     def cancel(self):
         self._stop()

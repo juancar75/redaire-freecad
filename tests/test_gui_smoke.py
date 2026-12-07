@@ -1311,7 +1311,8 @@ def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
     assert st["equipos"] == 1 and st["admision"] == 1
     from redaire.gui import commands
     cmds = [x.command for x in guide.steps_for("garaje")]
-    assert cmds[:4] == ["RedAire_GarageSetup", "RedAire_GarageArea", "RedAire_Structure", "RedAire_GarageExtractor"]
+    assert cmds[:6] == ["RedAire_GarageSetup", "RedAire_ReadPlan", "RedAire_CountParking", "RedAire_GarageArea",
+                        "RedAire_Structure", "RedAire_GarageExtractor"]
     for c in ("RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_Silencer",
               "RedAire_FanAccessories", "RedAire_GarageCheck", "RedAire_Report", "RedAire_ExportBC3"):
         assert c in cmds and c in commands.COMMANDS

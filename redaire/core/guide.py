@@ -101,8 +101,16 @@ STEPS_GARAJE: List[Step] = [
          "luego plazas, "
          "superficie útil, altura libre y si hay control de humo, "
          "en un solo cuadro.", "RedAire_GarageSetup"),
+    Step("reconocer", "Reconoce el plano",
+         "Te propongo qué es cada capa del plano (muros, pilares, puertas, plazas, coches, rótulos…) y por qué; lo "
+         "corriges y aceptas. Se recuerda para el siguiente plano del mismo estudio.", "RedAire_ReadPlan",
+         optional=True),
+    Step("plazas", "Cuenta las plazas",
+         "Busco las plazas en el plano (bloques de coche, recintos de plaza y rayas), las marco en la vista y te "
+         "propongo el número de la planta para que lo confirmes.", "RedAire_CountParking", optional=True),
     Step("zona", "Marca la zona de garaje",
-         "Pincha las esquinas del garaje sobre el DXF (Enter termina), o selecciona una polilínea cerrada. Su "
+         "Pincha dentro del garaje (I: el contorno sale de muros, pilares y puertas del plano y eliges si se "
+         "descuentan núcleos y pilares), pincha sus esquinas (Enter termina) o selecciona una polilínea cerrada. Su "
          "área pasa a la superficie útil de la planta.", "RedAire_GarageArea"),
     Step("estructura", "Vigas y pilares",
          "Dibuja sobre el DXF las vigas (eje, ancho y descuelgue) y los pilares (centro y sección): al trazar, "
@@ -186,8 +194,8 @@ STEPS_ZONAS: List[Step] = [
          "cota, altura libre y plano de cada una (DXF, DWG, PDF o IFC; del IFC salen también los locales de sus "
          "espacios).", "RedAire_Floors", optional=True),
     Step("locales", "Dibuja cada local",
-         "Pincha las esquinas del cuarto sobre el DXF por la cara interior de los muros (ves los m² mientras "
-         "dibujas), o selecciona su polilínea cerrada: basuras, trasteros, CT, CGBT, contadores, RITI, bombas, "
+         "Pincha dentro del cuarto (I: el contorno sale de los muros y puertas del plano), sus esquinas sobre el "
+         "DXF por la cara interior de los muros (ves los m² mientras dibujas), o selecciona su polilínea cerrada: basuras, trasteros, CT, CGBT, contadores, RITI, bombas, "
          "grupo electrógeno, grupo de presión, sala de ACS, sala de reuniones, gimnasio.", "RedAire_Room"),
     Step("locales_datos", "Tipo y datos de cada local",
          "Un cuadro con todos: tipo, superficie útil (la del contorno o la tuya), altura, kVA del trafo, calor de "
@@ -268,10 +276,17 @@ STEPS_VENT: List[Step] = [
     Step("plantas", "Plantas y su plano (DXF, DWG, PDF o IFC)",
          "El asistente: plantas, cota, altura libre y plano de cada una. Los locales se dibujan sobre él.",
          "RedAire_Floors", optional=True),
+    Step("reconocer", "Reconoce el plano",
+         "Te propongo qué es cada capa (muros, puertas, ventanas, rótulos de locales…) y por qué; lo corriges y "
+         "aceptas. Se recuerda para el siguiente plano.", "RedAire_ReadPlan", optional=True),
+    Step("locales_plano", "Locales desde el plano",
+         "Dos esquinas que abarquen una vivienda: leo sus rótulos (DORMITORIO, SALÓN, COCINA, BAÑO…), saco el "
+         "contorno de cada local y te propongo la tabla con tipo y área. Al aceptar se crean.", "RedAire_DwFromPlan",
+         optional=True),
     Step("viviendas", "Dibuja los locales de cada vivienda",
-         "Te pregunta la vivienda (y sus dormitorios si es nueva); pincha las esquinas de cada local sobre el DXF "
-         "o selecciona su polilínea, y elige el tipo: dormitorio, salón, cocina, baño, aseo, lavadero, pasillo.",
-         "RedAire_DwRoom"),
+         "Te pregunta la vivienda (y sus dormitorios si es nueva); pincha dentro de cada local (I: el contorno sale "
+         "del plano), sus esquinas sobre el DXF o selecciona su polilínea, y elige el tipo: dormitorio, salón, "
+         "cocina, baño, aseo, lavadero, pasillo.", "RedAire_DwRoom"),
     Step("viviendas_datos", "Datos de las viviendas",
          "Dormitorios (tabla 2.1), bocas Siber BE o S&P ALIZE BAR, aireadores Siber EA y dónde va el conducto (4.2.2: "
          "junto a un local habitable, en cubierta u otro). Ves caudales, aberturas de admisión, paso y extracción y el modelo de cada una.",
@@ -357,7 +372,9 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "ifc": bool(state.get("ifc")), "ruido": n("ruido"), "simular": bool(state.get("simular")),
             "termico": bool(state.get("termico")), "locales": n("locales"),
             "viviendas": n("locales_vivienda"), "viviendas_datos": bool(state.get("viviendas_datos")),
-            "locales_datos": bool(state.get("locales_datos"))}
+            "locales_datos": bool(state.get("locales_datos")),
+            "reconocer": bool(state.get("plano_reconocido")), "plazas": bool(state.get("plazas_contadas")),
+            "locales_plano": n("locales_vivienda")}
 
 
 def next_step(state: Dict, ambiente: str = "") -> Step:

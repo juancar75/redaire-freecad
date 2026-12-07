@@ -312,8 +312,16 @@ autorregulables en los húmedos (cocina, baño, aseo, lavadero) hacia el extract
 acompaña: plantas → locales de cada vivienda → datos → extractor → conducto → bocas → expulsión a cubierta →
 repartir → comprobar HS 3. Circuito de trazado: extracción, conducto circular (bocas Ø125).
 
+**Locales desde el plano** (barra Viviendas): pincha dos esquinas que abarquen una vivienda. RedAire lee sus
+rótulos (DORMITORIO, HAB., SALÓN, ESTAR-COMEDOR, COCINA, BAÑO, ASEO, LAVADERO, PASILLO…) y la superficie escrita al
+lado (S = 12,35 m²), saca el contorno de cada local de los muros y puertas (la puerta abierta se cierra por su hoja)
+y propone una tabla con el tipo, el área y avisos (si el área no cuadra con la escrita, si el contorno no se cierra
+o si es una terraza). Cambias tipos, quitas los que no sean y aceptas: se crean los locales de la vivienda y se
+cuentan sus dormitorios. Lo que no salga, con **Local de vivienda**.
+
 **Local de vivienda** (barra Viviendas): primero te pregunta de qué vivienda es el local (o creas una nueva con su
-nombre y sus dormitorios); luego pinchas las esquinas sobre el DXF (Enter o la primera esquina cierra) o
+nombre y sus dormitorios); luego pinchas dentro del local (**Pinchar dentro** o la tecla I: el contorno sale del
+plano), pinchas las esquinas sobre el DXF (Enter o la primera esquina cierra) o
 seleccionas antes su polilínea cerrada. Al cerrar eliges el tipo: dormitorio principal, dormitorio, salón-comedor
 (estudio y parecidos cuentan como estar), cocina, cocina-comedor (zona seca y húmeda, cada una con su caudal),
 baño, aseo, lavadero o pasillo. En la barra de estado sale su caudal y el de toda la vivienda, y lo que le falta.
@@ -393,9 +401,26 @@ planta (o su Z en *Placement*); desde su boca, *Dibujar conducto* y **U** para e
 especial**: pincha el codo o el cambio de sección y elige codo de radio (R/D o R/W), de gajos, a inglete,
 transición (θ) o K del catálogo; su K sustituye a la automática en el cálculo.
 
-**Zona de garaje** (barra Garaje, 2º paso de Pasos): con la planta activa, pincha las esquinas del garaje sobre
-el DXF (Retroceso deshace, Enter o clic en la primera termina) o selecciona antes una polilínea cerrada. Su área
-pasa a la superficie útil de la planta (suma de sus zonas) y su contorno recorta las zonas de extracción.
+**Reconocer plano** (barras Garaje y Viviendas): lee el plano de la planta activa (DXF, DWG o PDF, también sus
+textos y bloques) y propone qué es cada capa: muros, pilares, puertas, ventanas, rótulos de locales, contornos de
+superficie útil, plazas, coches, mobiliario o cotas, con el porqué (el nombre de la capa en español o inglés, como
+A-WALL o PLAZAS, o lo que contiene: rótulos, rayas de plaza, bloques de coche, arcos de puerta). Cada estudio nombra
+sus capas a su manera: corriges lo que no sea y aceptas. Se guarda en la planta (y en las que usan el mismo plano)
+y se recuerda para el siguiente plano con las mismas capas.
+
+**Contar plazas** (barra Garaje): busca las plazas en el plano de la planta activa, dentro de su zona de garaje si
+ya está marcada (márcala antes si el DXF tiene varias vistas o leyendas): bloques llamados plaza o coche, recintos
+con tamaño de plaza (aunque cada lado sea una línea suelta o esté cortado por el número) y huecos entre rayas
+paralelas. Marca cada plaza en verde en la vista (las de moto en azul) y dice cuántas salen por cada vía; una plaza
+vista por dos vías cuenta una vez. Corriges el número si falta o sobra alguna y, al aceptar, pasa a las plazas de
+la planta.
+
+**Zona de garaje** (barra Garaje, Pasos): con la planta activa, pulsa **Pinchar dentro** (o la tecla I) y haz un
+clic dentro del garaje: el contorno sale de los muros, pilares, puertas y ventanas del plano, se dibuja en naranja y
+ves su área. Si dentro quedan núcleos de escalera, ascensores o pilares, te pregunta si se descuentan de la
+superficie útil. También puedes pinchar las esquinas sobre el DXF (Retroceso deshace, Enter o clic en la primera
+termina) o seleccionar antes una polilínea cerrada. Su área pasa a la superficie útil de la planta (suma de sus
+zonas) y su contorno recorta las zonas de extracción.
 
 **Separación entre rejillas de extracción**: al colocarlas (imán o colocar y conectar) el recuadro amarillo dice
 la distancia a la más cercana de la planta (< 10 m, HS 3 3.1.4.2-3 b; la UNE 100166 dice lo mismo). Botón
