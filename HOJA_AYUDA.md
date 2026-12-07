@@ -333,6 +333,14 @@ del seco; si los aireadores suman menos que las bocas, sube el del seco que más
 (p. ej. 4 dormitorios y 3 baños: aireadores 30 + 3 × 15 + 45 = 120 m³/h y bocas 4 × 30 = 120 m³/h).
 La cocina lleva además la extracción de la zona de cocción, 50 l/s con conducto propio (HS 3 2.1.1 y 3.1.1).
 
+**Condiciones de obra** (en «Datos de las viviendas», las de la guía de comprobación): por local, la **altura del
+aireador** sobre el suelo (mayor que 1800 mm, HS 3 3.1.1-1 e), la **superficie practicable** de ventanas y puertas
+exteriores (al menos 1/20 de la útil, 4.4; obligatoria en cocinas, comedores, dormitorios y salas, 3.1.1-2; en
+baños y aseos solo se comprueba si se indica ventana) y si el húmedo está **compartimentado** (la boca, en el
+compartimento del inodoro o de la zona de cocción, 3.1.1-1 f). Por vivienda, el **conducto de la campana**: propio, o
+compartido con otras cocinas con válvula automática o antirrevoco en cada extractor (3.1.1-3). Lo que no indiques
+(-1 o «Sin indicar») sale PENDIENTE: RedAire no lo supone.
+
 **Sistema de cada vivienda** (multifabricante, en «Datos de las viviendas»): **autorregulable** (tabla 2.1, bocas
 Siber BE o S&P ALIZE BAR y aireadores Siber EA) o **higrorregulable** de un fabricante con su DIT: **Aldes** (DIT
 556R/18, tabla V y VI; bocas Cn/Bn BAHIA y entradas EH) o **Siber** (DIT 597R/23; bocas BH y entradas EA ISO HY).
@@ -409,13 +417,15 @@ nuevas ya lo traen), dibuja las redes de extracción con sus rejillas y usa los 
 
 **Silenciador circular** (botón SIL en «Trazado garaje» y en «Editar red»): pincha la ruta junto al extractor o
 impulsor y elige S&P SIL-CZ o SIL-CZO. En Propiedades: *SilDiametro* (auto = el menor hasta 10 m/s de la ficha y
-no menor que el conducto, o fijo) y *SilLongitud* (1, 1,5 o 2·D). Su ΔP sale de la ficha S&P al caudal del tramo,
+no menor que el conducto, o fijo) y *SilLongitud* (1, 1,5 o 2·D). Su ΔP sale de la ficha S&P al caudal del tramo
+y a su longitud (SIL-CZO, Ø 400-1600; el SIL-CZ toma la del SIL-CZO, avisado, porque el catálogo no la da),
 entra en el cálculo del ventilador y va al BC3 (RA5, ud, sin precio) con su atenuación por bandas.
 
 **Accesorios del ventilador** (botón en «Trazado garaje» y «Editar red»): selecciona el extractor o impulsor de
 catálogo (S&P CHGT, CVHT o TD-SILENT) y marca sus accesorios: acoplamientos elásticos F400, antirretorno,
 antivibratorios, tapa… y qué lleva la boca libre (conducto, **persiana de sobrepresión PER-CR**, visera o rejilla).
-Se dibujan y van al BC3; su ΔP no la da el catálogo (aviso).
+Se dibujan y van al BC3. La ΔP de la persiana PER-CR (curva del catálogo según la velocidad en la boca) se suma a la
+presión del ventilador; la del resto no la da el catálogo (aviso).
 
 **Sala de ventiladores / piezas especiales a mano**: extractor en el suelo con *AlturaInstalacion* 0 en la
 planta (o su Z en *Placement*); desde su boca, *Dibujar conducto* y **U** para el montante. Botón **Pieza
@@ -688,7 +698,7 @@ No cites un tramo por su número hasta el cálculo final.
 | Rejilla intumescente | KOOLAIR V60 (EI 120) |
 | Compuerta cortafuegos | KOOLAIR FDR-3G (circular DN 100-1000) y FDS-3G (rectangular 100x100 a 1200x800), EI 120 S |
 | Ventilador | S&P CVHT, CHGT, CHAT-N (15 modelos: 4, 6 y 4/8 polos), TD-SILENT, TD-SILENT ECOWATT, TD EVO ECOWATT (150 y 200), CAB-150 ECOWATT, CVAB-315 ECOWATT, IRB (11) e IRT (9) de bajo perfil rectangular, IRB-355 ECOWATT; Casals BOX-RLF (16 modelos 400ºC/2h: 4, 6 y 4/8 polos) |
-| Silenciador circular | S&P SIL-CZ, SIL-CZO; Casals SIL-C, SIL-CN (Ø 250-1250, L = 1; 1,5 y 2·Ø) |
+| Silenciador circular | S&P SIL-CZ, SIL-CZO (Ø 400-1600); Casals SIL-C, SIL-CN (Ø 250-1250); L = 1; 1,5 y 2·Ø |
 | Recuperador | S&P CAD-COMPACT, Luymar UR-EC, ARFIT ECOEVO 3 |
 | Fancoil | Daikin FWD (frío; calor FWD-AT y FWD-AF) |
 

@@ -109,3 +109,20 @@ def test_boca_libre():
     assert [a.side for a in c1 if a.role.startswith("acop")] == ["asp", "imp"]   # acoplamiento a la expulsión
     _, c2 = fa.fan_set("S&P CHGT", "x", {"diameter_mm": 400}, False, {**flags, "AccViseraImp": True}, free="persiana")
     assert {a.role for a in c2} == {"acop_asp", "persiana"}                    # la opción manda sobre la casilla
+
+
+def test_persiana_per_cr_perdida_de_carga():
+    """Curva ΔP-velocidad de la PER-CR (catálogo S&P «Accesorios de montaje», p. 8).
+
+    Ejemplo: CHGT-800 extrayendo 16.000 m³/h → v = 16000/3600/(π·0,8²/4) = 8,84 m/s en la boca Ø800;
+    ΔP entre 8 m/s (52,2 Pa) y 9 m/s (65,9 Pa): 52,2 + 0,84·13,7 ≈ 63,7 Pa.
+    """
+    assert fa.per_cr_dp(5)[0] == pytest.approx(22.6)
+    assert fa.per_cr_dp(20)[0] == pytest.approx(160.3 * (20 / 14) ** 2) and "EXTRAPOLADO" in fa.per_cr_dp(20)[1]
+    accs = fa.accessories("S&P CHGT", "CHGT/4-800-6/-1,5", {"diameter_mm": 800})
+    flags = fa.apply_free(fa.initial_flags(accs, False), False, "persiana")
+    out = fa.accessory_dp(fa.chosen(accs, flags), False, 16000)
+    assert len(out) == 1 and out[0][0] == "PER-CR CHGT/CGT-800"
+    assert out[0][1] == pytest.approx(63.7, abs=0.2)
+    assert fa.accessory_dp(fa.chosen(accs, fa.apply_free(flags, False, "libre")), False, 16000) == []
+    assert not any("PER-CR" in p for p in fa.problems(fa.chosen(accs, flags), False))

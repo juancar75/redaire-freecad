@@ -101,3 +101,22 @@ def test_higro_multifabricante():
     d1 = V.dwelling("B", locs[:5] + [Local("B1", "bano")])
     _s, _e, warns = V.select_higro(d1, "Aldes higrorregulable (DIT 556R/18)", "C")
     assert warns and "PENDIENTE" in warns[0]
+
+
+def test_condiciones_de_obra_guia():
+    """3.1.1-1 e) y f), 3.1.1-2, 3.1.1-3 y 4.4 (DB-HS con comentarios, 2025); -1 = sin indicar → PENDIENTE."""
+    from redaire.core import viviendas as V
+    assert V.room_works("dormitorio", 10.0)[0] == "PENDIENTE"
+    assert V.room_works("dormitorio", 10.0, 1800, 1.0)[0] == "NO CUMPLE"          # «mayor que 1,80 m»
+    assert V.room_works("dormitorio", 10.0, 1810, 0.5)[0] == "CUMPLE"            # 0,5 ≥ 10/20
+    assert V.room_works("estar", 20.0, 2000, 0.9)[0] == "NO CUMPLE"              # 0,9 < 1,0
+    assert V.room_works("cocina", 8.0, -1, 0)[0] == "NO CUMPLE"                  # 3.1.1-2 sin ventana
+    assert V.room_works("bano", 4.0)[0] == "CUMPLE"                              # baño interior: no exige ventana
+    assert V.room_works("bano", 4.0, -1, 0.1)[0] == "NO CUMPLE"                  # con ventana: 4.4
+    assert V.room_works("bano", 4.0, compart=V.COMPART[2])[0] == "NO CUMPLE"
+    st, notes = V.room_works("aseo", 3.0, compart=V.COMPART[1])
+    assert st == "CUMPLE" and "aberturas de paso" in notes[0]
+    assert V.kitchen_duct_check(V.KITCHEN_DUCT[0], True)[0] == "PENDIENTE"
+    assert V.kitchen_duct_check(V.KITCHEN_DUCT[0], False)[0] == "CUMPLE"
+    assert V.kitchen_duct_check(V.KITCHEN_DUCT[3], True)[0] == "NO CUMPLE"
+    assert V.kitchen_duct_check(V.KITCHEN_DUCT[2], True)[0] == "CUMPLE"

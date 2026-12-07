@@ -63,3 +63,17 @@ def test_casals_sil_c_y_sil_cn():
     assert sil.select("Casals SIL-C", 2000).dn == 315      # automático: el menor con v ≤ 10 m/s
     assert sil.dp_at("Casals SIL-C", 250, 5000)[0] is None  # 28 m/s: fuera de la gráfica
     assert sil.attenuation_text("Casals SIL-C 630 L=1260") == "2/9/25/17/14/10/7"
+
+
+def test_sil_czo_dp_por_longitud_catalogo_accesorios():
+    """Catálogo S&P «Accesorios de montaje» (PDF pp. 18-19): ΔP del SIL-CZO con L = Ø×1 y Ø×2.
+
+    Ejemplo: SIL-CZO 630 a 8.800 m³/h (10 m/s): 18 Pa con L = 630 y 29 Pa con L = 1.260; con L = 945 la media
+    (HIPÓTESIS), 23,5 Pa.
+    """
+    assert sil.dp_at("S&P SIL-CZO", 630, 8800, 1.0)[0] == pytest.approx(18)
+    assert sil.dp_at("S&P SIL-CZO", 630, 8800, 2.0)[0] == pytest.approx(29)
+    assert sil.dp_at("S&P SIL-CZO", 630, 8800, 1.5)[0] == pytest.approx(23.5)
+    assert 1120 in sil.sizes("S&P SIL-CZO") and 1600 in sil.sizes("S&P SIL-CZ")
+    dp, note = sil.dp_at("S&P SIL-CZ", 630, 8800, 1.0)      # sin ΔP propia: la del SIL-CZO, avisada
+    assert dp == pytest.approx(18) and "HIPÓTESIS" in note

@@ -1,6 +1,6 @@
 # Cambios de RedAire
 
-## 0.161.0 — 2026-12-07
+## 0.162.0 — 2026-12-07
 
 **RedAire VMC: caudales del CTE DB-HS 3** de la vivienda de doble flujo, con el motor del ambiente de viviendas
 (tabla 2.1 y equilibrio de la vivienda). Cada recinto seco lleva su **impulsión** y cada húmedo su **extracción**
@@ -8,7 +8,7 @@
 cocina de 50 l/s aparte. Botón **Caudales HS 3 de la vivienda** con la tabla y sus fuentes, y su paso en Pasos.
 Los caudales salen también en el DXF y en el IFC de cada recinto.
 
-## 0.160.0 — 2026-12-07
+## 0.161.0 — 2026-12-07
 
 **Nuevo banco de trabajo «RedAire VMC»** (lista de bancos de FreeCAD), como EasyVMC: vivienda individual con
 ventilación mecánica de **doble flujo y recuperación de calor**. Banco aparte, con su barra «RedAire VMC · Vivienda»
@@ -20,7 +20,7 @@ y su panel **RedAire VMC · Pasos**; RedAire y sus ambientes siguen igual. Prime
   falta. Sin cálculo de caudales todavía (siguiente funcionalidad).
 - Los recintos salen en el DXF de la planta y como IfcSpace (con su altura libre) en el IFC.
 
-## 0.159.0 — 2026-12-07
+## 0.160.0 — 2026-12-07
 
 **Ventilación de viviendas (VMC individual, CTE DB-HS 3)**: el ambiente ya se puede elegir al crear un proyecto.
 - **Local de vivienda**: pregunta la vivienda (y sus dormitorios si es nueva), dibujas el local sobre el DXF y
@@ -30,6 +30,10 @@ y su panel **RedAire VMC · Pasos**; RedAire y sus ambientes siguen igual. Prime
   EA ISO C).
 - **Repartir caudal** en las bocas de los húmedos y **Comprobar HS 3**: informe por vivienda con la sección de los
   conductos (4.2.2) y la cocina de 50 l/s con conducto propio.
+- **Condiciones de obra** (guía de comprobación): aireadores a más de 1,80 m (3.1.1-1 e), ventanas y puertas
+  practicables ≥ 1/20 y ventilación natural complementaria (4.4 y 3.1.1-2), antirrevoco si varias campanas
+  comparten conducto (3.1.1-3) y boca en el compartimento del inodoro o de la zona de cocción (3.1.1-1 f). Lo no
+  indicado sale PENDIENTE.
 - **Colocar y conectar**: una boca pinchada justo sobre el eje del conducto, a su cota o por encima, ya no queda
   suelta: se conecta con una bajada corta y se avisa.
 - Los contornos cerrados de menos de 1 m² no se toman como local al dibujar locales.
@@ -43,6 +47,22 @@ y su panel **RedAire VMC · Pasos**; RedAire y sus ambientes siguen igual. Prime
   máximo.
 - Barra «RedAire · Viviendas», Pasos propios, vertical hasta cubierta desde un local húmedo, locales en el DXF y
   como IfcSpace en el IFC. Montante, equilibrar, interferencias y simular pasan al menú.
+
+## 0.159.0 — 2026-12-07
+
+**Datos del catálogo S&P «Accesorios de montaje»** que pasó el técnico (silenciadores y accesorios de ventilador).
+**Cambian resultados** (ΔP de silenciadores y presión pedida al ventilador con persiana):
+- **Silenciadores SIL-CZO**: ΔP según la longitud (L = Ø×1 y Ø×2 del catálogo; Ø×1,5, la media: HIPÓTESIS) y
+  medidas nuevas 1120, 1400 y 1600 (con su atenuación y Ø exterior). Ejemplo: SIL-CZO 630 a 8.800 m³/h, 18 Pa con
+  L = 630, 23,5 con L = 945 y 29 con L = 1.260. Antes la ΔP no dependía de la longitud (edición anterior del
+  catálogo, una tabla por modelo).
+- **SIL-CZ**: el catálogo nuevo no da su ΔP; toma la del SIL-CZO de la misma longitud (cota superior, el bulbo
+  solo añade pérdida) y lo avisa. La tabla SIL-CZ de la edición anterior (sin longitud) coincide ±10 % con la del
+  SIL-CZO Ø×1; para Ø×1,5 y Ø×2 no hay dato publicado (VERIFICAR con S&P).
+- **Persiana de sobrepresión PER-CR**: su ΔP (curva del catálogo según la velocidad en la boca del ventilador) se
+  suma ahora a la presión que se pide al ventilador, con su aviso. Ejemplo: CHGT-800 a 16.000 m³/h, 8,8 m/s,
+  ≈ 64 Pa.
+- Siguen sin ΔP en el catálogo: acoplamientos, viseras, antivibratorios y antirretorno (aviso como hasta ahora).
 
 ## 0.158.0 — 2026-12-07
 

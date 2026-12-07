@@ -103,11 +103,54 @@ def _system_props(obj) -> None:
     obj.ZonaClimatica = ZONA_LABELS
 
 
+GO = "Condiciones de obra (HS 3)"
+
+
+def _works_props(obj) -> None:
+    """Datos de obra de la guía de comprobación (3.1.1 y 4.4); -1 = sin indicar (PENDIENTE, no se supone)."""
+    if hasattr(obj, "AlturaAireador"):
+        return
+    add = obj.addProperty
+    add("App::PropertyFloat", "AlturaAireador", GO,
+        "Altura del aireador sobre el suelo (mm); debe ser mayor que 1800 (HS 3 3.1.1-1 e). -1 = sin indicar")
+    obj.AlturaAireador = -1.0
+    add("App::PropertyFloat", "SuperficiePracticable", GO,
+        "Superficie practicable de ventanas y puertas exteriores del local (m²): ≥ 1/20 de la útil (4.4); "
+        "obligatoria en cocinas, comedores, dormitorios y salas (3.1.1-2). -1 = sin indicar")
+    obj.SuperficiePracticable = -1.0
+    add("App::PropertyEnumeration", "Compartimentado", GO,
+        "Húmedo compartimentado: la boca va en el compartimento del inodoro o de la zona de cocción (3.1.1-1 f)")
+    obj.Compartimentado = V.COMPART
+    obj.Compartimentado = V.COMPART[0]
+    add("App::PropertyEnumeration", "ConductoCampana", GV,
+        "Conducto de la campana de la cocina: propio, o compartido con otras cocinas con válvula automática o "
+        "antirrevoco en cada extractor (3.1.1-3)")
+    obj.ConductoCampana = V.KITCHEN_DUCT
+    obj.ConductoCampana = V.KITCHEN_DUCT[0]
+
+
+def works_of(obj) -> dict:
+    """Datos de obra del local: altura del aireador (mm), practicable (m²) y compartimentado."""
+    return dict(h=float(getattr(obj, "AlturaAireador", -1.0)), win=float(getattr(obj, "SuperficiePracticable", -1.0)),
+                comp=str(getattr(obj, "Compartimentado", V.COMPART[0]) or V.COMPART[0]))
+
+
+def set_works(obj, h=None, win=None, comp=None) -> None:
+    _works_props(obj)
+    if h is not None:
+        obj.AlturaAireador = float(h)
+    if win is not None:
+        obj.SuperficiePracticable = float(win)
+    if comp is not None:
+        obj.Compartimentado = comp
+
+
 def ensure_props(obj) -> None:
     """Propiedades del local de vivienda (también en ficheros de versiones anteriores)."""
     if hasattr(obj, "TipoLocal"):
         _duct_place_prop(obj)
         _system_props(obj)
+        _works_props(obj)
         return
     add = obj.addProperty
     add("App::PropertyVectorList", "Puntos", G, "Esquinas del contorno (cerrado)")
@@ -126,6 +169,7 @@ def ensure_props(obj) -> None:
     obj.SerieAireadores = AIR_LABELS
     _duct_place_prop(obj)
     _system_props(obj)
+    _works_props(obj)
     r = "Resultado"
     for p, desc in (("CaudalAdmision", "Admisión de proyecto (l/s)"), ("CaudalExtraccion", "Extracción de proyecto (l/s)"),
                     ("AreaAdmision", "Área efectiva de admisión exigida (cm², 4·q)"),
@@ -172,12 +216,16 @@ def settings(doc, dwelling: str) -> dict:
                 aireadores=str(getattr(o, "SerieAireadores", AIR_LABELS[0])) if o else AIR_LABELS[0],
                 place=place_of(o) if o else "habitable",
                 sistema=str(getattr(o, "Sistema", AUTO)) if o else AUTO,
-                zona=str(getattr(o, "ZonaClimatica", "sin elegir")) if o else "sin elegir")
+                zona=str(getattr(o, "ZonaClimatica", "sin elegir")) if o else "sin elegir",
+                campana=str(getattr(o, "ConductoCampana", V.KITCHEN_DUCT[0])) if o else V.KITCHEN_DUCT[0])
 
 
 def set_settings(doc, dwelling: str, dorm=None, bocas=None, aireadores=None, place=None, sistema=None,
-                 zona=None) -> None:
+                 zona=None, campana=None) -> None:
     for o in rooms(doc, dwelling):
+        if campana is not None:
+            _works_props(o)
+            o.ConductoCampana = campana
         if sistema is not None:
             o.Sistema = sistema
         if zona is not None:
@@ -508,18 +556,22 @@ def setup_dialog(doc):
     info = QtWidgets.QLabel("Arriba, cada vivienda: dormitorios (fila de la tabla 2.1 del HS 3; -1 = los dormitorios "
                             "dibujados), bocas autorregulables (Siber BE o S&P ALIZE BAR), aireadores Siber EA y dónde va "
                             "el conducto de extracción (4.2.2: junto a un local habitable, en cubierta u otro). Abajo, el tipo de cada "
-                            "local y lo que sale: caudal, aberturas y modelo.")
+                            "local y lo que sale: caudal, aberturas y modelo; a la derecha, las condiciones de obra: altura del aireador "
+                            "(> 1800 mm), ventanas y puertas practicables (≥ 1/20) y si el húmedo está compartimentado. "
+                            "Lo que dejes en -1 o «Sin indicar» sale PENDIENTE.")
     info.setWordWrap(True)
     info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
     lay.addWidget(info)
-    tv = QtWidgets.QTableWidget(len(vs), 7)
+    tv = QtWidgets.QTableWidget(len(vs), 8)
     tv.setHorizontalHeaderLabels(["Dormitorios (-1 = contar)", "Bocas de extracción", "Aireadores",
-                                  "Conducto de extracción (4.2.2)", "Sistema", "Zona climática", "Resultado"])
+                                  "Conducto de extracción (4.2.2)", "Sistema", "Zona climática",
+                                  "Conducto de la campana (3.1.1-3)", "Resultado"])
     tv.setVerticalHeaderLabels(vs)
     rs = rooms(doc)
-    tr = QtWidgets.QTableWidget(len(rs), 6)
+    tr = QtWidgets.QTableWidget(len(rs), 9)
     tr.setHorizontalHeaderLabels(["Vivienda", "Tipo de local", "Caudal (l/s)", "Aberturas (cm²)", "Modelo",
-                                  "Criterio"])
+                                  "Criterio", "Altura del aireador (mm, -1 = sin indicar)",
+                                  "Ventanas y puertas practicables (m², -1 = sin indicar)", "Compartimentado"])
     tr.setVerticalHeaderLabels([o.Label for o in rs])
 
     def read_v(i):
@@ -529,7 +581,18 @@ def setup_dialog(doc):
             dorm = -1
         return dict(dorm=dorm, bocas=tv.cellWidget(i, 1).currentText(), aireadores=tv.cellWidget(i, 2).currentText(),
                     place=LABEL_PLACE.get(tv.cellWidget(i, 3).currentText(), "habitable"),
-                    sistema=tv.cellWidget(i, 4).currentText(), zona=tv.cellWidget(i, 5).currentText())
+                    sistema=tv.cellWidget(i, 4).currentText(), zona=tv.cellWidget(i, 5).currentText(),
+                    campana=tv.cellWidget(i, 6).currentText())
+
+    def num(j, col):
+        try:
+            return float((tr.item(j, col).text() or "-1").replace(",", "."))
+        except (ValueError, AttributeError):
+            return -1.0
+
+    def works():
+        return {o.Name: dict(h=num(j, 6), win=num(j, 7), comp=tr.cellWidget(j, 8).currentText())
+                for j, o in enumerate(rs)}
 
     def kinds():
         return {o.Name: LABEL_KIND.get(tr.cellWidget(j, 1).currentText(), "estar") for j, o in enumerate(rs)}
@@ -553,7 +616,7 @@ def setup_dialog(doc):
                 bal = ""
             else:
                 bal = V.balance_check(adm, ext)
-            tv.setItem(i, 6, ro(txt + (" · ⚠ " + bal if bal else "")))
+            tv.setItem(i, 7, ro(txt + (" · ⚠ " + bal if bal else "")))
             byname = {lr.name: lr for lr in d.locales}
             for j, o in enumerate(rs):
                 if o.Vivienda != v:
@@ -573,7 +636,7 @@ def setup_dialog(doc):
         st = settings(doc, v)
         tv.setItem(i, 0, QtWidgets.QTableWidgetItem(str(st["dorm"])))
         for col, opts, cur in ((1, BOCAS, st["bocas"]), (2, AIR_LABELS, st["aireadores"]), (4, SISTEMAS, st["sistema"]),
-                               (5, ZONA_LABELS, st["zona"])):
+                               (5, ZONA_LABELS, st["zona"]), (6, V.KITCHEN_DUCT, st["campana"])):
             cb = QtWidgets.QComboBox()
             cb.addItems(opts)
             cb.setCurrentText(cur)
@@ -591,6 +654,13 @@ def setup_dialog(doc):
         cb.setCurrentText(str(o.TipoLocal))
         cb.currentIndexChanged.connect(refresh)
         tr.setCellWidget(j, 1, cb)
+        w = works_of(o)
+        tr.setItem(j, 6, QtWidgets.QTableWidgetItem(f"{w['h']:g}"))
+        tr.setItem(j, 7, QtWidgets.QTableWidgetItem(f"{w['win']:g}"))
+        cb = QtWidgets.QComboBox()
+        cb.addItems(V.COMPART)
+        cb.setCurrentText(w["comp"])
+        tr.setCellWidget(j, 8, cb)
     refresh()
     tv.cellChanged.connect(lambda i, j: refresh() if j < 4 else None)
     lay.addWidget(tv)
@@ -604,7 +674,7 @@ def setup_dialog(doc):
     dlg.resize(1200, 260 + 28 * (len(rs) + len(vs)))
     if not (dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()):
         return None
-    out = {"viviendas": {v: read_v(i) for i, v in enumerate(vs)}, "locales": kinds()}
+    out = {"viviendas": {v: read_v(i) for i, v in enumerate(vs)}, "locales": kinds(), "obra": works()}
     apply_data(doc, out)
     try:
         from . import guide_panel
@@ -624,15 +694,19 @@ def setup_dialog(doc):
 
 @objects.undoable("Datos de las viviendas")
 def apply_data(doc, data: dict) -> None:
-    """Escribe los datos del cuadro: {'viviendas': {v: settings}, 'locales': {Name: tipo}}."""
+    """Escribe los datos del cuadro: {'viviendas': {v: settings}, 'locales': {Name: tipo},
+    'obra': {Name: dict(h, win, comp)}}."""
     for o in rooms(doc):
         k = data.get("locales", {}).get(o.Name)
         if k:
             o.TipoLocal = KIND_LABELS[k]
             auto_label(doc, o)
+        w = data.get("obra", {}).get(o.Name)
+        if w:
+            set_works(o, w.get("h"), w.get("win"), w.get("comp"))
     for v, st in data.get("viviendas", {}).items():
         set_settings(doc, v, st["dorm"], st["bocas"], st["aireadores"], st["place"], st.get("sistema"),
-                     st.get("zona"))
+                     st.get("zona"), st.get("campana"))
         recompute_dwelling(doc, v)
     doc.recompute()
 
@@ -763,7 +837,11 @@ def check_all(doc):
                 st_r = "NO CUMPLE"
             elif "PENDIENTE" in sel[lr.name][0]:
                 st_r = _worse(st_r, "PENDIENTE")
-            rows.append((o, lr, sel[lr.name][0], q_real, st_r))
+            w = works_of(o)
+            st_w, notes_w = V.room_works(lr.kind, float(o.Area or 0), w["h"], w["win"], w["comp"])
+            st_r = _worse(st_r, st_w)
+            warns.extend(f"{o.Label}: {n}" for n in notes_w if st_w != "CUMPLE" and "pon aberturas" not in n)
+            rows.append((o, lr, sel[lr.name][0], q_real, st_r, w, notes_w))
             status = _worse(status, st_r)
         _sel, adm, ext, pw = picks(d, st)
         if is_higro(st):                    # caudales justificados por el DIT (no por la tabla 2.1)
@@ -783,6 +861,10 @@ def check_all(doc):
             status = _worse(status, "PENDIENTE")
         if d.warnings:
             status = _worse(status, "PENDIENTE")
+        st_k, note_k = V.kitchen_duct_check(st["campana"], bool(d.q_cocina))
+        if st_k != "CUMPLE":
+            warns.append(note_k)
+        status = _worse(status, st_k)
         out.append((v, d, st, rows, ducts, status, warns))
     return out
 
@@ -813,16 +895,31 @@ def report_html(doc, checks, path=None) -> str:
         h.append("<table><tr><th>Local</th><th>Tipo</th><th>m²</th><th>Tabla 2.1 (l/s)</th><th>Admisión (l/s)</th>"
                  "<th>Extracción (l/s)</th><th>Admisión 4·q (cm²)</th><th>Extracción 4·q (cm²)</th>"
                  "<th>Paso (cm²)</th><th>Modelo</th><th>Extracción dibujada (l/s)</th><th>Estado</th></tr>")
-        for o, lr, model, q_real, s in rows:
+        for o, lr, model, q_real, s, _w, _n in rows:
             h.append(f"<tr><td>{e(o.Label)}</td><td>{e(str(o.TipoLocal))}</td><td>{o.Area:.1f}</td>"
                      f"<td>{lr.q_table:g}</td><td>{lr.q_adm or '-'}</td><td>{lr.q_ext or '-'}</td>"
                      f"<td>{lr.adm_cm2 or '-':}</td><td>{lr.ext_cm2 or '-'}</td><td>{lr.paso_cm2 or '-'}</td>"
                      f"<td>{e(model or '-')}</td><td>{f'{q_real:.1f}' if lr.q_ext else '-'}</td>"
                      f"<td style='color:{col[s]}'>{s}</td></tr>")
         h.append("</table>")
+        h.append("<h3>Condiciones de obra (3.1.1 y 4.4)</h3><table><tr><th>Local</th><th>Aireador sobre el suelo "
+                 "(mm, &gt; 1800)</th><th>Practicable (m²)</th><th>Exigida 1/20 (m²)</th><th>Compartimentado</th>"
+                 "<th>Notas</th></tr>")
+        for o, lr, _model, _q, _s, w, notes in rows:
+            dry = V.is_dry(lr.kind)
+            hh = (f"{w['h']:.0f}" if w["h"] >= 0 else "sin indicar") if dry else "-"
+            win = f"{w['win']:.2f}" if w["win"] >= 0 else "sin indicar"
+            comp = w["comp"] if V.is_wet(lr.kind) else "-"
+            h.append(f"<tr><td>{e(o.Label)}</td><td>{hh}</td><td>{win}</td>"
+                     f"<td>{V.WINDOW_FRACTION * float(o.Area or 0):.2f}</td><td>{e(comp)}</td>"
+                     f"<td>{e('; '.join(notes) or 'CUMPLE')}</td></tr>")
+        h.append("</table>")
         if d.q_cocina:
+            st_k, note_k = V.kitchen_duct_check(st["campana"], True)
             h.append(f"<p>Cocina: extracción de la zona de cocción de {d.q_cocina:g} l/s con conducto propio, "
-                     f"independiente de la ventilación general ({e(V.SRC_COC)}).</p>")
+                     f"independiente de la ventilación general ({e(V.SRC_COC)}). Conducto de la campana: "
+                     f"{e(st['campana'])} · <span style='color:{col[st_k]}'>{st_k}</span>"
+                     f"{(' (' + e(note_k) + ')') if note_k else ''}.</p>")
         if ducts:
             h.append(f"<h3>Conductos de extracción ({e(V.SRC_422)}: {e(V.DUCT_PLACE_LABELS[st['place']])})</h3><table><tr><th>Tramo</th><th>q (l/s)</th>"
                      "<th>Sección (cm²)</th><th>Exigida (cm²)</th><th>Estado</th></tr>")
@@ -834,7 +931,8 @@ def report_html(doc, checks, path=None) -> str:
             h.append("</table>")
         if warns:
             h.append("<ul>" + "".join(f"<li>{e(w)}</li>" for w in warns) + "</ul>")
-        src = d.sources + ([V.vmc_catalogs()[st["sistema"]]["source"]] if is_higro(st) else [V.SRC_SEL])
+        src = d.sources + ([V.vmc_catalogs()[st["sistema"]]["source"]] if is_higro(st) else [V.SRC_SEL]) \
+            + [V.SRC_311E, V.SRC_311F, V.SRC_3112, V.SRC_3113, V.SRC_44]
         h.append("<p style='color:#555'>Fuentes: " + e("; ".join(src)) + ".</p>")
     h.append("</body></html>")
     txt = "\n".join(h)

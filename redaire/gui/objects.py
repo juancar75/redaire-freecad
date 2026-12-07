@@ -872,6 +872,15 @@ class DuctNetwork(_Proxy):
                 _, chosen = fa.fan_set(src.Catalogo, fs_.model, data, positive, flags, box_,
                                        sg0.section if sg0 is not None else None, getattr(src, "BocaLibre", "libre"))
                 res.warnings += [f"{src.Nombre or src.Label}: {w}" for w in fa.problems(chosen, positive)]
+                extra = fa.accessory_dp(chosen, positive, res.q_total)
+                if extra and res.fan_dp_required is not None:   # persiana PER-CR: su ΔP de catálogo se suma a la que pide la red
+                    add = sum(dp for _c, dp, _n in extra)
+                    res.fan_dp_required += add
+                    res.fan_selection = eq.check_fan(src.Catalogo, src.ModeloVentilador, src.Ajuste, res.q_total,
+                                                     res.fan_dp_required, src.TemperaturaHumos)
+                    res.fan_sound = fan_sound_of(src, res)
+                    res.warnings += [f"{src.Nombre or src.Label}: {c}: ΔP {dp:.0f} Pa sumada a la presión del "
+                                     f"ventilador ({n})" for c, dp, n in extra]
             except Exception:
                 pass
         if src is not None and float(getattr(src, "PotenciaAbsorbida", 0) or 0) > 0:

@@ -2127,8 +2127,8 @@ class CmdFanAccessories(_Cmd):
         if cur in opts:
             combo.setCurrentIndex(opts.index(cur))
         lay.addWidget(combo)
-        lay.addWidget(QtWidgets.QLabel("Los catálogos no dan su ΔP: no se suma al cálculo (aviso). "
-                                       "Se miden en el BC3 (RA5, ud, sin precio)."))
+        lay.addWidget(QtWidgets.QLabel("La ΔP de la persiana PER-CR (catálogo S&P) se suma a la presión del "
+                                       "ventilador; la del resto no la da el catálogo (aviso). Se miden en el BC3 (RA5, ud, sin precio)."))
         bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
         from .whatsthis import add_help
         add_help(bb, "RedAire_FanAccessories")

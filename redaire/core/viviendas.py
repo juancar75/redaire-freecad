@@ -213,6 +213,89 @@ def duct_ok(qvt_ls: float, section_cm2: float, place: str = "habitable") -> bool
     return need is None or section_cm2 + 1e-9 >= need
 
 
+# ------------------------------------------------------------------ condiciones de obra (3.1.1 y 4.4)
+SRC_311E = "CTE DB-HS 3, 3.1.1-1 e) (aireadores a más de 1,80 m del suelo)"
+SRC_311F = "CTE DB-HS 3, 3.1.1-1 f) (local compartimentado: extracción en el compartimento más contaminado)"
+SRC_3112 = "CTE DB-HS 3, 3.1.1-2 (ventana exterior practicable o puerta exterior en cocinas, comedores, dormitorios y salas)"
+SRC_3113 = "CTE DB-HS 3, 3.1.1-3 (conducto de campanas compartido: válvula automática o antirrevoco en cada extractor)"
+SRC_44 = "CTE DB-HS 3, 4.4 (superficie practicable de ventanas y puertas exteriores ≥ 1/20 de la útil)"
+AIR_MIN_H_MM = 1800.0                    # 3.1.1-1 e): «mayor que 1,80 m»
+WINDOW_FRACTION = 1.0 / 20.0             # 4.4
+#: locales con ventilación natural complementaria obligatoria (3.1.1-2)
+NEEDS_WINDOW = ("dormitorio_principal", "dormitorio", "estar", "cocina", "cocina_comedor")
+COMPART = ["No está compartimentado", "Sí: boca en el compartimento del inodoro / de la zona de cocción",
+           "Sí: boca en otro compartimento"]
+KITCHEN_DUCT = ["Sin indicar", "Propio de esta cocina (un solo extractor)",
+                "Compartido con otras cocinas, con válvula automática o antirrevoco",
+                "Compartido con otras cocinas, sin antirrevoco"]
+
+
+def room_works(kind: str, area_m2: float, h_air_mm: float = -1.0, window_m2: float = -1.0,
+               compart: str = COMPART[0]):
+    """Condiciones de obra de un local: (estado, [notas]). -1 = dato sin indicar (PENDIENTE, no se supone).
+
+    - aireador (secos): a más de 1,80 m del suelo (3.1.1-1 e);
+    - cocinas, comedores, dormitorios y salas: ventana o puerta exterior practicable (3.1.1-2), de al menos 1/20 de
+      la superficie útil (4.4). En los demás locales 4.4 se comprueba solo si se indica ventana (criterio RedAire:
+      3.1.1-2 no exige ventana en baños, aseos ni pasillos);
+    - húmedo compartimentado: la boca va en el compartimento del inodoro o de la zona de cocción, con aberturas de
+      paso entre compartimentos (3.1.1-1 f).
+    """
+    status, notes = "CUMPLE", []
+
+    def worse(s):
+        nonlocal status
+        order = ["CUMPLE", "PENDIENTE", "NO CUMPLE"]
+        status = s if order.index(s) > order.index(status) else status
+
+    if is_dry(kind):
+        if h_air_mm is None or h_air_mm < 0:
+            worse("PENDIENTE")
+            notes.append("falta la altura del aireador sobre el suelo (debe ser mayor que 1,80 m, 3.1.1-1 e)")
+        elif h_air_mm <= AIR_MIN_H_MM:
+            worse("NO CUMPLE")
+            notes.append(f"aireador a {h_air_mm:.0f} mm del suelo: debe estar a más de 1800 mm (3.1.1-1 e)")
+    need = WINDOW_FRACTION * float(area_m2 or 0)
+    if kind in NEEDS_WINDOW:
+        if window_m2 is None or window_m2 < 0:
+            worse("PENDIENTE")
+            notes.append(f"falta la superficie practicable de ventanas y puertas exteriores (al menos {need:.2f} m², "
+                         "3.1.1-2 y 4.4)")
+        elif window_m2 <= 0:
+            worse("NO CUMPLE")
+            notes.append("sin ventana exterior practicable ni puerta exterior (3.1.1-2)")
+        elif window_m2 + 1e-9 < need:
+            worse("NO CUMPLE")
+            notes.append(f"practicable {window_m2:.2f} m² < 1/20 de {area_m2:.1f} m² = {need:.2f} m² (4.4)")
+    elif window_m2 is not None and window_m2 > 0 and window_m2 + 1e-9 < need:
+        worse("NO CUMPLE")
+        notes.append(f"practicable {window_m2:.2f} m² < 1/20 de {area_m2:.1f} m² = {need:.2f} m² (4.4)")
+    if is_wet(kind) and compart == COMPART[2]:
+        worse("NO CUMPLE")
+        notes.append("compartimentado: la boca debe ir en el compartimento del inodoro o de la zona de cocción "
+                     "(3.1.1-1 f)")
+    elif is_wet(kind) and compart == COMPART[1]:
+        notes.append("compartimentado: pon aberturas de paso entre compartimentos y la de paso al resto de la "
+                     "vivienda en el menos contaminado (3.1.1-1 f)")
+    return status, notes
+
+
+def kitchen_duct_check(choice: str, has_kitchen: bool):
+    """Conducto de la campana de la cocina (3.1.1-3): (estado, nota)."""
+    if not has_kitchen:
+        return "CUMPLE", ""
+    if choice not in KITCHEN_DUCT or choice == KITCHEN_DUCT[0]:
+        return "PENDIENTE", ("falta decir si el conducto de la campana es propio o compartido con otras cocinas "
+                             "(3.1.1-3)")
+    if choice == KITCHEN_DUCT[3]:
+        return "NO CUMPLE", ("conducto de campanas compartido sin válvula automática ni antirrevoco en cada "
+                             "extractor (3.1.1-3)")
+    if choice == KITCHEN_DUCT[1]:
+        return "CUMPLE", ("conducto de la campana propio; el DB-HS comentado recomienda antirrevoco también con un "
+                          "solo extractor")
+    return "CUMPLE", "conducto de campanas compartido con válvula automática o antirrevoco en cada extractor"
+
+
 def summary(d: Dwelling) -> str:
     """Una línea por vivienda, para la barra de estado o el cuadro de datos."""
     t = (f"{d.name}: {d.n_dorm} dorm., admisión = extracción = {d.q_total:g} l/s ({d.m3h:.0f} m³/h)")

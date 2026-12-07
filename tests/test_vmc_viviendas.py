@@ -17,6 +17,7 @@ from PySide6 import QtWidgets  # noqa: E402
 APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 from test_garaje_de_principio_a_fin import _View, _click, _enter, _move  # noqa: E402
+from redaire.core import viviendas as V  # noqa: E402
 
 
 def test_vmc_vivienda_de_principio_a_fin(monkeypatch, tmp_path):
@@ -102,12 +103,31 @@ def test_vmc_vivienda_de_principio_a_fin(monkeypatch, tmp_path):
     assert out[rs[2].Label][0] == 1 and out[rs[2].Label][1] == pytest.approx(30)   # BARP 30: 30 m³/h
     assert out[rs[3].Label][0] == 1
 
+    # condiciones de obra sin indicar (aireador, ventanas, campana): PENDIENTE, nada se supone
+    (v, d, st, rows, ducts, status, warns), = viviendas.check_all(doc)
+    assert status == "PENDIENTE" and any("1,80 m" in w for w in warns) and any("3.1.1-3" in w for w in warns)
+    # aireador a 1,50 m y salón con ventana pequeña: NO CUMPLE (3.1.1-1 e y 4.4)
+    viviendas.apply_data(doc, {"viviendas": {"A": dict(dorm=1, bocas="S&P ALIZE BAR", aireadores=viviendas.AIR_LABELS[1],
+                                                       place="habitable", campana=V.KITCHEN_DUCT[3])},
+                               "locales": {}, "obra": {rs[0].Name: dict(h=1500, win=1.0),
+                                                       rs[1].Name: dict(h=2100, win=0.2),
+                                                       rs[2].Name: dict(win=0.5, comp=V.COMPART[2]),
+                                                       rs[3].Name: dict(win=0)}})
+    (v, d, st, rows, ducts, status, warns), = viviendas.check_all(doc)
+    assert status == "NO CUMPLE"
+    assert any("1500 mm" in w for w in warns) and any("4.4" in w for w in warns)
+    assert any("compartimento del inodoro" in w for w in warns) and any("sin válvula" in w for w in warns)
+    viviendas.apply_data(doc, {"viviendas": {"A": dict(dorm=1, bocas="S&P ALIZE BAR", aireadores=viviendas.AIR_LABELS[1],
+                                                       place="habitable", campana=V.KITCHEN_DUCT[2])},
+                               "locales": {}, "obra": {rs[0].Name: dict(h=2100, win=1.0),
+                                                       rs[1].Name: dict(h=2100, win=1.5),
+                                                       rs[2].Name: dict(win=0.5, comp=V.COMPART[1])}})
     (v, d, st, rows, ducts, status, warns), = viviendas.check_all(doc)
     assert v == "A" and d.q_cocina == 50 and ducts and all(r[4] for r in ducts)     # Ø ≥ 2,5·q cm²
     assert status == "CUMPLE", warns
     txt = viviendas.report_html(doc, viviendas.check_all(doc), str(tmp_path / "hs3.html"))
     assert open(tmp_path / "hs3.html", encoding="utf-8").read() == txt
-    assert "tabla 2.1" in txt and "4.2.2" in txt and "50 l/s" in txt
+    assert "tabla 2.1" in txt and "4.2.2" in txt and "50 l/s" in txt and "3.1.1-1 e)" in txt and "Condiciones de obra" in txt
 
     # higrorregulable Aldes (DIT 556R/18), zona D: 1 habitación y 1 baño → cocina C12 (10-20), baño B13 (11-36)
     viviendas.apply_data(doc, {"viviendas": {"A": dict(dorm=1, bocas="S&P ALIZE BAR", aireadores=viviendas.AIR_LABELS[1],
