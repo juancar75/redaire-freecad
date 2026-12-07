@@ -41,7 +41,8 @@ def build(path):
              "Compania": "i-DE", "VentilacionNatural": True}), ("cgbt", {"CalorW": 800.0}), ("contadores", {}),
              ("riti", {}), ("bombas", {"CalorW": 3000.0}), ("grupo", {"AireFabricante": 9000.0,
              "AireCombustion": 600.0}), ("reuniones", {"Personas": 20}), ("gimnasio", {}),
-             ("presion_af", {"PotenciaKW": 11.0}), ("acs", {"PotenciaKW": 120.0, "CalorW": 1500.0})]
+             ("presion_af", {"PotenciaKW": 11.0}), ("acs", {"PotenciaKW": 120.0, "CalorW": 1500.0}),
+             ("escalera_protegida", {"ProteccionHumo": "conductos", "ConductoCm2": 2000.0, "ConductoRelacion": 2.0})]
     rows = {}
     for i, (k, extra) in enumerate(kinds):
         x0 = (i % 4) * 6000
@@ -64,6 +65,12 @@ def build(path):
     bas.VentilacionNatural = True
     room, made, _e = zonas.make_v60_pair(doc, 50, 1500, [], model=L.H25MI)
     check(room is bas and all(o.ModeloRejilla == L.H25MI and o.Medida for o in made), "25-H-MI en el basuras")
+    esc = next(r for r in rs if zonas.kind_of(r) == "escalera_protegida")
+    x0, y0 = esc.Puntos[0].x, esc.Puntos[0].y
+    room, made, _e = zonas.make_v60_pair(doc, x0 + 2000, y0 + 10, [])
+    check(room is esc and {o.Posicion for o in made} == {"inferior", "superior"} and all(o.Medida for o in made),
+          "escalera protegida: rejillas de entrada y salida con la sección del conducto " +
+          ", ".join(f"{o.Label} {o.Medida}" for o in made))
     objects.end(doc)
     # cubierta con su plano, extractor del basuras (guiado: pregunta el local), conducto y rejilla dentro,
     # vertical hasta cubierta como descarga (boca de expulsión) y compuerta en el muro del basuras
@@ -100,6 +107,17 @@ def build(path):
     check("Verticales hasta cubierta" in txt and "IDA 2" in txt, "informe con verticales y criterio RITE")
     bad = [(c.room, i[0]) for c in checks for i in c.items if i[1] == "NO CUMPLE"]
     LOG.append(f"  NO CUMPLE en el informe: {bad}")
+    ce = next(c for c in checks if c.room == esc.Label)
+    it = {i[0]: i[1] for i in ce.items}
+    check(it.get("Sección útil de cada conducto (entrada y salida)") == "CUMPLE"
+          and it.get("Altura de la rejilla de entrada") == "CUMPLE" and it.get("Altura de la rejilla de salida") ==
+          "CUMPLE", f"escalera protegida (DB-SI anejo A): {it}")
+    ctra = next(c for c in checks if c.room == tra.Label)
+    check(any(i[0] == "Distancia a la abertura más próxima (zona común)" for i in ctra.items),
+          "trasteros: 15 m a la abertura más próxima (HS 3 3.1.3.2-5)")
+    th = riser_tool.roof_hint(doc, sot, float(sot.AlturaInstalacion), dest="roof", hybrid=True,
+                              obstacles=[(2.0, 1.5)])
+    check("exige ≥ 2600 mm" in th, "boca híbrida con obstáculo de 2 m a 1,5 m: " + th[:200])
     doc.saveAs(path)
     App.closeDocument(doc.Name)
     d2 = App.openDocument(path)

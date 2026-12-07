@@ -1758,10 +1758,14 @@ class NaturalOpening(_Proxy):
         obj.SuperficieUtilM2 = round(a, 4) if a is not None else 0.0
         w = float(getattr(obj.Ancho, "Value", obj.Ancho) or 1.0)
         h = float(getattr(obj.Alto, "Value", obj.Alto) or 1.0)
-        b = obj.Placement.Base
-        s = Part.makeBox(w, 50, h, App.Vector(b.x - w / 2, b.y - 25, b.z - h / 2))
-        s.rotate(App.Vector(b.x, b.y, b.z), App.Vector(0, 0, 1), float(getattr(obj.Giro, "Value", obj.Giro) or 0.0))
+        # placa en coordenadas propias, centrada, con la colocación del objeto: así FreeCAD no la mueve dos veces
+        # al recalcular ni pierde la colocación si se llama a execute fuera del recálculo (FreeCAD real)
+        pl = App.Placement(obj.Placement.Base, App.Rotation(App.Vector(0, 0, 1),
+                                                            float(getattr(obj.Giro, "Value", obj.Giro) or 0.0)))
+        s = Part.makeBox(w, 50, h, App.Vector(-w / 2, -25, -h / 2))
+        s.Placement = pl
         obj.Shape = s
+        obj.Placement = pl
 
 
 # ----------------------------------------------------------------- Detección de CO (garaje)
