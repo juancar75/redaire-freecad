@@ -86,9 +86,12 @@ def test_nombres_y_pasos():
     st["sin_caudales"] = 1
     assert M.next_step(st).key == "caudales"
     st["sin_caudales"] = 0
+    assert M.next_step(st).key == "recuperador"
+    st.update(sin_recuperador=0, sin_colectores=0, bocas_pendientes=0)
     assert all(M.done_steps(st).values())
     assert [s.command for s in M.STEPS] == ["RedAireVMC_Plantas", "RedAireVMC_Vivienda", "RedAireVMC_Recinto",
-                                            "RedAireVMC_Datos", "RedAireVMC_Caudales"]
+                                            "RedAireVMC_Datos", "RedAireVMC_Caudales", "RedAireVMC_Recuperador",
+                                            "RedAireVMC_Colectores", "RedAireVMC_Bocas"]
 
 
 # ------------------------------------------------------------------ interfaz (FreeCAD simulado)
@@ -174,7 +177,8 @@ def test_vivienda_de_principio_a_fin(gui, monkeypatch):
     assert rs[0].AreaPaso == 70 and "tabla 2.1 (1 dorm.)" in rs[0].CriterioCaudal
     monkeypatch.setattr(vmc, "_exec", lambda dlg: True)
     c = vmc.caudales_dialog(doc)
-    assert c.q_total == 14 and vmc.caudales_revisados(viv) and all(todo(doc)[1].values())
+    assert c.q_total == 14 and vmc.caudales_revisados(viv) and todo(doc)[0] == "recuperador"
+    assert all(v for k, v in todo(doc)[1].items() if k not in ("recuperador", "colectores", "bocas"))
     assert "14 l/s (50,4 m³/h)" in vmc.caudales_html(c) and "Campana de cocina" in vmc.caudales_html(c)
 
     # «Datos de la vivienda»: 2 dormitorios fijos (no cuadra) y altura PENDIENTE en el baño → avisos
@@ -217,7 +221,7 @@ def test_registro_sin_repetir(gui, monkeypatch):
     monkeypatch.setattr(Gui, "addCommand", lambda n, c: added.append(n), raising=False)
     vmc_commands.register()
     assert added == ["RedAireVMC_Plantas", "RedAireVMC_Vivienda", "RedAireVMC_Recinto", "RedAireVMC_Datos",
-                     "RedAireVMC_Caudales"]
+                     "RedAireVMC_Caudales", "RedAireVMC_Recuperador", "RedAireVMC_Colectores", "RedAireVMC_Bocas"]
     added.clear()
     monkeypatch.setattr(Gui, "listCommands", lambda: list(vmc_commands.COMMANDS) + ["RedAire_WhatsThis"],
                         raising=False)

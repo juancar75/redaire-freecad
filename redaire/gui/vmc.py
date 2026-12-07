@@ -730,6 +730,5 @@ def caudales_dialog(doc=None):
     objects.begin(doc, "Caudales HS 3")
     viv.CaudalesRevisados = huella(viv)
     objects.end(doc)
-    _status(M.resumen_caudales(c) + ". Caudales revisados. Siguiente funcionalidad (cuando la apruebes): "
-            "recuperador, colectores y bocas.")
+    _status(M.resumen_caudales(c) + ". Caudales revisados. Siguiente: «Recuperador de la vivienda».")
     return c

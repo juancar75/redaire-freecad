@@ -369,7 +369,7 @@ su panel **RedAire VMC · Pasos**; el banco RedAire y sus ambientes siguen igual
 vivienda, recintos y caudales del CTE DB-HS 3. El recuperador (S&P), las bocas, los conductos, el cálculo y la
 medición llegarán uno a uno.
 
-**Pasos de la vivienda**: abre el panel con los pasos (planta → vivienda → recintos → revisar → caudales), el que toca
+**Pasos de la vivienda**: abre el panel con los pasos (planta → vivienda → recintos → revisar → caudales → recuperador → colectores → bocas), el que toca
 resaltado y un botón para hacerlo. Debajo, lo que falta de cada vivienda.
 
 **Planta de la vivienda**: el panel de plantas de RedAire y, si aún no hay ninguna, su asistente (cota, altura
@@ -399,6 +399,28 @@ proporción, nunca por debajo. En el doble flujo (ventilación mecánica *equili
 el mayor de 70 cm² y 8·q) y la **campana de cocina**, 50 l/s con conducto propio, aparte del recuperador (2.1.1 y
 3.1.1). Los caudales se guardan en cada recinto y cambian solos al cambiar recintos o dormitorios; al aceptar el
 cuadro quedan revisados (paso 5 de Pasos) y, si luego cambias algo, el paso vuelve a pedirse.
+
+**Recuperador de la vivienda**: pide la vivienda con sus caudales aceptados. El cuadro da el caudal de la vivienda
+(m³/h) y los modelos del catálogo (S&P DOMEO 210 FL 3V EU y DOMEO 210 3V E) con su caudal máximo a 100 Pa, eficiencia,
+potencia y ruido, y si cada uno cubre el caudal. Eliges modelo, orientación de la tapa de filtros y a cuánto queda la
+cara superior bajo el techo (300 mm de partida, criterio RedAire) y pinchas en planta dónde va. Las cuatro toberas Ø125
+salen arriba en su sitio del manual del fabricante (impulsión, extracción, toma de aire nuevo y descarga) y la
+propiedad **Toberas** da la punta de cada una. Si cae en un dormitorio o en el salón avisa: el manual lo pide en un
+cuarto técnico cerrado, lejos de ellos. Si la vivienda ya tiene recuperador, lo cambia o lo mueve. La presión
+disponible frente a la de la red se comprobará con el cálculo de pérdidas.
+
+**Colectores de la vivienda**: plénum de impulsión (PLENUM UNI IMP 8: 8 toberas Ø80) y de extracción (PLENUM UNI EXT
+6+1: 6 toberas Ø80 y una Ø125 para la cocina), con cuántas toberas piden las bocas de la vivienda y aviso si no
+llegan. Pides la altura (cara superior bajo el techo) y pinchas primero el de impulsión y luego el de extracción. Su
+pérdida de carga queda PENDIENTE: el catálogo de S&P no la da.
+
+**Bocas de los recintos**: tabla con una boca por recinto: **impulsión** en los secos y **extracción** en los
+húmedos (cocina-comedor, las dos), con el caudal del HS 3 en l/s y m³/h, el modelo (la BDOP más pequeña cuyo rango de
+caudal con las aletas abiertas incluye el del recinto: BDOP 80, 15-60 m³/h; BDOP 125, 45-150 m³/h) y la abertura
+mínima de la tabla 4.1 (4·q cm²; el área libre de la boca queda PENDIENTE, el catálogo no la da). Al aceptar pinchas
+una a una las que faltan, dentro de su recinto (si pinchas fuera, lo dice y espera); Esc deja el resto para luego.
+Las bocas van en el techo y toman solas el caudal nuevo si cambian los recintos. Avisa si un caudal queda fuera del
+rango de su boca o si sobran bocas.
 
 ## Ambiente garaje (barra Edificio → Ambiente del proyecto)
 

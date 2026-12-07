@@ -1,5 +1,22 @@
 # Cambios de RedAire
 
+## 0.163.0 — 2026-12-07
+
+**RedAire VMC: recuperador, colectores y bocas** de la vivienda de doble flujo, con el catálogo de **S&P**
+(`catalogs/vmc_doble_flujo/sp.json`, con la fuente de cada dato):
+- **Recuperador de la vivienda**: DOMEO 210 FL 3V EU o DOMEO 210 3V E (caudal máximo a 100 Pa, eficiencia, potencia,
+  ruido, medidas y curvas caudal-presión del catálogo). Dice si cubre el caudal de la vivienda; preguntas orientación y
+  altura y pinchas dónde va. Toberas Ø125 arriba en su sitio del manual de instalación (impulsión, extracción, toma y
+  descarga). Avisa si cae en un dormitorio o en el salón (el manual pide cuarto técnico).
+- **Colectores de la vivienda**: PLENUM UNI IMP 8 y PLENUM UNI EXT 6+1, con las toberas que piden las bocas y aviso si
+  no llegan. Pérdida de carga PENDIENTE (el catálogo no la da).
+- **Bocas de los recintos**: una por recinto con su caudal del HS 3 (impulsión en secos, extracción en húmedos); BDOP 80
+  o 125 según su rango de caudal con aletas abiertas; abertura mínima de la tabla 4.1. Pinchas cada una dentro de su
+  recinto; si cambian los caudales, las bocas los toman.
+- Barra «RedAire VMC · Equipos» y tres pasos nuevos en Pasos.
+- VERIFICAR: la curva V3 del DOMEO da ~194 m³/h a 100 Pa frente a los 210 de la tabla; disposición de toberas del
+  DOMEO 210 3V E tomada del manual de la versión FL.
+
 ## 0.162.0 — 2026-12-07
 
 **RedAire VMC: caudales del CTE DB-HS 3** de la vivienda de doble flujo, con el motor del ambiente de viviendas

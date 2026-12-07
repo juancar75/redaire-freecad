@@ -276,6 +276,15 @@ STEPS: List[Step] = [
          "Impulsión de cada recinto seco y extracción de cada húmedo (tabla 2.1 con el equilibrio de la vivienda), "
          "abertura de paso de cada puerta (tabla 4.1) y la campana de cocina aparte. Revísalos y acepta.",
          "RedAireVMC_Caudales"),
+    Step("recuperador", "Coloca el recuperador",
+         "Elige el modelo (dice si cubre el caudal de la vivienda), su orientación y altura, y pincha dónde va: en "
+         "un cuarto técnico, lejos de dormitorios y salón.", "RedAireVMC_Recuperador"),
+    Step("colectores", "Coloca los colectores",
+         "Plénum de impulsión y de extracción del catálogo, con las toberas que hacen falta. Pincha dónde va cada "
+         "uno, cerca del recuperador.", "RedAireVMC_Colectores"),
+    Step("bocas", "Coloca las bocas",
+         "Una boca por recinto con su caudal: impulsión en los secos y extracción en los húmedos, con el modelo que "
+         "lo cubre. Pinchas cada una dentro de su recinto.", "RedAireVMC_Bocas"),
 ]
 
 
@@ -286,7 +295,11 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "recintos": state.get("recintos", 0) > 0 and state.get("sin_recintos", 1) == 0,
             "revisar": state.get("viviendas", 0) > 0 and state.get("con_avisos", 1) == 0,
             "caudales": state.get("viviendas", 0) > 0 and state.get("con_avisos", 1) == 0
-            and state.get("sin_caudales", 1) == 0}
+            and state.get("sin_caudales", 1) == 0,
+            "recuperador": state.get("viviendas", 0) > 0 and state.get("sin_recuperador", 1) == 0,
+            "colectores": state.get("viviendas", 0) > 0 and state.get("sin_colectores", 1) == 0,
+            "bocas": state.get("viviendas", 0) > 0 and state.get("sin_caudales", 1) == 0
+            and state.get("bocas_pendientes", 1) == 0}
 
 
 def next_step(state: Dict) -> Step:

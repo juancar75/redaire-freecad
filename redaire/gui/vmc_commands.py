@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import FreeCAD as App
 
+from .commands import COMMANDS as _ALL
 from .commands import _Cmd
 
 
@@ -82,6 +83,43 @@ class CmdVMCCaudales(_Cmd):
         vmc.caudales_dialog(App.ActiveDocument)
 
 
+class CmdVMCRecuperador(_Cmd):
+    """RedAire VMC: colocar el recuperador de la vivienda."""
+    ICON = "RedAireVMC_Recuperador.svg"
+    MENU = "Recuperador de la vivienda"
+    TIP = ("Elige el recuperador del catálogo (dice si cubre el caudal de la vivienda), su orientación y su altura, y "
+           "pinchas dónde va: en un cuarto técnico, lejos de dormitorios y salón. Si ya hay uno, lo cambia o lo mueve.")
+
+    def Activated(self):
+        from . import vmc_equipos
+        vmc_equipos.start_recuperador(App.ActiveDocument)
+
+
+class CmdVMCColectores(_Cmd):
+    """RedAire VMC: colocar los colectores (plénums) de impulsión y extracción."""
+    ICON = "RedAireVMC_Colectores.svg"
+    MENU = "Colectores de la vivienda"
+    TIP = ("Plénum de impulsión y plénum de extracción del catálogo, con cuántas toberas hacen falta para las bocas "
+           "de la vivienda. Pinchas dónde va cada uno: primero el de impulsión y luego el de extracción.")
+
+    def Activated(self):
+        from . import vmc_equipos
+        vmc_equipos.start_colectores(App.ActiveDocument)
+
+
+class CmdVMCBocas(_Cmd):
+    """RedAire VMC: colocar las bocas de impulsión y extracción de los recintos."""
+    ICON = "RedAireVMC_Bocas.svg"
+    MENU = "Bocas de los recintos"
+    TIP = ("Tabla de las bocas que pide cada recinto (impulsión en los secos, extracción en los húmedos) con su caudal "
+           "del HS 3, la boca del catálogo que lo cubre y la abertura mínima. Luego pinchas cada boca que falta "
+           "dentro de su recinto.")
+
+    def Activated(self):
+        from . import vmc_equipos
+        vmc_equipos.start_bocas(App.ActiveDocument)
+
+
 class CmdVMCPasos(_Cmd):
     """RedAire VMC: panel de pasos."""
     ICON = "RedAireVMC_Pasos.svg"
@@ -104,11 +142,17 @@ COMMANDS = {
     "RedAireVMC_Recinto": CmdVMCRecinto(),
     "RedAireVMC_Datos": CmdVMCDatos(),
     "RedAireVMC_Caudales": CmdVMCCaudales(),
+    "RedAireVMC_Recuperador": CmdVMCRecuperador(),
+    "RedAireVMC_Colectores": CmdVMCColectores(),
+    "RedAireVMC_Bocas": CmdVMCBocas(),
 }
+
+_ALL.update(COMMANDS)              # en el registro común aunque este módulo se importe antes que commands
 
 #: barras del banco: (nombre, botones)
 TOOLBARS = [("RedAire VMC · Vivienda", ["RedAireVMC_Pasos", "RedAireVMC_Plantas", "RedAireVMC_Vivienda",
-                                         "RedAireVMC_Recinto", "RedAireVMC_Datos", "RedAireVMC_Caudales"])]
+                                         "RedAireVMC_Recinto", "RedAireVMC_Datos", "RedAireVMC_Caudales"]),
+            ("RedAire VMC · Equipos", ["RedAireVMC_Recuperador", "RedAireVMC_Colectores", "RedAireVMC_Bocas"])]
 #: menú «RedAire VMC»: lo de las barras y la ayuda de RedAire
 MENU = [c for _n, cs in TOOLBARS for c in cs] + ["Separator", "RedAire_WhatsThis"]
 

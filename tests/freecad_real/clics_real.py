@@ -785,6 +785,32 @@ def vmc_doble_flujo():
     check(viv.CaudalVivienda == 14 and viv.CaudalCocina == 50 and vmc.caudales_revisados(viv),
           f"vivienda {viv.CaudalVivienda} l/s ({viv.CaudalViviendaM3h} m³/h), cocina {viv.CaudalCocina}, "
           f"revisados {vmc.caudales_revisados(viv)}")
+    # funcionalidad 4: recuperador (en el pasillo), colectores y bocas, por clics reales
+    from redaire.gui import vmc_equipos as Q
+    press("RedAireVMC_Recuperador")
+    m.click(6500, 5000, z)
+    pump(300)
+    rec = Q.recuperador_de(viv)
+    check(rec is not None and rec.Recinto == rs[4].Label, f"recuperador: {rec and (rec.Modelo, rec.Recinto, rec.Cubre)}")
+    if rec is not None:
+        LOG.append(f"    toberas: {rec.Toberas}")
+    press("RedAireVMC_Colectores")
+    m.click(5600, 4600, z)
+    m.click(7400, 4600, z)
+    pump(300)
+    cols = Q.colectores_de(viv)
+    check(sorted(c.Modelo for c in cols.values()) == ["PLENUM UNI EXT 6+1", "PLENUM UNI IMP 8"],
+          f"colectores: {[(c.Label, c.Modelo) for c in cols.values()]}")
+    press("RedAireVMC_Bocas")
+    for x, y in ((1500, 2000), (5500, 2000), (1500, 5000), (4000, 5000)):
+        m.click(x, y, z)
+    pump(300)
+    bs = Q.bocas_de(viv)
+    check([(b.Recinto, b.Funcion, b.Estado) for b in bs] == [(rs[0].Label, "Impulsión", "CUMPLE"),
+                                                             (rs[1].Label, "Impulsión", "CUMPLE"),
+                                                             (rs[2].Label, "Extracción", "CUMPLE"),
+                                                             (rs[3].Label, "Extracción", "CUMPLE")],
+          f"bocas: {[(b.Recinto, b.Funcion, b.Modelo, b.Caudal, b.Estado) for b in bs]}")
     vmc_pasos.refresh()
     pump(300)
     btns = [b.text() for b in vmc_pasos._DOCK[1].buttons]
@@ -807,6 +833,9 @@ def vmc_doble_flujo():
     d2 = App.openDocument(os.path.join(ROOT, "artefactos", "vmc_doble_flujo.FCStd"))
     rs2 = vmc.recintos(d2)
     check(len(rs2) == 5 and len(vmc.viviendas(d2)) == 1, f"reabierto: {len(rs2)} recintos")
+    from redaire.gui import vmc_equipos as Q2
+    eq2 = [Q2._of(d2, t) for t in (Q2.T_REC, Q2.T_COL, Q2.T_BOCA)]
+    check([len(x) for x in eq2] == [1, 2, 4], f"reabierto: equipos {[len(x) for x in eq2]}")
     try:                                            # IFC: un IfcSpace por recinto, con su altura libre
         from redaire.gui import bim
         path = os.path.join(ROOT, "artefactos", "vmc_doble_flujo.ifc")

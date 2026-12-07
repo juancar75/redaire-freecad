@@ -3102,8 +3102,9 @@ COMMANDS = {
     "RedAire_Profile_gas": CmdProfileKey("gas"),
 }
 # botones del banco RedAire VMC (doble flujo): en el mismo registro (deshacer, «?», pruebas), en sus propias barras
-from .vmc_commands import COMMANDS as _VMC_COMMANDS  # noqa: E402
-COMMANDS.update(_VMC_COMMANDS)
+# (si vmc_commands se importa primero, aún está a medias: él mismo se suma a COMMANDS al terminar)
+from . import vmc_commands as _vmc_commands  # noqa: E402
+COMMANDS.update(getattr(_vmc_commands, "COMMANDS", {}))
 
 
 def register():

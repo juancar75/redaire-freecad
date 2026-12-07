@@ -21,11 +21,13 @@ _DOCK = None            # (QDockWidget, PasosPanel, QTimer)
 
 def state(doc) -> dict:
     """Lo que ``core.vmc.done_steps`` necesita del documento."""
-    st = {"plantas": 0, "viviendas": 0, "recintos": 0, "sin_recintos": 0, "con_avisos": 0, "sin_caudales": 0}
+    st = {"plantas": 0, "viviendas": 0, "recintos": 0, "sin_recintos": 0, "con_avisos": 0, "sin_caudales": 0,
+          "sin_recuperador": 0, "sin_colectores": 0, "bocas_pendientes": 0}
     if doc is None:
         return st
     from . import floors as fl
     from . import vmc
+    from . import vmc_equipos as eq
     st["plantas"] = len(fl.floors(doc))
     vs = vmc.viviendas(doc)
     st["viviendas"] = len(vs)
@@ -35,6 +37,12 @@ def state(doc) -> dict:
         st["sin_recintos"] += 0 if d.recintos else 1
         st["con_avisos"] += 1 if d.avisos else 0
         st["sin_caudales"] += 0 if vmc.caudales_revisados(v) else 1
+        st["sin_recuperador"] += 0 if eq.recuperador_de(v) is not None else 1
+        st["sin_colectores"] += 0 if len(eq.colectores_de(v)) == 2 else 1
+        if d.recintos and not d.avisos:
+            st["bocas_pendientes"] += len(eq.estado_bocas(v)[1])
+        else:
+            st["bocas_pendientes"] += 1
     return st
 
 
@@ -90,6 +98,9 @@ class PasosPanel:
             from . import vmc
             for v in vmc.viviendas(doc):
                 avisos += [f"{v.Label}: {a}" for a in vmc.definicion(v).avisos]
+                if vmc.caudales_revisados(v) and not vmc.definicion(v).avisos:
+                    from . import vmc_equipos as eq
+                    avisos += [f"{v.Label}: {a}" for a in eq.estado_bocas(v)[2]]
         key = tuple(sorted(st.items())) + tuple(avisos) + (doc is None,)
         if key == self.last:
             return

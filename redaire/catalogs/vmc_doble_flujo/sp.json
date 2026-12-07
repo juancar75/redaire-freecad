@@ -1,0 +1,79 @@
+{
+ "fabricante": "S&P",
+ "source": "Soler & Palau: catálogo DOMEO 210 (ES_DOMEO.pdf), manual de instalación DOMEO 210 FL (9023037402, 2019) y catálogo «Accesorios de montaje» (págs. 36 y 71). PDF aportados por el técnico.",
+ "recuperadores": {
+  "DOMEO 210 FL 3V EU": {
+   "descripcion": "Recuperador de doble flujo, intercambiador sensible a contraflujo, by-pass 100 %, motores EC",
+   "q_max_100Pa_m3h": 210,
+   "eficiencia_pct": 92,
+   "potencia_w": 100,
+   "presion_sonora_dba": 39,
+   "filtros": {"impulsion": "F7 (ISO ePM1 65 %), opción M5", "extraccion": "G4 (ISO coarse 65 %)"},
+   "medidas_mm": {"ancho": 600, "fondo": 321, "alto": 808},
+   "peso_kg": 15,
+   "montaje": "Soporte mural; en cuarto técnico cerrado y alejado de dormitorios y salones (manual, cap. 3)",
+   "conexion": "Ø125",
+   "bocas": {
+    "impulsion": {"x": 86.0, "y": -7.5, "nombre": "Impulsión de aire nuevo a la vivienda"},
+    "extraccion": {"x": 229.5, "y": 70.5, "nombre": "Extracción del aire viciado de la vivienda"},
+    "toma": {"x": 370.5, "y": -7.5, "nombre": "Toma de aire nuevo del exterior"},
+    "descarga": {"x": 514.0, "y": 70.5, "nombre": "Descarga hacia el exterior"}
+   },
+   "bocas_nota": "Manual DOMEO 210 FL, 2.2 (qué es cada tobera) y 2.3.a (cotas 143,5 / 141 / 143,5 entre ejes y 90 / 78 desde la cara trasera). x desde el lado izquierdo mirando la tapa de filtros; y desde el centro del fondo (+ hacia la pared). La primera tobera a 86 mm del lado izquierdo (grupo centrado: medido en el dibujo, VERIFICAR).",
+   "cuello_mm": 45,
+   "cuello_nota": "Altura de las toberas sobre la caja medida en el dibujo del manual (2.3.a): VERIFICAR.",
+   "curvas": {
+    "V1": [[5.3, 57.7], [10, 56.1], [20, 51.8], [30, 46.3], [40, 39.7], [50, 31.9], [60, 22.9], [70, 12.8], [80, 1.6], [80.5, 0.9]],
+    "V2": [[5.3, 190.5], [10, 189.1], [20, 185.4], [30, 180.5], [40, 174.4], [50, 167.1], [60, 158.7], [70, 149.1], [80, 138.2], [90, 126.3], [100, 113.1], [110, 98.7], [120, 83.2], [130, 66.5], [140, 48.6], [150, 29.5], [160, 9.2], [162.1, 4.8]],
+    "V3": [[10.6, 349.3], [20, 345.8], [30, 341.0], [40, 335.0], [50, 327.9], [60, 319.6], [70, 310.2], [80, 299.5], [90, 287.8], [100, 274.8], [110, 260.7], [120, 245.5], [130, 229.1], [140, 211.5], [150, 192.8], [160, 172.9], [170, 151.8], [180, 129.6], [190, 106.2], [200, 81.7], [210, 56.0], [220, 29.1], [227.3, 8.8]]
+   },
+   "curvas_nota": "Presión estática disponible (psf, Pa) frente a caudal (m³/h), curvas «DOMEO 210 FL 3V EU / DOMEO 210 3V E» del catálogo DOMEO 210, digitalizadas del trazado vectorial. VERIFICAR: la curva V3 da unos 194 m³/h a 100 Pa y la tabla 210 m³/h."
+  },
+  "DOMEO 210 3V E": {
+   "descripcion": "Recuperador de doble flujo, intercambiador entálpico a contraflujo, by-pass 100 %, motores EC",
+   "q_max_100Pa_m3h": 200,
+   "eficiencia_pct": 90,
+   "eficiencia_latente_pct": 85,
+   "potencia_w": 70,
+   "presion_sonora_dba": 39,
+   "filtros": {"impulsion": "F7 (ISO ePM1 65 %), opción M5", "extraccion": "G4 (ISO coarse 65 %)"},
+   "medidas_mm": {"ancho": 600, "fondo": 321, "alto": 808},
+   "peso_kg": 15,
+   "montaje": "Soporte mural; en cuarto técnico cerrado y alejado de dormitorios y salones (manual, cap. 3)",
+   "conexion": "Ø125",
+   "bocas_de": "DOMEO 210 FL 3V EU",
+   "bocas_nota": "El manual subido es el de la versión FL; se toma la misma disposición de toberas (catálogo: misma caja y 4 embocaduras Ø125). VERIFICAR con el manual de la versión E.",
+   "curvas_de": "DOMEO 210 FL 3V EU",
+   "curvas_nota": "El catálogo da una sola familia de curvas para las dos versiones."
+  }
+ },
+ "colectores": {
+  "PLENUM UNI IMP 8": {
+   "funcion": "impulsion",
+   "descripcion": "Plénum aislado de impulsión",
+   "entrada": "Ø125/150-160",
+   "salidas": {"Ø80": 8},
+   "salidas_nota": "Hasta 8 embocaduras Ø80 para zonas secas (comedor, salón, habitaciones)",
+   "medidas_mm": {"largo": 542, "ancho": 507, "alto": 175},
+   "adaptador": "RED 80/75 o RED 80/90 en cada tobera usada (sistema FLEXICIR)",
+   "dp": "PENDIENTE: el catálogo no da pérdida de carga del plénum"
+  },
+  "PLENUM UNI EXT 6+1": {
+   "funcion": "extraccion",
+   "descripcion": "Plénum aislado de extracción",
+   "entrada": "Ø125/150-160",
+   "salidas": {"Ø80": 6, "Ø125": 1},
+   "salidas_nota": "Hasta 6 embocaduras sanitarias Ø80 y 1 embocadura Ø125 para la cocina",
+   "medidas_mm": {"largo": 525, "ancho": 507, "alto": 175},
+   "adaptador": "RED 80/75 o RED 80/90 en cada tobera Ø80 usada (sistema FLEXICIR)",
+   "dp": "PENDIENTE: el catálogo no da pérdida de carga del plénum"
+  }
+ },
+ "colectores_fuente": "Catálogo «Accesorios de montaje», pág. 71 (Rejas, difusores y plénums)",
+ "bocas": {
+  "BDOP 80": {"d": 80, "q_min_m3h": 15, "q_max_m3h": 60, "manguito": "Plástico, 100 mm", "A": 136, "B": 151, "C": 20.0},
+  "BDOP 125": {"d": 125, "q_min_m3h": 45, "q_max_m3h": 150, "manguito": "Plástico, 100 mm", "A": 185, "B": 205, "C": 30.0}
+ },
+ "bocas_fuente": "Catálogo «Accesorios de montaje», pág. 35-36 (BDOP-BDO): rango de caudal de extracción y de impulsión con las aletas laterales abiertas; medidas A, B, C. Pérdida de carga por aletas cerradas en la pág. 36 (para el cálculo de pérdidas).",
+ "bocas_nota": "Solo BDOP 80 y 125: son las que llevan regulador en el manguito y las que encajan en las toberas Ø80 y Ø125 de los plénums."
+}
