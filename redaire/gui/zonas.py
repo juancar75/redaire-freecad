@@ -535,7 +535,7 @@ def next_hint(doc) -> str:
                      "extracción hasta el local y las rejillas de cada una dentro")
     if pair:
         parts.append(f"con impulsor y extractor ({', '.join(pair)}): «Ventilador» dos veces (el cuadro pregunta "
-                     "extractor o impulsor), el conducto de cada uno hasta el local, difusores de impulsión y "
+                     "extractor o impulsor), el conducto de cada uno hasta el local, rejillas de impulsión y "
                      "rejillas de extracción dentro")
     if mec:
         parts.append(f"con extractor ({', '.join(mec)}): coloca el extractor, dibuja su conducto y pon una rejilla "
@@ -1200,7 +1200,7 @@ def start_extractor(doc):
             pass
         if what == "impulsor":
             msg = (f"{s.Label} ({family}) para {room.Label}. Siguiente: «Dibujar conducto» (R, T) desde su boca "
-                   "(circuito impulsión) hasta el local y los difusores dentro con «Colocar y conectar».")
+                   "(circuito impulsión) hasta el local y las rejillas dentro con «Colocar y conectar» (KOOLAIR 20-DH de partida).")
         else:
             msg = (f"{s.Label} ({family}) para {room.Label}. Siguiente: «Dibujar conducto» (R, T) desde su boca hasta "
                    f"el local y una rejilla dentro con «Colocar y conectar».")

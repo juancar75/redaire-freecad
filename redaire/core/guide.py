@@ -206,7 +206,7 @@ STEPS_ZONAS: List[Step] = [
          "RedAire_RoofRiser", optional=True),
     Step("terminales", "Pon las rejillas dentro de cada local",
          "Pincha dentro del local: la rejilla se conecta sola al conducto más cercano del circuito elegido. Sala "
-         "de reuniones o gimnasio: difusores en la impulsión y rejillas en la extracción; el caudal lo reparte "
+         "de reuniones o gimnasio: rejillas en la impulsión (KOOLAIR 20-DH de partida) y en la extracción (22-5); el caudal lo reparte "
          "«Informe y comprobación CTE».", "RedAire_Place"),
     Step("admision", "Aporte de aire: clic en el muro de cada local",
          "Eliges la rejilla: KOOLAIR V60 intumescente (pared con la zona común) o 210-TA / 25-H (fachada), y clic "

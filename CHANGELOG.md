@@ -14,8 +14,8 @@ Sala de reuniones (o gimnasio) de zonas comunes **sin recuperador**, con impulso
   toma ese circuito y lo dice (antes seguía con el último usado y la impulsión salía como extracción).
 - Pasos: los arranques de 600 mm del recuperador ya no dan por hecho el conducto, y los locales que solo llevan
   recuperador o impulsor no piden «Aporte de aire» en el muro.
-- «Colocar y conectar»: con la KOOLAIR 22-5 de partida en extracción, el tipo es «rejilla» (antes salía «difusor»
-  y el IFC la marcaba DIFFUSER); al volver a impulsión, otra vez difusor.
+- «Colocar y conectar» en zonas comunes: en impulsión, **rejilla KOOLAIR 20-DH** de partida (antes «manual»), y
+  con la 22-5 de extracción el tipo es «rejilla» (antes salía «difusor» y el IFC la marcaba DIFFUSER).
 - IFC: si los elementos ya estaban en la planta de su propiedad «Planta», no se cuelgan dos veces (el IFC no
   era válido).
 - En garajes y zonas comunes las redes nuevas salen sin «aire tratado» (ventilación con aire exterior): no piden el

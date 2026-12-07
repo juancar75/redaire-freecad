@@ -213,7 +213,8 @@ ocupación del DB-SI (SI 3 tabla 2.1: 1 m²/persona en salón de uso múltiple, 
 y te avisa (sale ESTIMADA en rojo: suele dar mucho más caudal que las sillas reales). En sus datos eliges cómo va:
 con «Recuperador» marcado, recuperador de calor; sin marcar (lo que trae un local nuevo), **impulsor y extractor**:
 «Ventilador» te pregunta el local y si colocas el extractor o el impulsor (lo que dibujes desde el impulsor es
-impulsión), y el paso «Recuperador o impulsor» de Pasos coloca el impulsor que falta. La comprobación pide la misma
+impulsión), y el paso «Recuperador o impulsor» de Pasos coloca el impulsor que falta. «Colocar y conectar» propone la rejilla KOOLAIR 20-DH en la
+impulsión y la 22-5 en la extracción. La comprobación pide la misma
 impulsión que extracción y no pide rejillas de aporte en el muro. Sin recuperador y con más de 1008 m³/h, la
 comprobación da NO CUMPLE (RITE IT 1.2.4.5.2). Con recuperador (botón «Recuperador de calor» en la barra de trazado): obligatorio si
 expulsa más de 0,28 m³/s, 1008 m³/h (RITE consolidado, IT 1.2.4.5.2.1), y la unidad cumple el diseño ecológico

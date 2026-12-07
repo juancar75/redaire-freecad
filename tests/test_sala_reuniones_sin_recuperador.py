@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Sala de reuniones de zonas comunes SIN recuperador, como la haría el técnico siguiendo Pasos: local por clics →
 datos (personas y «Recuperador» sin marcar) → extractor → impulsor (el paso del recuperador lo pregunta) →
-conducto desde la boca de cada uno (el trazado toma el circuito de la boca, no el último usado) → difusores de
-impulsión y rejillas de extracción dentro → comprobación: impulsión y extracción con el mismo caudal."""
+conducto desde la boca de cada uno (el trazado toma el circuito de la boca, no el último usado) → rejillas de
+impulsión (KOOLAIR 20-DH de partida) y de extracción dentro → comprobación: impulsión y extracción con el mismo caudal."""
 import os
 import sys
 
@@ -96,7 +96,7 @@ def test_sala_de_reuniones_con_impulsor_y_extractor(monkeypatch, tmp_path):
     assert route([(9000, 1000), (4000, 1000)]) == "extraccion"
     assert guide.done_steps(guide_panel.state(doc))["conducto"]
 
-    # 5. Difusor de impulsión y rejilla de extracción dentro de la sala
+    # 5. Rejilla de impulsión y rejilla de extracción dentro de la sala
     def place(system, x, y):
         t = place_tool.start(doc, view)
         t.panel.circuit.setCurrentIndex(t.panel.circuit.findData(system))
@@ -108,7 +108,7 @@ def test_sala_de_reuniones_con_impulsor_y_extractor(monkeypatch, tmp_path):
     d = guide.done_steps(guide_panel.state(doc))
     assert d["terminales"] and d["admision"], todo()
     kinds = {o.Modelo: o.Tipo for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"}
-    assert kinds.get("KOOLAIR 22-5") == "rejilla" and "difusor" in kinds.values(), kinds   # la 22-5 no es difusor     # la sala no lleva rejillas de aporte en el muro
+    assert kinds == {"KOOLAIR 22-5": "rejilla", "KOOLAIR 20-DH": "rejilla"}, kinds   # rejillas de partida     # la sala no lleva rejillas de aporte en el muro
 
     # 6. Comprobación: reparte el mismo caudal en la impulsión y en la extracción
     checks = zonas.run_check(doc)

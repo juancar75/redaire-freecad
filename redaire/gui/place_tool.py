@@ -174,22 +174,30 @@ class PlacePanel:
         self.status.setWordWrap(True)
         lay.addRow(self.status)
 
+    #: modelo y tipo de partida por ambiente y circuito (se pueden cambiar en el panel)
+    DEFAULTS = {("garaje", "extraccion"): "KOOLAIR 22-5", ("garaje", "retorno"): "KOOLAIR 22-5",
+                ("zonas_comunes", "extraccion"): "KOOLAIR 22-5", ("zonas_comunes", "retorno"): "KOOLAIR 22-5",
+                # salas de zonas comunes: rejilla de impulsión de doble deflexión (Juancar: «pongo rejillas»)
+                ("zonas_comunes", "impulsion"): "KOOLAIR 20-DH"}
+
     def _default_model(self):
-        """Garaje y zonas comunes, en extracción: la retícula KOOLAIR 22-5 de partida (se puede cambiar)."""
+        """Modelo de partida del ambiente: en garaje y zonas comunes, la retícula KOOLAIR 22-5 en extracción y, en
+        zonas comunes, la rejilla KOOLAIR 20-DH en impulsión; el tipo pasa a «rejilla». Fuera de esos casos, si
+        el tipo lo había puesto esta función, vuelve a difusor."""
         try:
             from .ambientes import current
             amb = current(App.ActiveDocument)
         except Exception:
             amb = ""
-        if amb in ("garaje", "zonas_comunes") and self.circuit.currentData() in ("extraccion", "retorno"):
-            i = self.model.findText("KOOLAIR 22-5")
-            if i >= 0:
-                self.model.setCurrentIndex(i)
-                j = self.kind.findText("rejilla")             # la 22-5 es una rejilla, no un difusor
-                if j >= 0:
-                    self.kind.setCurrentIndex(j)
-                    self._auto_kind = True
-        elif getattr(self, "_auto_kind", False):              # vuelta a impulsión: el difusor de antes
+        want = self.DEFAULTS.get((amb, self.circuit.currentData()))
+        i = self.model.findText(want) if want else -1
+        if i >= 0:
+            self.model.setCurrentIndex(i)
+            j = self.kind.findText("rejilla")
+            if j >= 0:
+                self.kind.setCurrentIndex(j)
+                self._auto_kind = True
+        elif getattr(self, "_auto_kind", False):
             self.kind.setCurrentIndex(max(self.kind.findText("difusor"), 0))
             self._auto_kind = False
 
