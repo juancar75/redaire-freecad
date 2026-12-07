@@ -24,6 +24,7 @@ OUTF = os.path.join(ROOT, "clics_real_result.txt")
 LOG, FAIL, SEEN = [], [], []
 SAVED_DIR = []       # carpeta de las salidas (BC3, IFC, DXF)
 CHOICE = []          # botón que se pulsa en el siguiente cuadro de opciones
+HOOKS = {}           # parte del título del cuadro → función que rellena el cuadro como el técnico
 
 
 def check(ok, msg):
@@ -46,6 +47,9 @@ def patch_dialogs(tmp):
 
     def ex(self, *a):
         SEEN.append(("cuadro", self.windowTitle(), _texts(self)))
+        for key in [k for k in HOOKS if k in self.windowTitle()]:
+            HOOKS.pop(key)(self)
+            SEEN.append(("cuadro rellenado", self.windowTitle(), _texts(self)))
         want = CHOICE.pop(0) if CHOICE else ""
         if want:                                   # cuadros de botones (p. ej. detección de CO): pulsa ese
             b = next((b for b in self.findChildren(W.QPushButton) if b.text().startswith(want)), None)
@@ -472,6 +476,19 @@ def _draw_net(doc, m, z, y, xs, place_dy=500, fan="RedAire_GarageExtractor", aut
     pump(200)
 
 
+def _outlets_to_roof(dlg):
+    """Como el técnico en «Salida del aire»: cada extractor a cubierta, 1,2 m sobre los edificios y 5 m al
+    hueco más próximo (datos de la prueba)."""
+    from PySide6 import QtWidgets as W
+    cb, tipo = dlg.findChildren(W.QComboBox)[:2]
+    spins = dlg.findChildren(W.QDoubleSpinBox)    # orden de PROPS: sobre edificios, …, distancia al hueco
+    for i in range(cb.count()):
+        cb.setCurrentIndex(i)
+        tipo.setCurrentText("cubierta")
+        spins[0].setValue(1.2)
+        spins[4].setValue(5.0)
+
+
 def garaje_completo():
     """Garaje de dos sótanos de principio a fin: Madrid con control de humo y admisión natural en el -1; otro
     municipio, con trabajadores y admisión mecánica (impulsor) en el -2. Silenciador, accesorios, compuerta con
@@ -556,6 +573,12 @@ def garaje_completo():
               f"{n.Label}: un solo ventilador")
         LOG.append(f"    {n.Label} [{getattr(n, 'Circuito', '')}]: {n.Estado[:50]}; avisos {r.warnings[:4] if r else '-'}")
     press("RedAire_GarageZones")
+    HOOKS["Salida del aire"] = _outlets_to_roof
+    press("RedAire_GarageOutlet")
+    from redaire.gui import garage_outlet as gout
+    exs = gout.extractors(doc)
+    check(exs and all(gout.is_set(s) for s in exs), f"salida del aire dicha en los {len(exs)} extractores")
+    LOG.append(f"  salida: {[(s.Label, s.SalidaAire) for s in exs]}; pasos: {todo(doc, 'garaje')}")
     press("RedAire_GarageCheck")
     for rep in ambientes.check_garage(doc):
         bad = [(c.item, c.required, c.actual) for c in rep.checks if c.ok is False]
