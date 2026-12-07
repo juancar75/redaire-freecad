@@ -61,6 +61,9 @@ def set_current(doc, key: str) -> None:
     set_project_info(doc, info)
 
 
+REPARTO = ("automático (superficie)", "manual")
+
+
 def ensure_garage_props(f) -> None:
     """Datos de garaje de la planta (0 = sin dato: la comprobación queda PENDIENTE)."""
     if not hasattr(f, "CriterioCaudal"):           # también en ficheros de la 0.88
@@ -105,6 +108,13 @@ def ensure_garage_props(f) -> None:
                       "caudales reales (150 l/s·plaza con control de humo)")
         f.AdmisionNatural = list(gar.ADM_NATURAL)
         f.AdmisionNatural = "aportación"
+    if not hasattr(f, "RepartoRedes"):             # 0.160: reparto del caudal entre redes de la planta
+        f.addProperty("App::PropertyEnumeration", "RepartoRedes", G,
+                      "Con varias redes de extracción en la planta: automático = por la superficie de la zona de "
+                      "garaje que sirve cada red (sin zona dibujada, por su número de rejillas); manual = el "
+                      "caudal que pongas en CaudalRed de cada red")
+        f.RepartoRedes = list(REPARTO)
+        f.RepartoRedes = REPARTO[0]
     if hasattr(f, "Plazas"):
         return
     f.addProperty("App::PropertyInteger", "Plazas", G, "Plazas de aparcamiento de la planta (coches y motos)")
@@ -521,17 +531,77 @@ def _same_size(terms, q, k41: float = 1.0) -> None:
                 t.Medida = sel.size
 
 
-def distribute_garage(doc) -> dict:
-    """Pone en cada terminal de extracción de cada planta el caudal exigido repartido por igual, y en las
-    rejillas de admisión natural su caudal (``natural_admission_flow``) con su medida 210-TA."""
+def _net_objects(doc):
+    return {n.Label: n for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network"}
+
+
+def _net_q(n) -> float:
+    """CaudalRed (m³/h) que puso el técnico en la red; 0 = sin dato."""
+    return float(getattr(n, "CaudalRed", 0.0) or 0.0)
+
+
+def ensure_net_flow_prop(n) -> None:
+    if not hasattr(n, "CaudalRed"):
+        n.addProperty("App::PropertyFloat", "CaudalRed", "Garaje",
+                      "Caudal (m³/h) que lleva esta red de extracción con el reparto manual de su planta "
+                      "(RepartoRedes); 0 = sin dato")
+
+
+def network_shares(doc, f, net_labels) -> dict:
+    """{red: fracción del caudal de la planta} en automático: por la superficie de la zona de garaje que sirve
+    cada red (Voronoi de sus conductos, ``grille_layout.network_areas``); sin zona dibujada, {} (por rejilla)."""
+    from ..core import grille_layout as gl
+    from ..core.plantas import same_level
+    from . import floors as fl
+    zones = [[(x * 1000.0, y * 1000.0) for x, y in z] for z in _zone_polys(f)]
+    if not zones or len(net_labels) < 2:
+        return {}
+    cotas = [float(g.Cota) for g in fl.floors(doc)]
+    z0 = float(f.Cota) + 1000.0
+    nets = _net_objects(doc)
+    runs = {}
+    for lab in net_labels:
+        n = nets.get(lab)
+        if n is None or n.Name not in objects.RESULTS:
+            continue
+        net, res = objects.RESULTS[n.Name]
+        lines = []
+        for sg in res.segments.values():
+            a, b = net.nodes[sg.n_from].xyz, net.nodes[sg.n_to].xyz
+            if abs(a[2] - b[2]) < 1.0 and same_level(cotas, a[2], z0) and sg.length > 1.0:
+                lines.append([a, b])
+        runs[lab] = lines
+    xs = [v[0] for z in zones for v in z]
+    ys = [v[1] for z in zones for v in z]
+    box = (min(xs) - 1000, min(ys) - 1000, max(xs) + 1000, max(ys) + 1000)
+    areas = gl.network_areas(runs, box, zones)
+    tot = sum(areas.values())
+    return {k: v / tot for k, v in areas.items()} if tot > 0 else {}
+
+
+def distribute_garage(doc, manual=None) -> dict:
+    """Pone en cada terminal de extracción de cada planta el caudal exigido y en las rejillas de admisión
+    natural su caudal (``natural_admission_flow``) con su medida 210-TA.
+
+    Con una red de extracción en la planta, por igual en sus rejillas. Con varias, según *RepartoRedes* de la
+    planta: automático = por la superficie de la zona que sirve cada red (sin zona dibujada, por igual en todas
+    las rejillas, como siempre); manual = el *CaudalRed* de cada red (``manual`` = {red: m³/h} lo cambia antes).
+    Dentro de cada red, por igual en sus rejillas."""
     out = {}
     nat_objs = _natural_objects(doc)
+    nets_by_label = _net_objects(doc)
+    for lab, q in (manual or {}).items():
+        n = nets_by_label.get(lab)
+        if n is not None:
+            ensure_net_flow_prop(n)
+            n.CaudalRed = float(q)
     for name, (f, ops, fans, nets, terms) in _per_floor(doc).items():
         ensure_garage_props(f)
         fd = _floor_data(f)
         q, _, _ = gar.required_flow(fd)
+        net_of = {o.name: o.network for o in ops if o.system == "extraccion"}
         ext = [t for t in terms if getattr(t, "Tipo", "") in ("rejilla", "boca", "difusor", "difusor lineal")
-               and any(o.name == t.Label and o.system == "extraccion" for o in ops)]
+               and t.Label in net_of]
         nat = nat_objs.get(name, [])
         qa = gar.natural_admission_flow(fd)
         if qa is not None and nat:                 # admisión natural: caudal y medida 210-TA de cada rejilla
@@ -540,11 +610,35 @@ def distribute_garage(doc) -> dict:
             out[f"{name} · admisión natural"] = (len(nat), each_n, qa)
         if q is None or not ext:
             continue
-        each = math.ceil(gar.distribute(q, len(ext)) / 10.0) * 10.0      # m³/h, redondeado a 10 por arriba
-        for t in ext:
-            t.Caudal = each
-        _same_size(ext, each, gar.table41_factor(fd, each * len(ext) / 3.6))
-        out[name] = (len(ext), each, q)
+        labels = sorted({net_of[t.Label] for t in ext})
+        mode = str(getattr(f, "RepartoRedes", REPARTO[0]) or REPARTO[0])
+        q_net = None                               # {red: m³/h}; None = por igual en todas las rejillas
+        if len(labels) > 1 and mode == "manual":
+            q_net = {lab: _net_q(nets_by_label[lab]) if lab in nets_by_label else 0.0 for lab in labels}
+            if not all(v > 0 for v in q_net.values()):
+                q_net = None                       # falta algún caudal: como en automático (lo avisa el cuadro)
+        if q_net is None and len(labels) > 1:
+            sh = network_shares(doc, f, labels)
+            if sh:
+                q_net = {lab: gar.ls_to_m3h(q) * sh.get(lab, 0.0) for lab in labels}
+        k41 = gar.table41_factor(fd, (sum(q_net.values()) / 3.6) if q_net else q)
+        if q_net is None:
+            each = math.ceil(gar.distribute(q, len(ext)) / 10.0) * 10.0      # m³/h, redondeado a 10 por arriba
+            for t in ext:
+                t.Caudal = each
+            _same_size(ext, each, gar.table41_factor(fd, each * len(ext) / 3.6))
+            out[name] = (len(ext), each, q)
+            continue
+        top = 0.0
+        for lab in labels:
+            grp = [t for t in ext if net_of[t.Label] == lab]
+            e = math.ceil(q_net[lab] / len(grp) / 10.0) * 10.0 if grp else 0.0
+            for t in grp:
+                t.Caudal = e
+            _same_size(grp, e, k41)
+            out[f"{name} · {lab}"] = (len(grp), e, q_net[lab] / 3.6)
+            top = max(top, e)
+        out[name] = (len(ext), top, q)
     if out:
         doc.recompute()
         from .commands import auto_calculate
@@ -940,12 +1034,109 @@ def applied_message(doc, key: str) -> str:
     return msg
 
 
+def split_rows(doc):
+    """[(planta, objeto planta, exigido l/s, [(red, propuesta automática m³/h, CaudalRed m³/h)])] de las plantas
+    con varias redes de extracción (las que pregunta Repartir caudal)."""
+    out = []
+    nets_by_label = _net_objects(doc)
+    for name, (f, ops, _fans, _nets, _terms) in _per_floor(doc).items():
+        labels = sorted({o.network for o in ops if o.system == "extraccion"})
+        if len(labels) < 2:
+            continue
+        ensure_garage_props(f)
+        q, _, _ = gar.required_flow(_floor_data(f))
+        if q is None:
+            continue
+        sh = network_shares(doc, f, labels)
+        cnt = {lab: sum(1 for o in ops if o.system == "extraccion" and o.network == lab) for lab in labels}
+        tot = sum(cnt.values()) or 1
+        rows = []
+        for lab in labels:
+            auto = gar.ls_to_m3h(q) * (sh[lab] if sh else cnt[lab] / tot)
+            rows.append((lab, auto, _net_q(nets_by_label[lab]) if lab in nets_by_label else 0.0))
+        out.append((name, f, q, rows))
+    return out
+
+
+def ask_network_split(doc, parent):
+    """Cuadro de Repartir caudal con varias redes en una planta: automático (por superficie) o manual (caudal
+    de cada red). Devuelve {red: m³/h} del manual, None si no hay nada que preguntar y False si se cancela."""
+    rows = split_rows(doc)
+    if not rows:
+        return None
+    from .qt import QtWidgets
+    dlg = QtWidgets.QDialog(parent)
+    dlg.setWindowTitle("RedAire · Reparto del caudal entre redes")
+    lay = QtWidgets.QVBoxLayout(dlg)
+    lay.addWidget(QtWidgets.QLabel(
+        "Hay plantas con varias redes de extracción. Automático: cada red lleva el caudal de la superficie de "
+        "la zona de garaje que sirve (sin zona dibujada, por su número de rejillas). Manual: pon tú el caudal de "
+        "cada red. Dentro de cada red, por igual en sus rejillas."))
+    widgets = []
+    for name, f, q, rr in rows:
+        box = QtWidgets.QGroupBox(f"{name}: exigido {q:.0f} l/s ({gar.ls_to_m3h(q):.0f} m³/h)")
+        form = QtWidgets.QFormLayout(box)
+        mode = QtWidgets.QComboBox()
+        mode.addItems(list(REPARTO))
+        mode.setCurrentText(str(getattr(f, "RepartoRedes", REPARTO[0])))
+        form.addRow("Reparto", mode)
+        spins = []
+        for lab, auto, cur in rr:
+            sp = QtWidgets.QDoubleSpinBox()
+            sp.setRange(0, 1e6)
+            sp.setDecimals(0)
+            sp.setSuffix(" m³/h")
+            sp.setValue(cur if cur > 0 else round(auto, -1))
+            sp.setProperty("auto", round(auto, -1))
+            form.addRow(f"{lab} (auto {auto:.0f} m³/h)", sp)
+            spins.append((lab, sp))
+        total = QtWidgets.QLabel("")
+        form.addRow(total)
+
+        def upd(*_a, mode=mode, spins=spins, total=total, q=q):
+            man = mode.currentText() == "manual"
+            for _lab, sp in spins:
+                sp.setEnabled(man)
+                if not man:
+                    sp.blockSignals(True)
+                    sp.setValue(sp.property("auto"))
+                    sp.blockSignals(False)
+            s_ = sum(sp.value() for _l, sp in spins)
+            need = gar.ls_to_m3h(q)
+            total.setText(f"Suma {s_:.0f} m³/h de {need:.0f} exigidos"
+                          + ("" if s_ >= need - 10 else " — ¡no llega! Comprobar CTE dirá NO CUMPLE"))
+        mode.currentIndexChanged.connect(upd)
+        for _lab, sp in spins:
+            sp.valueChanged.connect(upd)
+        upd()
+        lay.addWidget(box)
+        widgets.append((f, mode, spins))
+    bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    from .whatsthis import add_help
+    add_help(bb, "RedAire_GarageDistribute")
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    lay.addWidget(bb)
+    if not (dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()):
+        return False
+    manual = {}
+    for f, mode, spins in widgets:
+        f.RepartoRedes = mode.currentText()
+        if mode.currentText() == "manual":
+            manual.update({lab: sp.value() for lab, sp in spins})
+    return manual
+
+
 @objects.undoable("Repartir caudal")
 def run_distribute(doc):
     """Botón Repartir caudal: reparte y enseña el resumen por planta."""
     import FreeCADGui as Gui
-    out = distribute_garage(doc)
-    msg = "\n".join(f"{p}: {n} aberturas × {q:.0f} m³/h (exigido {t:.0f} l/s)" for p, (n, q, t) in out.items())
+    manual = ask_network_split(doc, Gui.getMainWindow())
+    if manual is False:
+        return {}
+    out = distribute_garage(doc, manual)
+    msg = "\n".join(f"{p}: {n} aberturas × {q:.0f} m³/h (exigido {t:.0f} l/s)" if " · " not in p or
+                    "admisión" in p else f"  {p}: {n} × {q:.0f} m³/h ({t:.0f} l/s)" for p, (n, q, t) in out.items())
     _wt_message(Gui.getMainWindow(), "RedAire · Garaje", msg or "Pon plazas en las plantas y "
                                       "dibuja las rejillas de extracción.", "")
     return out

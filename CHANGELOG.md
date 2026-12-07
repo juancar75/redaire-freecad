@@ -1,5 +1,21 @@
 # Cambios de RedAire
 
+## 0.163.0 — 2026-12-07
+
+**Rejillas a lo largo del conducto** (garaje, barra Trazado garaje y paso «Pon las rejillas de extracción»): pinchas
+el conducto y RedAire propone cuántas rejillas y dónde, el mayor de 1 cada 100 m² de la zona que sirve el
+conducto, menos de 10 m entre ellas (HS 3 3.1.4.2-3) y una medida de catálogo con 4·q cm² (tabla 4.1). Las
+reparte a partes iguales de superficie y lo comprueba con el Voronoi (si alguna zona pasa de 100 m², añade una).
+Ves la propuesta en la vista, cambias el número, el modelo o la cara si quieres, y Aceptar las pone y las conecta.
+El imán sigue para ponerlas a mano. Después, Repartir caudal y el barrido con el CFD.
+
+**Repartir caudal con varias redes en una planta**: cuadro con el reparto entre redes, **automático** (cada red, el
+caudal de la superficie de la zona de garaje que sirve; sin zona dibujada, por su número de rejillas, como hasta
+ahora) o **manual** (el caudal de cada red). **Cambia resultados** en plantas con varias redes de extracción y zona
+de garaje dibujada: antes iba el mismo caudal a todas las rejillas de la planta. Ejemplo: dos redes a 5 y 18 m del
+borde de una zona de 25 m: la primera sirve 11,5 m (46 %) y la segunda 13,5 m (54 %). Con una red o sin zona,
+igual que antes (el garaje de referencia no cambia: 18 rejillas × 900 m³/h).
+
 ## 0.162.0 — 2026-12-07
 
 **Reconocer el plano de arquitectura** (garaje y viviendas): RedAire lee del DXF, DWG o PDF también textos,

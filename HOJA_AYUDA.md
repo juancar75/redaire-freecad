@@ -639,7 +639,20 @@ otros oficios; marca cada choque en rojo y lista los pasos de muro con su hueco 
 circuito de extracción, los datos de planta, el reparto del caudal y la comprobación.
 
 **Repartir caudal del garaje**: reparte entre las rejillas de extracción de cada planta el caudal exigido por el
-criterio de la planta (CTE DB-HS, DB-SI, OCAS o REBT) y pone caudal y medida a las de admisión natural.
+criterio de la planta (CTE DB-HS, DB-SI, OCAS o REBT) y pone caudal y medida a las de admisión natural. Si una
+planta tiene varias redes de extracción, un cuadro te deja elegir el reparto entre ellas (*RepartoRedes* de la
+planta): **automático**, cada red lleva el caudal de la superficie de la zona de garaje que sirve (sin zona
+dibujada, por su número de rejillas), o **manual**, pones tú el caudal de cada red (*CaudalRed*). Dentro de cada
+red, a partes iguales en sus rejillas.
+
+**Rejillas a lo largo del conducto** (barra Trazado garaje): pincha el conducto y RedAire propone cuántas rejillas
+y dónde, el mayor de: 1 cada 100 m² de la zona que sirve el conducto (la parte de la zona de garaje más cercana a
+él que a los otros conductos), menos de 10 m entre ellas (HS 3 3.1.4.2-3) y que cada una tenga una medida de
+catálogo con 4·q cm² que quepa en la cara (tabla 4.1). Las reparte a partes iguales de superficie y lo comprueba
+con el Voronoi: si alguna zona pasa de 100 m², añade una. En la vista ves un círculo por rejilla y su zona (verde
+o rojo). Puedes cambiar el número, el modelo, la cara (laterales alternas, izquierda, derecha o abajo) y el LwA;
+Aceptar las pone, las conecta y calcula (Ctrl+Z las quita). Luego, Repartir caudal y, si quieres, el barrido con
+el CFD. Para ponerlas a mano sigue el imán.
 
 **Colocar extractor**: clic donde va (o en el extremo de un conducto); lo que dibujes desde él es extracción. Pide
 catálogo, clase de humos (F300 por defecto, CTE DB-SI SI 3-8) y montaje.

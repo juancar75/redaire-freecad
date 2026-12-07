@@ -43,7 +43,12 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                    ["Fuera de la zona de riesgo, la UNE no exige clase de humos."]),
         "RedAire_GarageNatural": (_src("garage", "SRC_T41", "SRC_ADM_NAT"), []),
         "RedAire_GarageDistribute": (_src("garage", "SRC_T22", "SRC_SI3", "SRC_REBT", "SRC_OCAS"),
-                                     ["Reparto a partes iguales entre las rejillas de extracción de la planta."]),
+                                     ["Varias redes en la planta: automático por la superficie de la zona que "
+                                      "sirve cada red (Voronoi de sus conductos; sin zona, por n.º de rejillas) "
+                                      "o manual (caudal de cada red). Dentro de cada red, a partes iguales."]),
+        "RedAire_GrilleLayout": (_src("grille_layout", "SRC"),
+                                 ["Rejillas a partes iguales de superficie a lo largo del conducto; caudal del "
+                                  "conducto por su superficie (criterios RedAire)."]),
         "RedAire_GarageZones": (_src("garage", "SRC_3142"),
                                 ["Zonas de Voronoi: el área que «barre» cada rejilla (criterio RedAire)."]),
         "RedAire_GarageCO": (_src("gas_detection", "SRC_HS3", "SRC_OCAS", "SRC_UNE", "SRC_ALCO"),

@@ -430,8 +430,9 @@ def _fans(doc):
     return [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Source"]
 
 
-def _draw_net(doc, m, z, y, xs, place_dy=500, fan="RedAire_GarageExtractor"):
-    """Equipo con clic, conducto desde su boca y rejillas a clic a lo largo de y."""
+def _draw_net(doc, m, z, y, xs, place_dy=500, fan="RedAire_GarageExtractor", auto=False):
+    """Equipo con clic, conducto desde su boca y rejillas a clic a lo largo de y (``auto``: con el botón
+    «Rejillas a lo largo del conducto», que las propone)."""
     from redaire.gui import place_tool, route_tool
     press(fan)
     m.click(500, y, z)
@@ -444,6 +445,23 @@ def _draw_net(doc, m, z, y, xs, place_dy=500, fan="RedAire_GarageExtractor"):
     m.key("Key_Escape")
     if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
         t.finish()
+    if auto:
+        from redaire.gui import grille_layout_tool as glt, objects
+        n0 = len([o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"])
+        glt.ACTIVE.clear()
+        press("RedAire_GrilleLayout")
+        m.click((xs[0] + xs[-1]) / 2, y, z)
+        pump(200)
+        check(bool(glt.ACTIVE), "rejillas propuestas: el clic en el conducto abre la propuesta")
+        if glt.ACTIVE:
+            t = glt.ACTIVE[-1]
+            LOG.append(f"    propuesta: {t.panel.step.text()[:220]} | {t.panel.info.text()[:400]}")
+            n = t.layout.n
+            t.panel.accept()
+            pump(300)
+            n1 = len([o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"])
+            check(n1 - n0 == n, f"rejillas propuestas puestas: {n1 - n0} de {n}")
+        return
     press("RedAire_Place")
     t = place_tool.ACTIVE[-1]
     for x in xs:
@@ -488,7 +506,7 @@ def garaje_completo():
         LOG.append(f"  superficie {float(f.SuperficieUtil):.0f} m²; pasos: {todo(doc, 'garaje')}")
         n0 = len(_fans(doc))
         _draw_net(doc, m, z, 7500, (5000, 13000, 21000, 29000, 37000))
-        _draw_net(doc, m, z, 17500, (5000, 13000, 21000, 29000, 37000))
+        _draw_net(doc, m, z, 17500, (5000, 13000, 21000, 29000, 37000), auto=not natural)
         if natural:
             for x in (2000, 10000, 18000, 26000, 34000):
                 for y in (0, 25000):

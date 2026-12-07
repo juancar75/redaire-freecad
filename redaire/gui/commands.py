@@ -1625,6 +1625,19 @@ class CmdGarageDistribute(_CmdGarage):
         auto_calculate(App.ActiveDocument)
 
 
+class CmdGrilleLayout(_CmdGarage):
+    """Garaje: rejillas propuestas a lo largo de un conducto (gui/grille_layout_tool.py)."""
+    ICON = "RedAire_GrilleLayout.svg"
+    MENU = "Rejillas a lo largo del conducto"
+    TIP = ("Pincha el conducto: RedAire propone cuántas rejillas y dónde (1 cada 100 m² de su zona, < 10 m "
+           "entre ellas, 4·q y Voronoi ≤ 100 m²) y las enseña en la vista. Cambia el número, el modelo o la cara "
+           "si quieres; Aceptar las pone y las conecta. Para ponerlas a mano: «Colocar rejillas (imán)».")
+
+    def Activated(self):
+        from . import grille_layout_tool
+        grille_layout_tool.start(App.ActiveDocument)
+
+
 class CmdGarageCheck(_CmdGarage):
     """Garaje: comprobación CTE DB-HS HS 3 3.1.4.2 y DB-SI SI 3-8 por planta, en HTML."""
     ICON = "RedAire_GarageCheck.svg"
@@ -3073,6 +3086,7 @@ COMMANDS = {
     "RedAire_Branch": CmdBranch(),
     "RedAire_Guide": CmdGuide(),
     "RedAire_Place": CmdPlace(),
+    "RedAire_GrilleLayout": CmdGrilleLayout(),
     "RedAire_Connect": CmdConnect(),
     "RedAire_Series": CmdSeries(),
     "RedAire_Floors": CmdFloors(),

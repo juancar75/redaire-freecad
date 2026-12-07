@@ -128,7 +128,9 @@ STEPS_GARAJE: List[Step] = [
          "Planta y cota de origen y de destino, y un clic: la vertical queda enganchada a los conductos de las "
          "dos plantas.", "RedAire_Riser", optional=True),
     Step("terminales", "Pon las rejillas de extracción",
-         "Pincha donde va cada rejilla: se conecta sola al conducto más cercano.", "RedAire_Place"),
+         "Pincha el conducto: RedAire propone cuántas rejillas y dónde (1 cada 100 m², < 10 m, 4·q y Voronoi); "
+         "cambias el número si quieres y Aceptar las pone. O ponlas tú una a una con «Colocar rejillas (imán)».",
+         "RedAire_GrilleLayout"),
     Step("admision", "Pon la admisión: rejillas de aporte natural (o impulsor y su red)",
          "Clic donde va cada persiana de admisión natural (KOOLAIR 210-TA): «Repartir caudal» le pone "
          "caudal y medida. Con admisión mecánica, coloca el impulsor y dibuja su red.", "RedAire_GarageNatural"),
@@ -160,7 +162,7 @@ STEPS_GARAJE: List[Step] = [
          "Dibuja la zona de cada rejilla de extracción: verde si ≤ 100 m² y ningún punto a 10 m o más.",
          "RedAire_GarageZones", optional=True),
     Step("cfd", "Barrido del aire (CFD, opcional)",
-         "Sin salir de RedAire: el cuadro instala OpenFOAM si falta, monta el caso de la planta (zona, vigas, "
+         "Comprueba que las rejillas barren la planta (zonas a menos de 0,10 m/s en rojo). Sin salir de RedAire: el cuadro instala OpenFOAM si falta, monta el caso de la planta (zona, vigas, "
          "rejillas con su alcance, admisión), lo calcula con su avance y dibuja velocidad, flechas, cortes y "
          "líneas de corriente.", "RedAire_GarageCFD", optional=True),
     Step("ruido", "Ruido del extractor en el vecino (opcional)",

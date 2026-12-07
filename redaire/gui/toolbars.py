@@ -45,7 +45,7 @@ BY_AMBIENTE = {
     # admisión natural) y la de reparto y comprobación CTE
     "garaje": [("RedAire · Trazado garaje", ["RedAire_Guide", "RedAire_GarageExtractor", "RedAire_GarageImpulsor",
                                             "RedAire_Route", "RedAire_Branch", "RedAire_Riser", "RedAire_Place",
-                                            "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_Silencer", "RedAire_FireDamper",
+                                            "RedAire_GrilleLayout", "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_Silencer", "RedAire_FireDamper",
                                             "RedAire_FanAccessories", "RedAire_FittingChoice"]),
                ("RedAire · Garaje", ["RedAire_GarageSetup", "RedAire_ReadPlan", "RedAire_CountParking", "RedAire_GarageArea", "RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_GarageDistribute", "RedAire_GarageZones", "RedAire_GarageCFD", "RedAire_GarageCheck"])],
     # zonas comunes de viviendas: solo lo que sigue Pasos (lo demás, en el menú RedAire: ZONAS_MENU)
