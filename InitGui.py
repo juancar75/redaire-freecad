@@ -73,3 +73,48 @@ class RedAireWorkbench(Gui.Workbench):
 
 
 Gui.addWorkbench(RedAireWorkbench())
+
+
+class RedAireVMCWorkbench(Gui.Workbench):
+    """Banco de trabajo RedAire VMC: vivienda individual con ventilación mecánica de doble flujo y recuperación
+    de calor (como EasyVMC). Independiente del banco RedAire: sus propias barras, menú y panel de pasos; usa el
+    mismo motor (plantas, cálculo, BC3) sin cambiar nada de RedAire."""
+    MenuText = "RedAire VMC"
+    ToolTip = "Ventilación de viviendas de doble flujo con recuperación de calor (CTE DB-HS 3)"
+
+    def __init__(self):
+        import redaire
+        base = os.path.dirname(os.path.dirname(os.path.abspath(redaire.__file__)))
+        self.__class__.Icon = os.path.join(base, "icons", "RedAireVMC.svg")
+
+    def Initialize(self):
+        """Una vez, al activarlo por primera vez: sus botones, barras y menú."""
+        from redaire.gui import vmc_commands
+        vmc_commands.register()
+        for name, cmds in vmc_commands.TOOLBARS:
+            self.appendToolbar(name, cmds)
+        self.appendMenu("RedAire VMC", vmc_commands.MENU)
+
+    def Activated(self):
+        """Cada activación: el panel de plantas y el de pasos de RedAire VMC."""
+        try:
+            from PySide import QtCore
+            from redaire.gui import floors, vmc_pasos
+            QtCore.QTimer.singleShot(0, floors.show_if_wanted)
+            QtCore.QTimer.singleShot(100, vmc_pasos.on_activate)
+        except Exception:
+            pass
+
+    def Deactivated(self):
+        """Al cambiar de banco: su panel de pasos se esconde."""
+        try:
+            from redaire.gui import vmc_pasos
+            vmc_pasos.on_deactivate()
+        except Exception:
+            pass
+
+    def GetClassName(self):
+        return "Gui::PythonWorkbench"
+
+
+Gui.addWorkbench(RedAireVMCWorkbench())

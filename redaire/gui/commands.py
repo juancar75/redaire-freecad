@@ -3101,11 +3101,19 @@ COMMANDS = {
     "RedAire_Profile_agua": CmdProfileKey("agua"),
     "RedAire_Profile_gas": CmdProfileKey("gas"),
 }
+# botones del banco RedAire VMC (doble flujo): en el mismo registro (deshacer, «?», pruebas), en sus propias barras
+from .vmc_commands import COMMANDS as _VMC_COMMANDS  # noqa: E402
+COMMANDS.update(_VMC_COMMANDS)
 
 
 def register():
     """Registra todos los comandos en FreeCAD (lo llama InitGui.Initialize)."""
+    try:                                              # RedAire VMC pudo registrar ya algunos
+        have = set(Gui.listCommands())
+    except Exception:
+        have = set()
     for name, cmd in COMMANDS.items():
-        Gui.addCommand(name, cmd)
+        if name not in have:
+            Gui.addCommand(name, cmd)
     install_labels_observer()                         # etiquetas al día tras cada recálculo
     install_ambiente_observer()                       # barras del ambiente al cambiar de documento

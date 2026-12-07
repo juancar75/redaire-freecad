@@ -353,6 +353,35 @@ La **Vertical hasta cubierta** también sale de un local húmedo de la vivienda:
 ventanas y terrazas (HS 3, 3.2.1). Montante entre plantas, equilibrar, interferencias y simular siguen en el menú
 RedAire.
 
+## Banco RedAire VMC (doble flujo con recuperación de calor)
+
+*RedAire VMC* es un **banco de trabajo aparte** (lista de bancos de FreeCAD → «RedAire VMC»), como EasyVMC: una
+vivienda individual con ventilación mecánica de **doble flujo y recuperación de calor**. Tiene sus propias barras y
+su panel **RedAire VMC · Pasos**; el banco RedAire y sus ambientes siguen igual. Lo que hay de momento: plantas,
+vivienda y recintos. Los caudales del CTE DB-HS 3, el recuperador, las bocas, los conductos, el cálculo y la
+medición llegarán uno a uno.
+
+**Pasos de la vivienda**: abre el panel con los pasos (planta → vivienda → recintos → revisar), el que toca
+resaltado y un botón para hacerlo. Debajo, lo que falta de cada vivienda.
+
+**Planta de la vivienda**: el panel de plantas de RedAire y, si aún no hay ninguna, su asistente (cota, altura
+libre y plano DXF, DWG, PDF o IFC). Sin documento abierto, crea uno. La altura libre de la planta pasa a cada recinto.
+
+**Nueva vivienda**: pregunta el nombre (A, B…), la planta y los dormitorios: «Los que dibuje» (se cuentan los
+recintos de dormitorio) o un número fijo. Los dormitorios fijan la fila de la tabla 2.1 del HS 3. Si no hay planta,
+abre antes el asistente de plantas.
+
+**Recinto de la vivienda**: si hay varias viviendas pregunta de cuál es; luego pinchas las esquinas sobre el plano
+(Enter o la primera esquina cierra) o seleccionas antes su polilínea cerrada del DXF (de 1 m² o más). Al cerrar
+eliges qué es (dormitorio principal, dormitorio, salón-comedor/estudio, cocina, cocina-comedor, baño, aseo,
+lavadero o pasillo/distribuidor) y su nombre. Su **función** en el doble flujo (HS 3, 3.1.1: el aire va de los secos
+a los húmedos): secos, **impulsión**; húmedos, **extracción**; cocina-comedor, las dos; pasillo, **paso** sin boca.
+Los recintos salen en el DXF de la planta (capa RA_VIVIENDAS) y como IfcSpace en el IFC.
+
+**Datos de la vivienda**: los dormitorios y una tabla con el nombre, tipo, función, área y altura libre de cada
+recinto (0 = PENDIENTE). Los avisos dicen lo que falta para poder calcular: recintos secos o húmedos, dormitorios,
+dormitorio principal, alturas, nombres repetidos.
+
 ## Ambiente garaje (barra Edificio → Ambiente del proyecto)
 
 **Modo guiado**: al elegir el garaje se abre el panel **Pasos** con el flujo completo (datos del garaje →

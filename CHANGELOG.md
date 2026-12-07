@@ -1,5 +1,17 @@
 # Cambios de RedAire
 
+## 0.160.0 — 2026-12-07
+
+**Nuevo banco de trabajo «RedAire VMC»** (lista de bancos de FreeCAD), como EasyVMC: vivienda individual con
+ventilación mecánica de **doble flujo y recuperación de calor**. Banco aparte, con su barra «RedAire VMC · Vivienda»
+y su panel **RedAire VMC · Pasos**; RedAire y sus ambientes siguen igual. Primera funcionalidad:
+- **Planta de la vivienda** (asistente de plantas de RedAire), **Nueva vivienda** (nombre, planta y dormitorios)
+  y **Recinto de la vivienda**: dibujas el contorno sobre el plano (o eliges su polilínea cerrada) y dices qué es;
+  sale su función en el doble flujo (secos impulsión, húmedos extracción, pasillo paso; HS 3 3.1.1).
+- **Datos de la vivienda**: tabla de recintos (nombre, tipo, función, área, altura libre) con avisos de lo que
+  falta. Sin cálculo de caudales todavía (siguiente funcionalidad).
+- Los recintos salen en el DXF de la planta y como IfcSpace (con su altura libre) en el IFC.
+
 ## 0.159.0 — 2026-12-07
 
 **Ventilación de viviendas (VMC individual, CTE DB-HS 3)**: el ambiente ya se puede elegir al crear un proyecto.

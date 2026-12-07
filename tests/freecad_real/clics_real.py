@@ -699,6 +699,114 @@ def vivienda():
     App.closeDocument(doc.Name)
 
 
+def vmc_doble_flujo():
+    """Banco RedAire VMC (doble flujo): se activa el banco, Pasos, planta, vivienda y recintos por clics, datos de la
+    vivienda; y vuelta a RedAire sin que cambie nada."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    from PySide6 import QtWidgets as W
+    from redaire.core import vmc as M
+    from redaire.gui import floors, plan_extras, vmc, vmc_pasos
+    LOG.append("== Banco RedAire VMC: vivienda de doble flujo con recuperador (planta, vivienda, recintos)")
+    for d in list(App.listDocuments().values()):
+        App.closeDocument(d.Name)
+    Gui.activateWorkbench("RedAireVMCWorkbench")
+    pump(600)
+    mw = Gui.getMainWindow()
+    bars = {tb.objectName() or tb.windowTitle(): tb.isVisible() for tb in mw.findChildren(W.QToolBar)}
+    check(bars.get("RedAire VMC · Vivienda") is True, f"barra «RedAire VMC · Vivienda» visible: {bars.get('RedAire VMC · Vivienda')}")
+    check(not any(v for k, v in bars.items() if k.startswith("RedAire ·")), "ninguna barra de RedAire a la vista: "
+          + str([k for k, v in bars.items() if k.startswith("RedAire ·") and v]))
+    dk = {d.objectName(): d.isVisible() for d in mw.findChildren(W.QDockWidget)}
+    check(dk.get("RedAireVMCPasos") is True and not dk.get("RedAirePasos"), f"paneles de pasos: {dk.get('RedAireVMCPasos')}, "
+          f"RedAire {dk.get('RedAirePasos')}")
+    LOG.append(f"    pasos: {vmc_pasos._DOCK[1].help.text()[:200]}")
+    press("RedAireVMC_Plantas")                     # sin documento: lo crea y abre el asistente
+    doc = App.ActiveDocument
+    check(doc is not None and floors._DOCK is not None and floors._DOCK[0].isVisible(),
+          "documento nuevo y panel de plantas abierto")
+    if doc is not None and not floors.floors(doc):  # el asistente es de varias páginas: lo que haría el técnico
+        from redaire.core import plantas
+        from redaire.gui import floor_wizard
+        floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=2500.0))
+    check(doc is not None and len(floors.floors(doc)) >= 1, f"plantas: "
+          f"{[(f.Label, f.Cota, floors.altura_libre(f)) for f in floors.floors(doc)] if doc else None}")
+    if not floors.floors(doc):
+        return
+    f = floors.floors(doc)[-1]
+    floors.activate(f)
+    press("RedAireVMC_Vivienda")
+    vs = vmc.viviendas(doc)
+    check(len(vs) == 1, f"vivienda: {[(v.Label, v.Planta, v.Dormitorios) for v in vs]}")
+    if not vs:
+        return
+    viv = vs[0]
+    f = vmc.floor_of(viv)
+    z = float(f.Cota)
+    frame(doc, -1000, -1000, 9000, 7000, z)
+    m = Mouse()
+    rooms_ = [("dormitorio_principal", [(0, 0), (3000, 0), (3000, 4000), (0, 4000)]),
+              ("estar", [(3000, 0), (8000, 0), (8000, 4000), (3000, 4000)]),
+              ("cocina", [(0, 4000), (3000, 4000), (3000, 6000), (0, 6000)]),
+              ("bano", [(3000, 4000), (5000, 4000), (5000, 6000), (3000, 6000)]),
+              ("paso", [(5000, 4000), (8000, 4000), (8000, 6000), (5000, 6000)])]
+    orig = W.QDialog.exec
+    for kind, pts in rooms_:
+        def ex(self, *a, _k=kind):
+            if "Qué recinto" in self.windowTitle():
+                cb = self.findChildren(W.QComboBox)[0]
+                cb.setCurrentText(M.KINDS[_k])
+            return orig(self, *a)
+        W.QDialog.exec = ex
+        press("RedAireVMC_Recinto")
+        for x, y in pts:
+            m.click(x, y, z)
+        m.key("Key_Return")
+        pump(200)
+    W.QDialog.exec = orig
+    rs = vmc.recintos(doc, viv)
+    check(len(rs) == 5, f"recintos: {[(o.Label, round(o.Area, 1), o.Funcion, o.AlturaLibre) for o in rs]}")
+    check([o.Funcion for o in rs] == ["Impulsión", "Impulsión", "Extracción", "Extracción", "Paso (sin boca)"],
+          f"funciones: {[o.Funcion for o in rs]}")
+    check(all(abs(o.Area - a) < 0.3 for o, a in zip(rs, (12, 20, 6, 4, 6))), f"áreas por clics: {[o.Area for o in rs]}")
+    press("RedAireVMC_Datos")
+    LOG.append(f"    avisos de la vivienda: {list(viv.Avisos)}")
+    check(not list(viv.Avisos), f"vivienda sin avisos: {list(viv.Avisos)}")
+    vmc_pasos.refresh()
+    pump(300)
+    btns = [b.text() for b in vmc_pasos._DOCK[1].buttons]
+    LOG.append(f"    pasos: {btns}")
+    check(all(t.startswith("✓") for t in btns), "todos los pasos hechos")
+    ex = [e for e in plan_extras.collect(doc) if e.kind == "local_vivienda"]
+    check(len(ex) == 5, f"recintos en el DXF: {len(ex)}")
+    doc.saveAs(os.path.join(ROOT, "artefactos", "vmc_doble_flujo.FCStd"))
+    # vuelta a RedAire: sus barras y su panel de pasos, y el de RedAire VMC escondido
+    Gui.activateWorkbench("RedAireWorkbench")
+    pump(600)
+    bars = {tb.objectName() or tb.windowTitle(): tb.isVisible() for tb in mw.findChildren(W.QToolBar)}
+    dk = {d.objectName(): d.isVisible() for d in mw.findChildren(W.QDockWidget)}
+    check(not bars.get("RedAire VMC · Vivienda"), "en RedAire no se ve la barra de RedAire VMC")
+    check(any(v for k, v in bars.items() if k.startswith("RedAire ·")), "en RedAire se ven sus barras")
+    check(not dk.get("RedAireVMCPasos") and dk.get("RedAirePasos"), f"en RedAire: Pasos {dk.get('RedAirePasos')}, "
+          f"VMC {dk.get('RedAireVMCPasos')}")
+    App.closeDocument(doc.Name)
+    # reabrir el fichero: los recintos se reconocen
+    d2 = App.openDocument(os.path.join(ROOT, "artefactos", "vmc_doble_flujo.FCStd"))
+    rs2 = vmc.recintos(d2)
+    check(len(rs2) == 5 and len(vmc.viviendas(d2)) == 1, f"reabierto: {len(rs2)} recintos")
+    try:                                            # IFC: un IfcSpace por recinto, con su altura libre
+        from redaire.gui import bim
+        path = os.path.join(ROOT, "artefactos", "vmc_doble_flujo.ifc")
+        bim.make_bim(d2)
+        bim.export_ifc(d2, path)
+        import ifcopenshell
+        sp = [x for x in ifcopenshell.open(path).by_type("IfcSpace") if "A" in (x.Name or "")]
+        check(len(sp) == 5, f"IfcSpace de los recintos: {[x.Name for x in sp]}")
+    except Exception as e:   # noqa: BLE001
+        FAIL.append(f"IFC de RedAire VMC: {e!r}")
+    App.closeDocument(d2.Name)
+
+
 def run():
     import tempfile
     import FreeCADGui as Gui
@@ -709,7 +817,7 @@ def run():
     mw.showMaximized()
     pump(400)
     os.makedirs(os.path.join(ROOT, "artefactos"), exist_ok=True)
-    todos = (oficina, sala, basuras, garaje, garaje_completo, vivienda)
+    todos = (oficina, sala, basuras, garaje, garaje_completo, vivienda, vmc_doble_flujo)
     pedidos = [x for x in os.environ.get("REDAIRE_CLICS", "").split(",") if x]
     for f in [f for f in todos if not pedidos or f.__name__ in pedidos]:
         try:

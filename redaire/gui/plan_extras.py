@@ -66,6 +66,12 @@ def collect(doc, layers=None, scale: float = 1.0):
                     (f"ext {getattr(o, 'CaudalExtraccion', 0):g} l/s" if getattr(o, "CaudalExtraccion", 0) else "")
                 add(px.Extra("local_vivienda", float(o.Puntos[0].z), [pts], at=(cx, cy), mark=o.Label,
                              data=_data(f"Vivienda {getattr(o, 'Vivienda', '')}", q, getattr(o, "Abertura", ""))))
+            elif t == "RedAireVMC_Recinto" and len(getattr(o, "Puntos", []) or []) >= 3:   # banco RedAire VMC
+                pts = [(v.x, v.y) for v in o.Puntos]
+                cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+                add(px.Extra("local_vivienda", float(o.Puntos[0].z), [pts], at=(cx, cy), mark=o.Label,
+                             data=_data(f"Vivienda {getattr(o, 'Vivienda', '')}", getattr(o, "Funcion", ""),
+                                        f"{getattr(o, 'Area', 0):.1f} m²")))
             elif t == "RedAire_Structure" and len(getattr(o, "Puntos", []) or []) >= 3:
                 kind = "pilar" if getattr(o, "Tipo", "viga") == "pilar" else "viga"
                 add(px.Extra(kind, float(getattr(o, "Suelo", 0.0)), [[(v.x, v.y) for v in o.Puntos]]))

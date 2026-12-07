@@ -110,6 +110,7 @@ son las propiedades (criterios, caudales, medidas fijas), que son la entrada.
 | Un criterio de medición UNE | `measure_une.py` (marcar HIPÓTESIS lo que la norma no fije; valor en `data.DEFAULTS`) |
 | Un valor por defecto | `data.DEFAULTS`; el usuario lo puede sobrescribir con `redaire_config.json` |
 | Un botón | clase `Cmd...` en `commands.py`, registrarla en `COMMANDS` y añadirla en `InitGui.py` |
+| Un botón del banco RedAire VMC (doble flujo) | clase en `gui/vmc_commands.py` (`COMMANDS` y `TOOLBARS`); lógica pura en `core/vmc.py`, objetos y cuadros en `gui/vmc.py`, panel de pasos en `gui/vmc_pasos.py`; el banco es `RedAireVMCWorkbench` en `InitGui.py` |
 | Una columna de resultados | `report.py` (cabecera y filas) — la GUI y el CSV la toman solas |
 | Una exportación | módulo en `core/` (puro) + botón en `panels.py` / `commands.py` |
 
