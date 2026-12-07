@@ -811,6 +811,16 @@ def spacing_hint(doc, p) -> str:
         return (f"Dentro de {r.Label}: exige {q:.0f} m³/h. El caudal de cada rejilla lo reparte «Informe y "
                 "comprobación CTE» entre las rejillas del local." if q > 0 else
                 f"Dentro de {r.Label}: aún sin caudal exigido (rellena sus datos con «Datos de los locales»).")
+    if amb == "ventilacion_viviendas":
+        from . import viviendas
+        r = viviendas.room_at(doc, p[0], p[1], p[2])
+        if r is None:
+            return "Fuera de los locales de vivienda: la boca no contará para ningún local."
+        if not r.CaudalExtraccion:
+            return (f"Dentro de {r.Label}: es un local seco, su aire entra por aireador ({r.Abertura}); la boca "
+                    "de extracción va en la cocina, el baño o el aseo.")
+        return (f"Dentro de {r.Label}: extrae {r.CaudalExtraccion:g} l/s con {r.Abertura}. Ponla a menos de 200 mm "
+                "del techo y a más de 100 mm de un rincón (HS 3, 3.1.1); el caudal lo pone «Repartir caudal».")
     return ""
 
 

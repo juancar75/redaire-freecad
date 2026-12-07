@@ -612,17 +612,87 @@ def oficina():
     App.closeDocument(doc.Name)
 
 
+def vivienda():
+    """Ventilación de viviendas (VMC individual): locales por clics, datos, extractor, conducto, bocas y HS 3."""
+    import FreeCAD as App
+    from PySide6 import QtWidgets as W
+    from redaire.core import plantas
+    from redaire.gui import commands, floor_wizard, floors, place_tool, plan_extras, route_tool, start
+    from redaire.gui import viviendas
+    LOG.append("== Vivienda (VMC individual, HS 3) de 1 dormitorio")
+    doc = start.start(None, "ventilacion_viviendas")
+    App.setActiveDocument(doc.Name)
+    floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=2500.0))
+    f = floors.floors(doc)[0]
+    floors.activate(f)
+    z = float(f.Cota)
+    frame(doc, -1000, -1000, 9000, 7000, z)
+    m = Mouse()
+    LOG.append(f"  pasos al empezar: {todo(doc, 'ventilacion_viviendas')}")
+    orig = W.QInputDialog.getItem
+    rooms_ = [("Dormitorio principal", [(0, 0), (3000, 0), (3000, 3000), (0, 3000)]),
+              ("Salón-comedor / estar / estudio", [(3000, 0), (7000, 0), (7000, 3000), (3000, 3000)]),
+              ("Cocina", [(0, 3000), (3000, 3000), (3000, 5000), (0, 5000)]),
+              ("Baño", [(3000, 3000), (5000, 3000), (5000, 5000), (3000, 5000)])]
+    for label, pts in rooms_:
+        W.QInputDialog.getItem = staticmethod(lambda *a, _l=label, **k: (SEEN.append(("pregunta", a[1], a[2][:200])),
+                                                                         (_l, True))[1])
+        press("RedAire_DwRoom")
+        for x, y in pts:
+            m.click(x, y, z)
+        m.key("Key_Return")
+        pump(200)
+    W.QInputDialog.getItem = orig
+    rs = viviendas.rooms(doc)
+    check(len(rs) == 4, f"locales: {[(o.Label, o.Vivienda, round(o.Area, 1), str(o.TipoLocal)) for o in rs]}")
+    check(len(viviendas.dwellings(doc)) == 1, f"una sola vivienda: {viviendas.dwellings(doc)}")
+    for o in rs:
+        LOG.append(f"    {o.Label}: adm {o.CaudalAdmision} ext {o.CaudalExtraccion} l/s; {o.Abertura}")
+    press("RedAire_DwSetup")
+    LOG.append(f"  pasos: {todo(doc, 'ventilacion_viviendas')}")
+    press("RedAire_Source")
+    m.click(6000, 4000, z)
+    press("RedAire_Route")
+    t = route_tool.ACTIVE[-1] if route_tool.ACTIVE else None
+    for x, y in ((6000, 4000), (1000, 4000)):
+        m.click(x, y, z)
+    m.key("Key_Escape")
+    pump(150)
+    if t is not None and route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
+        t.finish()
+    for x in (1500, 4000):
+        press("RedAire_Place")
+        t = place_tool.ACTIVE[-1]
+        m.move(x, 4000, z)
+        LOG.append(f"    guía boca: {t.panel.step.text()[:200]}")
+        m.click(x, 4000, z)
+        t.finish()
+        pump(150)
+    LOG.append(f"  pasos: {todo(doc, 'ventilacion_viviendas')}")
+    press("RedAire_DwDistribute")
+    press("RedAire_DwCheck")
+    commands.auto_calculate(doc, show=False)
+    for v, d, st, rows, ducts, status, warns in viviendas.check_all(doc):
+        LOG.append(f"    vivienda {v}: {status}; tramos {[(n, round(q, 1), round(a), round(nd)) for n, q, a, nd, _ok in ducts]}")
+        check(status == "CUMPLE", f"HS 3 vivienda {v}: {status} {warns}")
+    ex = [e for e in plan_extras.collect(doc) if e.kind == "local_vivienda"]
+    check(len(ex) == 4, f"locales en el DXF: {len(ex)}")
+    LOG.append(f"  pasos pendientes: {todo(doc, 'ventilacion_viviendas')}")
+    doc.saveAs(os.path.join(ROOT, "artefactos", "vivienda_clics_real.FCStd"))
+    App.closeDocument(doc.Name)
+
+
 def run():
     import tempfile
     import FreeCADGui as Gui
+    patch_dialogs(tempfile.mkdtemp(prefix="redaire_clics_"))   # antes: el cuadro de inicio sale al activar
     exec(open(os.path.join(ROOT, "InitGui.py"), encoding="utf-8").read(), {"__name__": "InitGui"})
     Gui.activateWorkbench("RedAireWorkbench")
     mw = Gui.getMainWindow()
     mw.showMaximized()
     pump(400)
     os.makedirs(os.path.join(ROOT, "artefactos"), exist_ok=True)
-    patch_dialogs(tempfile.mkdtemp(prefix="redaire_clics_"))
-    todos = (oficina, sala, basuras, garaje, garaje_completo)
+    todos = (oficina, sala, basuras, garaje, garaje_completo, vivienda)
     pedidos = [x for x in os.environ.get("REDAIRE_CLICS", "").split(",") if x]
     for f in [f for f in todos if not pedidos or f.__name__ in pedidos]:
         try:

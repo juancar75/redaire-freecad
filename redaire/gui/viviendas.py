@@ -582,6 +582,18 @@ def _in_room(room, xyz, height_mm: float = 3500.0) -> bool:
     return z0 <= xyz[2] <= z0 + height_mm and point_in_poly((xyz[0], xyz[1]), poly(room))
 
 
+def room_at(doc, x: float, y: float, z: float = None):
+    """Local de vivienda bajo el punto (en su planta si se da z)."""
+    for r in rooms(doc):
+        if len(r.Puntos) < 3:
+            continue
+        if z is not None and not _in_room(r, (x, y, z)):
+            continue
+        if point_in_poly((x, y), poly(r)):
+            return r
+    return None
+
+
 def contents(doc):
     """{Name del local: dict(room, ext=[terminales de extracción dentro], nets)}."""
     from .zonas import _terminals

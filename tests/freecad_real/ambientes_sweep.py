@@ -3,7 +3,7 @@
 
     LANG=C.UTF-8 xvfb-run -a freecad tests/freecad_real/ambientes_sweep.py [ambiente ...]
 
-Para cada ambiente (por defecto climatización de oficinas; ventilación de viviendas aún no se puede elegir): proyecto nuevo con ese
+Para cada ambiente (por defecto climatización de oficinas): proyecto nuevo con ese
 ambiente, comprueba qué barras se ven de verdad en la ventana (las de Pasos y sus equipos; no las generales) y
 pulsa cada botón que se ve (barras y menú) cancelando y aceptando, como gui_sweep.py. Resultado en
 ambientes_sweep_result.txt.

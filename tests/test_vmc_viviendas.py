@@ -95,6 +95,9 @@ def test_vmc_vivienda_de_principio_a_fin(monkeypatch, tmp_path):
         _move(view, x, 410)
         _click(view, x, 410)
         tool.finish()
+    txt = ambientes.spacing_hint(doc, (1500, 4000, z))
+    assert rs[2].Label in txt and "200 mm" in txt
+    assert "seco" in ambientes.spacing_hint(doc, (1500, 1500, z))
     out = viviendas.distribute(doc)
     assert out[rs[2].Label][0] == 1 and out[rs[2].Label][1] == pytest.approx(30)   # BARP 30: 30 m³/h
     assert out[rs[3].Label][0] == 1
