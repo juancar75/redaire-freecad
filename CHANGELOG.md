@@ -1,5 +1,20 @@
 # Cambios de RedAire
 
+## 0.161.0 — 2026-12-07
+
+**Datos del catálogo S&P «Accesorios de montaje»** que pasó el técnico (silenciadores y accesorios de ventilador).
+**Cambian resultados** (ΔP de silenciadores y presión pedida al ventilador con persiana):
+- **Silenciadores SIL-CZO**: ΔP según la longitud (L = Ø×1 y Ø×2 del catálogo; Ø×1,5, la media: HIPÓTESIS) y
+  medidas nuevas 1120, 1400 y 1600 (con su atenuación y Ø exterior). Ejemplo: SIL-CZO 630 a 8.800 m³/h, 18 Pa con
+  L = 630, 23,5 con L = 945 y 29 con L = 1.260. Antes la ΔP no dependía de la longitud: las dos tablas (Ø×1 y Ø×2)
+  se habían tomado por SIL-CZ y SIL-CZO.
+- **SIL-CZ**: el catálogo no da su ΔP; toma la del SIL-CZO de la misma longitud (cota superior, el bulbo solo
+  añade pérdida) y lo avisa (VERIFICAR con S&P).
+- **Persiana de sobrepresión PER-CR**: su ΔP (curva del catálogo según la velocidad en la boca del ventilador) se
+  suma ahora a la presión que se pide al ventilador, con su aviso. Ejemplo: CHGT-800 a 16.000 m³/h, 8,8 m/s,
+  ≈ 64 Pa.
+- Siguen sin ΔP en el catálogo: acoplamientos, viseras, antivibratorios y antirretorno (aviso como hasta ahora).
+
 ## 0.158.0 — 2026-12-07
 
 Repaso del garaje con FreeCAD real y clics de verdad, ahora con **dos sótanos** con lo mismo en el mismo sitio en

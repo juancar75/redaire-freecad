@@ -2,8 +2,10 @@
 """Silenciadores circulares de catálogo (S&P SIL-CZ y SIL-CZO, Casals SIL-C y SIL-CN): pérdida de carga y atenuación.
 
 Datos: todos los ``redaire/catalogs/silenciadores/*.json`` (cada familia lleva su ``source``).
-- ΔP S&P: la ficha da 3 puntos (caudal, Pa) por diámetro; entre ellos se interpola en log-log (ley potencial);
-  por debajo del primero, ΔP ∝ Q² (EXTRAPOLADO); por encima del último, fuera de catálogo (None).
+- ΔP S&P: la ficha da 3 puntos (caudal, Pa) por diámetro y longitud (``dp_by_ld``: L = Ø×1 y Ø×2; Ø×1,5 es la
+  media, HIPÓTESIS); entre ellos se interpola en log-log (ley potencial); por debajo del primero, ΔP ∝ Q²
+  (EXTRAPOLADO); por encima del último, fuera de catálogo (None). El SIL-CZ no tiene ΔP en el catálogo: toma
+  la del SIL-CZO (cota superior, ``dp_note`` de la familia).
 - ΔP Casals (``dp_per_m``): Pa por metro de silenciador según la velocidad frontal (en la boca, Ø nominal), por
   la longitud; mismo criterio de interpolación y extrapolación.
 - Selección automática del Ø (criterio RedAire, HIPÓTESIS): el menor cuyo caudal no pasa del punto de
@@ -87,7 +89,7 @@ def _interp_loglog(xs, ys, x):
 
 
 def dp_at(family: str, dn: int, q: float, ld: float = 1.5):
-    """(ΔP Pa o None, nota) del silenciador a caudal q (m³/h); ``ld`` = L/D (solo cuenta en Casals)."""
+    """(ΔP Pa o None, nota) del silenciador a caudal q (m³/h); ``ld`` = L/D."""
     fam = catalog()["families"][family]
     if q <= 0:
         return 0.0, ""
@@ -99,16 +101,19 @@ def dp_at(family: str, dn: int, q: float, ld: float = 1.5):
             return None, f" — fuera de catálogo ({v:.1f} m/s; máx. {vs[-1]:g} m/s)"
         return dpm * dn * ld / 1000, note
     sz = fam["sizes"][str(dn)]
-    qs, dps = sz["q"], sz["dp"]
+    qs = sz["q"]
+    if "dp_by_ld" in sz:
+        key = min(sz["dp_by_ld"], key=lambda k: abs(float(k) - ld))
+        dps = sz["dp_by_ld"][key]
+    else:
+        dps = sz["dp"]
+    extra = f" — {fam['dp_note']}" if fam.get("dp_note") else ""
     if q < qs[0]:
-        return dps[0] * (q / qs[0]) ** 2, " — EXTRAPOLADO por debajo de la ficha (ΔP ∝ Q²)"
+        return dps[0] * (q / qs[0]) ** 2, " — EXTRAPOLADO por debajo de la ficha (ΔP ∝ Q²)" + extra
     if q > qs[-1] * 1.0001:
         return None, f" — fuera de catálogo (máx. {qs[-1]:.0f} m³/h)"
-    for i in range(len(qs) - 1):
-        if qs[i] <= q <= qs[i + 1]:
-            t = math.log(q / qs[i]) / math.log(qs[i + 1] / qs[i])
-            return math.exp(math.log(dps[i]) + t * (math.log(dps[i + 1]) - math.log(dps[i]))), ""
-    return dps[-1], ""
+    y, _n = _interp_loglog(qs, dps, q)
+    return y, extra
 
 
 def select(family: str, q: float, dn: Optional[int] = None, ld: float = 1.5,

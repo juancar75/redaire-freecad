@@ -7,7 +7,9 @@ Cada accesorio es opcional (casilla en el ventilador). Los que van en línea con
 la que se conecta la red: la caja se retira lo que miden, para que el conducto arranque donde acaban.
 Viseras, rejillas y persianas solo tienen sentido en la boca libre (la que no lleva conducto).
 
-Ningún catálogo da la pérdida de carga de estos accesorios: no se suma al cálculo y se avisa.
+La pérdida de carga de estos accesorios no viene en los catálogos de cada serie: no se suma al cálculo y se
+avisa. Excepción: la persiana de sobrepresión PER-CR, cuya curva ΔP-velocidad trae el catálogo general de
+accesorios de montaje de S&P (``PER_CR_DP``): esa sí se suma a la presión que pide la red.
 Los accesorios eléctricos (REGUL-2, REB, CONTROL ECOWATT, sondas…) no se ponen: los catálogos no
 los asignan por modelo (dependen de la intensidad del motor y del control que se elija).
 
@@ -47,6 +49,46 @@ FREE_ONLY = ("visera_asp", "visera_imp", "rejilla_asp", "rejilla_imp", "persiana
 SRC_CVHT = "S&P CVHT, accesorios de montaje (PDF pp. 7-8)"
 SRC_CHGT = "S&P CHGT, accesorios de montaje, pág. 330"
 SRC_TD = "S&P TD-SILENT, accesorios de montaje, págs. 30-31"
+SRC_PER_CR = ("S&P, catálogo «Accesorios de montaje» (fichero FLEXIREC_FLEXICIR que pasó el técnico, 2026-12-07), "
+              "persianas PER-CR, gráfica «Pérdida de carga» (PDF p. 8), digitalizada del trazo vectorial (±1 Pa)")
+
+#: persiana de sobrepresión PER-CR: (velocidad del aire m/s, ΔP Pa), una curva para toda la serie (SRC_PER_CR).
+#: La gráfica no dice en qué sección se mide la velocidad: RedAire la toma en la boca circular del ventilador
+#: (Ø nominal), que da la mayor velocidad y la mayor ΔP (criterio RedAire, VERIFICAR con S&P).
+PER_CR_DP = [(0.0, 0.0), (1.0, 8.2), (2.0, 12.2), (3.0, 14.6), (4.0, 17.7), (5.0, 22.6), (6.0, 29.8), (7.0, 40.0),
+             (8.0, 52.2), (9.0, 65.9), (10.0, 82.2), (11.0, 99.5), (12.0, 117.8), (13.0, 138.5), (14.0, 160.3)]
+
+
+def per_cr_dp(v: float):
+    """(ΔP Pa, nota) de la persiana PER-CR a la velocidad v (m/s): interpolación lineal en la curva; por encima
+    de 14 m/s (fin de la gráfica), ∝ v² desde el último punto, EXTRAPOLADO."""
+    if v <= 0:
+        return 0.0, ""
+    vs = [p[0] for p in PER_CR_DP]
+    if v > vs[-1]:
+        return PER_CR_DP[-1][1] * (v / vs[-1]) ** 2, " — EXTRAPOLADO por encima de 14 m/s (ΔP ∝ v²)"
+    for (v0, p0), (v1, p1) in zip(PER_CR_DP, PER_CR_DP[1:]):
+        if v0 <= v <= v1:
+            return p0 + (p1 - p0) * (v - v0) / (v1 - v0), ""
+    return PER_CR_DP[-1][1], ""
+
+
+def accessory_dp(accs: List["Accessory"], positive: bool, q_m3h: float, d_mm: Optional[float] = None):
+    """[(código, ΔP Pa, nota)] de los accesorios marcados con ΔP de catálogo (hoy, la persiana PER-CR en la boca
+    libre), al caudal q (m³/h) por la boca de Ø d (mm) del ventilador."""
+    out = []
+    side = connected_side(positive)
+    for a in accs:
+        if a.role == "persiana" and a.code.startswith("PER-CR") and a.side != side:
+            m = re.search(r"-(\d+)$", a.code)
+            d = d_mm or (float(m.group(1)) if m else None)       # «PER-CR CHGT/CGT-560» → Ø 560
+            if not d:
+                continue
+            d_mm = d
+            v = q_m3h / 3600.0 / (math.pi * (d_mm / 1000.0) ** 2 / 4.0)
+            dp, note = per_cr_dp(v)
+            out.append((a.code, dp, f"{v:.1f} m/s en la boca Ø{d_mm:.0f}{note}; {SRC_PER_CR}"))
+    return out
 
 
 @dataclass
@@ -276,7 +318,7 @@ def problems(accs: List[Accessory], positive: bool) -> List[str]:
     out = [f"{a.code}: {ROLES[a.role][1].lower()} va en la boca libre, pero esa boca lleva conducto: "
            "no se dibuja" for a in accs if a.role in FREE_ONLY and a.side == side]
     dp = [a.code for a in accs if a.role in INLINE + ("persiana", "visera_asp", "visera_imp", "rejilla_asp", "rejilla_imp")
-          and not (a.role in FREE_ONLY and a.side == side)]
+          and not (a.role in FREE_ONLY and a.side == side) and not a.code.startswith("PER-CR")]
     if dp:
         out.append("Accesorios sin pérdida de carga en el catálogo (" + ", ".join(dict.fromkeys(dp)) +
                    "): no se suman al cálculo; añádela como pérdida adicional si la conoces")
