@@ -649,6 +649,12 @@ def vivienda():
     for o in rs:
         LOG.append(f"    {o.Label}: adm {o.CaudalAdmision} ext {o.CaudalExtraccion} l/s; {o.Abertura}")
     press("RedAire_DwSetup")
+    # condiciones de obra (guía): sin indicar → PENDIENTE; luego los datos del cuadro (aireador, ventanas, campana)
+    from redaire.core import viviendas as V
+    (_v, _d, _st, _rows, _du, status, warns), = viviendas.check_all(doc)
+    check(status == "PENDIENTE" and any("1,80 m" in w for w in warns), f"obra sin indicar: {status}")
+    viviendas.apply_data(doc, {"viviendas": {"A": dict(viviendas.settings(doc, "A"), campana=V.KITCHEN_DUCT[1])},
+                               "locales": {}, "obra": {o.Name: dict(h=2100, win=0.1 * o.Area) for o in rs}})
     LOG.append(f"  pasos: {todo(doc, 'ventilacion_viviendas')}")
     press("RedAire_Source")
     m.click(6000, 4000, z)

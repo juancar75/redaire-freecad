@@ -333,6 +333,14 @@ del seco; si los aireadores suman menos que las bocas, sube el del seco que más
 (p. ej. 4 dormitorios y 3 baños: aireadores 30 + 3 × 15 + 45 = 120 m³/h y bocas 4 × 30 = 120 m³/h).
 La cocina lleva además la extracción de la zona de cocción, 50 l/s con conducto propio (HS 3 2.1.1 y 3.1.1).
 
+**Condiciones de obra** (en «Datos de las viviendas», las de la guía de comprobación): por local, la **altura del
+aireador** sobre el suelo (mayor que 1800 mm, HS 3 3.1.1-1 e), la **superficie practicable** de ventanas y puertas
+exteriores (al menos 1/20 de la útil, 4.4; obligatoria en cocinas, comedores, dormitorios y salas, 3.1.1-2; en
+baños y aseos solo se comprueba si se indica ventana) y si el húmedo está **compartimentado** (la boca, en el
+compartimento del inodoro o de la zona de cocción, 3.1.1-1 f). Por vivienda, el **conducto de la campana**: propio, o
+compartido con otras cocinas con válvula automática o antirrevoco en cada extractor (3.1.1-3). Lo que no indiques
+(-1 o «Sin indicar») sale PENDIENTE: RedAire no lo supone.
+
 **Sistema de cada vivienda** (multifabricante, en «Datos de las viviendas»): **autorregulable** (tabla 2.1, bocas
 Siber BE o S&P ALIZE BAR y aireadores Siber EA) o **higrorregulable** de un fabricante con su DIT: **Aldes** (DIT
 556R/18, tabla V y VI; bocas Cn/Bn BAHIA y entradas EH) o **Siber** (DIT 597R/23; bocas BH y entradas EA ISO HY).

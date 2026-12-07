@@ -10,6 +10,10 @@
   EA ISO C).
 - **Repartir caudal** en las bocas de los húmedos y **Comprobar HS 3**: informe por vivienda con la sección de los
   conductos (4.2.2) y la cocina de 50 l/s con conducto propio.
+- **Condiciones de obra** (guía de comprobación): aireadores a más de 1,80 m (3.1.1-1 e), ventanas y puertas
+  practicables ≥ 1/20 y ventilación natural complementaria (4.4 y 3.1.1-2), antirrevoco si varias campanas
+  comparten conducto (3.1.1-3) y boca en el compartimento del inodoro o de la zona de cocción (3.1.1-1 f). Lo no
+  indicado sale PENDIENTE.
 - **Colocar y conectar**: una boca pinchada justo sobre el eje del conducto, a su cota o por encima, ya no queda
   suelta: se conecta con una bajada corta y se avisa.
 - Los contornos cerrados de menos de 1 m² no se toman como local al dibujar locales.
