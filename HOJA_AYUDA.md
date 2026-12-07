@@ -29,14 +29,32 @@ Para Claude Code sale la línea `claude mcp add redaire -- …`. También aquí 
 ## Flujo de trabajo
 
 1. **Plantas** (R, P): sin plantas se abre el **Asistente de plantas**, que pregunta en orden cuántos sótanos (y
-   plantas) hay, la cota del suelo y la altura libre de cada uno y el plano DXF de cada uno. Si no sabes la altura
+   plantas) hay, la cota del suelo y la altura libre de cada uno y el plano de cada uno. Si no sabes la altura
    libre, marca «No la sé»: se estima con las cotas (suelo de encima − forjado de 300 mm), queda marcada como
    estimada y *Comprobar CTE* la deja PENDIENTE (mínimo 2,20 m; garajes de Madrid 2,30, puntualmente 2,10 bajo
-   conductos). Cada DXF se carga a la cota de su planta y, si cambias la cota, el plano va con ella. El eje de los
-   conductos se pone dentro de la altura libre de cada planta. *Añadir planta* e *Importar DXF* también preguntan
+   conductos). Cada plano se carga a la cota de su planta y, si cambias la cota, el plano va con ella. El eje de los
+   conductos se pone dentro de la altura libre de cada planta. *Añadir planta* y *Cargar plano* también preguntan
    dónde (sótano), la cota y la altura libre.
-   Importa el DXF de arquitectura y colócalo (*Origen*, *Escala*, *Alinear*, *Mover*). *Activar* o doble clic =
+   Carga el plano de arquitectura y colócalo (*Origen*, *Escala*, *Alinear*, *Mover*). *Activar* o doble clic =
    planta de trabajo (marcada ▶). El panel queda fijo a la izquierda, como en EasyDuct.
+
+   **Cargar plano (DXF, DWG, PDF o IFC)**: el mismo botón y el asistente aceptan los cuatro formatos.
+   - **DXF**: tal cual (capas, bloques, unidades del archivo).
+   - **DWG** (GstarCAD, AutoCAD): RedAire lo pasa a DXF con el **ODA File Converter** (gratuito) que tengas
+     instalado, el que tenga configurado FreeCAD (Preferencias → Importar/Exportar → DWG) o `dwg2dxf` de LibreDWG.
+     Si no hay ninguno, el cuadro te lo dice y te deja buscarlo o descargarlo; también puedes guardar el plano
+     como DXF desde el CAD («Guardar como» → DXF).
+   - **PDF**: solo PDF vectorial (trazado desde el CAD; uno escaneado no tiene líneas y se avisa). Te pregunta la
+     **página** y la **escala** del plano (1:50, 1:100…, la del cajetín): el PDF no la guarda. Lee las capas del PDF
+     si las trae (AutoCAD y GstarCAD las sacan); si no, agrupa por color, y los rellenos van aparte para poder
+     apagarlos con *Capas*. No lee textos. Comprueba siempre la escala con *Escala* (dos puntos sobre una cota
+     conocida).
+   - **IFC** (arquitectura o estructura): te pregunta qué **planta del IFC** va en esta planta (propone la de igual
+     nombre o cota) y la **altura de corte** sobre su suelo (1,00 m, como un plano de planta). Corta muros,
+     pilares, puertas, ventanas y escaleras y dibuja las vigas en proyección, cada cosa en su capa. Si lo marcas,
+     crea además las **vigas y pilares** de RedAire (avisos de descuelgue al trazar) y un **local** por cada
+     espacio (IfcSpace), con su nombre y contorno: luego les pones tipo y datos en *Datos de los locales*. Volver
+     a cargar el IFC los pone al día (no los duplica). Hace falta ifcopenshell (viene con FreeCAD 1.0+).
 2. **Traza el conducto** (R, T): eliges circuito (impulsión, retorno, extracción, admisión, expulsión).
    Cada circuito va a su red y con su color. *Sección* y cotas con 🔒: ancho, alto o Ø fijados (sin candado los
    calcula RedAire); se cambian luego en la línea (*RedAire · medida*).
@@ -57,7 +75,7 @@ Preferencias → Draft → Cuadrícula.
 |---|---|---|
 | Perfil | ? ¿Qué es esto? (ayuda de cualquier botón) | R, 1 |
 | Perfil | Asistente Claude (chat sobre el proyecto) | R, 0 |
-| Edificio | Plantas y plantillas DXF | R, P |
+| Edificio | Plantas y planos (DXF, DWG, PDF, IFC) | R, P |
 | Edificio | Organizador (plantas, sistemas, etiquetas, escenas) | R, Y |
 | Edificio | Biblioteca propia (rejillas y ventiladores) | R, 5 |
 | Trazado | Pasos: dibujar la red guiado | — |

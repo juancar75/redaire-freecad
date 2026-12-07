@@ -49,6 +49,7 @@ Requisitos que condicionan el diseño:
         │  route                            trazado interactivo │
         │  connect / series                 conexión y reparto  │
         │  dxf                              plantillas DXF      │
+        │  dwg / pdf_vec / ifc_plan         planos DWG, PDF, IFC│
         │  geom3d / termgeo / ports         plan 3D y puertos   │
         │  bim                              elementos IFC       │
         │  report / report_html / bc3       tablas, informe, BC3│

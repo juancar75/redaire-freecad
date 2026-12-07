@@ -25,7 +25,7 @@ def is_estimated(f) -> bool:
 
 @objects.undoable("Asistente de plantas")
 def apply_plan(doc, rows, units: str = "auto") -> list:
-    """Crea o actualiza las plantas (por nombre), sus cotas, alturas libres y planos DXF. Devuelve los avisos."""
+    """Crea o actualiza las plantas (por nombre), sus cotas, alturas libres y planos (DXF, DWG, PDF o IFC). Devuelve los avisos."""
     from . import floors as fl
     msgs = []
     have = {f.Label: f for f in fl.floors(doc)}
@@ -46,13 +46,24 @@ def apply_plan(doc, rows, units: str = "auto") -> list:
             msgs.append(m)
         if r.dxf:
             try:
-                d, _ = fl.import_dxf(f, r.dxf, units)
+                d = fl.load_plan(f, r.dxf, units, None, getattr(r, "opciones", None) or {})
                 msgs.append(f"{f.Label}: plano {os.path.basename(r.dxf)} cargado a la cota {f.Cota:.0f} mm "
                             f"({d.count} líneas).")
+                made = getattr(d, "creado", None) or {}
+                bits = [f"{v} {k}" for k, v in made.items() if v]
+                if bits:
+                    msgs.append(f"{f.Label}: del IFC, " + ", ".join(bits) + ".")
             except (OSError, ValueError) as e:
-                msgs.append(f"{f.Label}: no se pudo leer el DXF ({e}).")
+                msgs.append(f"{f.Label}: no se pudo leer el plano ({e}).")
     doc.recompute()
     return msgs
+
+
+class _RowFloor:
+    """Planta aún sin crear (fila del asistente), con lo que piden los cuadros del PDF y del IFC."""
+
+    def __init__(self, row, doc=None):
+        self.Label, self.Cota, self.Document = row.nombre, float(row.cota), doc
 
 
 class FloorWizard:
@@ -115,13 +126,13 @@ class FloorWizard:
         p3 = QtWidgets.QWidget()
         l3 = QtWidgets.QVBoxLayout(p3)
         self.dxf_table = QtWidgets.QTableWidget(0, 3)
-        self.dxf_table.setHorizontalHeaderLabels(["Planta (cota)", "Plano DXF", ""])
+        self.dxf_table.setHorizontalHeaderLabels(["Planta (cota)", "Plano", ""])
         l3.addWidget(self.dxf_table)
         uf = QtWidgets.QFormLayout()
         self.units = QtWidgets.QComboBox()
         from ..core import dxf
         self.units.addItems(["auto"] + list(dxf.UNIT_NAMES))
-        uf.addRow("Unidades de los DXF", self.units)
+        uf.addRow("Unidades de los DXF y DWG", self.units)
         l3.addLayout(uf)
         self.stack.addWidget(p3)
         # botones
@@ -151,8 +162,9 @@ class FloorWizard:
         "Paso 2 de 3 · Revisa la cota del suelo y la altura libre de cada planta con la sección del proyecto. "
         "Las cotas son una propuesta (forjado + altura libre); cámbialas por las reales. «No la sé»: la altura "
         "libre sale de las cotas.",
-        "Paso 3 de 3 · Elige el plano DXF de cada planta (puedes dejar alguna sin plano y cargarlo luego). Cada "
-        "plano se coloca a la cota de su planta. Pulsa Terminar.",
+        "Paso 3 de 3 · Elige el plano de cada planta: DXF, DWG, PDF o IFC (puedes dejar alguna sin plano y cargarlo "
+        "luego). Del PDF te pregunto página y escala; del IFC, su planta y la altura de corte. Cada plano se coloca a "
+        "la cota de su planta. Pulsa Terminar.",
     )
 
     def show_page(self, i):
@@ -245,15 +257,21 @@ class FloorWizard:
         for i, r in enumerate(reversed(self.rows)):
             t.setItem(i, 0, QtWidgets.QTableWidgetItem(f"{r.nombre} ({r.cota:.0f} mm)"))
             t.setItem(i, 1, QtWidgets.QTableWidgetItem(os.path.basename(r.dxf) if r.dxf else "— sin plano —"))
-            b = QtWidgets.QPushButton("Elegir DXF…")
+            b = QtWidgets.QPushButton("Elegir plano…")
             b.clicked.connect(lambda _=False, row=r, k=i: self.choose(row, k))
             t.setCellWidget(i, 2, b)
 
     def choose(self, row, k, path=None):
         from .qt import QtWidgets
+        from . import floors as fl
         if path is None:
-            path, _ = QtWidgets.QFileDialog.getOpenFileName(self.dlg, f"Plano DXF de {row.nombre} "
-                                                            f"(suelo a {row.cota:.0f} mm)", "", "DXF (*.dxf)")
+            path, _ = QtWidgets.QFileDialog.getOpenFileName(self.dlg, f"Plano de {row.nombre} (suelo a {row.cota:.0f} "
+                                                            "mm): DXF, DWG, PDF o IFC", "", fl.PLAN_FILTER)
+            if path:
+                opts = fl.ask_plan_options(path, _RowFloor(row, self.doc), self.dlg, getattr(row, "opciones", None))
+                if opts is None:
+                    return
+                row.opciones = {k: v for k, v in opts.items() if k != "conversor"}
         if path:
             row.dxf = path
             self.dxf_table.setItem(k, 1, QtWidgets.QTableWidgetItem(os.path.basename(path)))

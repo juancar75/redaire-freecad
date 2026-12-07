@@ -9,7 +9,7 @@ pone las cotas reales de la sección.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List, Optional, Sequence
 
 FORJADO = 300.0      # canto de forjado propuesto (criterio RedAire)
@@ -24,6 +24,7 @@ class Planta:
     libre: float
     dxf: str = ""
     estimada: bool = False     # el técnico no sabe la altura libre: se estima con las cotas
+    opciones: dict = field(default_factory=dict)   # cómo leer el plano (página/escala del PDF, planta del IFC…)
 
 
 #: alturas libres mínimas de referencia (mm), para recordarlas en el asistente: CTE DB-SUA 2 1.1 (2200 en zonas

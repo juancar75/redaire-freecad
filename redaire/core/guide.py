@@ -29,9 +29,11 @@ class Step:
 
 #: pasos en orden de trabajo
 STEPS: List[Step] = [
-    Step("plantas", "Plantas y plantilla DXF",
+    Step("plantas", "Plantas y su plano (DXF, DWG, PDF o IFC)",
          "El asistente pregunta cuántos sótanos hay, la cota y la altura libre de cada uno (o la estima) y su "
-         "DXF, que queda a la cota de su planta: el BC3 y las láminas salen por planta.", "RedAire_Floors", optional=True),
+         "plano: DXF, DWG, PDF (te pregunta página y escala) o IFC (planta y altura de corte; puede crear vigas, "
+         "pilares y locales). Queda a la cota de su planta: el BC3 y las láminas salen por planta.", "RedAire_Floors",
+         optional=True),
     Step("equipo", "Coloca el ventilador o la UTA",
          "Clic en la planta donde va el equipo: es el origen de la red.", "RedAire_Source"),
     Step("estructura", "Vigas y pilares",
@@ -95,7 +97,8 @@ STEPS: List[Step] = [
 #: natural o por impulsor, y la comprobación CTE al final
 STEPS_GARAJE: List[Step] = [
     Step("datos", "Datos del garaje",
-         "Sin plantas, primero el asistente (sótanos, cota, altura libre y DXF de cada uno); luego plazas, "
+         "Sin plantas, primero el asistente (sótanos, cota, altura libre y plano de cada uno: DXF, DWG, PDF o IFC); "
+         "luego plazas, "
          "superficie útil, altura libre y si hay control de humo, "
          "en un solo cuadro.", "RedAire_GarageSetup"),
     Step("zona", "Marca la zona de garaje",
@@ -180,7 +183,8 @@ STEPS_GARAJE: List[Step] = [
 STEPS_ZONAS: List[Step] = [
     Step("plantas", "Plantas y plantilla DXF",
          "Si ya están (de otro ambiente del mismo proyecto), se aprovechan tal cual. Si no, el asistente: plantas, "
-         "cota, altura libre y DXF de cada una.", "RedAire_Floors", optional=True),
+         "cota, altura libre y plano de cada una (DXF, DWG, PDF o IFC; del IFC salen también los locales de sus "
+         "espacios).", "RedAire_Floors", optional=True),
     Step("locales", "Dibuja cada local",
          "Pincha las esquinas del cuarto sobre el DXF por la cara interior de los muros (ves los m² mientras "
          "dibujas), o selecciona su polilínea cerrada: basuras, trasteros, CT, CGBT, contadores, RITI, bombas, "

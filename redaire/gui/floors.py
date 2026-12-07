@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Plantas y plantillas DXF (como el panel «Edificio» de EasyDuct).
+"""Plantas y plantillas DXF, DWG, PDF o IFC (como el panel «Edificio» de EasyDuct).
 
 Cada **planta** es un grupo del documento con:
   * ``Cota``: cota absoluta del suelo (mm);
   * ``AlturaInstalacion``: altura del eje de los conductos sobre el suelo (mm);
   * ``AlturaTerminal``: altura de la cara de difusores y rejillas de techo sobre el suelo (mm);
-  * su **plantilla**: el DXF de arquitectura (``core/dxf.py``) como líneas grises a la cota de la
-    planta, con las capas elegidas y un origen común (para que las plantas cuadren entre sí).
+  * su **plantilla**: el plano de arquitectura como líneas grises a la cota de la planta, con las capas
+    elegidas y un origen común (para que las plantas cuadren entre sí). Formatos: DXF (``core/dxf.py``), DWG
+    (pasado a DXF con el ODA File Converter o LibreDWG, ``core/dwg.py``), PDF vectorial a la escala 1:N que dice
+    el técnico (``core/pdf_vec.py``) e IFC cortado a una altura sobre el suelo (``core/ifc_plan.py``; además
+    vigas, pilares y locales de sus IfcSpace si se piden).
 
 *Activar* una planta fija la altura de trabajo de *Dibujar conducto* (cota + instalación) y la de
 la cara de los terminales (cota + terminal), y deja visible solo su plantilla. Las líneas de la
@@ -67,7 +70,7 @@ def make_floor(doc, name: str, cota: float = 0.0, instalacion: float = 2800.0, t
                   "Altura del eje de los conductos sobre el suelo (mm)")
     g.addProperty("App::PropertyFloat", "AlturaTerminal", GROUP,
                   "Altura de la cara de difusores y rejillas de techo sobre el suelo (mm)")
-    g.addProperty("App::PropertyString", "ArchivoDXF", GROUP, "Plantilla DXF de arquitectura")
+    g.addProperty("App::PropertyString", "ArchivoDXF", GROUP, "Plano de arquitectura de la planta (DXF, DWG, PDF o IFC)")
     g.addProperty("App::PropertyString", "Unidades", GROUP, "Unidades del DXF (auto, mm, cm, m)")
     g.addProperty("App::PropertyStringList", "Capas", GROUP, "Capas del DXF que se ven (vacío = todas)")
     g.addProperty("App::PropertyFloat", "OrigenX", GROUP, "Punto del DXF que va al origen (mm)")
@@ -98,6 +101,10 @@ def ensure_props(g) -> None:
         g.addProperty("App::PropertyFloat", "Giro", GROUP, "Giro de la plantilla alrededor del origen (grados)")
         g.addProperty("App::PropertyFloat", "DesplazamientoX", GROUP, "Dónde queda el origen del DXF en el modelo (mm)")
         g.addProperty("App::PropertyFloat", "DesplazamientoY", GROUP, "Dónde queda el origen del DXF en el modelo (mm)")
+    if not hasattr(g, "TipoPlano"):
+        g.addProperty("App::PropertyString", "TipoPlano", GROUP, "Formato del plano de la planta: DXF, DWG, PDF o IFC")
+        g.addProperty("App::PropertyString", "OpcionesPlano", GROUP,
+                      "Cómo se leyó el plano (página y escala del PDF; planta y altura de corte del IFC), en JSON")
 
 
 FORJADO = 300.0          # canto de forjado entre plantas al proponer cotas (criterio RedAire; la cota se edita)
@@ -167,7 +174,7 @@ def set_cota(floor, cota: float) -> str:
             reload(floor)
         else:
             t.Placement.Base = t.Placement.Base + App.Vector(0, 0, dz)
-    return f"{floor.Label}: suelo a la cota {cota:.0f} mm" + (" y su plano DXF con él." if t is not None else ".")
+    return f"{floor.Label}: suelo a la cota {cota:.0f} mm" + (" y su plano con él." if t is not None else ".")
 
 
 def placement_args(floor) -> dict:
@@ -222,21 +229,136 @@ def build_template(floor, drawing, layers=None):
     return o
 
 
-def import_dxf(floor, path: str, units: str = "auto", layers=None):
-    """Lee el DXF y pone la plantilla en la planta. Devuelve (Drawing, objeto plantilla)."""
-    d = dxf.read(path, None if units in ("", "auto") else units)
+PLAN_FILTER = "Planos (*.dxf *.dwg *.pdf *.ifc);;DXF (*.dxf);;DWG (*.dwg);;PDF (*.pdf);;IFC (*.ifc)"
+
+
+def plan_kind(path: str) -> str:
+    """DXF, DWG, PDF o IFC según la extensión del archivo."""
+    ext = os.path.splitext(path or "")[1].lower().lstrip(".")
+    return ext.upper() if ext in ("dxf", "dwg", "pdf", "ifc") else "DXF"
+
+
+def plan_options(floor) -> dict:
+    """Opciones con que se leyó el plano de la planta (vacío si no hay)."""
+    import json
+    try:
+        return json.loads(getattr(floor, "OpcionesPlano", "") or "{}")
+    except ValueError:
+        return {}
+
+
+def dwg_converter() -> str:
+    """Conversor DWG → DXF: el elegido en RedAire, el ODA que tenga FreeCAD o el primero que se encuentre."""
+    from ..core import dwg
+    chosen = ""
+    oda = ""
+    try:
+        chosen = App.ParamGet(PARAMS).GetString("ConversorDWG", "")
+        oda = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft").GetString("TeighaFileConverter", "")
+    except Exception:
+        pass
+    return dwg.find(chosen, oda) or ""
+
+
+def set_dwg_converter(path: str) -> None:
+    try:
+        App.ParamGet(PARAMS).SetString("ConversorDWG", path or "")
+    except Exception:
+        pass
+
+
+def read_plan(path: str, units: str = "auto", opts: dict = None):
+    """Lee el plano (DXF, DWG, PDF o IFC). Devuelve (Drawing, IfcPlan o None). ValueError si no se puede."""
+    from ..core import dwg, ifc_plan, pdf_vec
+    opts = opts or {}
+    kind = plan_kind(path)
+    if not os.path.exists(path):
+        raise ValueError(f"no encuentro el archivo «{path}»")
+    if kind == "PDF":
+        return pdf_vec.read(path, int(opts.get("pagina", 1)), float(opts.get("escala", 100.0))), None
+    if kind == "IFC":
+        plan = ifc_plan.read(path, opts.get("planta_guid", ""), float(opts.get("corte", ifc_plan.CUT_H)),
+                             opts.get("planta", ""))
+        return plan.drawing, plan
+    if kind == "DWG":
+        exe = opts.get("conversor") or dwg_converter()
+        tmp = dwg.convert(path, exe)
+        d = dxf.read(tmp, None if units in ("", "auto") else units)
+        d.warnings.insert(0, f"DWG pasado a DXF con {dwg.label(exe)}.")
+        return d, None
+    return dxf.read(path, None if units in ("", "auto") else units), None
+
+
+def import_plan(floor, path: str, units: str = "auto", layers=None, opts: dict = None):
+    """Lee el plano (DXF, DWG, PDF o IFC) y pone la plantilla en la planta. Devuelve (Drawing, objeto plantilla).
+    Del IFC, el IfcPlan queda en ``Drawing.ifc`` para crear vigas, pilares y locales (:func:`ifc_objects`)."""
+    import json
+    ensure_props(floor)
+    d, plan = read_plan(path, units, opts)
+    d.ifc = plan
     floor.ArchivoDXF = path
+    floor.TipoPlano = plan_kind(path)
+    floor.OpcionesPlano = json.dumps({k: v for k, v in (opts or {}).items() if k != "conversor"}, ensure_ascii=False)
     floor.Unidades = units or "auto"
     floor.Capas = sorted(layers) if layers else []
     o = build_template(floor, d, layers)
     return d, o
 
 
+def import_dxf(floor, path: str, units: str = "auto", layers=None, opts: dict = None):
+    """Compatibilidad: igual que :func:`import_plan` (acepta DXF, DWG, PDF e IFC)."""
+    return import_plan(floor, path, units, layers, opts)
+
+
 def reload(floor):
-    """Vuelve a leer el DXF de la planta (tras cambiar capas, unidades u origen)."""
+    """Vuelve a leer el plano de la planta (tras cambiar capas, unidades u origen)."""
     if not floor.ArchivoDXF or not os.path.exists(floor.ArchivoDXF):
-        raise ValueError(f"{floor.Label}: no encuentro el DXF «{floor.ArchivoDXF}»")
-    return import_dxf(floor, floor.ArchivoDXF, floor.Unidades, list(floor.Capas) or None)
+        raise ValueError(f"{floor.Label}: no encuentro el plano «{floor.ArchivoDXF}»")
+    return import_plan(floor, floor.ArchivoDXF, floor.Unidades, list(floor.Capas) or None, plan_options(floor))
+
+
+def ifc_objects(floor, plan, members: bool = True, spaces: bool = True) -> dict:
+    """Crea (o pone al día, por GlobalId) las vigas y pilares de RedAire y los locales de los IfcSpace de la
+    planta. Cotas: las del IFC relativas a su suelo, sobre la cota de la planta de RedAire. Devuelve
+    {"vigas", "pilares", "locales"} con cuántos."""
+    out = {"vigas": 0, "pilares": 0, "locales": 0}
+    if plan is None:
+        return out
+    doc = floor.Document
+    z = float(floor.Cota)
+    if members and plan.members:
+        from . import structure_tool as stt
+        have = {getattr(o, "OrigenIFC", ""): o for o in doc.Objects if hasattr(o, "OrigenIFC")}
+        for m in plan.members:
+            o = have.get(m.guid)
+            if o is None:
+                o = stt.make_element(m.kind, m.poly, floor, doc, name=m.name)
+                o.addProperty("App::PropertyString", "OrigenIFC", "Estructura", "GlobalId del elemento en el IFC")
+                o.OrigenIFC = m.guid
+            else:
+                o.Puntos = [App.Vector(x, y, z + m.z0) for x, y in m.poly]
+            o.Suelo, o.Techo = z + m.z0, z + m.z1
+            o.Descuelgue = (m.z1 - m.z0) if m.kind == "viga" else 0.0
+            o.Proxy.execute(o)
+            out["vigas" if m.kind == "viga" else "pilares"] += 1
+    if spaces and plan.spaces:
+        from . import zonas
+        have = {getattr(o, "OrigenIFC", ""): o for o in doc.Objects if hasattr(o, "OrigenIFC")}
+        for sp in plan.spaces:
+            o = have.get(sp.guid)
+            if o is None:
+                o = zonas.make_room(sp.poly, floor, doc)
+                o.addProperty("App::PropertyString", "OrigenIFC", "Local", "GlobalId del IfcSpace del que sale")
+                o.OrigenIFC = sp.guid
+                o.Label = sp.name
+                if hasattr(o, "EtiquetaPropuesta"):
+                    o.EtiquetaPropuesta = o.Label
+            else:
+                o.Puntos = [App.Vector(x, y, z + 5.0) for x, y in sp.poly]
+                o.Proxy.execute(o)
+            out["locales"] += 1
+    doc.recompute()
+    return out
 
 
 # ---------------------------------------------------------------- alinear, escalar, girar, mover
@@ -407,6 +529,12 @@ class PickPoints:
 
 
 # ---------------------------------------------------------------- cuadros guiados
+def _wt_message(parent, title, text, command="RedAire_Floors", warning=False):
+    """Aviso con «? Ayuda» (whatsthis.message)."""
+    from .whatsthis import message
+    return message(parent, title, text, command, warning)
+
+
 def _help_box(dlg, lay, key="RedAire_Floors"):
     from .qt import QtWidgets
     from .whatsthis import add_help
@@ -455,7 +583,7 @@ def new_floor_dialog(doc, parent=None):
     dlg.setWindowTitle("RedAire · Nueva planta")
     lay = QtWidgets.QVBoxLayout(dlg)
     lay.addWidget(_info("Paso 1 de 2 · Di dónde está la planta. Cada planta lleva su cota de suelo y su altura "
-                        "libre: el plano DXF se carga a esa cota, y los conductos, montantes, la comprobación de "
+                        "libre: el plano (DXF, DWG, PDF o IFC) se carga a esa cota, y los conductos, montantes, la comprobación de "
                         "altura libre, el CFD y el IFC usan las de cada planta. La cota propuesta supone un "
                         "forjado de 300 mm: pon la real de la sección."))
     form = QtWidgets.QFormLayout()
@@ -506,9 +634,9 @@ def import_floor_dialog(fls, current=None, parent=None):
     if not fls:
         return None
     dlg = QtWidgets.QDialog(parent)
-    dlg.setWindowTitle("RedAire · Cargar plano DXF")
+    dlg.setWindowTitle("RedAire · Cargar plano (DXF, DWG, PDF o IFC)")
     lay = QtWidgets.QVBoxLayout(dlg)
-    lay.addWidget(_info("Paso 2 de 2 · Elige la planta del plano y comprueba la cota de su suelo: el DXF se "
+    lay.addWidget(_info("Paso 2 de 2 · Elige la planta del plano y comprueba la cota de su suelo: el plano se "
                         "coloca a esa cota. Si es otra, cámbiala aquí (el plano ya cargado, si lo hay, se mueve con "
                         "ella). Luego eliges el archivo."))
     form = QtWidgets.QFormLayout()
@@ -528,9 +656,199 @@ def import_floor_dialog(fls, current=None, parent=None):
     return fls[cb.currentIndex()], cota.value()
 
 
+def _exec(dlg):
+    return dlg.exec() if hasattr(dlg, "exec") else dlg.exec_()
+
+
+def dwg_dialog(parent=None) -> str:
+    """Sin conversor DWG → DXF: explica las salidas (ODA File Converter gratuito o «Guardar como» DXF desde
+    GstarCAD/AutoCAD) y deja buscar el ejecutable. Devuelve la ruta del conversor o "" si se cancela."""
+    from .qt import QtWidgets
+    from ..core import dwg
+    dlg = QtWidgets.QDialog(parent)
+    dlg.setWindowTitle("RedAire · Cargar plano DWG")
+    lay = QtWidgets.QVBoxLayout(dlg)
+    lay.addWidget(_info("No encuentro en este equipo un conversor de DWG a DXF (el DWG es un formato cerrado; "
+                        "RedAire lo pasa a DXF y lo lee).\n\n" + dwg.HOW_TO))
+    row = QtWidgets.QHBoxLayout()
+    found = {"exe": ""}
+    b_find = QtWidgets.QPushButton("Buscar el conversor…")
+    b_web = QtWidgets.QPushButton("Descargar ODA File Converter")
+    row.addWidget(b_find)
+    row.addWidget(b_web)
+    lay.addLayout(row)
+
+    def pick():
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(dlg, "ODAFileConverter o dwg2dxf", "", "Programas (*)")
+        if path:
+            found["exe"] = path
+            set_dwg_converter(path)
+            dlg.accept()
+
+    def web():
+        try:
+            from .qt import QtGui, QtCore
+            QtGui.QDesktopServices.openUrl(QtCore.QUrl(dwg.ODA_URL))
+        except Exception:
+            pass
+
+    b_find.clicked.connect(pick)
+    b_web.clicked.connect(web)
+    bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Cancel)
+    from .whatsthis import add_help
+    add_help(bb, "RedAire_Floors")
+    bb.rejected.connect(dlg.reject)
+    lay.addWidget(bb)
+    _exec(dlg)
+    return found["exe"]
+
+
+PDF_SCALES = ["1:50", "1:75", "1:100", "1:150", "1:200", "1:250", "1:500"]
+
+
+def pdf_dialog(path: str, floor=None, parent=None, prev: dict = None):
+    """Página y escala 1:N del plano en PDF (las pone el técnico: el PDF no las dice). Devuelve opts o None."""
+    from .qt import QtWidgets
+    from ..core import pdf_vec
+    prev = prev or {}
+    try:
+        n = pdf_vec.page_count(path)
+    except (OSError, ValueError) as e:
+        _wt_message(parent, "RedAire · Cargar plano PDF", f"No se pudo leer el PDF: {e}", "RedAire_Floors", True)
+        return None
+    dlg = QtWidgets.QDialog(parent)
+    dlg.setWindowTitle("RedAire · Cargar plano PDF")
+    lay = QtWidgets.QVBoxLayout(dlg)
+    lay.addWidget(_info(
+        "El PDF no guarda la escala del plano: dime a qué escala está impreso (lo pone el cajetín) y qué página es"
+        + (f" de {floor.Label}" if floor is not None else "") + ". RedAire lee las líneas (no textos ni imágenes; "
+        "un PDF escaneado no sirve) y, si el PDF trae capas (AutoCAD y GstarCAD las sacan al trazar), las respeta. "
+        "Después comprueba la escala con «Escala por dos puntos» sobre una cota conocida."))
+    form = QtWidgets.QFormLayout()
+    page = QtWidgets.QSpinBox()
+    page.setRange(1, max(1, n))
+    page.setValue(min(max(1, int(prev.get("pagina", 1))), max(1, n)))
+    form.addRow(f"Página (de {n})", page)
+    sc = QtWidgets.QComboBox()
+    sc.setEditable(True)
+    sc.addItems(PDF_SCALES)
+    sc.setCurrentText(f"1:{float(prev.get('escala', 100)):g}")
+    form.addRow("Escala del plano", sc)
+    lay.addLayout(form)
+    _help_box(dlg, lay)
+    while True:
+        if not _exec(dlg):
+            return None
+        txt = sc.currentText().replace(" ", "").split(":")[-1].replace(",", ".")
+        try:
+            n_scale = float(txt)
+            if n_scale <= 0:
+                raise ValueError
+            return {"pagina": page.value(), "escala": n_scale}
+        except ValueError:
+            _wt_message(dlg, "RedAire · Cargar plano PDF", "Escribe la escala como 1:100 (o solo 100).",
+                        "RedAire_Floors", True)
+
+
+def ifc_dialog(path: str, floor=None, parent=None, prev: dict = None):
+    """Planta del IFC, altura de corte y qué crear (vigas y pilares; locales de los IfcSpace). Devuelve opts o None."""
+    from .qt import QtWidgets
+    from ..core import ifc_plan
+    prev = prev or {}
+    try:
+        sts = ifc_plan.storeys(path)
+    except ImportError:
+        _wt_message(parent, "RedAire · Cargar plano IFC", "Para leer IFC hace falta ifcopenshell (viene con FreeCAD "
+                    "1.0 o posterior y su banco BIM).", "RedAire_Floors", True)
+        return None
+    except Exception as e:
+        _wt_message(parent, "RedAire · Cargar plano IFC", f"No se pudo leer el IFC: {e}", "RedAire_Floors", True)
+        return None
+    if not sts:
+        _wt_message(parent, "RedAire · Cargar plano IFC", "El IFC no tiene plantas (IfcBuildingStorey).",
+                    "RedAire_Floors", True)
+        return None
+    dlg = QtWidgets.QDialog(parent)
+    dlg.setWindowTitle("RedAire · Cargar plano IFC")
+    lay = QtWidgets.QVBoxLayout(dlg)
+    lay.addWidget(_info(
+        "Elige la planta del IFC que va" + (f" en {floor.Label} (suelo a {floor.Cota:.0f} mm)" if floor is not None
+                                            else "") + ". RedAire corta muros, pilares, puertas y ventanas a la altura "
+        "que digas sobre su suelo (como un plano de planta) y dibuja las vigas en proyección. Puede crear además las "
+        "vigas y pilares de RedAire (avisos de descuelgue al trazar) y un local por cada espacio (IfcSpace)."))
+    form = QtWidgets.QFormLayout()
+    cb = QtWidgets.QComboBox()
+    cb.addItems([f"{n} (cota {z:.0f} mm)" for n, z, g in sts])
+    guid = prev.get("planta_guid") or (getattr(floor, "IfcGuidPlanta", "") if floor is not None else "")
+    idx = next((i for i, t in enumerate(sts) if guid and t[2] == guid), None)
+    if idx is None and floor is not None:
+        idx = next((i for i, t in enumerate(sts) if t[0] == floor.Label), None)
+    if idx is None and floor is not None:
+        idx = min(range(len(sts)), key=lambda i: abs(sts[i][1] - float(floor.Cota)))
+    cb.setCurrentIndex(idx or 0)
+    form.addRow("Planta del IFC", cb)
+    cut = _mm_box(100, 5000, float(prev.get("corte", ifc_plan.CUT_H)))
+    form.addRow("Altura de corte sobre el suelo", cut)
+    lay.addLayout(form)
+    mem = QtWidgets.QCheckBox("Crear las vigas y pilares de RedAire con los del IFC (avisos al trazar)")
+    mem.setChecked(bool(prev.get("vigas", True)))
+    lay.addWidget(mem)
+    spc = QtWidgets.QCheckBox("Crear un local por cada espacio del IFC (IfcSpace)")
+    garage = floor is not None and getattr(floor, "Document", None) is not None and _is_garage(floor.Document)
+    spc.setChecked(bool(prev.get("locales", not garage)))
+    spc.setToolTip("Los locales salen con su nombre y contorno; su tipo y datos se ponen en «Datos de los locales».")
+    lay.addWidget(spc)
+    _help_box(dlg, lay)
+    if not _exec(dlg):
+        return None
+    n, z, g = sts[cb.currentIndex()]
+    return {"planta": n, "planta_guid": g, "cota_ifc": z, "corte": cut.value(),
+            "vigas": mem.isChecked(), "locales": spc.isChecked()}
+
+
+def ask_plan_options(path: str, floor=None, parent=None, prev: dict = None):
+    """Lo que hace falta para leer el plano según su formato (nada para DXF). Devuelve opts o None si se cancela."""
+    kind = plan_kind(path)
+    if kind == "PDF":
+        return pdf_dialog(path, floor, parent, prev)
+    if kind == "IFC":
+        return ifc_dialog(path, floor, parent, prev)
+    if kind == "DWG":
+        exe = dwg_converter() or dwg_dialog(parent)
+        return {"conversor": exe} if exe else None
+    return {}
+
+
+def plan_message(floor, d, opts=None) -> str:
+    """Frase del resultado de cargar el plano (y de lo creado desde el IFC)."""
+    kind = getattr(floor, "TipoPlano", "") or "DXF"
+    msg = (f"{floor.Label}: plano {kind} con {d.count} líneas en {len(d.layers)} capas ({d.units_src}), cargado a la "
+           f"cota {floor.Cota:.0f} mm.")
+    made = getattr(d, "creado", None)
+    if made:
+        bits = [f"{v} {k}" for k, v in made.items() if v]
+        if bits:
+            msg += " Del IFC: " + ", ".join(bits) + "."
+            if made.get("locales"):
+                msg += " Pon el tipo y los datos de cada local en «Datos de los locales»."
+    if d.warnings:
+        msg += " " + " ".join(d.warnings)
+    return msg
+
+
+def load_plan(floor, path: str, units: str = "auto", layers=None, opts: dict = None):
+    """Carga el plano y, si es un IFC, crea lo que se pidió (vigas y pilares, locales). Devuelve el Drawing."""
+    d, _ = import_plan(floor, path, units, layers, opts)
+    plan = getattr(d, "ifc", None)
+    if plan is not None:
+        o = opts or {}
+        d.creado = ifc_objects(floor, plan, bool(o.get("vigas", True)), bool(o.get("locales", False)))
+    return d
+
+
 # ---------------------------------------------------------------- panel
 class FloorsPanel:
-    """Panel de tarea: tabla de plantas (nombre, cotas) y botones de plantilla DXF."""
+    """Panel de tarea: tabla de plantas (nombre, cotas) y botones de plantilla (DXF, DWG, PDF o IFC)."""
 
     COLS = ("Planta", "Cota suelo (mm)", "Altura libre (mm)", "Eje conductos (mm)", "Cara terminales (mm)", "Plantilla")
 
@@ -555,13 +873,13 @@ class FloorsPanel:
         self.table.setHorizontalHeaderLabels(list(self.COLS))
         lay.addWidget(self.table)
         row = QtWidgets.QHBoxLayout()
-        wiz = QtWidgets.QPushButton("Asistente de plantas: sótanos, cotas, altura libre y DXF…")
+        wiz = QtWidgets.QPushButton("Asistente de plantas: sótanos, cotas, altura libre y planos…")
         wiz.setToolTip("Te pregunta en orden cuántos sótanos hay, la cota y la altura libre de cada uno (o la "
-                       "estima si no la sabes) y el plano DXF de cada uno, y lo crea todo.")
+                       "estima si no la sabes) y el plano de cada uno (DXF, DWG, PDF o IFC), y lo crea todo.")
         wiz.clicked.connect(self.wizard)
         lay.addWidget(wiz)
         for text, fn in (("Añadir planta", self.add), ("Quitar", self.remove),
-                         ("Importar DXF…", self.import_dialog), ("Capas…", self.layers_dialog),
+                         ("Cargar plano (DXF, DWG, PDF, IFC)…", self.import_dialog), ("Capas…", self.layers_dialog),
                          ("Activar", self.activate_selected)):
             b = QtWidgets.QPushButton(text)
             b.clicked.connect(fn)
@@ -631,7 +949,7 @@ class FloorsPanel:
         lay.addWidget(box)
         self.table.currentCellChanged.connect(lambda *a: self.show_values())
         self.status = QtWidgets.QLabel("Empieza por el «Asistente de plantas»: te pregunta los sótanos, la cota y "
-                                       "la altura libre de cada uno y su plano DXF.")
+                                       "la altura libre de cada uno y su plano.")
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
         self.refresh()
@@ -795,7 +1113,7 @@ class FloorsPanel:
         self.table.setCurrentCell(fl.index(f), 0)
         self.status.setText(f"{f.Label} creada: suelo a {f.Cota:.0f} mm, altura libre {opts['libre']:.0f} mm, "
                             f"eje de conductos a {f.AlturaInstalacion:.0f} mm del suelo. {fit} "
-                            "Siguiente: «Importar DXF…» para cargar su plano a esa cota.")
+                            "Siguiente: «Cargar plano…» (DXF, DWG, PDF o IFC) para ponerlo a esa cota.")
         return f
 
     def remove(self):
@@ -822,28 +1140,31 @@ class FloorsPanel:
         f, cota = pick
         moved = set_cota(f, cota)
         self.refresh()
-        path, _ = QtWidgets.QFileDialog.getOpenFileName(self.form, f"Plano DXF de {f.Label} (suelo a {f.Cota:.0f} mm)",
-                                                        "", "DXF (*.dxf)")
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self.form, f"Plano de {f.Label} (suelo a {f.Cota:.0f} mm): DXF, DWG, PDF o IFC", "", PLAN_FILTER)
         if not path:
-            self.status.setText((moved + " " if moved else "") + "No se ha elegido ningún DXF.")
+            self.status.setText((moved + " " if moved else "") + "No se ha elegido ningún plano.")
             return None
-        return self.do_import(f, path)
+        opts = ask_plan_options(path, f, self.form)
+        if opts is None:
+            self.status.setText(f"Carga del plano {plan_kind(path)} cancelada.")
+            return None
+        return self.do_import(f, path, None, opts)
 
-    def do_import(self, f, path, layers=None):
+    def do_import(self, f, path, layers=None, opts=None):
         f.OrigenX, f.OrigenY = self.ox.value(), self.oy.value()
+        if opts is None:
+            opts = plan_options(f) if path == f.ArchivoDXF else {}
         try:
-            d, _ = import_dxf(f, path, self.units.currentText(), layers)
+            with objects.undo_step(self.doc, "Cargar plano"):
+                d = load_plan(f, path, self.units.currentText(), layers, opts)
         except (OSError, ValueError) as e:
             self.status.setText(f"No se pudo leer: {e}")
             return None
         self.last = d
-        msg = (f"{f.Label}: {d.count} líneas en {len(d.layers)} capas, unidades {d.units_src}, cargado a la cota "
-               f"{f.Cota:.0f} mm.")
-        if d.warnings:
-            msg += " " + " ".join(d.warnings)
-        self.status.setText(msg)
+        self.status.setText(plan_message(f, d, opts))
         for w in d.warnings:
-            App.Console.PrintWarning(f"RedAire DXF: {w}\n")
+            App.Console.PrintWarning(f"RedAire plano: {w}\n")
         self.refresh()
         self.doc.recompute()
         return d
@@ -852,9 +1173,13 @@ class FloorsPanel:
         from .qt import QtCore, QtWidgets
         f = self._selected()
         if f is None or not f.ArchivoDXF:
-            self.status.setText("Importa antes el DXF de la planta.")
+            self.status.setText("Carga antes el plano de la planta (DXF, DWG, PDF o IFC).")
             return
-        d = dxf.read(f.ArchivoDXF, None if f.Unidades in ("", "auto") else f.Unidades)
+        try:
+            d, _ = read_plan(f.ArchivoDXF, f.Unidades, plan_options(f))
+        except (OSError, ValueError) as e:
+            self.status.setText(f"No se pudo leer: {e}")
+            return
         dlg = QtWidgets.QDialog(self.form)
         dlg.setWindowTitle(f"Capas de {os.path.basename(f.ArchivoDXF)}")
         v = QtWidgets.QVBoxLayout(dlg)

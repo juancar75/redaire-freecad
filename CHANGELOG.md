@@ -1,5 +1,19 @@
 # Cambios de RedAire
 
+## 0.156.0 — 2026-12-07
+
+**Plantillas en DWG, PDF e IFC**, además de DXF, en «Plantas» → *Cargar plano* y en el asistente de plantas. Cada
+plano va a su planta, a su cota, y se coloca, escala y gira como los DXF.
+- **DWG**: se pasa a DXF con el ODA File Converter (gratuito) o con `dwg2dxf` de LibreDWG; RedAire busca el que
+  tengas (también el que tenga configurado FreeCAD). Si no hay ninguno, el cuadro lo explica, deja buscarlo o
+  descargarlo, y recuerda que GstarCAD y AutoCAD guardan como DXF.
+- **PDF vectorial**: pregunta la página y la escala del plano (1:N); lee las capas del PDF o agrupa por color
+  (rellenos aparte). Avisa si es un PDF escaneado y recuerda comprobar la escala con dos puntos.
+- **IFC**: pregunta la planta del IFC y la altura de corte (1,00 m); corta muros, pilares, puertas, ventanas y
+  escaleras, y dibuja las vigas en proyección. Opcional: crea las vigas y pilares de RedAire (avisos de descuelgue)
+  y un local por cada IfcSpace con su nombre y contorno. Volver a cargar los pone al día sin duplicar.
+- «Pasos» y la «?» explican los cuatro formatos.
+
 ## 0.155.0 — 2026-12-07
 
 Revisión a fondo con FreeCAD real y clics de ratón de verdad (sala de reuniones, basuras con compuerta, garaje de 40
