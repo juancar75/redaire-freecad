@@ -1,6 +1,6 @@
 # Cambios de RedAire
 
-## 0.159.0 — 2026-12-07
+## 0.160.0 — 2026-12-07
 
 **Ventilación de viviendas (VMC individual, CTE DB-HS 3)**: el ambiente ya se puede elegir al crear un proyecto.
 - **Local de vivienda**: pregunta la vivienda (y sus dormitorios si es nueva), dibujas el local sobre el DXF y
@@ -27,6 +27,22 @@
   máximo.
 - Barra «RedAire · Viviendas», Pasos propios, vertical hasta cubierta desde un local húmedo, locales en el DXF y
   como IfcSpace en el IFC. Montante, equilibrar, interferencias y simular pasan al menú.
+
+## 0.159.0 — 2026-12-07
+
+**Datos del catálogo S&P «Accesorios de montaje»** que pasó el técnico (silenciadores y accesorios de ventilador).
+**Cambian resultados** (ΔP de silenciadores y presión pedida al ventilador con persiana):
+- **Silenciadores SIL-CZO**: ΔP según la longitud (L = Ø×1 y Ø×2 del catálogo; Ø×1,5, la media: HIPÓTESIS) y
+  medidas nuevas 1120, 1400 y 1600 (con su atenuación y Ø exterior). Ejemplo: SIL-CZO 630 a 8.800 m³/h, 18 Pa con
+  L = 630, 23,5 con L = 945 y 29 con L = 1.260. Antes la ΔP no dependía de la longitud (edición anterior del
+  catálogo, una tabla por modelo).
+- **SIL-CZ**: el catálogo nuevo no da su ΔP; toma la del SIL-CZO de la misma longitud (cota superior, el bulbo
+  solo añade pérdida) y lo avisa. La tabla SIL-CZ de la edición anterior (sin longitud) coincide ±10 % con la del
+  SIL-CZO Ø×1; para Ø×1,5 y Ø×2 no hay dato publicado (VERIFICAR con S&P).
+- **Persiana de sobrepresión PER-CR**: su ΔP (curva del catálogo según la velocidad en la boca del ventilador) se
+  suma ahora a la presión que se pide al ventilador, con su aviso. Ejemplo: CHGT-800 a 16.000 m³/h, 8,8 m/s,
+  ≈ 64 Pa.
+- Siguen sin ΔP en el catálogo: acoplamientos, viseras, antivibratorios y antirretorno (aviso como hasta ahora).
 
 ## 0.158.0 — 2026-12-07
 
