@@ -18,7 +18,8 @@
 - **Pasos**: nuevos pasos opcionales para lo que estaba en la barra sin paso: impulsor (garaje), recuperador y
   fancoil (climatización), recuperador, vigas y pilares y compuertas cortafuegos (ventilación de viviendas),
   vigas y pilares (zonas comunes) y láminas con cajetín (todos).
-- **«? Ayuda»** también en los avisos del CFD, del DXF y del ambiente elegido al empezar.
+- **«? Ayuda»** también en los avisos del CFD, del DXF, del ambiente elegido al empezar y de la Sala de
+  ventiladores, que además pregunta la planta como las demás.
 
 ## 0.165.0 — 2026-12-08
 
