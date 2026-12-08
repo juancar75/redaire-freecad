@@ -149,11 +149,64 @@ def test_boton_rejillas_a_lo_largo_del_conducto(monkeypatch):
     lay = tool.layout
     assert lay.n >= 10 and lay.max_zone <= 100.0 + 1e-6 and "1 cada 100 m²" in tool.panel.info.text()
     assert tool.prop.q_duct == pytest.approx(30 * 150.0, rel=0.01)
+    # conducto por el centro: en automático, dos enfrentadas en cada punto, con la mitad de caudal
+    assert tool.panel.face.currentText().startswith("automática")
+    assert all(len(f) == 2 for f in lay.faces) and "a los dos lados" in tool.panel.info.text()
+    tool.panel.face.setCurrentText("laterales, alternas")
     tool.panel.auto.setChecked(False)
     tool.panel.n.setValue(12)
-    assert tool.layout.n == 12
+    assert tool.layout.n == 12 and tool.layout.count == 12
     tool.finish(apply=True)
     grilles = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]
     assert len(grilles) == 12 and len(tool.made) == 12
     assert all(g.Caudal == pytest.approx(-(-30 * 150.0 * 3.6 / 12 // 10) * 10) for g in grilles)
     assert not [o for o in doc.Objects if o.Name.startswith("RedAire_PropuestaRejillas")]
+
+
+def test_enfrentadas_en_la_misma_te():
+    doc, f, nets, z = _garage(two=False)
+    from FreeCAD import Vector as V
+    from redaire.gui import commands, grille_layout_tool as glt, objects
+    commands.auto_calculate(doc, show=False)
+    tool = glt.Tool(doc, V(20000, 12500, z))
+    tool.panel.auto.setChecked(False)
+    tool.panel.n.setValue(8)
+    tool.finish(apply=True)
+    grilles = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]
+    assert len(grilles) == 16
+    ys = sorted(round(g.Placement.Base.y) for g in grilles)
+    assert ys[0] < 12500 < ys[-1] and len({round(g.Placement.Base.x) for g in grilles}) == 8   # pares
+    assert all(g.Caudal == pytest.approx(-(-30 * 150.0 * 3.6 / 16 // 10) * 10) for g in grilles)
+
+
+def test_cara_automatica_muro_pilar_y_viga():
+    """Conducto a 1,2 m del muro de abajo (y = 0): todo hacia arriba (lado abierto). Un pilar delante de una
+    rejilla del lado abierto: esa va abajo del conducto... o al otro lado si está libre; aquí el otro es el muro."""
+    from redaire.core import structure as stc
+    zone = [(0, 0), (40000, 0), (40000, 25000), (0, 25000)]
+    run = [(2000, 1200, 2800), (38000, 1200, 2800)]
+    reg = gl.run_region(run, [], BOX, [zone])
+    lay = gl.propose(run, 2000, gl.region_area_m2(reg), reg, BOX, n=4)
+    gl.assign_faces(lay, run, "automática", reg, BOX, [zone], [], half_w=200)
+    assert lay.faces == [(gl.LEFT,)] * 4                          # izquierda (hacia +y) = lado abierto
+    assert all("da a muro" in w for w in lay.why)
+    x0 = lay.points[1][0]
+    pil = stc.Element("pilar", "P1", stc.column_footprint((x0, 1200 + 900), 400), 0, 3000)
+    viga = stc.Element("viga", "V1", stc.beam_footprint((lay.points[2][0] - 2000, 1900),
+                                                         (lay.points[2][0] + 2000, 1900), 300), 2600, 3000)
+    gl.assign_faces(lay, run, "automática", reg, BOX, [zone], [pil, viga], half_w=200)
+    assert lay.faces[1] == (gl.DOWN,) and "pilar P1" in lay.why[1]
+    assert lay.faces[2] == (gl.DOWN,) and "canto de viga V1" in lay.why[2]
+    alta = stc.Element("viga", "V2", viga.poly, 3000, 3200)            # por encima de la rejilla: no tapa
+    gl.assign_faces(lay, run, "automática", reg, BOX, [zone], [alta], half_w=200)
+    assert lay.faces[2] == (gl.LEFT,)
+    gl.assign_faces(lay, run, "lateral derecha", reg, BOX, [zone], [], half_w=200)   # a mano: avisa
+    assert all(w.startswith("✗") for w in lay.why) and any("muro" in n for n in lay.notes)
+
+
+def test_iman_avisa_si_la_rejilla_da_a_un_muro():
+    doc, f, nets, z = _garage(two=False)
+    from redaire.gui import grille_layout_tool as glt
+    assert "muro" in glt.facing_hint(doc, (20000, 500, z), (0, -1, 0))
+    assert glt.facing_hint(doc, (20000, 12500, z), (0, -1, 0)) == ""
+    assert glt.facing_hint(doc, (20000, 500, z), (0, 0, -1)) == ""        # mirando abajo: no aplica

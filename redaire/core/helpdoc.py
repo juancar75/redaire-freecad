@@ -46,7 +46,7 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                      ["Varias redes en la planta: automático por la superficie de la zona que "
                                       "sirve cada red (Voronoi de sus conductos; sin zona, por n.º de rejillas) "
                                       "o manual (caudal de cada red). Dentro de cada red, a partes iguales."]),
-        "RedAire_GrilleLayout": (_src("grille_layout", "SRC"),
+        "RedAire_GrilleLayout": (_src("grille_layout", "SRC", "SRC_FACE"),
                                  ["Rejillas a partes iguales de superficie a lo largo del conducto; caudal del "
                                   "conducto por su superficie (criterios RedAire)."]),
         "RedAire_GarageZones": (_src("garage", "SRC_3142"),

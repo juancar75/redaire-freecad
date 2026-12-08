@@ -128,8 +128,8 @@ STEPS_GARAJE: List[Step] = [
          "Planta y cota de origen y de destino, y un clic: la vertical queda enganchada a los conductos de las "
          "dos plantas.", "RedAire_Riser", optional=True),
     Step("terminales", "Pon las rejillas de extracción",
-         "Pincha el conducto: RedAire propone cuántas rejillas y dónde (1 cada 100 m², < 10 m, 4·q y Voronoi); "
-         "cambias el número si quieres y Aceptar las pone. O ponlas tú una a una con «Colocar rejillas (imán)».",
+         "Pincha el conducto: RedAire propone cuántas rejillas, dónde y hacia qué lado (1 cada 100 m², < 10 m, 4·q "
+         "y Voronoi; nunca mirando a un muro, pilar o viga cercanos); cambias lo que quieras y Aceptar las pone. O ponlas tú una a una con «Colocar rejillas (imán)».",
          "RedAire_GrilleLayout"),
     Step("admision", "Pon la admisión: rejillas de aporte natural (o impulsor y su red)",
          "Clic donde va cada persiana de admisión natural (KOOLAIR 210-TA): «Repartir caudal» le pone "

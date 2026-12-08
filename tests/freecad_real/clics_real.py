@@ -456,7 +456,7 @@ def _draw_net(doc, m, z, y, xs, place_dy=500, fan="RedAire_GarageExtractor", aut
         if glt.ACTIVE:
             t = glt.ACTIVE[-1]
             LOG.append(f"    propuesta: {t.panel.step.text()[:220]} | {t.panel.info.text()[:400]}")
-            n = t.layout.n
+            n = t.layout.count
             t.panel.accept()
             pump(300)
             n1 = len([o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"])

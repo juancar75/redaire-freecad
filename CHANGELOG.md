@@ -1,5 +1,15 @@
 # Cambios de RedAire
 
+## 0.164.0 — 2026-12-08
+
+**Rejillas a lo largo del conducto: cara automática** (por defecto). Cada rejilla mira al lado con más zona de su
+Voronoi; si el conducto va por el centro (los dos lados con 35 % o más de su zona), dos enfrentadas en la misma te
+con la mitad de caudal cada una. Nunca mirando a un muro (borde de la zona de garaje), un pilar o el canto de una
+viga a menos de 1 m; si los dos lados están tapados, abajo. Son criterios RedAire (no de norma) y el panel dice por
+qué ha elegido cada cara; en la vista, una flecha por rejilla. Con la cara elegida a mano avisa de las que quedan
+tapadas, y el imán lo avisa en vivo al colocarlas. También avisa si el conducto sigue más allá de la última rejilla
+(fondo de saco). El Libro Blanco (AEDICI) no fija la cara: pide evitar el estancamiento y comprobarlo con CFD.
+
 ## 0.163.0 — 2026-12-07
 
 **Rejillas a lo largo del conducto** (garaje, barra Trazado garaje y paso «Pon las rejillas de extracción»): pinchas

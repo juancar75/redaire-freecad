@@ -650,7 +650,12 @@ y dónde, el mayor de: 1 cada 100 m² de la zona que sirve el conducto (la parte
 él que a los otros conductos), menos de 10 m entre ellas (HS 3 3.1.4.2-3) y que cada una tenga una medida de
 catálogo con 4·q cm² que quepa en la cara (tabla 4.1). Las reparte a partes iguales de superficie y lo comprueba
 con el Voronoi: si alguna zona pasa de 100 m², añade una. En la vista ves un círculo por rejilla y su zona (verde
-o rojo). Puedes cambiar el número, el modelo, la cara (laterales alternas, izquierda, derecha o abajo) y el LwA;
+o rojo) y una flecha hacia donde mira cada una. **Cara automática** (por defecto): cada rejilla mira al lado con
+más zona de su Voronoi; si el conducto va por el centro (cada lado con 35 % o más), dos enfrentadas en la misma te
+con la mitad de caudal; nunca mirando a un muro, un pilar o el canto de una viga a menos de 1 m (si los dos lados
+están tapados, abajo). Son criterios RedAire, no de norma; el panel dice por qué cada una. Si eliges la cara a mano
+(laterales alternas, izquierda, derecha o abajo), avisa de las que quedan tapadas; el imán también lo avisa en vivo.
+Puedes cambiar el número, el modelo, la cara y el LwA;
 Aceptar las pone, las conecta y calcula (Ctrl+Z las quita). Luego, Repartir caudal y, si quieres, el barrido con
 el CFD. Para ponerlas a mano sigue el imán.
 

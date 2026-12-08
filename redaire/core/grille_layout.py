@@ -235,6 +235,13 @@ class Layout:
     reasons: Dict[str, int] = field(default_factory=dict)   # regla → mínimo que pide
     zones: List[Tuple[float, float]] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
+    faces: List[Tuple[str, ...]] = field(default_factory=list)   # cara(s) de cada punto (2 = enfrentadas)
+    why: List[str] = field(default_factory=list)                  # por qué esa cara (modo guiado)
+
+    @property
+    def count(self) -> int:
+        """Rejillas que se ponen (un punto con dos enfrentadas cuenta dos)."""
+        return sum(len(f) for f in self.faces) if self.faces else self.n
 
     @property
     def max_zone(self) -> float:
@@ -307,6 +314,148 @@ def propose(run_pts, q_duct_ls: Optional[float], area_m2: Optional[float], regio
         size = fits(q_each) or ""
     if zs and max(a for a, _ in zs) > gar.AREA_POR_ABERTURA + 1e-6:
         notes.append(f"Alguna rejilla tiene más de 100 m² de zona ({max(a for a, _ in zs):.0f} m²).")
+    if st and L - st[-1] > 1000.0:
+        notes.append(f"El conducto sigue {(L - st[-1]) / 1000:.1f} m más allá de la última rejilla (fondo de saco "
+                     "sin caudal): acórtalo hasta ella o pon allí una rejilla frontal con el imán.".replace(".", ",", 1))
     if not region:
         notes.append("Sin zona de garaje dibujada: no se comprueba con Voronoi (botón «Zona de garaje»).")
     return Layout(k, st, pts, q_each, size, area_m2 or 0.0, L / 1000.0, q_duct_ls, reasons, zs, notes)
+
+
+# ------------------------------------------------------------------ cara de cada rejilla
+#: criterios RedAire (no son de norma): delante de la rejilla, libre de muro, pilar o canto de viga en esta
+#: distancia; enfrentadas (a los dos lados) si cada lado tiene al menos esta parte de la zona de la rejilla
+FREE_MM = 1000.0
+BOTH_SHARE = 0.35
+SRC_FACE = ("Cara de la rejilla: hacia el lado con más zona de su Voronoi; a los dos lados si cada uno tiene ≥ 35 %; "
+            "nunca mirando a un muro, pilar o canto de viga a menos de 1 m (criterios RedAire, no de norma)")
+LEFT, RIGHT, DOWN = "lateral izquierda", "lateral derecha", "abajo"
+
+
+def _ray(c, d, poly, reach):
+    """Distancia (mm) a la que el rayo c + t·d (t ≤ reach) entra en el polígono; 0 si c está dentro."""
+    from .clash import point_in_poly, seg_intersection
+    if point_in_poly(c, poly):
+        return 0.0
+    e = (c[0] + d[0] * reach, c[1] + d[1] * reach)
+    best = None
+    for i in range(len(poly)):
+        x = seg_intersection(c, e, poly[i], poly[(i + 1) % len(poly)])
+        if x is not None:
+            t = math.hypot(x[0] - c[0], x[1] - c[1])
+            best = t if best is None else min(best, t)
+    return best
+
+
+def _wall(c, d, zones, reach):
+    """Distancia al borde de la zona de garaje (el muro) delante de c, si está a menos de ``reach``."""
+    from .clash import seg_intersection
+    e = (c[0] + d[0] * reach, c[1] + d[1] * reach)
+    best = None
+    for z in zones:
+        for i in range(len(z)):
+            x = seg_intersection(c, e, z[i], z[(i + 1) % len(z)])
+            if x is not None:
+                t = math.hypot(x[0] - c[0], x[1] - c[1])
+                best = t if best is None else min(best, t)
+    return best
+
+
+def obstacle(c, d, z, top, zones=(), elements=(), reach: float = FREE_MM) -> str:
+    """Qué tapa la rejilla de centro c (mm, en planta) que mira hacia d: «muro a 0,6 m», «pilar P3 a 0,4 m»,
+    «canto de viga V2 a 0,8 m» o "" si delante está libre en ``reach``. ``top``: cota de la cara de arriba de la
+    rejilla (una viga tapa si su cara de abajo queda por debajo)."""
+    found = []
+    w = _wall(c, d, zones, reach) if zones else None
+    if w is not None:
+        found.append((w, "muro"))
+    for e in elements:
+        if not (e.z0 - 2000 <= z <= e.z1 + 2000):            # otra planta
+            continue
+        if e.kind == "viga" and e.z0 >= top - 1e-6:          # la viga queda por encima: no tapa
+            continue
+        t = _ray(c, d, e.poly, reach)
+        if t is not None:
+            found.append((t, ("pilar " if e.kind == "pilar" else "canto de viga ") + (e.name or "")))
+    if not found:
+        return ""
+    t, what = min(found)
+    return f"{what.strip()} a {t / 1000:.1f} m".replace(".", ",")
+
+
+def _side_share(p, nrm, polys) -> float:
+    """Parte (0-1) del área de ``polys`` que queda del lado ``nrm`` de la recta por p."""
+    tot = sum(gar.polygon_area(q) for q in polys)
+    if tot <= 0:
+        return 0.5
+    a, b = -nrm[0], -nrm[1]
+    c = a * p[0] + b * p[1]
+    side = sum(gar.polygon_area(q) for q in (gar._clip(list(poly), a, b, c) for poly in polys) if len(q) >= 3)
+    return side / tot
+
+
+def assign_faces(lay: Layout, run_pts, mode: str = "automática", region=None, box=None, zones=(), elements=(),
+                 half_w: float = 200.0, grille_h: float = 200.0, collar: float = 100.0) -> Layout:
+    """Cara(s) de cada punto de la propuesta y por qué (modo guiado).
+
+    ``mode`` automática: hacia el lado con más zona de su Voronoi; a los dos lados si cada uno tiene ≥ 35 %;
+    nunca mirando a un muro, pilar o canto de viga a menos de 1 m (si los dos lados están tapados, abajo).
+    Otro modo (izquierda, derecha, alternas, abajo): esa cara, y avisa si queda tapada."""
+    lay.faces, lay.why = [], []
+    cells = []
+    if region and box and lay.points:
+        for cell in gar.voronoi_cells([p[:2] for p in lay.points], box):
+            cells.append([c for c in (gar.clip_by_convex(r, cell) for r in region) if len(c) >= 3] if cell else [])
+    blocked_n = 0
+    for k, (st, p) in enumerate(zip(lay.stations, lay.points)):
+        _pt, i, _s = point_at(run_pts, st)
+        a, b = run_pts[i], run_pts[i + 1]
+        L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+        u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+        left = (-u[1], u[0])
+        right = (u[1], -u[0])
+        top = p[2] + grille_h / 2
+
+        def front(nrm):
+            c = (p[0] + nrm[0] * (half_w + collar), p[1] + nrm[1] * (half_w + collar))
+            return obstacle(c, nrm, p[2], top, zones, elements)
+        ob = {LEFT: front(left), RIGHT: front(right)}
+        if mode.startswith("autom"):
+            sh = _side_share(p, left, cells[k]) if k < len(cells) and cells[k] else 0.5
+            free = [f for f in (LEFT, RIGHT) if not ob[f]]
+            share = {LEFT: sh, RIGHT: 1 - sh}
+            if len(free) == 2 and min(sh, 1 - sh) >= BOTH_SHARE:
+                lay.faces.append((LEFT, RIGHT))
+                lay.why.append(f"a los dos lados: zona {sh:.0%} izquierda / {1 - sh:.0%} derecha")
+            elif free:
+                f = max(free, key=lambda x: share[x])
+                other = RIGHT if f == LEFT else LEFT
+                lay.faces.append((f,))
+                lay.why.append(f"{f.split()[-1]}: {share[f]:.0%} de su zona"
+                               + (f"; la otra cara da a {ob[other]}" if ob[other] else ""))
+            else:
+                lay.faces.append((DOWN,))
+                lay.why.append(f"abajo: izquierda da a {ob[LEFT]} y derecha a {ob[RIGHT]}")
+        else:
+            if mode.startswith("laterales"):
+                f = LEFT if k % 2 == 0 else RIGHT
+            elif mode == DOWN:
+                f = DOWN
+            else:
+                f = mode
+            lay.faces.append((f,))
+            if f in ob and ob[f]:
+                blocked_n += 1
+                lay.why.append(f"✗ {f.split()[-1]}: da a {ob[f]} (mejor la otra cara o «automática»)")
+            else:
+                lay.why.append(f.split()[-1])
+    if blocked_n:
+        lay.notes.append(f"⚠ {blocked_n} rejilla(s) dan a un muro, pilar o canto de viga a menos de 1 m.")
+    return lay
+
+
+def faces_text(lay: Layout) -> str:
+    """Lista corta para el panel: «1 derecha: 70 % de su zona», …"""
+    pairs = sum(1 for f in lay.faces if len(f) == 2)
+    head = f"{lay.count} rejilla(s) en {lay.n} punto(s)" + (f", {pairs} con dos enfrentadas" if pairs else "")
+    return head + "\n" + "\n".join(f"  {k + 1}: {w}" for k, w in enumerate(lay.why))

@@ -284,6 +284,14 @@ class MagnetPanel:
                 extra = ambientes.spacing_hint(self.tool.doc, tuple(sn.center))
             except Exception:
                 extra = ""
+        if sn is not None:                                 # delante: muro, pilar o canto de viga
+            try:
+                from .grille_layout_tool import facing_hint
+                wall = facing_hint(self.tool.doc, tuple(sn.center), tuple(sn.normal), getattr(sn, "H", 200.0))
+            except Exception:
+                wall = ""
+            if wall:
+                extra = (extra + "\n" if extra else "") + wall
         show_step(self.step, txt + ("\n" + extra if extra else ""))
         if sn is None:
             txt = "Acerca el ratón a un conducto."

@@ -23,7 +23,7 @@ from .place_tool import _param, _set_param
 from .qt import QtWidgets
 from .route_tool import show_step, step_label
 
-FACES = ("laterales, alternas", "lateral izquierda", "lateral derecha", "abajo")
+FACES = ("automática (según Voronoi)", "laterales, alternas", "lateral izquierda", "lateral derecha", "abajo")
 TYPES = ("rejilla", "rejilla para conducto circular")
 SHIFT_MM = (0, 150, -150, 300, -300, 600, -600, 1000, -1000)
 
@@ -40,6 +40,26 @@ def _seg_dist(p, a, b) -> float:
     L2 = dx * dx + dy * dy
     t = 0.0 if L2 < 1e-9 else min(max(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0.0), 1.0)
     return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+
+
+def facing_hint(doc, center, normal, h: float = 200.0) -> str:
+    """Aviso en vivo del imán: la rejilla de centro ``center`` que mira hacia ``normal`` da a un muro (borde de
+    la zona de garaje), un pilar o un canto de viga a menos de 1 m (criterio RedAire). "" si está libre."""
+    if abs(normal[2]) > 0.7:                       # mirando abajo o arriba: no aplica
+        return ""
+    try:
+        from . import ambientes, floors as fl
+        from .structure_tool import elements
+        f = fl.floor_for_z(doc, center[2])
+        zones = [[(x * 1000.0, y * 1000.0) for x, y in z] for z in (ambientes._zone_polys(f) if f else [])]
+        els = elements(doc)
+    except Exception:
+        return ""
+    n = math.hypot(normal[0], normal[1]) or 1.0
+    d = (normal[0] / n, normal[1] / n)
+    what = gl.obstacle((center[0], center[1]), d, center[2], center[2] + h / 2, zones, els)
+    return (f"⚠ Esta rejilla da a {what}: mejor la otra cara o más allá (libre ≥ 1 m delante: criterio "
+            "RedAire).") if what else ""
 
 
 class Proposal:
@@ -126,7 +146,7 @@ class Proposal:
         if not model or model not in tcat.catalogs():
             return None
         small = min(self.run_ducts(), key=lambda d: min(d.w, d.h))
-        lim = magnet.rect_limit("lateral izquierda" if face.startswith("lateral") else face, small, False)
+        lim = magnet.rect_limit("abajo" if face == "abajo" else "lateral izquierda", small, False)
         if self.provisional:                       # conducto sin calcular: su medida aún no vale para limitar
             lim = {}
         vmax0 = 2.5 / max(self.k41, 1e-6)
@@ -153,60 +173,88 @@ class Proposal:
 
     def propose(self, model, face, lwa, n=None):
         others = [] if self.system != "extraccion" else self.others
-        return gl.propose(self.pts, self.q_duct, self.area, self.region, self.box, others,
-                          self.fits(model, face, lwa), n)
+        lay = gl.propose(self.pts, self.q_duct, self.area, self.region, self.box, others,
+                         self.fits(model, face, lwa), n)
+        try:
+            from .structure_tool import elements
+            els = elements(self.doc)
+        except Exception:
+            els = []
+        half_w = min(d.w for d in self.run_ducts()) / 2
+        gh = 200.0
+        if lay.size and "x" in lay.size.lower():
+            try:
+                gh = float(lay.size.lower().split("x")[1])
+            except ValueError:
+                pass
+        return gl.assign_faces(lay, self.pts, face, self.region, self.box, self.zones, els, half_w, gh)
 
 
-def place(prop: Proposal, lay: gl.Layout, model: str, face: str, lwa: float):
-    """Pone las rejillas de la propuesta con el imán (cuello hasta la cara) y devuelve las creadas."""
+def _snap_face(ducts, prop, s0, fc, model, q, lwa, size):
+    """(índice del tramo, Snap) de una rejilla en la cara ``fc`` a ``s0`` mm a lo largo; None si no cabe."""
+    p = gl.point_at(prop.pts, s0)[0]
+    idx = [i for i, d in enumerate(ducts) if _seg_dist(p, d.a, d.b) < 1.0 and abs(d.a[2] - p[2]) < 1.0]
+    for du_i in idx:
+        du = ducts[du_i]
+        u = magnet._unit(magnet._sub(du.b, du.a))
+        side, up = magnet.frame(u)
+        if fc == gl.DOWN:
+            o = magnet._add(magnet._add(p, up, -(du.h / 2 + 20)), side, -5000)
+            d = side
+        else:
+            sg = 1.0 if fc == gl.LEFT else -1.0
+            o = magnet._add(magnet._add(p, side, sg * (du.w / 2 + 20)), (0, 0, 1), 5000)
+            d = (0.0, 0.0, -1.0)
+
+        def size_for(fc_, du_, rot, _q=q):
+            got = magnet.catalog_size(model, _q, lwa, fc_, du_, rot, size)
+            if got is None:                        # no cabe en la cara: se pone igual y el cálculo lo avisa
+                from ..core import terminals as tcat
+                sel = tcat.select(model, _q, None, lwa) if model in tcat.catalogs() else None
+                if sel is not None and sel.size:
+                    L_, H_ = tcat.parse_size(sel.size)
+                    got = (L_, H_, sel.size)
+            return got
+        cand = magnet.snap([du], o, d, 100.0, size_for, False, "abajo")
+        if cand is not None and cand.status != "mal" and (cand.face == fc or fc == gl.DOWN):
+            cand.duct = du_i
+            return cand
+    return None
+
+
+def place(prop: Proposal, lay: gl.Layout, model: str, face: str, lwa: float, fits=None):
+    """Pone las rejillas de la propuesta con el imán (cuello hasta la cara; enfrentadas en la misma te) y
+    devuelve (creadas, puntos que no cabían). ``fits(q)``: medida para la mitad de caudal (enfrentadas)."""
     from .magnet_tool import create_grille
     doc = prop.doc
     ducts = list(prop.ducts)
-    q = math.ceil(lay.q_each / 10.0) * 10.0 if lay.q_each else _param("ImanCaudal", 300.0)
     made, skipped = [], []
-    for k, pt in enumerate(lay.points):
-        fc = face if not face.startswith("laterales") else ("lateral izquierda" if k % 2 == 0 else "lateral derecha")
-        sn = du_i = None
+    for k in range(lay.n):
+        faces = lay.faces[k] if k < len(lay.faces) else (
+            (gl.LEFT if k % 2 == 0 else gl.RIGHT,) if face.startswith("laterales") else (face,))
+        q_pt = lay.q_each or _param("ImanCaudal", 300.0)
+        q = math.ceil(q_pt / len(faces) / 10.0) * 10.0
+        size = lay.size if len(faces) == 1 else ((fits(q_pt / len(faces)) if fits else "") or "")
+        sn, s_ok = None, None
         for dz in SHIFT_MM:
             s0 = lay.stations[k] + dz
-            if s0 < 0 or s0 > lay.length_m * 1000:
-                continue
-            p = gl.point_at(prop.pts, s0)[0]
-            idx = [i for i, d in enumerate(ducts) if _seg_dist(p, d.a, d.b) < 1.0 and abs(d.a[2] - p[2]) < 1.0]
-            if not idx:
-                continue
-            du_i = idx[0]
-            du = ducts[du_i]
-            u = magnet._unit(magnet._sub(du.b, du.a))
-            side, up = magnet.frame(u)
-            if fc == "abajo":
-                o = magnet._add(magnet._add(p, up, -(du.h / 2 + 20)), side, -5000)
-                d = side
-            else:
-                sg = 1.0 if fc == "lateral izquierda" else -1.0
-                o = magnet._add(magnet._add(p, side, sg * (du.w / 2 + 20)), (0, 0, 1), 5000)
-                d = (0.0, 0.0, -1.0)
-
-            def size_for(fc_, du_, rot, _q=q):
-                got = magnet.catalog_size(model, _q, lwa, fc_, du_, rot, lay.size)
-                if got is None:                    # no cabe en la cara: se pone igual y el cálculo lo avisa
-                    from ..core import terminals as tcat
-                    sel = tcat.select(model, _q, None, lwa) if model in tcat.catalogs() else None
-                    if sel is not None and sel.size:
-                        L_, H_ = tcat.parse_size(sel.size)
-                        got = (L_, H_, sel.size)
-                return got
-            cand = magnet.snap([du], o, d, 100.0, size_for, False, "abajo")
-            if cand is not None and cand.status != "mal":
-                sn = cand
-                break
+            if 0 <= s0 <= lay.length_m * 1000:
+                sn = _snap_face(ducts, prop, s0, faces[0], model, q, lwa, size)
+                if sn is not None:
+                    s_ok = s0
+                    break
         if sn is None:
             skipped.append(k + 1)
             continue
-        sn.duct = du_i
-        objs = create_grille(doc, sn, ducts[du_i], model, q, lwa, lay.size)
-        made.append(objs[-1])
-        ducts = magnet.split(ducts, sn, getattr(objs[-1], "Label", ""))
+        for j, fc in enumerate(faces):
+            if j:
+                sn = _snap_face(ducts, prop, s_ok, fc, model, q, lwa, size)
+                if sn is None:
+                    skipped.append(k + 1)
+                    continue
+            objs = create_grille(doc, sn, ducts[sn.duct], model, q, lwa, size)
+            made.append(objs[-1])
+            ducts = magnet.split(ducts, sn, getattr(objs[-1], "Label", ""))
     return made, skipped
 
 
@@ -228,7 +276,8 @@ class Panel:
             self.model.setCurrentIndex(1)
         lay.addRow("Modelo", self.model)
         self.face = QtWidgets.QComboBox()
-        self.face.addItems(FACES if tool.round is False else ("laterales, alternas", "abajo"))
+        self.face.addItems(FACES if tool.round is False else (FACES[0], "laterales, alternas", "abajo"))
+        self.face.setToolTip(gl.SRC_FACE)
         lay.addRow("Cara del conducto", self.face)
         self.lwa = QtWidgets.QDoubleSpinBox()
         self.lwa.setRange(10, 80)
@@ -312,7 +361,7 @@ class Tool:
         show_step(pn.step, f"Propuesta para {lay.length_m:.1f} m de conducto, {lay.area_m2:.0f} m² de zona y "
                            f"{q}. Cambia el número si quieres y pulsa Aceptar: se ponen y se conectan solas. "
                            "Para ponerlas a mano, usa «Colocar rejillas (imán)».".replace(".", ",", 1))
-        pn.info.setText(lay.text() + ("\n" + "\n".join(extra) if extra else ""))
+        pn.info.setText(lay.text() + "\n" + gl.faces_text(lay) + ("\n" + "\n".join(extra) if extra else ""))
         self._draw()
 
     def _draw(self):
@@ -322,9 +371,24 @@ class Tool:
                 self.temp = self.doc.addObject("Part::Feature", "RedAire_PropuestaRejillas")
             V = App.Vector
             shapes = []
-            for p in lay.points:
-                shapes.append(Part.makeCircle(350.0, V(*p), V(0, 0, 1)))
+            for k, p in enumerate(lay.points):
                 shapes.append(Part.makeCircle(150.0, V(*p), V(0, 0, 1)))
+                _q, i, _s = gl.point_at(self.prop.pts, lay.stations[k])
+                a, b = self.prop.pts[i], self.prop.pts[i + 1]
+                L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+                ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+                for fc in (lay.faces[k] if k < len(lay.faces) else ()):
+                    if fc == gl.DOWN:
+                        shapes.append(Part.makeCircle(350.0, V(*p), V(0, 0, 1)))
+                        continue
+                    sg = 1.0 if fc == gl.LEFT else -1.0
+                    nx, ny = -uy * sg, ux * sg               # flecha: hacia donde mira la rejilla
+                    tip = V(p[0] + nx * 900, p[1] + ny * 900, p[2])
+                    base = V(p[0] + nx * 250, p[1] + ny * 250, p[2])
+                    shapes.append(Part.LineSegment(base, tip).toShape())
+                    for t in (1, -1):
+                        shapes.append(Part.LineSegment(tip, V(tip.x - nx * 200 + t * ux * 120,
+                                                              tip.y - ny * 200 + t * uy * 120, p[2])).toShape())
             if self.prop.region and self.prop.box:
                 z = lay.points[0][2] if lay.points else 0.0
                 for cell in gar.voronoi_cells([p[:2] for p in lay.points], self.prop.box):
@@ -365,7 +429,7 @@ class Tool:
         if not apply or self.layout is None:
             return
         objects.begin(self.doc, "Rejillas a lo largo del conducto")
-        made, skipped = place(self.prop, self.layout, model, face, lwa)
+        made, skipped = place(self.prop, self.layout, model, face, lwa, self.prop.fits(model, face, lwa))
         objects.end(self.doc)
         _set_param("SerieLwA", lwa)
         from .magnet_tool import _sparam
