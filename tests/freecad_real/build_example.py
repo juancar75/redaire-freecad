@@ -1536,6 +1536,9 @@ def build_fan_room():
     check(all(r.status != "mal" for _t, c, _e in pc for r in (c.rows if c else [])), "plenum: nunca rojo")
     w = fan_room_tool.plenum_cfd_write(doc, room)
     check(w is not None and os.path.exists(os.path.join(w[0], "Allrun")), "plenum: caso CFD de la sala escrito")
+    if w is not None:                       # la CI sube artefactos/* como ficheros: sin carpetas
+        import shutil
+        shutil.rmtree(w[0], ignore_errors=True)
     check(any("Sala-plenum" in (e.data or "") for e in gpx.collect(doc) if e.kind == "local"),
           "plenum: la sala sale en el DXF como sala-plenum")
 
