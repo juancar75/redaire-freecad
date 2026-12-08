@@ -25,7 +25,7 @@ LOG, FAIL, SEEN = [], [], []
 SAVED_DIR = []       # carpeta de las salidas (BC3, IFC, DXF)
 CHOICE = []          # botón que se pulsa en el siguiente cuadro de opciones
 HOOKS = {}           # parte del título del cuadro → función que rellena el cuadro como el técnico
-METER = []           # REDAIRE_MEDIR: por botón pulsado, segundos de máquina, clics, teclas, cuadros y campos
+METER = []           # por botón pulsado, segundos de máquina, clics, teclas, cuadros y campos
 FIELDS = [0]         # campos (combos, números, textos, casillas) de los cuadros que se han abierto
 
 
