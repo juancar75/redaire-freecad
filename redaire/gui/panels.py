@@ -515,6 +515,11 @@ def bc3_equipment(done):
         equip += bc3_items(doc)
     except Exception as e:
         App.Console.PrintWarning(f"RedAire: huecos de paso de la sala de ventiladores: {e}\n")
+    try:                                             # conductos EI y foseados (ml)
+        from .fire_duct_tool import bc3_items as ei_items
+        equip += ei_items(doc)
+    except Exception as e:
+        App.Console.PrintWarning(f"RedAire: conductos EI: {e}\n")
     return equip
 
 

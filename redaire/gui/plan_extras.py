@@ -2,6 +2,8 @@
 """Elementos del documento que van al plano DXF además de los conductos (ver ``core/plan_extras.py``)."""
 from __future__ import annotations
 
+import FreeCAD as App
+
 from ..core import plan_extras as px
 from . import objects
 
@@ -130,4 +132,10 @@ def collect(doc, layers=None, scale: float = 1.0):
                 add(px.Extra("cfd", _min_z(o.Shape), _edges_xy(o.Shape), closed=False))
         except Exception:                      # un objeto raro no para el plano
             continue
+    try:                                       # tramos con conducto EI o foseado
+        from .fire_duct_tool import plan_extras
+        for e in plan_extras(doc, scale):
+            add(e)
+    except Exception as e:
+        App.Console.PrintWarning(f"RedAire: conductos EI en el plano: {e}\n")
     return out

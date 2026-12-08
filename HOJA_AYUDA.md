@@ -179,6 +179,21 @@ EI t (i↔o) en cada cruce (CTE DB-SI, SI 1-3). **Es KOOLAIR**: FDR-3G en conduc
 rectangular (100x100 a 1200x800), a la medida del conducto y con la ΔP de su ficha al caudal del tramo; avisa si pasa
 de 12 m/s o si el Ø no es un DN del catálogo. Si usas otra compuerta, escribe su ΔP en «Perdida» y manda esa.
 
+**En las redes de humos de garaje no hay compuertas** (cerrarían la extracción de humos): el tramo que cruza el sector
+queda con **conducto EI** 60 o el del elemento si es mayor (CTE DB-SI SI 3-8 c y SI 1 3.2 b), foseado de placa rosa
+por defecto. Cámbialo con «Conducto EI (foseado)».
+
+**Conducto EI (foseado)** (barras Trazado garaje y Editar red; paso opcional de Pasos): pincha el tramo (cada clic
+añade otro) y elige el motivo y dónde va. **Interior**: foseado de placa de yeso resistente al fuego («placa rosa»);
+escribe las capas y la clasificación del sistema ensayado de tu fabricante (RedAire no tiene esa ficha: PENDIENTE).
+**Exterior**, vertical por fachada: conducto de doble pared **Jeremias SV-FT** (EI 60, 50 mm de aislamiento; o
+EI 120-240, 100 mm), solo circular de Ø 130 a 800. Con el motivo «vertical por fachada cerca de huecos», «📍 Medir
+hasta el hueco» y pincha la ventana: a menos de 1,50 m pide **EI 30** (Ayuntamiento de Madrid, consulta CU 58/13,
+por analogía con los conductos de cocina del DB-SI SI 1 tabla 2.1). El recuadro dice qué EI pide la norma y si lo
+elegido la cubre: **verde** bien, **ámbar** falta un dato o hay que confirmarlo con el fabricante (sentido i↔o, Ø
+fuera de gama, conducto rectangular para Jeremias), **rojo** no llega a los minutos que pide la norma. Va al BC3
+(ml, con su texto), al plano DXF (capa RA_PROTECCION_EI, marca EI-01…) y al IFC (FireRating del tramo).
+
 ## Empezar
 
 Al activar RedAire pregunta **¿Qué vas a hacer?**: elige el tipo de proyecto y lo prepara. Otra vez: botón *Nuevo proyecto* (barra Perfil).

@@ -2,14 +2,41 @@
 
 ## 0.166.0 — 2026-12-08
 
-**Sala de ventiladores sector de incendio → compuertas cortafuegos.** Si marcas la sala como sector (EI t),
-«Compuertas cortafuegos» (sectorización) toma sus muros como muros de sector. Encuentra cada paso de conducto y
-pone la compuerta EI t (i↔o) que pide el DB-SI (SI 1, 3.2), con su ΔP, en el BC3 y en el IFC. La revisión de la
-sala dice entonces «ya hay compuerta».
+**⚠ Cambia lo que pone «Sectorización» en las redes de humos de garaje: ya no pone compuertas cortafuegos.** Una
+compuerta cerraría la extracción de humos. El CTE DB-SI SI 3, apartado 8, punto 2 c) pide que los conductos de humos
+que atraviesan elementos separadores de otros sectores sean **EI 60** (y E300 60 los que van por un único sector).
+Ahora el tramo que cruza el sector queda marcado con **conducto EI** de 60 minutos, o los del elemento si son más
+(SI 1 3.2 b), foseado de placa rosa por defecto. En las demás redes (zonas comunes, climatización) sigue la
+compuerta KOOLAIR como antes. Ejemplo: garaje con un muro «SECTOR EI90» que cruza la red de extracción: antes, CF-01
+KOOLAIR EI 90 con su ΔP; ahora, el tramo con «EI 90 placa rosa», sin compuerta ni su ΔP. Lo comprueban
+tests/test_fire_duct.py y build_example (sala de ventiladores EI 90).
 
-La pregunta de la herramienta explica que, por el DB-SI, una sala de ventiladores de extracción no es local de
-riesgo especial (no está en la tabla 2.1 del SI 1) y suele quedar dentro del sector del aparcamiento. Por eso,
-por defecto, «No es sector», salvo que el proyecto la sectorice.
+**Conducto EI (foseado)**, botón nuevo en «Trazado garaje» y «Editar red», con paso en Pasos del garaje. Pincha el
+tramo y elige:
+- **motivo**: paso de sector, vertical por fachada cerca de huecos u otro;
+- **dónde va**:
+  - **interior**: foseado de placa de yeso resistente al fuego («placa rosa»). Escribes las capas y la clasificación
+    del sistema de tu fabricante; RedAire no tiene ficha de un sistema ensayado, así que quedan PENDIENTE.
+  - **exterior**: conducto de doble pared **Jeremias SV-FT**, solo circular de Ø 130 a 800. EI 60 con 50 mm de
+    aislamiento, clasificado i→o; o EI 120-240 con 100 mm. Datos de la ficha y la memoria técnica del fabricante.
+
+**Vertical por fachada:** «📍 Medir hasta el hueco» y pincha la ventana. A menos de 1,50 m pide EI 30 (Ayuntamiento
+de Madrid, consulta urbanística CU 58/13, por analogía con los conductos de cocina del DB-SI SI 1, tabla 2.1).
+
+El panel dice qué EI pide la norma y si lo elegido la cubre:
+- verde: la cubre;
+- ámbar: falta un dato o hay que confirmarlo con el fabricante (sentido i↔o, Ø fuera de gama, conducto
+  rectangular);
+- rojo: no llega a los minutos que pide la norma.
+
+Sale en el BC3 (ml), en el plano DXF (capa RA_PROTECCION_EI, marca EI-01…) y en el IFC (FireRating del tramo). La
+compuerta con imán avisa en ámbar si la pones en una red de humos.
+
+**Sala de ventiladores sector de incendio.** Si marcas la sala como sector (EI t), «Sectorización» toma sus muros
+como muros de sector. En la red de humos el paso pide conducto EI; en otras, compuerta. La revisión de la sala dice
+si el paso ya está protegido. Por el DB-SI, una sala de ventiladores de extracción no es local de riesgo especial (no
+está en la tabla 2.1 del SI 1) y suele quedar dentro del sector del aparcamiento. Por eso, por defecto, «No es
+sector».
 
 ## 0.165.0 — 2026-12-08
 

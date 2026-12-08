@@ -140,13 +140,13 @@ STEPS_GARAJE: List[Step] = [
     Step("accesorios", "Accesorios del ventilador",
          "Elige el extractor en la lista: acoplamientos F400, persiana de sobrepresión PER-CR, visera, antivibratorios…",
          "RedAire_FanAccessories", optional=True),
-    Step("sectorizacion", "Sectorización: compuertas cortafuegos (opcional)",
-         "Busca los pasos por muros y forjados de sector y dibuja las compuertas EI que falten (CTE DB-SI SI 1).",
-         "RedAire_FireDampers", optional=True),
-    Step("compuerta_iman", "Compuerta cortafuegos a mano, con imán (opcional)",
-         "Acerca la compuerta al conducto: se pega y salta al paso por el muro o forjado de sector con su EI; te "
-         "dice la KOOLAIR FDR-3G o FDS-3G que va y su ΔP. Verde, clic; ámbar, elige la EI; rojo, aquí no.",
-         "RedAire_FireDamper", optional=True),
+    Step("sectorizacion", "Sectorización: conducto EI en los pasos de sector (opcional)",
+         "Busca los pasos por muros y forjados de sector. En la red de humos no van compuertas: el tramo queda con "
+         "conducto EI 60 o más, foseado de placa rosa (CTE DB-SI SI 3-8 c).", "RedAire_FireDampers", optional=True),
+    Step("conducto_ei", "Conducto EI: foseado o Jeremias en fachada (opcional)",
+         "Pincha el tramo: interior, foseado de placa rosa; vertical por fachada a menos de 1,50 m de una ventana, "
+         "conducto EI (Jeremias SV-FT). Te dice la EI que pide la norma y si lo elegido la cubre.",
+         "RedAire_FireDuct", optional=True),
     Step("co", "Detección de CO / NO₂: detectores, central y paneles",
          "El cuadro te dice qué pide el municipio (Madrid y Alcobendas: CO + NO₂). Reparte los detectores en la "
          "zona de garaje (o ponlos a clic), luego la central y los paneles de alarma. Va al BC3 con el cableado.",
@@ -373,7 +373,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "zonas": bool(state.get("zonas")), "cfd": bool(state.get("cfd")), "zona": n("zonas_garaje"),
             "estructura": n("estructura"), "montante": n("montantes"), "plantas": n("plantas"),
             "equilibrar": bool(state.get("equilibrar")), "sectorizacion": bool(state.get("sectorizacion")),
-            "compuerta_iman": n("cf_mano"), "sala": n("salas_ventiladores"),
+            "compuerta_iman": n("cf_mano"), "sala": n("salas_ventiladores"), "conducto_ei": n("conductos_ei"),
             "interferencias": bool(state.get("interferencias")), "planos": bool(state.get("planos")),
             "ifc": bool(state.get("ifc")), "ruido": n("ruido"), "simular": bool(state.get("simular")),
             "termico": bool(state.get("termico")), "locales": n("locales"),
