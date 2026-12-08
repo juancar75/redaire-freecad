@@ -1,5 +1,16 @@
 # Cambios de RedAire
 
+## 0.167.0 — 2026-12-08
+
+**Sala de ventiladores sector de incendio → compuertas cortafuegos.** Si marcas la sala como sector (EI t),
+«Compuertas cortafuegos» (sectorización) toma sus muros como muros de sector. Encuentra cada paso de conducto y
+pone la compuerta EI t (i↔o) que pide el DB-SI (SI 1, 3.2), con su ΔP, en el BC3 y en el IFC. La revisión de la
+sala dice entonces «ya hay compuerta».
+
+La pregunta de la herramienta explica que, por el DB-SI, una sala de ventiladores de extracción no es local de
+riesgo especial (no está en la tabla 2.1 del SI 1) y suele quedar dentro del sector del aparcamiento. Por eso,
+por defecto, «No es sector», salvo que el proyecto la sectorice.
+
 ## 0.166.0 — 2026-12-08
 
 **Repaso «Acompaña siempre al técnico»** en todos los ambientes (sin cambios de cálculo):

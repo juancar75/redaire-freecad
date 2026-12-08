@@ -604,11 +604,28 @@ def ask_sector():
         v, ok = QtWidgets.QInputDialog.getItem(
             Gui.getMainWindow(), "RedAire · sala de ventiladores",
             "3 · ¿Los muros y el techo de la sala son sector de incendio?\n"
-            "Con EI t, cada paso de conducto pide compuerta cortafuegos EI t (i↔o) o conducto EI t (DB-SI SI 1, 3.2).",
+            "Por el DB-SI, una sala de ventiladores de extracción NO es local de riesgo especial (no está en la tabla "
+            "2.1 del SI 1)\ny suele quedar dentro del sector del aparcamiento: «No es sector», salvo que el proyecto "
+            "la sectorice.\nCon EI t, cada paso de conducto pide compuerta cortafuegos EI t (i↔o) o conducto EI t "
+            "(DB-SI SI 1, 3.2).",
             list(fr.SECTOR_CHOICES), 0, False)
     except Exception:
         return fr.SECTOR_CHOICES[0]
     return v if ok else None
+
+
+def sector_walls(doc):
+    """Muros de las salas de ventiladores marcadas como sector (EI t) para «Compuertas cortafuegos»:
+    [(capa, polilínea, z0, z1, resistencia)]. Su techo, si es sector, va como forjado (ForjadoSectoriza)."""
+    out = []
+    for r in rooms(doc):
+        _sector_prop(r)
+        ei = fr.ei_of(getattr(r, "Sector", ""))
+        if ei and len(r.Puntos) >= 3:
+            pl = [(p.x, p.y) for p in r.Puntos]
+            z0 = float(r.Suelo)
+            out.append((f"sala {r.Label}", pl + [pl[0]], z0 - 5.0, z0 + float(r.AlturaLibre), f"EI {ei}"))
+    return out
 
 
 def bc3_items(doc):

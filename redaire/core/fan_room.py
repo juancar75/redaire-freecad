@@ -279,7 +279,7 @@ def passes(poly: Sequence[Tuple[float, float]], z0: float, h: float, net, res, t
         if any(math.dist(p, d) <= NEAR_MM for d in dampers):
             return f"Sector EI {ei}: ya hay compuerta cortafuegos en el paso."
         return (f"Sector EI {ei}: compuerta cortafuegos EI {ei} (i↔o) en el paso, o conducto EI {ei} (i↔o) "
-                "(DB-SI SI 1, 3.2). Ponla con «Compuerta cortafuegos (imán)».")
+                "(DB-SI SI 1, 3.2). Ponla con «Compuertas cortafuegos» (sectorización) o con el imán.")
 
     for sid, s in res.segments.items():
         sec = s.section
