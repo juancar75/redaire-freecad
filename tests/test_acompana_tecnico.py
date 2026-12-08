@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Repaso «Acompaña siempre al técnico» (0.167.0): toda herramienta pregunta lo que necesita, tiene su paso en
+"""Repaso «Acompaña siempre al técnico» (0.166.0): toda herramienta pregunta lo que necesita, tiene su paso en
 Pasos y no supone nada en silencio."""
 import os
 import sys

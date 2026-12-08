@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Repaso «Acompaña siempre al técnico» (0.167.0) con la interfaz REAL de FreeCAD:
+"""Repaso «Acompaña siempre al técnico» (0.166.0) con la interfaz REAL de FreeCAD:
 
     LANG=C.UTF-8 xvfb-run -a -s "-screen 0 3400x1600x24" freecad tests/freecad_real/acompana_real.py
 

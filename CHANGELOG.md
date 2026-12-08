@@ -1,6 +1,6 @@
 # Cambios de RedAire
 
-## 0.167.0 — 2026-12-08
+## 0.166.0 — 2026-12-08
 
 **Repaso «Acompaña siempre al técnico»** en todos los ambientes (sin cambios de cálculo):
 
