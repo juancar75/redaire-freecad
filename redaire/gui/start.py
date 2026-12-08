@@ -117,8 +117,8 @@ def show(force: bool = True):
         doc = None                                   # proyecto nuevo, no tocar el abierto
     doc = start(doc, d.choice)
     if d.choice != LIBRE:
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire",
-                                          ambientes.applied_message(doc, d.choice))
+        from .whatsthis import message               # con «? Ayuda» del ambiente
+        message(Gui.getMainWindow(), "RedAire", ambientes.applied_message(doc, d.choice), "RedAire_Ambiente")
     return doc
 
 

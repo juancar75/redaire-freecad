@@ -58,13 +58,21 @@ Para Claude Code sale la línea `claude mcp add redaire -- …`. También aquí 
 2. **Traza el conducto** (R, T): eliges circuito (impulsión, retorno, extracción, admisión, expulsión).
    Cada circuito va a su red y con su color. *Sección* y cotas con 🔒: ancho, alto o Ø fijados (sin candado los
    calcula RedAire); se cambian luego en la línea (*RedAire · medida*).
-3. **Equipo**: ventilador o UTA (R, Q), fancoil (R, K) o recuperador. Sin equipo, RedAire lo pone en
-   el único extremo libre.
-4. **Terminales**: con imán (R, G rejillas, R, H difusores) o repartidos en un conducto (R, R).
+3. **Equipo**: ventilador o UTA (R, Q), fancoil (R, K) o recuperador. Al colocar el ventilador o la UTA te
+   pregunta qué equipo es (UTA, ventilador, extractor o el nombre que escribas), el **fabricante y la serie**
+   (S&P, Casals… o «ninguno» y su curva en Propiedades), el montaje y sus pérdidas internas de ficha. Sin equipo,
+   RedAire lo pone en el único extremo libre y lo avisa.
+4. **Terminales**: con imán (R, G rejillas, R, H difusores) o repartidos en un conducto (R, R): pulsas el botón y
+   **pinchas el conducto**; no hace falta seleccionarlo antes.
 5. **Calcula** (R, D) o **Calcular e informe** (R, C): dimensiona, dibuja en 3D y abre el informe con
    los recorridos y el camino crítico primero.
 6. **Revisa**: consulta con clic (R, S), avisos (R, W) y el estado del cálculo.
 7. **Entrega**: planos PDF (R, M), etiquetas y DXF (R, E), despiece (R, F), BC3 (R, X), BIM (R, B), IFC (R, I).
+
+**Planta de trabajo**: las herramientas que piden un clic en la planta (ventilador, rejilla natural, CO, cuadros,
+zona de garaje, locales, vigas y pilares, CFD, recuperador) trabajan en la planta activa (▶ en *Plantas*). Si la
+activa no es de este archivo y hay varias plantas, **te pregunta en cuál** y la deja activa; antes cogía la primera
+sin decir nada.
 
 **Cuadrícula**: 100 mm, línea gruesa cada metro (como EasyDuct). Mostrar/ocultar: G, R. Cambiarla:
 Preferencias → Draft → Cuadrícula.

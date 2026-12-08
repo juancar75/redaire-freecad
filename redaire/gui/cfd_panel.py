@@ -278,7 +278,8 @@ def _tick():
 
 
 def _info(text):
-    QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Barrido del aire (CFD)", text)
+    from .whatsthis import message                  # con su «? Ayuda», como todo aviso de RedAire
+    message(Gui.getMainWindow(), "RedAire · Barrido del aire (CFD)", text, "RedAire_GarageCFD")
 
 
 def _ensure_timer():

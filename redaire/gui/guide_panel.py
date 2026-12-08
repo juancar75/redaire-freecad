@@ -104,6 +104,10 @@ def state(doc) -> dict:
             st["verticales"] = st.get("verticales", 0) + 1
         if t == "RedAire_Recovery":
             st["recuperadores"] = st.get("recuperadores", 0) + 1
+        if getattr(o, "FuncionGaraje", "") == "impulsor":
+            st["impulsores"] = st.get("impulsores", 0) + 1         # garaje: admisión mecánica
+        if t == "RedAire_Source" and getattr(o, "TipoEquipo", "") == "fancoil":
+            st["fancoils"] = st.get("fancoils", 0) + 1
         if t in _EQUIPOS and getattr(o, "FuncionGaraje", "") != "impulsor":
             st["equipos"] += 1
         elif t == "RedAire_Terminal":

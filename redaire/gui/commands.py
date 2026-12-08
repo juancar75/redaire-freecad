@@ -279,11 +279,11 @@ class CmdPlace(_Cmd):
 
 
 class CmdSeries(_Cmd):
-    """Terminales en conducto: N rejillas o difusores repartidos en el conducto seleccionado."""
+    """Terminales en conducto: N rejillas o difusores repartidos en el conducto que se pincha."""
     ICON = "RedAire_Series.svg"
     MENU = "Terminales en conducto"
     ACCEL = "R, R"
-    TIP = ("Selecciona el conducto y pon de golpe N rejillas en su lateral o N difusores en el falso "
+    TIP = ("Pincha el conducto y pon de golpe N rejillas en su lateral o N difusores en el falso "
            "techo, repartidos y ya conectados (como en EasyDuct).")
 
     def Activated(self):
@@ -367,6 +367,8 @@ class CmdSheet(_Cmd):
                 chosen = [s for s in scs if s.get("nombre") == item[len("Escena: "):]]
         if plan_sheets(doc, scenes=chosen) is None:
             _warn("No hay ninguna red calculada: dibuja la ruta y coloca los terminales.")
+            return
+        _mark("laminas")
 
 
 class CmdText(_Cmd):
@@ -489,7 +491,7 @@ class CmdFlex(_Cmd):
     ACCEL = "R, J"
     TIP = ("Conecta cada difusor con flexible (tipo Biflex): desde el difusor hasta 1,5 m por su ramal "
            "(RITE IT 1.3.4.2.10.3), pérdidas ASHRAE con la compresión de la red (4 %). Con redes "
-           "seleccionadas actúa en ellas; sin selección, en todas. Si ya lo tienen, lo quita.")
+           "seleccionadas actúa en ellas; si no, te pregunta en qué red (o en todas). Si ya lo tienen, lo quita.")
 
     def Activated(self):
         doc = App.ActiveDocument
@@ -498,6 +500,15 @@ class CmdFlex(_Cmd):
         if not nets:
             _warn("No hay redes: traza una red con difusores primero.")
             return
+        if not sel and len(nets) > 1:              # varias redes: se pregunta en cuál (no se supone «todas»)
+            opts = [f"Todas las redes ({len(nets)})"] + [n.Label for n in nets]
+            item, ok = QtWidgets.QInputDialog.getItem(Gui.getMainWindow(), "RedAire · Flexible a difusores",
+                                                      "¿En qué red pongo (o quito) el flexible de los difusores?",
+                                                      opts, 0, False)
+            if not ok or item not in opts:
+                return
+            if opts.index(item) > 0:
+                nets = [nets[opts.index(item) - 1]]
         on = not all(getattr(n, "FlexibleDifusores", False) for n in nets)
         objects.begin(doc, "Flexible a difusores")
         for n in nets:
@@ -1595,8 +1606,10 @@ class CmdGarageCFD(_CmdGarage):
         from . import floors as fl
         doc = App.ActiveDocument
         fls = fl.floors(doc)
-        f = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+        f = fl.work_floor(doc, what="barrido del aire")
         if f is None:
+            if fls:                                  # ha cancelado la pregunta de planta
+                return
             _warn("Crea antes las plantas del garaje (Datos del garaje).")
             return
         if f.Name in cfd.RUNS and f.Name in cfd.LAST:      # calculando: solo vuelve a abrir el cuadro
@@ -1907,11 +1920,17 @@ class CmdNetwork(_Cmd):
         Gui.ActiveDocument.setEdit(net.Name, 0)
 
 
+def _ask_floor(doc, what: str = "") -> bool:
+    """Antes de pedir un clic: deja clara la planta de trabajo (la pregunta si la activa no es de este documento y
+    hay varias). False si el técnico cancela."""
+    from . import floors as fl
+    return not fl.floors(doc) or fl.work_floor(doc, what=what) is not None
+
+
 def _work_point_z(doc) -> float:
     """Cota del eje de conductos de la planta activa (suelo + altura de instalación); 0 sin plantas."""
     from . import floors as fl
-    fls = fl.floors(doc)
-    f = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+    f = fl.work_floor(doc, ask=False)
     if f is None:
         return 0.0
     return float(f.Cota) + float(getattr(f, "AlturaInstalacion", 0.0) or 0.0)
@@ -1998,6 +2017,88 @@ def fan_setup_dialog(src):
     return ok
 
 
+#: qué equipo se coloca con «Ventilador / UTA» según el ambiente (el primero sale propuesto, el técnico lo cambia)
+SOURCE_KINDS = {
+    "clima": ("UTA", "Ventilador", "Extractor"),
+    "ventilacion_viviendas": ("Extractor", "Ventilador"),
+    "": ("Ventilador", "UTA", "Extractor"),
+}
+
+
+def source_kinds(ambiente: str):
+    """Equipos que se ofrecen al colocar el origen de una red en ese ambiente (sin garaje ni zonas comunes)."""
+    if ambiente.startswith("clima_"):
+        return SOURCE_KINDS["clima"]
+    return SOURCE_KINDS.get(ambiente, SOURCE_KINDS[""])
+
+
+def apply_source_setup(src, nombre: str, catalogo: str, montaje: str, perdidas: float) -> None:
+    """Lo elegido en el cuadro del equipo recién colocado: nombre (tipo), catálogo, montaje y pérdidas internas."""
+    if nombre:
+        src.Nombre = nombre
+        src.Label = nombre
+    if catalogo in (src.getEnumerationsOfProperty("Catalogo") or []):
+        src.Catalogo = catalogo
+    if montaje in (src.getEnumerationsOfProperty("Montaje") or []):
+        src.Montaje = montaje
+    src.PerdidasInternas = max(0.0, float(perdidas or 0.0))
+
+
+def source_setup_dialog(src):
+    """Al colocar el ventilador o la UTA (fuera del garaje y de zonas comunes, que tienen su cuadro): pregunta qué
+    equipo es, de qué fabricante y serie, cómo va montado y sus pérdidas internas. Antes quedaba como «UTA» sin
+    catálogo y sin preguntar nada («Acompaña siempre al técnico»; multifabricante: el técnico elige)."""
+    if not App.GuiUp:
+        return None
+    from ..core import equipment as eq
+    from . import ambientes
+    kinds = list(source_kinds(ambientes.current(src.Document) or ""))
+    cats = ["ninguno (curva a mano en Propiedades)"] + eq.fan_families("ventilador")
+    dlg = QtWidgets.QDialog(Gui.getMainWindow())
+    dlg.setWindowTitle(f"RedAire · {src.Label}")
+    lay = QtWidgets.QFormLayout(dlg)
+    info = QtWidgets.QLabel("Dime qué equipo es y de qué fabricante. Con una serie de catálogo, RedAire elige el "
+                            "modelo y su ajuste con el caudal y la presión calculados (el más pequeño que cumple). "
+                            "Sin catálogo, pon su curva en Propiedades: sin curva no se comprueba el punto de "
+                            "trabajo. Las pérdidas internas (filtros, baterías, recuperador) son las de la ficha del "
+                            "equipo; 0 = no tiene. Todo se cambia luego en Propiedades.")
+    info.setWordWrap(True)
+    info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
+    lay.addRow(info)
+    c_kind = QtWidgets.QComboBox()
+    c_kind.setEditable(True)                          # se puede escribir otro nombre (VE-01, UTA-2…)
+    c_kind.addItems(kinds)
+    lay.addRow("Equipo:", c_kind)
+    c_cat = QtWidgets.QComboBox()
+    c_cat.addItems(cats)
+    lay.addRow("Fabricante y serie:", c_cat)
+    tip = QtWidgets.QLabel("¿No está tu equipo? Añádelo desde su ficha en «Biblioteca propia» (R, 5).")
+    tip.setStyleSheet("QLabel { color: #555; }")
+    lay.addRow(tip)
+    c_mon = QtWidgets.QComboBox()
+    c_mon.addItems(objects.MOUNTINGS)
+    lay.addRow("Montaje:", c_mon)
+    s_dp = QtWidgets.QDoubleSpinBox()
+    s_dp.setRange(0.0, 3000.0)
+    s_dp.setDecimals(0)
+    s_dp.setSuffix(" Pa")
+    s_dp.setValue(float(getattr(src, "PerdidasInternas", 0.0) or 0.0))
+    lay.addRow("Pérdidas internas (ficha):", s_dp)
+    bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    from .whatsthis import add_help
+    add_help(bb, "RedAire_Source")
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    lay.addRow(bb)
+    ok = dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()
+    if ok:
+        cat = c_cat.currentText()
+        apply_source_setup(src, c_kind.currentText().strip(), "ninguno" if cat.startswith("ninguno") else cat,
+                           c_mon.currentText(), s_dp.value())
+        src.Document.recompute()
+    return ok
+
+
 def _floors_of(doc):
     try:
         from . import floors as fl
@@ -2011,8 +2112,10 @@ def _pick_source_point(role: str = ""):
     Luego se traza el conducto desde él (R, T). ``role``: garaje, «extractor» o «impulsor»."""
     from .floors import PickPoints
     doc = App.ActiveDocument
-    z = _work_point_z(doc)
     what = role or "ventilador"
+    if not _ask_floor(doc, what):
+        return None
+    z = _work_point_z(doc)
 
     def done(pts):
         x, y = pts[0][:2]
@@ -2022,6 +2125,8 @@ def _pick_source_point(role: str = ""):
         doc.recompute()
         if role:
             fan_setup_dialog(s)
+        else:
+            source_setup_dialog(s)                   # qué equipo, fabricante, montaje y pérdidas: se pregunta
         App.Console.PrintMessage(f"RedAire: {s.Label} en ({x:.0f}, {y:.0f}, {z:.0f}). Ahora traza el conducto "
                                  "desde él (R, T).\n")
     bar = Gui.getMainWindow().statusBar()
@@ -2054,8 +2159,9 @@ class CmdSource(_Cmd):
                   "o no selecciones nada y haz clic en la planta.")
             return
         objects.begin(App.ActiveDocument, "Ventilador")
-        objects.make_source(pts[0])
+        s = objects.make_source(pts[0])
         objects.end(App.ActiveDocument)
+        source_setup_dialog(s)                       # qué equipo, fabricante, montaje y pérdidas: se pregunta
         auto_calculate(App.ActiveDocument)
 
 
@@ -2100,6 +2206,8 @@ class CmdGarageNatural(_Cmd):
     def Activated(self):
         from .floors import PickPoints
         doc = App.ActiveDocument
+        if not _ask_floor(doc, "rejilla de admisión natural"):
+            return
         z = _work_point_z(doc)
         bar = Gui.getMainWindow().statusBar()
 
@@ -2303,9 +2411,10 @@ class CmdGarageCO(_Cmd):
         from ..core import gas_detection as gd
         doc = App.ActiveDocument
         fls = fl.floors(doc)
-        f = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+        f = fl.work_floor(doc, what="detección de CO")
         if f is None:
-            App.Console.PrintWarning("RedAire: crea antes las plantas del garaje (Datos del garaje).\n")
+            if not fls:
+                _warn("Crea antes las plantas del garaje (Datos del garaje).")
             return
         choice = amb.co_dialog(doc, f)
         if choice is None:
@@ -2369,7 +2478,9 @@ class CmdFanPanel(_Cmd):
         from .floors import PickPoints
         doc = App.ActiveDocument
         fls = fl.floors(doc)
-        f = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+        f = fl.work_floor(doc, what="cuadro")
+        if fls and f is None:
+            return
         z = (float(f.Cota) if f is not None else 0.0) + 1500.0
         bar = Gui.getMainWindow().statusBar()
 
@@ -2859,7 +2970,9 @@ class CmdRecovery(_Cmd):
         prm.SetString("RecuperadorGiro", orient)
         fls = fl.floors(doc)
         if f is None and fls:                          # sin local: la planta activa
-            f = next((x for x in fls if x.Label == fl._active_label()), fls[0])
+            f = fl.work_floor(doc, what="recuperador")
+            if f is None:
+                return
         z = (float(f.Cota) + float(getattr(f, "AlturaInstalacion", 2500.0) or 2500.0)) if f is not None else 0.0
         bar = Gui.getMainWindow().statusBar()
         where = f"en {room.Label}" if room is not None else (f"en {f.Label}" if f is not None else "")

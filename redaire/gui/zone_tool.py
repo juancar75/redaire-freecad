@@ -347,7 +347,9 @@ def start(doc=None, view=None):
     from . import floors as fl
     doc = doc or App.ActiveDocument
     fls = fl.floors(doc)
-    floor = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+    floor = fl.work_floor(doc, what="zona de garaje")
+    if fls and floor is None:
+        return None
     pts = selected_closed_wire()
     if pts:
         objects.begin(doc, "Zona de garaje")

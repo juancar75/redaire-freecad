@@ -42,10 +42,15 @@ def _floors(doc):
 
 
 def active_floor(doc):
-    """Planta activa (o la primera), o None."""
+    """Planta activa; si no es de este documento y hay varias, la pregunta (None si se cancela)."""
     from . import floors as fl
-    fls = fl.floors(doc)
-    return next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+    return fl.work_floor(doc, what="plano")
+
+
+def _fl_any(doc) -> bool:
+    """¿Tiene plantas el documento?"""
+    from . import floors as fl
+    return bool(fl.floors(doc))
 
 
 def has_plan(floor) -> bool:
@@ -188,6 +193,8 @@ def _msg(title, text, command, warning=False):
 def _need_plan(doc, command):
     """Planta activa con plano, o None (y un aviso que dice qué hacer)."""
     f = active_floor(doc)
+    if f is None and _fl_any(doc):                  # ha cancelado la pregunta de planta
+        return None
     if f is None:
         _msg("RedAire · Plano", "Crea antes las plantas y carga su plano (botón «Plantas»): DXF, DWG o PDF.",
              command, True)

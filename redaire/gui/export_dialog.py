@@ -108,13 +108,14 @@ def dxf_dialog(doc, run: bool = True):
     ch = dlg.choice()
     out = plan_labels(doc, folder=ch["folder"], layers=ch["layers"], only_floors=ch["only_floors"])
     if out is None:
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · DXF",
-                                          "No hay nada que exportar: dibuja y calcula alguna red.")
+        from .whatsthis import message
+        message(Gui.getMainWindow(), "RedAire · DXF", "No hay nada que exportar: dibuja y calcula alguna red.",
+                "RedAire_Labels", warning=True)
         return None
-    QtWidgets.QMessageBox.information(
-        Gui.getMainWindow(), "RedAire · DXF",
-        f"{len(out)} plano(s) DXF:\n" + "\n".join(out) +
-        "\n\nInsértalos como referencia en el origen del plano de arquitectura (capas RA_*).")
+    from .whatsthis import message
+    message(Gui.getMainWindow(), "RedAire · DXF",
+            f"{len(out)} plano(s) DXF:\n" + "\n".join(out) +
+            "\n\nInsértalos como referencia en el origen del plano de arquitectura (capas RA_*).", "RedAire_Labels")
     return out
 
 

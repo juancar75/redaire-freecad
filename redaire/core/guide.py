@@ -134,6 +134,10 @@ STEPS_GARAJE: List[Step] = [
     Step("admision", "Pon la admisión: rejillas de aporte natural (o impulsor y su red)",
          "Clic donde va cada persiana de admisión natural (KOOLAIR 210-TA): «Repartir caudal» le pone "
          "caudal y medida. Con admisión mecánica, coloca el impulsor y dibuja su red.", "RedAire_GarageNatural"),
+    Step("impulsor", "Admisión mecánica: coloca el impulsor (si la hay)",
+         "Clic donde va el impulsor; te pregunta catálogo, si va inmerso en la zona de humos y el montaje. Luego "
+         "dibuja su red de admisión desde él (Dibujar conducto). Con control de humo, la aportación no pasa de 120 "
+         "l/s·plaza (SI 3-8 a).", "RedAire_GarageImpulsor", optional=True),
     Step("silenciador", "Silenciador junto al ventilador",
          "Pincha el conducto junto al extractor o impulsor: silenciador S&P SIL; su ΔP entra en el cálculo.",
          "RedAire_Silencer", optional=True),
@@ -330,6 +334,41 @@ STEPS_VENT: List[Step] = [
 ]
 
 
+# ------------------------------------------------------------------ pasos que faltaban (repaso «Acompaña al técnico»)
+# Todo botón de las barras de un ambiente tiene su paso en Pasos (si no lo obliga, opcional).
+_BY_KEY = {s.key: s for s in STEPS}
+LAMINAS = Step("laminas", "Láminas con cajetín (PDF, opcional)",
+               "Una lámina por planta (o por escena guardada): te pregunta cuáles, elige el formato y la escala y "
+               "saca PDF y DXF con cajetín, leyenda y flechas del aire.", "RedAire_Sheet", optional=True)
+RECUPERADOR = Step("recuperador_equipo", "Recuperador de calor (si lo hay)",
+                   "Clic donde va: te pregunta el fabricante y la serie y hacia dónde miran sus bocas; quedan sus "
+                   "cuatro bocas (impulsión, retorno, aire exterior y expulsión) para dibujar desde ellas.",
+                   "RedAire_Recovery", optional=True)
+FANCOIL = Step("fancoil", "Fancoils (si los hay)",
+               "Pincha el extremo del conducto donde va cada fancoil (o clic en la planta): es el origen de su red de "
+               "impulsión y retorno.", "RedAire_Fancoil", optional=True)
+
+
+def _insert_after(steps: List[Step], key: str, *new: Step) -> None:
+    """Mete ``new`` detrás del paso ``key`` (al final si no está) sin repetir los que ya estén."""
+    keys = [s.key for s in steps]
+    i = keys.index(key) + 1 if key in keys else len(steps)
+    for k, s in enumerate([s for s in new if s.key not in keys]):
+        steps.insert(i + k, s)
+
+
+_insert_after(STEPS, "planos", LAMINAS)
+_insert_after(STEPS_GARAJE, "planos", LAMINAS)
+_insert_after(STEPS_ZONAS, "locales_datos", _BY_KEY["estructura"])
+_insert_after(STEPS_ZONAS, "planos", LAMINAS)
+_insert_after(STEPS_CLIMA, "equipo", RECUPERADOR, FANCOIL)
+_insert_after(STEPS_CLIMA, "planos", LAMINAS)
+_insert_after(STEPS_VENT, "viviendas_datos", _BY_KEY["estructura"])
+_insert_after(STEPS_VENT, "equipo", RECUPERADOR)
+_insert_after(STEPS_VENT, "vertical", _BY_KEY["sectorizacion"], _BY_KEY["compuerta_iman"])
+_insert_after(STEPS_VENT, "planos", LAMINAS)
+
+
 def steps_for(ambiente: str = "") -> List[Step]:
     """Pasos del modo guiado según el ambiente del proyecto ("" = red de aire general)."""
     if ambiente == "garaje":
@@ -380,7 +419,8 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "viviendas": n("locales_vivienda"), "viviendas_datos": bool(state.get("viviendas_datos")),
             "locales_datos": bool(state.get("locales_datos")),
             "reconocer": bool(state.get("plano_reconocido")), "plazas": bool(state.get("plazas_contadas")),
-            "locales_plano": n("locales_vivienda")}
+            "locales_plano": n("locales_vivienda"), "impulsor": n("impulsores"), "fancoil": n("fancoils"),
+            "recuperador_equipo": n("recuperadores"), "laminas": bool(state.get("laminas"))}
 
 
 def next_step(state: Dict, ambiente: str = "") -> Step:

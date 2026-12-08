@@ -1,5 +1,25 @@
 # Cambios de RedAire
 
+## 0.167.0 — 2026-12-08
+
+**Repaso «Acompaña siempre al técnico»** en todos los ambientes (sin cambios de cálculo):
+
+- **Planta de trabajo preguntada.** Ventilador, extractor, impulsor, rejilla natural, detección de CO, cuadros de
+  mando y bomberos, zona de garaje, locales, locales de vivienda, vigas y pilares, reconocer plano, CFD,
+  recuperador y todo lo que pide «pincha en el conducto» cogían la **primera planta** en silencio si la planta
+  activa no era de este archivo. Ahora, con varias plantas, te pregunta en cuál trabajas y la deja activa.
+- **Ventilador / UTA pregunta qué es** (fuera del garaje y de zonas comunes, que ya tenían su cuadro): equipo
+  (UTA, ventilador, extractor o el nombre que escribas, propuesto según el ambiente), fabricante y serie
+  (multifabricante, o «ninguno» con curva a mano), montaje y pérdidas internas de la ficha. Antes quedaba como
+  «UTA» sin catálogo.
+- **Terminales en conducto** (R, R): ya no dice «selecciona primero el conducto»; pide el clic en el conducto y
+  abre el panel con ese tramo.
+- **Flexible a difusores** (R, J): con varias redes pregunta en cuál (o en todas); antes iba a todas.
+- **Pasos**: nuevos pasos opcionales para lo que estaba en la barra sin paso: impulsor (garaje), recuperador y
+  fancoil (climatización), recuperador, vigas y pilares y compuertas cortafuegos (ventilación de viviendas),
+  vigas y pilares (zonas comunes) y láminas con cajetín (todos).
+- **«? Ayuda»** también en los avisos del CFD, del DXF y del ambiente elegido al empezar.
+
 ## 0.165.0 — 2026-12-08
 
 **Sala de ventiladores** (botón nuevo en «Trazado garaje» y «Editar red», y paso en Pasos del garaje). Para salas

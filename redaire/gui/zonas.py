@@ -334,7 +334,9 @@ def start(doc=None, view=None):
     from . import zone_tool
     doc = doc or App.ActiveDocument
     fls = fl.floors(doc)
-    floor = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+    floor = fl.work_floor(doc, what="local")
+    if fls and floor is None:
+        return None
     pts = zone_tool.selected_closed_wire(zone_tool.MIN_ROOM_MM2)
     if pts:
         objects.begin(doc, "Local")

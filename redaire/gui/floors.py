@@ -1271,6 +1271,44 @@ def _set_active_label(name: str) -> None:
         pass
 
 
+def work_floor(doc, ask: bool = True, what: str = ""):
+    """Planta en la que trabaja la herramienta: la activa si es de este documento; con una sola planta, esa.
+
+    Si la planta activa no es de este documento (p. ej. quedó de otro archivo) y hay varias, **pregunta** cuál
+    («Acompaña siempre al técnico»: nada de coger la primera en silencio) y la deja activa. ``what``: para qué
+    se pide (sale en la pregunta). None si no hay plantas o el técnico cancela. Sin preguntar (``ask=False`` o sin
+    interfaz) devuelve la primera, como antes, y lo dice en la consola."""
+    fls = floors(doc)
+    if not fls:
+        return None
+    lab = _active_label()
+    f = next((x for x in fls if x.Label == lab), None)
+    if f is not None:
+        return f
+    if len(fls) == 1:
+        return fls[0]
+    if not ask or not getattr(App, "GuiUp", False):
+        App.Console.PrintMessage(f"RedAire: no hay planta activa en este documento; uso {fls[0].Label}. "
+                                 "Elígela en «Plantas» (R, P).\n")
+        return fls[0]
+    import FreeCADGui as Gui
+    from .qt import QtWidgets
+    items = [f"{x.Label} (cota {float(x.Cota):.0f} mm)" for x in fls]
+    txt = ("¿En qué planta trabajas" + (f" ({what})" if what else "") + "?\n"
+           "No hay planta activa en este documento. La que elijas queda activa (se cambia en «Plantas», R, P).")
+    item, ok = QtWidgets.QInputDialog.getItem(Gui.getMainWindow(), "RedAire · Planta de trabajo", txt, items, 0,
+                                              False)
+    if not ok or item not in items:
+        return None
+    f = fls[items.index(item)]
+    activate(f)
+    try:
+        Gui.getMainWindow().statusBar().showMessage(f"RedAire: planta activa {f.Label}", 8000)
+    except Exception:
+        pass
+    return f
+
+
 _DOCK = None          # (QDockWidget, FloorsPanel, QTimer)
 DOCK_PARAM = "PanelPlantas"
 
