@@ -10,6 +10,10 @@ qué ha elegido cada cara; en la vista, una flecha por rejilla. Con la cara eleg
 tapadas, y el imán lo avisa en vivo al colocarlas. También avisa si el conducto sigue más allá de la última rejilla
 (fondo de saco). El Libro Blanco (AEDICI) no fija la cara: pide evitar el estancamiento y comprobarlo con CFD.
 
+**CFD: fuente de cómo se modelan las rejillas de extracción** (sin cambio de cálculo). Salida con su caudal por su
+Ak, sin alcance: la aspiración solo mueve el aire a una longitud de la rejilla (Krueger págs. a1-6 y a1-14, Titus
+pág. B22, Price pág. EG-4). Sale en la ficha «?» del botón CFD.
+
 ## 0.163.0 — 2026-12-07
 
 **Rejillas a lo largo del conducto** (garaje, barra Trazado garaje y paso «Pon las rejillas de extracción»): pinchas

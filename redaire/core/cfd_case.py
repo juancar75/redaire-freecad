@@ -4,7 +4,8 @@
 RedAire monta el caso él solo con lo que ya tiene dibujado:
   - dominio: el volumen de aire de la zona de garaje (contorno en planta × altura libre);
   - obstáculos: vigas (de su cara inferior al techo), pilares y los conductos de la red;
-  - rejillas de extracción: salida con su caudal por su **área efectiva** (Ak de la ficha);
+  - rejillas de extracción: salida con su caudal por su **área efectiva** (Ak de la ficha); la aspiración la
+    calcula el propio CFD y no tiene «alcance» (``SRC_RETORNO``: Krueger a1-6 y a1-14, Titus B22, Price EG-4);
   - rejillas de impulsión/aportación mecánica: entrada con su caudal por su área efectiva y hacia donde mira la
     rejilla, de modo que el chorro sale a la velocidad efectiva vk de la ficha y su **alcance** sale del cálculo;
   - admisión natural: abertura a presión ambiente (entra lo que pida la extracción).
@@ -41,6 +42,13 @@ FAST_V = 3.0                 # m/s: máx. en viales con plazas, garaje vacío (L
 SRC_LB = "Libro Blanco de la Ventilación en Aparcamientos (AEDICI, 2026), apdo. 7.1 y tabla 7-1"
 ITERATIONS = 1500
 SRC = "OpenFOAM (simpleFoam, k-ε, régimen permanente); caso montado por RedAire"
+#: por qué las rejillas de extracción van como salida con su caudal por su Ak y sin «alcance»: la aspiración solo
+#: mueve el aire a su alrededor inmediato (velocidad que cae muy deprisa con la distancia, ~1 longitud de la rejilla)
+SRC_RETORNO = ("Rejillas de retorno o extracción: Krueger, «Air Distribution Engineering» (2012), págs. a1-6 (Return "
+               "Intake) y a1-14 (Return and Exhaust Openings); Titus, «Engineering Guidelines» (2018), pág. B22 "
+               "(Step 4 - Return Intake); Price, «Engineering Guide Air Distribution», pág. EG-4. El aire de la sala "
+               "no se ve afectado más allá de una longitud característica de la rejilla; ningún fabricante da alcance "
+               "de aspiración. El barrido lo deciden la admisión y su recorrido")
 
 
 @dataclass

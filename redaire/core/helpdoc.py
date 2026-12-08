@@ -54,7 +54,7 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
         "RedAire_GarageCO": (_src("gas_detection", "SRC_HS3", "SRC_OCAS", "SRC_UNE", "SRC_ALCO"),
                              ["Reparto en malla de 14,1 m, cobertura con Voronoi (radio 11 m) y cable de bus: "
                               "árbol mínimo por techo + bajadas + 10 % (criterios RedAire)."]),
-        "RedAire_GarageCFD": (_src("cfd_case", "SRC_LB", "SRC"),
+        "RedAire_GarageCFD": (_src("cfd_case", "SRC_LB", "SRC", "SRC_RETORNO"),
                               ["Rojo < 0,10 m/s, ámbar 0,10-0,25, verde > 0,25 a 1,7 m del suelo; malla de 0,5 m. "
                                "Orientativo: el CTE no pide CFD con conductos y rejillas."]),
         "RedAire_GarageCheck": (_src("garage", "SRC_T22", "SRC_3142", "SRC_SI3", "SRC_T41", "SRC_OCAS_CO",
