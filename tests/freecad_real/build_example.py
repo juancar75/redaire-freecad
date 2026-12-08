@@ -1485,6 +1485,13 @@ def build_fan_room():
         LOG.append(f"  sala: {len(out[1].marks)} marcas, cortes {[c.letter for c in out[1].cuts]}")
         check(any("Paso por el muro" in m.text for m in out[1].marks), "sala: el paso con su hueco en la leyenda")
     doc.saveAs(os.path.join(OUT, "sala_ventiladores.FCStd"))
+    # sala sector EI 90: «Compuertas cortafuegos» la ve como muro de sector y pone la compuerta en el paso
+    from redaire.gui import fire_tool
+    cs, _ = fire_tool.find(doc)
+    check(len(cs) == 1 and "90" in cs[0].rating, f"sala EI 90: sectorización ve el paso ({[c.rating for c in cs]})")
+    fire_tool.run(doc)
+    wps = fan_room_tool.room_passes(doc, room)
+    check(bool(wps) and "ya hay compuerta" in wps[0].fire, "sala EI 90: con la compuerta puesta, el paso queda bien")
 
 
 def build_recovery_climaver():

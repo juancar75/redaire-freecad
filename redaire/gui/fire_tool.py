@@ -69,6 +69,11 @@ def find_walls(doc, notes=None):
         walls += sector_walls(doc)
     except Exception:
         pass
+    try:                                           # salas de ventiladores que el técnico marcó como sector (EI t)
+        from .fan_room_tool import sector_walls as fan_room_walls
+        walls += fan_room_walls(doc)
+    except Exception:
+        pass
     slabs = [(f.Label, float(f.Cota), getattr(f, "ResistenciaSector", "") or "")
              for f in fl.floors(doc) if getattr(f, "ForjadoSectoriza", False)]
     return walls, slabs
