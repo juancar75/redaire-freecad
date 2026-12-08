@@ -233,12 +233,13 @@ def entities(d: Detail) -> List[str]:
         for k, note in enumerate(c.notes):
             ents += _text("RA_DET_TEXTOS", (cx, ny - k * 1.6 * h), h, note)
         cy = ny - len(c.notes) * 1.6 * h - 4 * h
-    # leyenda bajo la planta
+    # leyenda bajo la planta (y bajo los cortes si bajan más: una leyenda ancha no los pisa)
+    ly = min(y0, cy + 4 * h) if any(c.loops or c.hatch for c in d.cuts) else y0
     if d.marks:
         rows = [[str(m.num), m.text] for m in sorted(d.marks, key=lambda m: m.num)]
-        ents += [e.replace("RA_LEYENDA", "RA_DET_TEXTOS") for e in _table(x0, y0 - 2 * h, h, [("Leyenda", ["Nº", "Descripción"], rows)])]
+        ents += [e.replace("RA_LEYENDA", "RA_DET_TEXTOS") for e in _table(x0, ly - 2 * h, h, [("Leyenda", ["Nº", "Descripción"], rows)])]
     for k, note in enumerate(d.notes):
-        ents += _text("RA_DET_TEXTOS", (x0, y0 - (len(d.marks) + 6 + k * 1.2) * 2 * h), 0.8 * h, note)
+        ents += _text("RA_DET_TEXTOS", (x0, ly - (len(d.marks) + 6 + k * 1.2) * 2 * h), 0.8 * h, note)
     return ents
 
 

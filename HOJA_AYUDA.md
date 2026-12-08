@@ -671,6 +671,15 @@ Repartir caudal le da caudal y medida, y cuenta en Comprobar CTE y en el BC3.
 **Pieza especial**: pincha el codo o el cambio de sección y elige codo de radio, de gajos, a inglete, transición
 o K de catálogo; su K sustituye a la automática.
 
+**Sala de ventiladores**: para salas pequeñas con las piezas muy juntas. Pincha las esquinas de la sala (o I y un
+clic dentro, con el plano; o selecciona antes una polilínea cerrada) y confirma su altura libre. RedAire saca cada
+pieza a su medida real (ventilador con sus accesorios, codos, reducciones, tes, compuertas, silenciadores) y la
+lista en el orden del aire: rojo si se mete en un muro, el techo o el suelo, o choca con otra pieza, un pilar o una
+viga (choque físico, no norma); ámbar si RedAire la tuvo que achicar (radio reducido, codo de tacón, compuerta que
+no cabe entera). Pincha una fila para verla, «Pieza especial aquí» para cambiarla y «Repasar» para volver a
+mirar. «Detalle DXF de la sala»: planta con el contorno de la sala, cortes A-A (por el ventilador) y B-B con suelo,
+techo y muros, y una marca por pieza con su leyenda.
+
 **Comprobar CTE del garaje**: informe por planta (HS 3 3.1.4.2 y SI 3-8: caudal, aberturas, separación < 10 m,
 2/3 cerca del techo, dos redes, F300 60, detección) con CUMPLE / NO CUMPLE / PENDIENTE y su fuente.
 

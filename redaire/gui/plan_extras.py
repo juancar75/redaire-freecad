@@ -59,6 +59,12 @@ def collect(doc, layers=None, scale: float = 1.0):
                              data=_data(getattr(o, "Tipo", ""), f"{getattr(o, 'Area', 0):.1f} m²",
                                         f"{getattr(o, 'CaudalExigido', 0):.0f} m³/h"
                                         if getattr(o, "CaudalExigido", 0) else "")))
+            elif t == "RedAire_FanRoom" and len(getattr(o, "Puntos", []) or []) >= 3:
+                pts = [(v.x, v.y) for v in o.Puntos]
+                cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+                add(px.Extra("local", float(getattr(o, "Suelo", 0.0)), [pts], at=(cx, cy), mark=o.Label,
+                             data=_data("Sala de ventiladores", f"{getattr(o, 'Area', 0):.1f} m²",
+                                        f"h {getattr(o, 'AlturaLibre', 0):.0f} mm")))
             elif t == "RedAire_DwellingRoom" and len(getattr(o, "Puntos", []) or []) >= 3:
                 pts = [(v.x, v.y) for v in o.Puntos]
                 cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)

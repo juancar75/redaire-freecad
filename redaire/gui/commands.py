@@ -1639,6 +1639,20 @@ class CmdGrilleLayout(_CmdGarage):
         grille_layout_tool.start(App.ActiveDocument)
 
 
+class CmdFanRoom(_Cmd):
+    """Sala de ventiladores (gui/fan_room_tool.py): piezas a su medida, qué no cabe y detalle DXF de la sala."""
+    ICON = "RedAire_FanRoom.svg"
+    MENU = "Sala de ventiladores"
+    TIP = ("Pincha las esquinas de la sala (o dentro, con el plano) y su altura libre: RedAire dibuja cada pieza a "
+           "su medida (ventilador y accesorios, codos, reducciones, tes, compuertas, silenciador) y marca en rojo "
+           "lo que se mete en el muro o el techo o choca, y en ámbar lo que ha tenido que achicar. Cámbiala con "
+           "«Pieza especial», «Repasar», y saca el detalle DXF de la sala (planta y cortes).")
+
+    def Activated(self):
+        from . import fan_room_tool
+        fan_room_tool.start(App.ActiveDocument)
+
+
 class CmdGarageCheck(_CmdGarage):
     """Garaje: comprobación CTE DB-HS HS 3 3.1.4.2 y DB-SI SI 3-8 por planta, en HTML."""
     ICON = "RedAire_GarageCheck.svg"
@@ -3088,6 +3102,7 @@ COMMANDS = {
     "RedAire_Guide": CmdGuide(),
     "RedAire_Place": CmdPlace(),
     "RedAire_GrilleLayout": CmdGrilleLayout(),
+    "RedAire_FanRoom": CmdFanRoom(),
     "RedAire_Connect": CmdConnect(),
     "RedAire_Series": CmdSeries(),
     "RedAire_Floors": CmdFloors(),

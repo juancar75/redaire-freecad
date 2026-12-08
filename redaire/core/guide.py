@@ -158,6 +158,10 @@ STEPS_GARAJE: List[Step] = [
     Step("calcular", "Reparte el caudal y calcula",
          "Reparte el caudal exigido de cada planta en sus rejillas y en la admisión natural: calcula solo.",
          "RedAire_GarageDistribute"),
+    Step("sala", "Sala de ventiladores: ¿caben las piezas? (opcional)",
+         "Pincha las esquinas de la sala (o dentro, con el plano) y su altura libre: cada pieza sale a su medida; "
+         "rojo si se mete en el muro o el techo o choca, ámbar si RedAire la achicó. Cámbiala con «Pieza "
+         "especial», «Repasar» y saca el detalle DXF de la sala.", "RedAire_FanRoom", optional=True),
     Step("zonas", "Zonas de extracción (Voronoi)",
          "Dibuja la zona de cada rejilla de extracción: verde si ≤ 100 m² (HS 3); el punto más lejano es solo un dato.",
          "RedAire_GarageZones", optional=True),
@@ -369,7 +373,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "zonas": bool(state.get("zonas")), "cfd": bool(state.get("cfd")), "zona": n("zonas_garaje"),
             "estructura": n("estructura"), "montante": n("montantes"), "plantas": n("plantas"),
             "equilibrar": bool(state.get("equilibrar")), "sectorizacion": bool(state.get("sectorizacion")),
-            "compuerta_iman": n("cf_mano"),
+            "compuerta_iman": n("cf_mano"), "sala": n("salas_ventiladores"),
             "interferencias": bool(state.get("interferencias")), "planos": bool(state.get("planos")),
             "ifc": bool(state.get("ifc")), "ruido": n("ruido"), "simular": bool(state.get("simular")),
             "termico": bool(state.get("termico")), "locales": n("locales"),

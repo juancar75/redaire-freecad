@@ -1,5 +1,28 @@
 # Cambios de RedAire
 
+## 0.165.0 — 2026-12-08
+
+**Sala de ventiladores** (botón nuevo en «Trazado garaje» y «Editar red», y paso en Pasos del garaje). Para salas
+pequeñas con las piezas especiales muy juntas. Pinchas las esquinas de la sala (o dentro, con el plano; o una
+polilínea cerrada) y RedAire te pregunta su altura libre y si es sector de incendio. Luego saca cada pieza a su
+medida real: ventilador con sus accesorios, codos, reducciones, tes, compuertas y silenciadores. Las lista en el
+orden del aire:
+- rojo si se mete en un muro, el techo o el suelo, o choca con otra pieza, un pilar o una viga (choque físico, no
+  norma);
+- ámbar si RedAire la tuvo que achicar (radio reducido, codo de tacón, tramo más corto que sus piezas);
+- el recto libre entre piezas, como dato.
+
+Pincha una fila para verla en 3D, «Pieza especial aquí» para cambiarla y «Repasar» para volver a mirar.
+
+**Pasos por los muros y el techo de la sala**: dónde cruza cada conducto, con su hueco (conducto con aislamiento +
+50 mm por lado, criterio RedAire, VERIFICAR). Si la sala es sector EI t, el DB-SI (SI 1, 3.2) pide compuerta
+cortafuegos EI t (i↔o) o conducto EI t; RedAire lo dice y lo marca en rojo si falta, salvo pasos de 50 cm² o
+menos. Los huecos se ven en azul, van al BC3 (una partida por hueco) y al detalle.
+
+**Detalle DXF de la sala**: planta con el contorno de la sala, cortes A-A (por el ventilador) y B-B con suelo, techo
+y muros, y una marca por pieza y por paso con su leyenda. La sala va también al DXF del plano y al IFC (IfcSpace).
+En cualquier detalle DXF, la leyenda baja bajo los cortes si estos bajan más (antes podía pisarlos).
+
 ## 0.164.0 — 2026-12-08
 
 **Rejillas a lo largo del conducto: cara automática** (por defecto). Cada rejilla mira al lado con más zona de su

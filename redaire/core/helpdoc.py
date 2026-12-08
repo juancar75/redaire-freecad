@@ -49,6 +49,9 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
         "RedAire_GrilleLayout": (_src("grille_layout", "SRC", "SRC_FACE"),
                                  ["Rejillas a partes iguales de superficie a lo largo del conducto; caudal del "
                                   "conducto por su superficie (criterios RedAire)."]),
+        "RedAire_FanRoom": (_src("fan_room", "SRC"),
+                            ["Rojo = choque físico (no cabe), no norma; ámbar = pieza achicada por RedAire al "
+                             "dibujarla; el recto libre entre piezas, solo dato."]),
         "RedAire_GarageZones": (_src("garage", "SRC_3142"),
                                 ["Zonas de Voronoi: el área que «barre» cada rejilla (criterio RedAire)."]),
         "RedAire_GarageCO": (_src("gas_detection", "SRC_HS3", "SRC_OCAS", "SRC_UNE", "SRC_ALCO"),

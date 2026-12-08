@@ -510,6 +510,11 @@ def bc3_equipment(done):
                 lab = fit.detail.split(": ")[-1]
                 equip.append((silencer_item(lab, sil_.attenuation_text(lab)), n.Label))
     equip += garage_equipment(doc)
+    try:                                             # huecos de paso de las salas de ventiladores (RA5, ud)
+        from .fan_room_tool import bc3_items
+        equip += bc3_items(doc)
+    except Exception as e:
+        App.Console.PrintWarning(f"RedAire: huecos de paso de la sala de ventiladores: {e}\n")
     return equip
 
 

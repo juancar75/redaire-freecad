@@ -1431,13 +1431,69 @@ def build_svc():
     doc.saveAs(os.path.join(OUT, "ejemplo_svc.FCStd"))
 
 
+def build_fan_room():
+    """Sala de ventiladores pequeña: extractor CHGT, dos codos a 300 mm (piezas muy juntas) y salida por el muro.
+    La revisión marca lo que no cabe o RedAire achica, y saca el detalle DXF con planta y cortes."""
+    import FreeCAD as App
+    import Part
+    from redaire.gui import commands, fan_room_tool, objects
+    V = App.Vector
+    doc = App.newDocument("SalaVentiladores")
+    z = 1800.0
+    o = doc.addObject("Part::Feature", "EjeSala")
+    o.Shape = Part.makePolygon([V(600, 1200, z), V(2200, 1200, z), V(2200, 1500, z), V(9000, 1500, z)])
+    objects.tag_line(o, "extraccion")
+    net = objects.make_network([o], doc)
+    net.TipoRed, net.Label, net.Forma = "extraccion", "Extracción sala", "rectangular"
+    s = objects.make_source(V(600, 1200, z), doc)
+    s.Label = "VE-S"
+    t = objects.make_terminal(V(9000, 1500, z), 9000, doc)
+    t.Tipo, t.Label = "rejilla", "R-S1"
+    commands.auto_calculate(doc, show=False)
+    s.Catalogo = "S&P CHGT"
+    objects.Source.update_enums(s)
+    doc.recompute()
+    commands.auto_calculate(doc, show=False)
+    room = fan_room_tool.make_room([(0, 0), (3000, 0), (3000, 2500), (0, 2500)], None, 2400.0, doc, "EI 90")
+    doc.recompute()
+    wps = fan_room_tool.room_passes(doc, room)
+    LOG.extend("  sala: " + w.text() for w in wps)
+    check(len(wps) == 1 and wps[0].where == "muro" and abs(wps[0].point[0] - 3000) < 1,
+          "sala: un paso por el muro x = 3000 (el conducto que sale)")
+    check(bool(wps) and "EI 90 (i↔o)" in wps[0].fire, "sala EI 90: el paso pide compuerta EI 90 (DB-SI SI 1)")
+    check(len(fan_room_tool.draw_passes(doc, wps)) == 1, "sala: hueco dibujado")
+    items = fan_room_tool.bc3_items(doc)
+    check(len(items) == 1 and "Hueco de paso" in items[0][0].summary, "sala: hueco medido en el BC3")
+    res = fan_room_tool.analyze(doc, room)
+    for p, _ in res:
+        LOG.append("  sala: " + fan_room_tool.fr.row_text(p))
+    kinds = {p.kind for p, _ in res}
+    check({"ventilador", "codo", "tramo"} <= kinds, f"sala: ventilador, codos y tramos dentro ({sorted(kinds)})")
+    check(any(p.status != "ok" for p, _ in res if p.kind == "codo"),
+          "sala: los dos codos a 300 mm salen achicados o chocando")
+    check(not any(p.kind == "tramo" and p.status == "no cabe" and "muro" in " ".join(p.why) for p, _ in res),
+          "sala: el tramo que sale por el muro no es un fallo")
+    made = fan_room_tool.draw_overlay(doc, res)
+    check(len(made) == sum(1 for p, _ in res if p.status != "ok"), "sala: un sólido de color por pieza con aviso")
+    fan_room_tool.clear_overlay(doc)
+    out = fan_room_tool.export_detail(doc, room, res, os.path.join(OUT, "sala_ventiladores_detalle.dxf"))
+    check(out is not None and os.path.getsize(out[0]) > 1000, "sala: detalle DXF escrito")
+    if out:
+        txt = open(out[0], encoding="latin-1").read()
+        check(len(out[1].cuts) >= 2 and all(c.loops for c in out[1].cuts[:2]), "sala: cortes A-A y B-B con sección")
+        check("RA_DET_EQUIPOS" in txt and "RA_DET_MARCAS" in txt, "sala: ventilador y marcas en el DXF")
+        LOG.append(f"  sala: {len(out[1].marks)} marcas, cortes {[c.letter for c in out[1].cuts]}")
+        check(any("Paso por el muro" in m.text for m in out[1].marks), "sala: el paso con su hueco en la leyenda")
+    doc.saveAs(os.path.join(OUT, "sala_ventiladores.FCStd"))
+
+
 def build_recovery_climaver():
     """El ejemplo del recuperador en conducto de fibra CLIMAVER."""
     build_recovery(climaver=True)
 
 
 for fn in (build, build_rect, build_insulated, build_climaver, build_magnet, build_fittings, build_series, build_floors,
-           build_recovery, build_recovery_climaver, build_flex, build_fans, build_fancoil_bc3, build_organizer, build_balance, build_clash, build_garage, build_garage_project, build_garage_plano, build_lineales, build_svc):
+           build_recovery, build_recovery_climaver, build_flex, build_fans, build_fancoil_bc3, build_organizer, build_balance, build_clash, build_garage, build_garage_project, build_garage_plano, build_lineales, build_svc, build_fan_room):
     try:
         LOG.append(f"=== {fn.__name__}")
         fn()

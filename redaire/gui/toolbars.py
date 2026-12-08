@@ -27,7 +27,7 @@ BY_PROFILE = {
         # retoques de una red ya dibujada
         ("RedAire · Editar red", ["RedAire_Network", "RedAire_Series", "RedAire_Connect", "RedAire_ExtraLoss",
                                   "RedAire_Silencer", "RedAire_FanAccessories", "RedAire_FittingChoice",
-                                  "RedAire_CopyArea", "RedAire_LockSize"]),
+                                  "RedAire_FanRoom", "RedAire_CopyArea", "RedAire_LockSize"]),
         # difusores, flexibles, fancoils y recuperadores: climatización (no salen en un garaje)
         ("RedAire · Climatización", ["RedAire_Diffuser", "RedAire_Flex", "RedAire_Fancoil", "RedAire_Recovery",
                                      "RedAire_Simulate", "RedAire_Thermal"]),
@@ -46,7 +46,7 @@ BY_AMBIENTE = {
     "garaje": [("RedAire · Trazado garaje", ["RedAire_Guide", "RedAire_GarageExtractor", "RedAire_GarageImpulsor",
                                             "RedAire_Route", "RedAire_Branch", "RedAire_Riser", "RedAire_Place",
                                             "RedAire_GrilleLayout", "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_Silencer", "RedAire_FireDamper",
-                                            "RedAire_FanAccessories", "RedAire_FittingChoice"]),
+                                            "RedAire_FanAccessories", "RedAire_FittingChoice", "RedAire_FanRoom"]),
                ("RedAire · Garaje", ["RedAire_GarageSetup", "RedAire_ReadPlan", "RedAire_CountParking", "RedAire_GarageArea", "RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_GarageDistribute", "RedAire_GarageZones", "RedAire_GarageCFD", "RedAire_GarageCheck"])],
     # zonas comunes de viviendas: solo lo que sigue Pasos (lo demás, en el menú RedAire: ZONAS_MENU)
     "zonas_comunes": [("RedAire · Trazado zonas comunes", ["RedAire_Guide", "RedAire_Source", "RedAire_Recovery",
@@ -93,14 +93,15 @@ for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas", "ventilacio
 #: botones de las barras ocultas que siguen en el menú RedAire en ese ambiente (poco usados, pero aplican)
 MENU_IN_AMBIENTE = {
     "zonas_comunes": ["RedAire_Riser", "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_FanAccessories",
-                      "RedAire_FittingChoice", "RedAire_Network", "RedAire_Series", "RedAire_Connect",
+                      "RedAire_FittingChoice", "RedAire_FanRoom", "RedAire_Network", "RedAire_Series", "RedAire_Connect",
                       "RedAire_ExtraLoss", "RedAire_CopyArea", "RedAire_LockSize", "RedAire_UpdateResults",
                       "RedAire_Resize", "RedAire_Query", "RedAire_Balance", "RedAire_Clash", "RedAire_Text",
                       "RedAire_Dimension", "RedAire_CutLine", "RedAire_ExportView", "RedAire_Workshop"],
 }
 
 _MENU_RED = ["RedAire_Terminal", "RedAire_Network", "RedAire_Series", "RedAire_Connect", "RedAire_ExtraLoss",
-             "RedAire_Silencer", "RedAire_FanAccessories", "RedAire_FittingChoice", "RedAire_CopyArea",
+             "RedAire_Silencer", "RedAire_FanAccessories", "RedAire_FittingChoice", "RedAire_FanRoom",
+             "RedAire_CopyArea",
              "RedAire_LockSize", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Query", "RedAire_Text",
              "RedAire_Dimension", "RedAire_CutLine", "RedAire_ExportView", "RedAire_Workshop"]
 for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas"):
