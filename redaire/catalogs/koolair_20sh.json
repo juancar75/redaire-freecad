@@ -1,5 +1,6 @@
 {
  "model": "KOOLAIR 20-SH",
+ "marco": {"dL": 28, "dH": 28, "source": "KOOLAIR, ficha 20-SH/21-SH, dibujo de dimensiones: L + 28 × H + 28 (L, H = nominal = hueco)"},
  "type": "rejilla",
  "system": "impulsion",
  "source": "KOOLAIR, Catálogo Serie 20.1, rejilla 20-SH/20-SH-11, tabla de selección",

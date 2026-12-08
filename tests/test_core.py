@@ -1145,3 +1145,44 @@ def test_rectangular_con_refuerzo_smacna_1995():
     t, code, src = reinforced(2000, 500, 1.25)                      # 1,5 m sin diseñar: 1,2 m con intermedio
     assert (t, code) == (1.31, "J") and "intermedios" in src
     assert reinforced(3500, 500, 1.25)[0] is None
+
+
+def test_fixed_grille_taller_than_duct_warns():
+    """Rejilla lateral con medida fija más alta que el conducto (alto − 50 mm, criterio RedAire): aviso."""
+    from redaire.core.solver import GRILLE_SIDE_MARGIN_MM
+    net = _rect_side_grilles()
+    net.settings.fixed_height = 150
+    for t in net.terminals.values():
+        t.size = "1000x300"
+    res = solve(net)
+    lat = [t for t in res.terminals.values() if "más alta que el conducto" in t.fit_note]
+    assert lat and all(t.fit_note.startswith("AVISO") for t in lat)
+    assert any(f"− {GRILLE_SIDE_MARGIN_MM:.0f} = 100 mm" in w for w in res.warnings)
+    # una que cabe no avisa
+    net.settings.fixed_height = 400
+    for t in net.terminals.values():
+        t.size = "600x200"
+    assert not any("más alta" in w for w in solve(net).warnings)
+
+
+def test_inline_grille_frame_stays_on_straight_face():
+    """Rejilla en línea a 0,3 m del final del conducto: con marco (ficha KOOLAIR: L + 28) no puede salirse
+    del tramo recto. Sin medida fija se elige una que cabe; con medida fija, aviso."""
+    from redaire.core import terminals as tcat
+    from redaire.core.solver import _inline_room
+    net = Network.from_lines([((0, 0, 0), (5700, 0, 0)), ((5700, 0, 0), (6000, 0, 0))],
+                             Settings(shape="rectangular", fixed_height=400, system="extraccion"))
+    net.add_terminal((5700, 0, 0), 400, name="R", model="KOOLAIR 22-5")
+    net.add_terminal((6000, 0, 0), 900, name="F", model="KOOLAIR 22-5")
+    net.set_source((0, 0, 0))
+    res = solve(net)
+    r = next(t for t in res.terminals.values() if t.name == "R")
+    assert "en línea" in r.fit_note
+    L, _H = tcat.exterior("KOOLAIR 22-5", r.size)
+    assert L <= 600.0 + 1e-6 and "L ≤ 600 mm" in r.fit_note   # cara recta: 2 × 300 hasta la tapa del final
+    node = next(t.node for t in net.terminals.values() if t.name == "R")
+    assert abs(_inline_room(net, res, node) - 600.0) < 1e-6
+    for t in net.terminals.values():
+        t.size = "1000x200"
+    res = solve(net)
+    assert any("se sale del tramo recto" in w and "1028 > 600" in w for w in res.warnings)

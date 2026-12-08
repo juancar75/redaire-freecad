@@ -182,14 +182,29 @@ def select(model: str, q: float, size: Optional[str] = None, lwa_max: float = 35
     return None
 
 
+def exterior(model: str, size: str):
+    """Medida exterior (con marco) de una rejilla, en mm: (L, H). La ficha da L + dL × H + dH
+    (``marco`` del catálogo, con su fuente); sin ese dato, la nominal (y ``exterior_note`` lo dice)."""
+    L, H = parse_size(size)
+    fr = (catalogs().get(model) or {}).get("marco") or {}
+    return L + float(fr.get("dL", 0.0)), H + float(fr.get("dH", 0.0))
+
+
+def exterior_note(model: str) -> str:
+    fr = (catalogs().get(model) or {}).get("marco")
+    return fr["source"] if fr else f"{model}: la ficha no da el marco; se cuenta la medida nominal (VERIFICAR)"
+
+
 def fit_size(model: str, q: float, lwa_max: float = 35.0, face=None, max_h: Optional[float] = None,
-             vk_max: Optional[float] = None) -> Optional[Selection]:
+             vk_max: Optional[float] = None, max_l: Optional[float] = None) -> Optional[Selection]:
     """Medida de catálogo que cumple caudal y LwA (sin extrapolar) y cabe en el conducto.
 
     ``face`` = (ancho, alto) de la cara del conducto donde acaba la rejilla (frontal): vale si
     L×H cabe en ella en cualquiera de los dos sentidos; se elige la de **mayor área** (la que mejor
     encaja, con la menor transformación). ``max_h`` = alto máximo de la rejilla (lateral): se elige
-    la de menor capacidad que cumple, como en ``select``. None si ninguna cabe.
+    la de menor capacidad que cumple, como en ``select``. ``max_l`` = largo máximo (lateral, tramo recto
+    disponible). ``max_h`` y ``max_l`` se comparan con la medida **exterior, con marco** (``exterior``).
+    None si ninguna cabe.
     """
     cat = catalogs()[model]
     if cat.get("kind") == "louver":
@@ -209,7 +224,10 @@ def fit_size(model: str, q: float, lwa_max: float = 35.0, face=None, max_h: Opti
                 W, Hd = face
                 if not ((L <= W + 1e-6 and H <= Hd + 1e-6) or (L <= Hd + 1e-6 and H <= W + 1e-6)):
                     continue
-            if max_h is not None and H > max_h + 1e-6:
+            Le, He = exterior(model, sz)
+            if max_h is not None and He > max_h + 1e-6:
+                continue
+            if max_l is not None and Le > max_l + 1e-6:
                 continue
             cands.append((L * H, sel))
     if not cands:

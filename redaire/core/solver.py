@@ -319,13 +319,17 @@ def _grille_fit(net, res) -> Dict[str, tuple]:
         if any(sg.n_from == t.node for sg in res.segments.values()):
             # nudo de paso: rejilla sobre el lateral del conducto que sigue (garajes): H ≤ alto − holgura
             hmax = feed.section.b - GRILLE_SIDE_MARGIN_MM
-            sel = tcat.fit_size(t.model, t.flow, t.lwa_max, max_h=hmax)
+            lmax = _inline_room(net, res, t.node)
+            sel = tcat.fit_size(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax)
+            room = f" y L ≤ {lmax:.0f} mm de cara recta" if lmax is not None else ""
             if sel is None:
-                out[t.id] = (None, f"AVISO: ninguna medida de {t.model} con H ≤ {hmax:.0f} mm (alto del conducto "
-                                   f"{feed.section.label()} − {GRILLE_SIDE_MARGIN_MM:.0f}) da {t.flow:.0f} m3/h", None)
+                out[t.id] = (None, f"AVISO: ninguna medida de {t.model} con marco H ≤ {hmax:.0f} mm (alto del conducto "
+                                   f"{feed.section.label()} − {GRILLE_SIDE_MARGIN_MM:.0f}){room} da {t.flow:.0f} m3/h. "
+                                   "Mueve la rejilla, pon dos o sube el alto del conducto", None)
             else:
-                out[t.id] = (sel.size, f"en línea, sobre el lateral: H ≤ alto del conducto {feed.section.label()} − "
-                                       f"{GRILLE_SIDE_MARGIN_MM:.0f} mm (criterio)", None)
+                out[t.id] = (sel.size, f"en línea, sobre el lateral: con marco, H ≤ alto del conducto "
+                                       f"{feed.section.label()} − {GRILLE_SIDE_MARGIN_MM:.0f} mm{room} (criterio; marco: "
+                                       f"{tcat.exterior_note(t.model)})", None)
             continue
         if "cuello de rejilla" in (feed.size_src or ""):
             main = by_end.get(feed.n_from)
@@ -338,13 +342,17 @@ def _grille_fit(net, res) -> Dict[str, tuple]:
             side, what = (main.section.a, "ancho") if vert else (main.section.b, "alto")
             face = ("arriba" if p1[2] > p0[2] else "abajo") if vert else "lateral"
             hmax = side - GRILLE_SIDE_MARGIN_MM
-            sel = tcat.fit_size(t.model, t.flow, t.lwa_max, max_h=hmax)
+            lmax = _inline_room(net, res, feed.n_from)
+            room = f" y L ≤ {lmax:.0f} mm de cara recta" if lmax is not None else ""
+            sel = tcat.fit_size(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax)
             if sel is None:
-                out[t.id] = (None, f"AVISO: ninguna medida de {t.model} con H ≤ {hmax:.0f} mm ({what} del conducto "
-                                   f"{main.section.label()} − {GRILLE_SIDE_MARGIN_MM:.0f}) da {t.flow:.0f} m3/h", None)
+                out[t.id] = (None, f"AVISO: ninguna medida de {t.model} con marco H ≤ {hmax:.0f} mm ({what} del conducto "
+                                   f"{main.section.label()} − {GRILLE_SIDE_MARGIN_MM:.0f}){room} da {t.flow:.0f} m3/h. "
+                                   "Mueve la rejilla o cambia el conducto", None)
             else:
-                out[t.id] = (sel.size, f"{face}: H ≤ {what} del conducto {main.section.label()} − "
-                                       f"{GRILLE_SIDE_MARGIN_MM:.0f} mm (criterio)", None)
+                out[t.id] = (sel.size, f"{face}: con marco, H ≤ {what} del conducto {main.section.label()} − "
+                                       f"{GRILLE_SIDE_MARGIN_MM:.0f} mm{room} (criterio; marco: "
+                                       f"{tcat.exterior_note(t.model)})", None)
         else:
             sec = feed.section
             sel = tcat.fit_size(t.model, t.flow, t.lwa_max, face=(sec.a, sec.b))
@@ -354,6 +362,106 @@ def _grille_fit(net, res) -> Dict[str, tuple]:
             else:
                 out[t.id] = (sel.size, f"frontal: la que mejor encaja en la cara del conducto {sec.label()} "
                                        "(criterio)", None)
+    return out
+
+
+def _inline_room(net, res, node) -> Optional[float]:
+    """Largo de cara recta (mm) disponible para una rejilla en línea centrada en ``node``: 2 × la menor
+    distancia, por el conducto recto que pasa por el nudo, hasta lo que corta la cara (extremo, codo o
+    te: menos medio ancho del conducto que llega allí) o hasta la mitad de la distancia a la rejilla
+    en línea siguiente (una frontal en la tapa del extremo no corta la cara). None si el nudo no está en un tramo recto."""
+    segs = list(res.segments.values())
+    at = {}
+    for sg in segs:
+        at.setdefault(sg.n_from, []).append(sg)
+        at.setdefault(sg.n_to, []).append(sg)
+    tnodes = {t.node for t in net.terminals.values()}
+    xyz = lambda n: net.nodes[n].xyz
+
+    def unit(a, b):
+        v = [q - p for p, q in zip(xyz(a), xyz(b))]
+        m = math.sqrt(sum(c * c for c in v)) or 1.0
+        return [c / m for c in v]
+
+    def walk(start, nxt):
+        u, dist, cur, prev = unit(start, nxt), 0.0, nxt, start   # mm
+        dist += math.dist(xyz(start), xyz(nxt))
+        while True:
+            others = [sg for sg in at.get(cur, []) if prev not in (sg.n_from, sg.n_to)]
+            if cur in tnodes and others:       # otra rejilla en línea: la mitad para cada una
+                return dist / 2.0
+            straight = [sg for sg in others
+                        if abs(sum(x * y for x, y in zip(u, unit(cur, sg.n_to if sg.n_from == cur else sg.n_from))))
+                        > 0.98]
+            side = [sg for sg in others if sg not in straight]
+            if side or not straight:
+                cut = max((sg.section.a for sg in side if sg.section is not None), default=0.0) / 2.0
+                return max(dist - cut, 0.0)
+            sg = straight[0]
+            n2 = sg.n_to if sg.n_from == cur else sg.n_from
+            d = math.dist(xyz(cur), xyz(n2))
+            dist += d
+            prev, cur = cur, n2
+
+    nb = at.get(node, [])
+    if len(nb) < 2:
+        return None
+    a = next((sg for sg in nb if sg.n_to == node), nb[0])     # el conducto que llega (no un cuello)
+    pa = a.n_to if a.n_from == node else a.n_from
+    ua = unit(node, pa)
+    b = next((sg for sg in nb[1:] if sum(x * y for x, y in
+              zip(ua, unit(node, sg.n_to if sg.n_from == node else sg.n_from))) < -0.98), None)
+    if b is None:
+        return None
+    pb = b.n_to if b.n_from == node else b.n_from
+    return 2.0 * min(walk(node, pa), walk(node, pb))
+
+
+def _fixed_grille_check(net, res) -> Dict[str, str]:
+    """Rejillas de pared con medida fija (puesta a mano o por «Repartir caudal») en la cara lateral, de arriba o
+    de abajo de un conducto rectangular: aviso si su alto **con marco** pasa del alto (o ancho) del conducto
+    menos la holgura (``GRILLE_SIDE_MARGIN_MM``, criterio RedAire) o, en línea, si su largo con marco se sale
+    de la cara recta (``_inline_room``). {terminal: aviso}."""
+    from . import terminals as tcat
+    out = {}
+    by_end = {s.n_to: s for s in res.segments.values()}
+    for t in net.terminals.values():
+        cat = tcat.catalogs().get(t.model) if t.model and t.model != "manual" else None
+        if not cat or cat.get("type") != "rejilla" or not t.size:
+            continue
+        try:
+            L, H = tcat.exterior(t.model, t.size)
+        except ValueError:
+            continue
+        feed = by_end.get(t.node)
+        if feed is None or feed.section is None or feed.section.shape != "rectangular":
+            continue
+        lmax = None
+        if any(sg.n_from == t.node for sg in res.segments.values()):
+            sec, side, what = feed.section, feed.section.b, "alto"
+            lmax = _inline_room(net, res, t.node)
+        elif "cuello de rejilla" in (feed.size_src or ""):
+            main = by_end.get(feed.n_from)
+            if main is None or main.section is None or main.section.shape != "rectangular":
+                continue
+            p0, p1 = net.nodes[feed.n_from].xyz, net.nodes[feed.n_to].xyz
+            vert = abs(p1[2] - p0[2]) / (math.dist(p0, p1) or 1.0) > 0.7
+            sec = main.section
+            side, what = (sec.a, "ancho") if vert else (sec.b, "alto")
+            lmax = _inline_room(net, res, feed.n_from)
+        else:
+            continue
+        hmax = side - GRILLE_SIDE_MARGIN_MM
+        bad = []
+        if H > hmax + 1e-6:
+            bad.append(f"más alta que el conducto {sec.label()}: H con marco {H:.0f} > {what} − "
+                       f"{GRILLE_SIDE_MARGIN_MM:.0f} = {hmax:.0f} mm (criterio RedAire)")
+        if lmax is not None and L > lmax + 1e-6:
+            bad.append(f"se sale del tramo recto: L con marco {L:.0f} > {lmax:.0f} mm de cara libre hasta el "
+                       "extremo, codo, te o rejilla de al lado")
+        if bad:
+            out[t.id] = (f"rejilla {t.size} " + "; ".join(bad) + f" (marco: {tcat.exterior_note(t.model)}). "
+                         "Quita la medida fija, muévela o cambia el conducto")
     return out
 
 
@@ -438,6 +546,10 @@ def solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         if note.startswith("AVISO"):
             tr.dp_source += f" — {note}"
             res.warnings.append(f"{tr.name}: {note[7:]}")
+    for tid, note in _fixed_grille_check(net2, res).items():
+        tr = res.terminals[tid]
+        tr.fit_note = "AVISO: " + note
+        res.warnings.append(f"{tr.name}: {note}")
     trans = [tr for tr in res.terminals.values() if tr.emb_size]
     for tid, note in _grille_clearance(net, res, cfg or load_config()).items():
         tr = res.terminals[tid]

@@ -10,6 +10,15 @@ qué ha elegido cada cara; en la vista, una flecha por rejilla. Con la cara eleg
 tapadas, y el imán lo avisa en vivo al colocarlas. También avisa si el conducto sigue más allá de la última rejilla
 (fondo de saco). El Libro Blanco (AEDICI) no fija la cara: pide evitar el estancamiento y comprobarlo con CFD.
 
+**Rejillas laterales que caben en el conducto, con su marco** (cambia la medida de algunas rejillas). Al alto se
+le cuenta el marco: KOOLAIR da la medida exterior L + 28 × H + 28 (fichas 20-SH/21-SH, 22-5 y 25-H; en 20-DH,
+22-5-I y 25-H-MI es HIPÓTESIS, a verificar en su ficha). La rejilla con marco debe cumplir H ≤ alto del conducto
+− 50 mm (criterio RedAire) y, a lo largo, no salirse de la cara recta: hasta el extremo, el codo o la te (menos
+medio ancho del conducto que llega) o la mitad de la distancia a la rejilla en línea de al lado. Ejemplo: rejilla
+en línea a 300 mm de la tapa del final → cara de 600 mm → una 22-5 con marco de largo ≤ 600. Sin medida fija, el
+cálculo elige una que cabe; con medida fija (a mano o de «Repartir caudal»), avisa. La propuesta «Rejillas a lo
+largo del conducto» ya no fija la medida: antes podía poner una más alta que el conducto si aún no estaba calculado.
+
 **CFD: fuente de cómo se modelan las rejillas de extracción** (sin cambio de cálculo). Salida con su caudal por su
 Ak, sin alcance: la aspiración solo mueve el aire a una longitud de la rejilla (Krueger págs. a1-6 y a1-14, Titus
 pág. B22, Price pág. EG-4). Sale en la ficha «?» del botón CFD.

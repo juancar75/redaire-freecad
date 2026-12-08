@@ -252,7 +252,8 @@ def place(prop: Proposal, lay: gl.Layout, model: str, face: str, lwa: float, fit
                 if sn is None:
                     skipped.append(k + 1)
                     continue
-            objs = create_grille(doc, sn, ducts[sn.duct], model, q, lwa, size)
+            objs = create_grille(doc, sn, ducts[sn.duct], model, q, lwa, "")    # medida: la elige el cálculo
+
             made.append(objs[-1])
             ducts = magnet.split(ducts, sn, getattr(objs[-1], "Label", ""))
     return made, skipped

@@ -1,5 +1,6 @@
 {
  "model": "KOOLAIR 22-5-I",
+ "marco": {"dL": 28, "dH": 28, "source": "HIPÓTESIS: L + 28 × H + 28 como la 22-5 (ficha 22-5, dibujo de dimensiones) — VERIFICAR en la ficha 22-5-I"},
  "type": "rejilla",
  "system": "retorno",
  "source": "KOOLAIR, ficha 22-5 (Serie 20.2, retícula inclinada 45°), tabla de selección",
