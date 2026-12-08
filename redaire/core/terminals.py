@@ -195,6 +195,21 @@ def exterior_note(model: str) -> str:
     return fr["source"] if fr else f"{model}: la ficha no da el marco; se cuenta la medida nominal (VERIFICAR)"
 
 
+def lowest(model: str, size: str, max_h: Optional[float] = None) -> Optional[str]:
+    """La medida más baja (y alargada) de la misma fila de la tabla de selección que ``size`` (mismo
+    caudal, ΔP, ruido y Ak en la ficha), con alto exterior (marco incluido) ≤ ``max_h`` si se da.
+    None si ninguna de la fila cabe."""
+    key = size.replace(" ", "").lower()
+    for g in (catalogs().get(model) or {}).get("groups", []):
+        sizes = [x for x in g.get("sizes", []) if "x" in x.lower()]
+        if key not in [x.lower() for x in sizes]:
+            continue
+        ok = [(exterior(model, x)[1], -exterior(model, x)[0], x) for x in sizes]
+        ok = [c for c in ok if max_h is None or c[0] <= max_h + 1e-6]
+        return min(ok)[2] if ok else None
+    return None
+
+
 def fit_size(model: str, q: float, lwa_max: float = 35.0, face=None, max_h: Optional[float] = None,
              vk_max: Optional[float] = None, max_l: Optional[float] = None) -> Optional[Selection]:
     """Medida de catálogo que cumple caudal y LwA (sin extrapolar) y cabe en el conducto.

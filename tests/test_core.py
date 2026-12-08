@@ -1186,3 +1186,14 @@ def test_inline_grille_frame_stays_on_straight_face():
         t.size = "1000x200"
     res = solve(net)
     assert any("se sale del tramo recto" in w and "1028 > 600" in w for w in res.warnings)
+
+
+def test_lowest_grille_in_row_with_frame():
+    """«Medida más baja» (Juancar): de la misma fila de la ficha (mismo caudal y Ak), la más baja; con alto
+    máximo, contando el marco (KOOLAIR 22-5: H + 28)."""
+    from redaire.core import terminals as tcat
+    assert tcat.lowest("KOOLAIR 22-5", "600x600") == "1200x300"
+    assert tcat.lowest("KOOLAIR 22-5", "600x600", max_h=350) == "1200x300"      # 328 ≤ 350
+    assert tcat.lowest("KOOLAIR 22-5", "600x600", max_h=300) is None             # 328 > 300: otra fila
+    assert tcat.lowest("KOOLAIR 20-45-H", "1000x200") == "1000x200"             # garaje de referencia: igual
+    assert tcat.exterior("KOOLAIR 22-5", "1200x300") == (1228.0, 328.0)

@@ -502,13 +502,38 @@ def natural_hint(doc, z: float) -> str:
     return "; ".join(parts) + "."
 
 
+def _side_heights(terms) -> dict:
+    """{etiqueta de rejilla: alto (mm) del conducto rectangular en cuya cara va}, de las redes ya calculadas
+    (en línea: el conducto que llega; en un cuello corto: el conducto del que sale). Sin cálculo, vacío."""
+    labels = {getattr(t, "Label", "") for t in terms}
+    out = {}
+    for net, res in list(objects.RESULTS.values()):
+        try:
+            by_end = {sg.n_to: sg for sg in res.segments.values()}
+            for tr in res.terminals.values():
+                if tr.name not in labels or not tr.route:
+                    continue
+                sg = res.segments.get(tr.route[-1])
+                if sg is not None and "cuello de rejilla" in (sg.size_src or ""):
+                    sg = by_end.get(sg.n_from)
+                if sg is not None and sg.section is not None and sg.section.shape == "rectangular":
+                    out[tr.name] = min(out.get(tr.name, 1e9), float(sg.section.b))
+        except Exception:
+            continue
+    return out
+
+
 def _same_size(terms, q, k41: float = 1.0) -> None:
     """Una sola medida de rejilla para el mismo modelo y caudal (como en los planos: «18 rejillas 1200x200»):
-    la más pequeña del catálogo que cumple su LwA máx. y el área efectiva de la tabla 4.1 del HS 3
-    (Ak ≥ 4·qve cm², qve = q/3,6 × ``k41``, que equivale a vk ≤ 2,5 / k41 m/s). Solo en las que no tienen
-    medida puesta por el usuario."""
+    la fila más pequeña del catálogo que cumple su LwA máx. y el área efectiva de la tabla 4.1 del HS 3
+    (Ak ≥ 4·qve cm², qve = q/3,6 × ``k41``, que equivale a vk ≤ 2,5 / k41 m/s) y, de esa fila, **la medida
+    más baja y alargada** (pedido de Juancar, 2026-12-08). Si las redes ya están calculadas, además cabe con
+    su marco en el conducto: alto exterior ≤ alto del conducto − holgura (criterio RedAire); si en esa fila
+    no cabe ninguna, sube de fila. Solo en las que no tienen medida puesta por el usuario."""
     from ..core import terminals as tcat
+    from ..core.solver import GRILLE_SIDE_MARGIN_MM
     need = 4.0 * q / 3.6 * k41                       # cm²
+    heights = _side_heights(terms)
     for model in {getattr(t, "Modelo", "") for t in terms}:
         if not model or model not in tcat.catalogs():
             continue
@@ -516,19 +541,35 @@ def _same_size(terms, q, k41: float = 1.0) -> None:
         if not group:
             continue
         lwa = min(float(getattr(t, "LwAMax", 35.0) or 35.0) for t in group)
-        sel, vmax = None, 2.5 / max(k41, 1e-6)
-        for _ in range(20):                          # Ak es la media de la ficha: afina vk máx. si hace falta
+        hs = [heights[t.Label] for t in group if t.Label in heights]
+        max_h = min(hs) - GRILLE_SIDE_MARGIN_MM if hs else None
+        size, vmax = None, 2.5 / max(k41, 1e-6)
+        for _ in range(40):                          # Ak es la media de la ficha: afina vk máx. si hace falta
             try:
                 sel = tcat.select(model, q, None, lwa, vk_max=vmax)
             except Exception:
                 sel = None
-            ak = tcat.effective_area_cm2(model, sel.size) if sel is not None and sel.size else None
-            if sel is None or ak is None or ak >= need - 1e-6:
+            if sel is None or not sel.size:
                 break
-            vmax *= 0.97
-        if sel is not None and sel.size:
+            ak = tcat.effective_area_cm2(model, sel.size)
+            if ak is not None and ak < need - 1e-6:
+                vmax *= 0.97
+                continue
+            low = tcat.lowest(model, sel.size, max_h)
+            if low is None and max_h is not None:
+                vmax = (sel.vk or vmax) * 0.97 if sel.vk else vmax * 0.97   # fila más grande
+                continue
+            size = low or sel.size
+            break
+        if size is None:
+            try:
+                sel = tcat.select(model, q, None, lwa, vk_max=2.5 / max(k41, 1e-6))
+                size = tcat.lowest(model, sel.size) if sel and sel.size else None   # no cabe: avisa el cálculo
+            except Exception:
+                size = None
+        if size:
             for t in group:
-                t.Medida = sel.size
+                t.Medida = size
 
 
 def _net_objects(doc):

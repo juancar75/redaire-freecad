@@ -19,6 +19,12 @@ en línea a 300 mm de la tapa del final → cara de 600 mm → una 22-5 con marc
 cálculo elige una que cabe; con medida fija (a mano o de «Repartir caudal»), avisa. La propuesta «Rejillas a lo
 largo del conducto» ya no fija la medida: antes podía poner una más alta que el conducto si aún no estaba calculado.
 
+**Repartir caudal: medida más baja y alargada** (cambia la medida de algunas rejillas). De la fila de la ficha
+que cumple caudal, ruido y Ak ≥ 4·q (mismo caudal y Ak en toda la fila), coge la más baja: p. ej. KOOLAIR 22-5
+1200x300 en vez de 600x600. Si las redes ya están calculadas, la medida única del grupo cabe con marco en el
+conducto más bajo donde va cualquiera de sus rejillas (alto exterior ≤ alto − 50 mm); si en esa fila no cabe
+ninguna, sube de fila. El garaje de referencia sigue con 1000x200.
+
 **CFD: fuente de cómo se modelan las rejillas de extracción** (sin cambio de cálculo). Salida con su caudal por su
 Ak, sin alcance: la aspiración solo mueve el aire a una longitud de la rejilla (Krueger págs. a1-6 y a1-14, Titus
 pág. B22, Price pág. EG-4). Sale en la ficha «?» del botón CFD.
