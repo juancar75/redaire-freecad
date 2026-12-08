@@ -183,6 +183,14 @@ def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
                 tags += list(getattr(t, "RedAireEtiquetas", []) or []) if t is not None else []
             if tags:
                 el.props["Etiquetas"] = ("IfcText", " | ".join(sorted(set(tags))))
+            if el.key[0] == "seg":                  # conducto EI o foseado (FireRating y cómo)
+                try:
+                    from .fire_duct_tool import ifc_props
+                    for k, v in ifc_props(doc, n.Name, el.key[1]).items():
+                        if v:
+                            el.props[k if k == "FireRating" else f"ProteccionFuego_{k}"] = ("IfcLabel", v)
+                except Exception:
+                    pass
             el.props["GuidRedAire"] = ("IfcText", stable(uid, n.Name, tokens.get(el.key, repr(el.key))))
             _component(doc, shape, _with_ports(el, enc), g)
             summary["elementos"] += 1

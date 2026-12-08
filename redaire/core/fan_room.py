@@ -257,9 +257,11 @@ def ei_of(choice: str) -> int:
 
 
 def passes(poly: Sequence[Tuple[float, float]], z0: float, h: float, net, res, tag: str = "",
-           ei: int = 0) -> List[WallPass]:
+           ei: int = 0, smoke: bool = False, protected=()) -> List[WallPass]:
     """Pasos de los tramos de una red calculada por el contorno de la sala (muros, en planta) y por su techo o su
-    suelo (tramos verticales o inclinados). El hueco lleva el aislamiento y la holgura (``SRC_PASO``)."""
+    suelo (tramos verticales o inclinados). El hueco lleva el aislamiento y la holgura (``SRC_PASO``).
+    ``smoke``: red de humos de garaje (sin compuertas: conducto EI, DB-SI SI 3-8 c); ``protected``: tramos que ya
+    llevan conducto EI o foseado."""
     from .clash import WALL_CLEARANCE, hole_text, point_in_poly, seg_intersection
     from .fire import MIN_AREA_CM2, NEAR_MM
     from .model import DAMPER_TYPES
@@ -270,12 +272,19 @@ def passes(poly: Sequence[Tuple[float, float]], z0: float, h: float, net, res, t
                (f.subtype + " " + (f.detail or "")).lower()]
     top = z0 + h
 
-    def fire(p, a, b, shape):
+    def fire(p, a, b, shape, sid=None):
         if not ei:
             return ""
         area = (math.pi * a * a / 4 if shape == "circular" else a * b) / 100.0
         if area <= MIN_AREA_CM2:
             return f"Sección {area:.0f} cm² ≤ 50 cm²: el DB-SI no pide compuerta (SI 1, 3.2)."
+        if sid in protected:
+            return f"Sector EI {ei}: el tramo ya lleva conducto EI o foseado."
+        if smoke:
+            from .fire_duct import SMOKE_EI
+            t = max(ei, SMOKE_EI)
+            return (f"Sector EI {ei}: red de humos, sin compuerta: conducto EI {t} (foseado de placa rosa) en el "
+                    "tramo (DB-SI SI 3-8 c). Ponlo con «Compuertas cortafuegos» (sectorización) o con «Conducto EI».")
         if any(math.dist(p, d) <= NEAR_MM for d in dampers):
             return f"Sector EI {ei}: ya hay compuerta cortafuegos en el paso."
         return (f"Sector EI {ei}: compuerta cortafuegos EI {ei} (i↔o) en el paso, o conducto EI {ei} (i↔o) "
@@ -305,7 +314,8 @@ def passes(poly: Sequence[Tuple[float, float]], z0: float, h: float, net, res, t
                 if z0 - 1.0 <= z <= top + 1.0:
                     pt = (c[0], c[1], z)
                     if not any(math.dist(pt, w.point) < 1.0 for w in out):
-                        out.append(WallPass(tag, sid, "muro", pt, duct, hole, fire(pt, sec.a, sec.b, sec.shape)))
+                        out.append(WallPass(tag, sid, "muro", pt, duct, hole,
+                                            fire(pt, sec.a, sec.b, sec.shape, sid)))
         # techo y suelo: el tramo cruza su cota dentro del contorno
         for zc, where in ((top, "techo"), (z0, "suelo")):
             if (p[2] - zc) * (q[2] - zc) < 0:
@@ -313,5 +323,10 @@ def passes(poly: Sequence[Tuple[float, float]], z0: float, h: float, net, res, t
                 c = (p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))
                 if point_in_poly(c, poly):
                     pt = (c[0], c[1], zc)
-                    out.append(WallPass(tag, sid, where, pt, duct, hole, fire(pt, sec.a, sec.b, sec.shape)))
+                    out.append(WallPass(tag, sid, where, pt, duct, hole, fire(pt, sec.a, sec.b, sec.shape, sid)))
     return out
+
+
+def needs_fire(text: str) -> bool:
+    """¿El paso pide protección que aún no tiene? (compuerta en otras redes, conducto EI en las de humos)."""
+    return "compuerta cortafuegos EI" in (text or "") or "sin compuerta: conducto EI" in (text or "")

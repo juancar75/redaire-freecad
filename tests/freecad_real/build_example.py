@@ -1492,6 +1492,28 @@ def build_fan_room():
     fire_tool.run(doc)
     wps = fan_room_tool.room_passes(doc, room)
     check(bool(wps) and "ya hay compuerta" in wps[0].fire, "sala EI 90: con la compuerta puesta, el paso queda bien")
+    # red de humos de garaje: sin compuertas, conducto EI (DB-SI SI 3-8 c) en el tramo que cruza la sala EI 90
+    for d in fire_tool._existing(doc):
+        doc.removeObject(d.Name)
+    if not hasattr(s, "FuncionGaraje"):
+        s.addProperty("App::PropertyString", "FuncionGaraje", "RedAire", "")
+    s.FuncionGaraje = "extractor"
+    doc.recompute()
+    commands.auto_calculate(doc, show=False)
+    from redaire.gui import fire_duct_tool, panels, plan_extras as gpx
+    wps = fan_room_tool.room_passes(doc, room)
+    check(bool(wps) and "sin compuerta: conducto EI 90" in wps[0].fire, f"humos: el paso pide conducto EI ({wps[0].fire if wps else ''})")
+    out = fire_tool.run(doc)
+    check(not out["compuertas"] and len(out["conductos_ei"]) == 1, f"humos: sin compuerta, conducto EI ({out['conductos_ei']})")
+    prot = fire_duct_tool.protected(doc)
+    check(len(prot) == 1 and prot[0][4].ei == 90 and prot[0][4].product == "placa_yeso", "humos: foseado EI 90 de placa rosa")
+    wps = fan_room_tool.room_passes(doc, room)
+    check("ya lleva conducto EI" in wps[0].fire, "humos: con el conducto EI, el paso queda bien")
+    items = [it for it, _c in fire_duct_tool.bc3_items(doc)]
+    check(len(items) == 1 and items[0].unit == "ml" and "placa rosa" in items[0].summary, "humos: partida BC3 en ml")
+    check(any(e.kind == "ei" for e in gpx.collect(doc)), "humos: el tramo EI va al plano DXF")
+    check(any(getattr(it, "kind", "") == "conducto EI" for it, _c in panels.bc3_equipment(commands._networks(doc))),
+          "humos: la partida entra en el BC3 de la red")
 
 
 def build_recovery_climaver():

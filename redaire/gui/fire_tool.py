@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Compuertas cortafuegos en los pasos por elementos de sectorización (core/fire.py).
 
+En las **redes de humos de garaje** no se ponen compuertas (cerrarían la extracción de humos): el tramo que cruza
+queda con conducto EI (foseado de placa rosa, EI 60 o la del elemento si es mayor; DB-SI SI 3-8 c y SI 1 3.2 b),
+ver gui/fire_duct_tool.py. Lo que sigue vale para las demás redes.
+
 Busca dónde cruzan los conductos calculados los muros de sector de la plantilla DXF y los forjados marcados
 como sectorizadores, y al aplicar dibuja en cada cruce una **compuerta cortafuegos** (pérdida adicional tipo
 compuerta cortafuegos, rótulo CF-…, propiedad *ResistenciaFuego* «EI 90 (i↔o)»). Su ΔP sale sola de la KOOLAIR
@@ -121,41 +125,64 @@ def apply(doc, cs) -> list:
     return made
 
 
+def split_smoke(doc, cs):
+    """(cruces de redes de humos de garaje → conducto EI, resto → compuerta). En las redes de humos no se ponen
+    compuertas: DB-SI SI 3-8 c pide conducto EI 60 al atravesar otros sectores (core/fire_duct.py)."""
+    from .fire_duct_tool import is_smoke
+    smoke = {n.Name for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network" and is_smoke(n)}
+    return [c for c in cs if c.ref[0] in smoke], [c for c in cs if c.ref[0] not in smoke]
+
+
 def run(doc, place: bool = True) -> dict:
     from .commands import auto_calculate
+    from .fire_duct_tool import mark_crossings
     cs, notes = find(doc)
-    made = []
+    made, marked = [], []
+    smoke, other = split_smoke(doc, cs)
     if place and cs:
-        objects.begin(doc, "Compuertas cortafuegos")
-        made = apply(doc, cs)
+        objects.begin(doc, "Sectorización")
+        made = apply(doc, other)
+        marked = mark_crossings(doc, smoke)
         doc.recompute()
         try:
             auto_calculate(doc, show=False)
         finally:
             objects.end(doc)
-    return {"cruces": cs, "compuertas": made, "avisos": notes}
+    return {"cruces": cs, "compuertas": made, "conductos_ei": marked, "avisos": notes}
 
 
 def dialog(doc):
     import FreeCADGui as Gui
     from .qt import QtWidgets
     cs, notes = find(doc)
-    lines = [f"{c.duct} ({c.size}, {c.area_cm2:.0f} cm²) cruza {c.element} → {c.damper}" for c in cs]
+    from ..core import fire_duct as fd
+    smoke, _other = split_smoke(doc, cs)
+    ids = {id(c) for c in smoke}
+    lines = [f"{c.duct} ({c.size}, {c.area_cm2:.0f} cm²) cruza {c.element} → "
+             + (f"conducto EI: foseado {fd.need_sector(c.rating, True).text} (red de humos, sin compuerta)"
+                if id(c) in ids else c.damper) for c in cs]
     lines += [f"Aviso: {n}" for n in notes]
     box = QtWidgets.QMessageBox(Gui.getMainWindow())
     box.setWindowTitle("RedAire · Sectorización")
     box.setText(f"{len(cs)} pasos por elementos de sectorización ({fire.SOURCE}).")
     box.setDetailedText("\n".join(lines) or "Ninguno")
     if cs:
-        box.setInformativeText("¿Dibujo las compuertas cortafuegos (CF-…) que falten? Son KOOLAIR FDR-3G (circular) "
-                               "o FDS-3G (rectangular) a la medida del conducto, con la ΔP de su ficha al caudal "
-                               "del tramo. Si usas otra, escribe su ΔP en «Perdida».")
+        txt = ("¿Lo aplico? En las redes de humos de garaje NO van compuertas (cerrarían la extracción): el tramo que "
+               "cruza el sector queda con conducto EI 60 o más, foseado de placa rosa (DB-SI SI 3-8 c); cámbialo con "
+               "«Conducto EI (foseado)» si va por fuera (Jeremias SV-FT). " if smoke else "¿Lo aplico? ")
+        if len(smoke) < len(cs):
+            txt += ("En las demás redes dibujo las compuertas cortafuegos (CF-…) que falten: KOOLAIR FDR-3G (circular) o "
+                    "FDS-3G (rectangular) a la medida del conducto, con la ΔP de su ficha al caudal del tramo. Si usas "
+                    "otra, escribe su ΔP en «Perdida».")
+        box.setInformativeText(txt)
         box.setStandardButtons(QtWidgets.QMessageBox.Apply | QtWidgets.QMessageBox.Cancel)
     from .whatsthis import add_box_help
     add_box_help(box, "RedAire_FireDampers")
     if box.exec() == QtWidgets.QMessageBox.Apply and cs:
-        objects.begin(doc, "Compuertas cortafuegos")
-        made = apply(doc, cs)
+        from .fire_duct_tool import mark_crossings
+        objects.begin(doc, "Sectorización")
+        made = apply(doc, [c for c in cs if id(c) not in ids])
+        marked = mark_crossings(doc, smoke)
         doc.recompute()
         from .commands import auto_calculate
         try:
@@ -163,5 +190,6 @@ def dialog(doc):
         finally:
             objects.end(doc)
         _wt_message(Gui.getMainWindow(), "RedAire · Sectorización",
-                                          f"{len(made)} compuertas cortafuegos dibujadas.", "RedAire_FireDampers")
+                    f"{len(made)} compuertas cortafuegos dibujadas y {len(marked)} tramos con conducto EI.",
+                    "RedAire_FireDampers")
     return cs

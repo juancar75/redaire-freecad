@@ -52,6 +52,10 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
         "RedAire_FanRoom": (_src("fan_room", "SRC"),
                             ["Rojo = choque físico (no cabe), no norma; ámbar = pieza achicada por RedAire al "
                              "dibujarla; el recto libre entre piezas, solo dato."]),
+        "RedAire_FireDuct": (_src("fire_duct", "SRC_HUMOS", "SRC_PASO", "SRC_FACHADA"),
+                             ["Foseado de placa rosa: capas y clasificación del sistema del fabricante (PENDIENTE "
+                              "en RedAire). Jeremias SV-FT: datos de su ficha y su memoria técnica. Sentido i→o "
+                              "frente a i↔o: dato a confirmar con el fabricante, en ámbar."]),
         "RedAire_GarageZones": (_src("garage", "SRC_3142"),
                                 ["Zonas de Voronoi: el área que «barre» cada rejilla (criterio RedAire)."]),
         "RedAire_GarageCO": (_src("gas_detection", "SRC_HS3", "SRC_OCAS", "SRC_UNE", "SRC_ALCO"),

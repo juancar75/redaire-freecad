@@ -76,6 +76,8 @@ def state(doc) -> dict:
             st["zonas_garaje"] = st.get("zonas_garaje", 0) + 1
         elif t == "RedAire_FanRoom":
             st["salas_ventiladores"] = st.get("salas_ventiladores", 0) + 1
+        elif t == "RedAire_Network" and getattr(o, "ConductosEI", None):
+            st["conductos_ei"] = st.get("conductos_ei", 0) + len(o.ConductosEI)
         elif t == "RedAire_DwellingRoom":
             st["locales_vivienda"] = st.get("locales_vivienda", 0) + 1
         elif t == "RedAire_Room":

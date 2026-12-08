@@ -62,7 +62,8 @@ def _sector_prop(obj) -> None:
     if not hasattr(obj, "Sector"):
         obj.addProperty("App::PropertyEnumeration", "Sector", "Sala de ventiladores",
                         "¿Los muros y el techo de la sala son sector de incendio? Con EI t, los pasos de conducto "
-                        "piden compuerta cortafuegos EI t (i↔o) o conducto EI t (DB-SI SI 1, 3.2)")
+                        "piden conducto EI (redes de humos de garaje: EI 60 o más, sin compuerta, DB-SI SI 3-8 c) o, "
+                        "en otras redes, compuerta cortafuegos EI t (i↔o) o conducto EI t (DB-SI SI 1, 3.2)")
         obj.Sector = list(fr.SECTOR_CHOICES)
 
 
@@ -238,7 +239,10 @@ def room_passes(doc, room):
     for n in doc.Objects:
         if objects.proxy_type(n) == "RedAire_Network" and n.Name in objects.RESULTS:
             net, res = objects.RESULTS[n.Name]
-            out += fr.passes(poly, float(room.Suelo), float(room.AlturaLibre), net, res, n.Label, ei)
+            from .fire_duct_tool import is_smoke, protected
+            prot = {s.id for n2, _p, _q, s, _pr in protected(doc) if n2 is n}
+            out += fr.passes(poly, float(room.Suelo), float(room.AlturaLibre), net, res, n.Label, ei,
+                             is_smoke(n), prot)
     return out
 
 
@@ -323,7 +327,7 @@ def draw_passes(doc, wps):
         vo = getattr(o, "ViewObject", None)
         if vo is not None:
             try:
-                vo.ShapeColor = RED if "compuerta cortafuegos EI" in wp.fire else (0.2, 0.45, 0.95)
+                vo.ShapeColor = RED if fr.needs_fire(wp.fire) else (0.2, 0.45, 0.95)
                 vo.Transparency = 50
             except Exception:
                 pass
@@ -495,7 +499,7 @@ class ReviewPanel:
                     pass
             self.list.addItem(it)
         for wp in self.passes:
-            need = "compuerta cortafuegos EI" in wp.fire
+            need = fr.needs_fire(wp.fire)
             it = QtWidgets.QListWidgetItem(("✗ " if need else "⬚ ") + wp.text())
             if need:
                 try:
@@ -606,8 +610,8 @@ def ask_sector():
             "3 · ¿Los muros y el techo de la sala son sector de incendio?\n"
             "Por el DB-SI, una sala de ventiladores de extracción NO es local de riesgo especial (no está en la tabla "
             "2.1 del SI 1)\ny suele quedar dentro del sector del aparcamiento: «No es sector», salvo que el proyecto "
-            "la sectorice.\nCon EI t, cada paso de conducto pide compuerta cortafuegos EI t (i↔o) o conducto EI t "
-            "(DB-SI SI 1, 3.2).",
+            "la sectorice.\nCon EI t, cada paso de la red de humos pide conducto EI (foseado de placa rosa, EI 60 o "
+            "más, sin compuerta: DB-SI SI 3-8 c).",
             list(fr.SECTOR_CHOICES), 0, False)
     except Exception:
         return fr.SECTOR_CHOICES[0]
@@ -637,7 +641,7 @@ def bc3_items(doc):
             where = {"muro": "muro", "techo": "forjado (techo)", "suelo": "forjado (suelo)"}[wp.where]
             text = (f"Formación de hueco de {wp.hole} mm en {where} de la {room.Label.lower()} para el paso de "
                     f"conducto {wp.duct}, incluso remate y sellado perimetral."
-                    + (f" {wp.fire}" if wp.fire and "compuerta" in wp.fire else ""))
+                    + (f" {wp.fire}" if wp.fire and ("compuerta" in wp.fire or "conducto EI" in wp.fire) else ""))
             out.append((EquipItem("paso", wp.hole, f"Hueco de paso {wp.hole} en {where}"[:60], text, 1.0),
                         f"{room.Label}: pasos"))
     return out

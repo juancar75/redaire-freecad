@@ -1457,6 +1457,24 @@ class CmdFireDamper(_Cmd):
         damper_tool.start(doc)
 
 
+class CmdFireDuct(_Cmd):
+    """Conducto EI (foseado de placa rosa en interior, Jeremias SV-FT en verticales por fachada) en vez de compuerta."""
+    ICON = "RedAire_FireDuct.svg"
+    MENU = "Conducto EI (foseado)"
+    TIP = ("Pincha el tramo: elige el motivo (paso de sector, vertical por fachada cerca de una ventana u otro) y dónde "
+           "va (interior: foseado de placa rosa; exterior: conducto Jeremias SV-FT). Te dice la EI que pide la norma "
+           "(DB-SI SI 3-8 c: EI 60 en redes de humos, sin compuerta; SI 1 3.2; fachada a menos de 1,50 m de huecos: "
+           "EI 30, CU 58/13 de Madrid) y si lo elegido la cubre. Va al BC3 (ml), al DXF y al IFC.")
+
+    def Activated(self):
+        doc = App.ActiveDocument
+        if not _networks(doc):
+            _warn("Aún no hay conductos: dibuja la red (Pasos o R, T). El conducto EI se marca sobre un tramo.")
+            return
+        from . import fire_duct_tool
+        fire_duct_tool.start(doc)
+
+
 class CmdAmbiente(_Cmd):
     """Ambiente del proyecto (garaje, viviendas, oficinas…): prepara el proyecto y añade sus comprobaciones."""
     ICON = "RedAire_Ambiente.svg"
@@ -3257,6 +3275,7 @@ COMMANDS = {
     "RedAire_Clash": CmdClash(),
     "RedAire_FireDampers": CmdFireDampers(),
     "RedAire_FireDamper": CmdFireDamper(),
+    "RedAire_FireDuct": CmdFireDuct(),
     "RedAire_Ambiente": CmdAmbiente(),
     "RedAire_Start": CmdStart(),
     "RedAire_GarageDistribute": CmdGarageDistribute(),

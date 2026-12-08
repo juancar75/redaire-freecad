@@ -1,0 +1,44 @@
+{
+  "_info": "Protección EI de conductos que RedAire propone en lugar de la compuerta cortafuegos (CTE DB-SI SI 1 3.2 b y SI 3-8 c). Solo datos de producto; los PDF del fabricante no van al repositorio.",
+  "jeremias_sv_ft_ei60": {
+    "maker": "Jeremias",
+    "name": "Jeremias SV-FT EI 60",
+    "kind": "conducto",
+    "where": "exterior",
+    "shape": "circular",
+    "d_min": 130,
+    "d_max": 800,
+    "insulation_mm": 50,
+    "wall_mm": [0.4, 0.8],
+    "classes": [["EI 60", "ve", "i→o"], ["EI 60", "ho", "i→o"]],
+    "tightness": "clase C (UNE-EN 12237) con junta",
+    "desc": "conducto modular metálico de doble pared de acero inoxidable con aislamiento mineral de alta densidad de 50 mm, unión macho-hembra con abrazadera",
+    "source": "Jeremias, Guía de diseño «Instalación de conductos y chimeneas con resistencia al fuego», ficha «Sistema SV-FT EI 60»: aislamiento 50 mm, Ø 130 a 800, EI 60 (ve i→o) y EI 60 (ho i→o) según UNE-EN 13501-3, estanqueidad clase C"
+  },
+  "jeremias_sv_ft_ei120": {
+    "maker": "Jeremias",
+    "name": "Jeremias SV-FT EI 120-240",
+    "kind": "conducto",
+    "where": "exterior",
+    "shape": "circular",
+    "d_min": 130,
+    "d_max": 800,
+    "insulation_mm": 100,
+    "wall_mm": [0.4, 0.8],
+    "classes": [["EI 120", "ve", "io (VERIFICAR: la memoria no pone flecha)"], ["EI 120", "ho", "io (VERIFICAR)"],
+                ["EI 240", "ve", "o→i"], ["EI 240", "ho", "o→i"]],
+    "tightness": "clase C (UNE-EN 12237), H1 5000 Pa (UNE-EN 1856-1)",
+    "desc": "conducto modular metálico de doble pared de acero inoxidable AISI 304 con aislamiento mineral rígido de alta densidad de 100 mm y junta de estanqueidad",
+    "source": "Jeremias, Memoria técnica «Sistema SV-FT EI 120-240» (ensayo UNE-EN 1366-1): aislamiento 100 mm, Ø 130 a 800, EI 120 (ve io), EI 120 (ho io), EI 240 (ve oi), EI 240 (ho oi) según UNE-EN 13501-3"
+  },
+  "placa_yeso": {
+    "maker": "a elegir (Pladur, Placo, Knauf…)",
+    "name": "Foseado de placa de yeso resistente al fuego (placa rosa)",
+    "kind": "foseado",
+    "where": "interior",
+    "shape": "any",
+    "classes": [],
+    "desc": "foseado del conducto con placas de yeso laminado resistentes al fuego (tipo F, «placa rosa») sobre estructura metálica, según el sistema ensayado del fabricante",
+    "source": "Sistema ensayado del fabricante (UNE-EN 1366-1, clasificación UNE-EN 13501-3). RedAire no tiene la ficha: n.º de capas, espesor y clasificación PENDIENTE (los escribe el técnico)"
+  }
+}
