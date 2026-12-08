@@ -38,6 +38,34 @@ si el paso ya está protegido. Por el DB-SI, una sala de ventiladores de extracc
 está en la tabla 2.1 del SI 1) y suele quedar dentro del sector del aparcamiento. Por eso, por defecto, «No es
 sector».
 
+**⚠ Sala-plenum: cambia el cálculo de las redes cuyo ventilador aspira de la sala** (solo si marcas la casilla
+«Sala-plenum» de la sala de ventiladores; sin marcarla, nada cambia). El conducto descarga en la sala y el
+ventilador aspira de ella. Entonces:
+- la red se corta en el muro: los tramos de dentro de la sala no suman rozamiento ni piezas y salen del BC3, del 3D
+  y del DXF, porque no son conducto;
+- en el muro se suma la descarga a un recinto, ζ = 1 (se pierde la presión dinámica; ASHRAE Fundamentals, cap. 21).
+
+Ejemplo (tests/test_plenum.py): conducto de 1000×700 con 20.000 m³/h que entra en la sala a 7,9 m/s. Antes se
+sumaban el tramo de dentro de la sala y sus piezas como conducto. Ahora no se suman, y se suman 37,8 Pa de descarga
+(½·1,2·7,94²).
+
+La revisión de la sala comprueba, solo como aviso en ámbar (nunca rojo, no son norma):
+- **velocidad del conducto de entrada** ≤ 100 % de la velocidad en la boca;
+- **aire en la sala** ≤ 25 %, con v = Q / la sección libre mínima de 7 cortes entre el hueco y la boca. Ambos son
+  criterios RedAire, editables en la sala (PctEntrada, PctSala);
+- **delante de la boca**, 1 diámetro libre (AMCA; Aerovent FE-3500). Con menos, dice la curva de efecto de sistema
+  de la AMCA 201 (V-W, U, T, S), con la ΔP PENDIENTE;
+- **chorro enfrentado** a la boca (Aerovent: el aire debe llegar a ≤ 45°).
+
+Como datos da el ventilador inmerso F300 60, con aviso si su «Ubicacion» no es inmerso, y la sala E300 60, o EI 60
+si es sector (DB-SI SI 3-8). Ningún documento fija los m³ de la sala: por eso se miran velocidades y holguras.
+
+**🌀 CFD de la sala**: el mismo OpenFOAM del barrido del garaje calcula el aire dentro de la sala. Al terminar abre
+una imagen con la planta a la altura de la entrada, la planta a la de la boca y un corte por la boca. Da la
+velocidad mediana, el p90 y la velocidad a 1 D delante de la boca.
+
+La sala-plenum sale en el DXF («Sala-plenum de humos E300 60») y en el IFC (SalaPlenum, FireRating).
+
 ## 0.166.0 — 2026-12-08
 
 **Repaso «Acompaña siempre al técnico»** en todos los ambientes (sin cambios de cálculo):

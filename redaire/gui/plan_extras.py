@@ -65,7 +65,8 @@ def collect(doc, layers=None, scale: float = 1.0):
                 pts = [(v.x, v.y) for v in o.Puntos]
                 cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
                 add(px.Extra("local", float(getattr(o, "Suelo", 0.0)), [pts], at=(cx, cy), mark=o.Label,
-                             data=_data("Sala de ventiladores", f"{getattr(o, 'Area', 0):.1f} m²",
+                             data=_data("Sala-plenum de humos " + _plenum_fire(o) if getattr(o, "Plenum", False)
+                                        else "Sala de ventiladores", f"{getattr(o, 'Area', 0):.1f} m²",
                                         f"h {getattr(o, 'AlturaLibre', 0):.0f} mm")))
             elif t == "RedAire_DwellingRoom" and len(getattr(o, "Puntos", []) or []) >= 3:
                 pts = [(v.x, v.y) for v in o.Puntos]
@@ -139,3 +140,9 @@ def collect(doc, layers=None, scale: float = 1.0):
     except Exception as e:
         App.Console.PrintWarning(f"RedAire: conductos EI en el plano: {e}\n")
     return out
+
+
+def _plenum_fire(room) -> str:
+    """Resistencia de la sala-plenum: EI t si es sector, si no E300 60 (DB-SI SI 3-8 c)."""
+    sec = str(getattr(room, "Sector", "") or "")
+    return sec if sec[:2].upper() == "EI" else "E300 60"

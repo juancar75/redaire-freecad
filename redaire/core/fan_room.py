@@ -209,13 +209,15 @@ def room_hint(n_points: int, area_m2: float = 0.0) -> str:
     if n_points < 3:
         return f"2 · Sigue por el contorno: llevas {n_points} esquina(s); hacen falta al menos 3."
     return (f"3 · {n_points} esquinas, {area_m2:.1f} m². Sigue o TERMINA (Enter o clic en la primera esquina): "
-            "luego te pregunto la altura libre y reviso las piezas.")
+            "luego te pregunto la altura libre, si es sector y si el ventilador aspira de la sala, y reviso "
+            "las piezas.")
 
 
 STEPS_TEXT = ("Rojo: no cabe (se mete en el muro, el techo o el suelo, o choca con otra pieza, un pilar o una "
               "viga). Ámbar: RedAire la ha achicado para que quepa entre los nudos (radio reducido, codo de "
               "tacón…). Pincha una fila para verla. Cámbiala con «Pieza especial», o mueve el trazado o el "
-              "ventilador, y pulsa «Repasar». «Detalle DXF» saca la planta y el corte de la sala con las marcas.")
+              "ventilador, y pulsa «Repasar». «Detalle DXF» saca la planta y el corte de la sala con las marcas. Sala-plenum: "
+              "las filas ◆ comprueban la sala (ámbar = aviso, nunca rojo) y «CFD de la sala» calcula su aire.")
 
 
 # ------------------------------------------------------------------ pasos por los muros y el techo de la sala

@@ -1289,6 +1289,10 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                             subtype=getattr(e, "kind", "genérica"), length=getattr(e, "length", None))
         sr.fittings.append(fid)
 
+    if getattr(net, "plenum", None):                    # sala-plenum: el aire va por la sala (core/plenum.py)
+        from . import plenum as _plenum
+        _plenum.apply(net.plenum, segs, fits, children, warnings, st.air_temp)
+
     for sr in segs.values():
         dps = [fits[f].dp for f in sr.fittings]
         sr.dp_fittings = None if any(d is None for d in dps) else sum(dps)
@@ -1401,6 +1405,9 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         from . import registros as rg
         res.registros, w = rg.place(net, res, rg.components_of(net))
         res.warnings.extend(w)
+    if getattr(net, "plenum", None):                # lo de dentro de la sala-plenum no es conducto: fuera del BC3
+        from . import plenum as _plenum
+        _plenum.strip_measure(res)
     return res
 
 

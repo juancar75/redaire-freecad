@@ -317,7 +317,9 @@ def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = T
         elif t == "RedAire_FanRoom" and len(getattr(o, "Puntos", []) or []) >= 3 and want_spaces:
             items.append((o, garage_element("local", o.Label, {
                 "Tipo": "Sala de ventiladores", "Area_m2": float(getattr(o, "Area", 0) or 0),
-                "Planta": getattr(o, "Planta", ""), "AlturaLibre_mm": float(getattr(o, "AlturaLibre", 0) or 0)})))
+                "Planta": getattr(o, "Planta", ""), "AlturaLibre_mm": float(getattr(o, "AlturaLibre", 0) or 0),
+                "SalaPlenum": "Sí (el ventilador aspira de la sala)" if getattr(o, "Plenum", False) else None,
+                "FireRating": _plenum_rating(o)})))
         elif t == "RedAire_DwellingRoom" and len(getattr(o, "Puntos", []) or []) >= 3 and want_spaces:
             items.append((o, garage_element("local_vivienda", o.Label, {
                 "Tipo": getattr(o, "TipoLocal", ""), "Vivienda": getattr(o, "Vivienda", ""),
@@ -360,6 +362,14 @@ def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = T
             summary["elementos"] += 1
         except Exception as e:                       # tipo IFC no disponible en esta versión de FreeCAD
             summary["avisos"].append(f"{o.Label}: no va al BIM ({e})")
+
+
+def _plenum_rating(room):
+    """Sala-plenum: EI t si es sector, si no E300 60 (DB-SI SI 3-8 c). Sala normal: su sector o nada."""
+    sec = str(getattr(room, "Sector", "") or "")
+    if sec[:2].upper() == "EI":
+        return sec
+    return "E300 60" if getattr(room, "Plenum", False) else None
 
 
 def doc_uid(doc) -> str:

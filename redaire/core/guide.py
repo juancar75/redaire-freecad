@@ -165,7 +165,9 @@ STEPS_GARAJE: List[Step] = [
     Step("sala", "Sala de ventiladores: ¿caben las piezas? (opcional)",
          "Pincha las esquinas de la sala (o dentro, con el plano) y su altura libre: cada pieza sale a su medida; "
          "rojo si se mete en el muro o el techo o choca, ámbar si RedAire la achicó. Cámbiala con «Pieza "
-         "especial», «Repasar» y saca el detalle DXF de la sala.", "RedAire_FanRoom", optional=True),
+         "especial», «Repasar» y saca el detalle DXF de la sala. Si el ventilador aspira de la sala (sala-plenum), "
+         "marca la casilla: la red se corta en el muro, RedAire comprueba la sala y «CFD de la sala» calcula su "
+         "aire.", "RedAire_FanRoom", optional=True),
     Step("zonas", "Zonas de extracción (Voronoi)",
          "Dibuja la zona de cada rejilla de extracción: verde si ≤ 100 m² (HS 3); el punto más lejano es solo un dato.",
          "RedAire_GarageZones", optional=True),

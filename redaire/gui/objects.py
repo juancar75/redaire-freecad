@@ -708,7 +708,12 @@ class DuctNetwork(_Proxy):
         items = [o for o in doc.Objects if proxy_type(o) in ITEM_TYPES]
         pts = [tuple(o.Placement.Base) for o in items if proxy_type(o) != "RedAire_FittingChoice"]  # pieza: en un nudo
         collar_locks, collar_pts = equipment_collars(obj, lines)   # cuello del equipo: la transformación sale sola
-        net = Network.from_lines(lines, self.settings(obj), split_points=pts + collar_pts)
+        try:                                         # sala-plenum: la red se corta en su muro
+            from .fan_room_tool import plenum_split_points
+            plen_pts = plenum_split_points(doc, lines)
+        except Exception:
+            plen_pts = []
+        net = Network.from_lines(lines, self.settings(obj), split_points=pts + collar_pts + plen_pts)
         if collar_locks:
             net.lock_sizes(collar_locks)
         try:                                         # vigas y pilares dibujados: alto máximo bajo viga
@@ -767,6 +772,11 @@ class DuctNetwork(_Proxy):
             p = s.Placement.Base
             curve = list(zip(s.CurvaCaudal, s.CurvaPresion))
             net.set_source((p.x, p.y, p.z), s.Nombre or s.Label, curve, s.PerdidasInternas)
+            try:                                     # ventilador en una sala-plenum (core/plenum.py)
+                from .fan_room_tool import plenum_of
+                net.plenum = plenum_of(doc, net, (p.x, p.y, p.z))
+            except Exception as e:
+                warnings.append(f"Sala-plenum: no se pudo comprobar ({e})")
         elif net.terminals:
             used = {t.node for t in net.terminals.values()}
             ends = net.free_ends(exclude=used)
@@ -1127,6 +1137,15 @@ def element_solids(net, res, cfg=None, pl=None):
             App.Console.PrintWarning(f"RedAire: no se pudo dibujar el terminal {tg.tid}: {e}\n")
     for n in pl.notes:
         App.Console.PrintMessage(f"RedAire 3D: {n}\n")
+    plen = {sid for sid, sr in res.segments.items() if getattr(sr, "plenum", "")}
+    if plen:                                     # sala-plenum: dentro de la sala no hay conducto (core/plenum.py)
+        walls = {res.segments[s_].n_to for s_ in plen}
+        inner = {res.segments[s_].n_from for s_ in plen} | {res.segments[s_].n_to for s_ in plen}
+        inner -= {n_ for n_ in walls if any(sr.n_from == n_ and sid not in plen for sid, sr in res.segments.items())}
+        fit_in = {i for i, f in enumerate(pl.fittings) if f.node in inner}
+        fit_ins = {f"fit{i}" for i in fit_in}
+        out = [(k, sh) for k, sh in out if not ((k[0] in ("seg", "ins") and (k[1] in plen or k[1] in fit_ins))
+                                               or (k[0] == "fit" and k[1] in fit_in))]
     return out
 
 

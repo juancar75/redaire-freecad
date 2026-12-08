@@ -703,6 +703,13 @@ no cabe entera). Pincha una fila para verla, «Pieza especial aquí» para cambi
 mirar. «Detalle DXF de la sala»: planta con el contorno de la sala, cortes A-A (por el ventilador) y B-B con suelo,
 techo y muros, y una marca por pieza con su leyenda.
 
+**Sala-plenum** (casilla en la revisión de la sala, o «Sí» al crearla): el ventilador aspira de la sala y el
+conducto descarga en ella. El cálculo corta la red en el muro (descarga ζ = 1) y saca de la medición lo de dentro.
+Las filas ◆ comprueban la sala en ámbar (avisos, no norma): conducto de entrada ≤ 100 % y aire en la sala ≤ 25 % de
+la velocidad en la boca (editables: PctEntrada y PctSala), 1 diámetro libre delante de la boca (AMCA) y chorro que
+no apunte a la boca. El ventilador va inmerso F300 60 y la sala es E300 60, o EI 60 si es sector (DB-SI SI 3-8).
+«🌀 CFD de la sala» calcula el aire de la sala con OpenFOAM y abre una imagen con plantas y corte.
+
 **Comprobar CTE del garaje**: informe por planta (HS 3 3.1.4.2 y SI 3-8: caudal, aberturas, separación < 10 m,
 2/3 cerca del techo, dos redes, F300 60, detección) con CUMPLE / NO CUMPLE / PENDIENTE y su fuente.
 

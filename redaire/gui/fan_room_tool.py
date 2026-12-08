@@ -10,6 +10,8 @@ sala»: planta y corte de la sala con marcas y leyenda (``gui/detail.py``). Lo q
 ``core/fan_room.py``."""
 from __future__ import annotations
 
+import math
+
 import os
 import tempfile
 
@@ -42,6 +44,7 @@ class FanRoom(objects._Proxy):
         obj.addProperty("App::PropertyFloat", "Area", g, "Área de la sala (m²)")
         obj.setEditorMode("Area", 1)
         _sector_prop(obj)
+        plenum_props(obj)
         obj.addProperty("App::PropertyBool", "RedAirePlantilla", "RedAire", "Dibujo auxiliar (no es eje)")
         obj.RedAirePlantilla = True
 
@@ -56,6 +59,225 @@ class FanRoom(objects._Proxy):
         edges = [Part.makePolygon(lo + [lo[0]]), Part.makePolygon(hi + [hi[0]])]
         edges += [Part.makeLine(a, b) for a, b in zip(lo, hi)]
         obj.Shape = Part.makeCompound(edges)      # solo aristas: no es un sólido (no cuenta en interferencias)
+
+
+def plenum_props(obj) -> None:
+    """Sala-plenum: el ventilador aspira de la sala (core/plenum.py). Criterios de velocidad editables."""
+    g = "Sala-plenum"
+    if not hasattr(obj, "Plenum"):
+        obj.addProperty("App::PropertyBool", "Plenum", g,
+                        "El ventilador aspira de la sala (aspiración no conectada): la red se corta en el muro "
+                        "(descarga ζ = 1) y la sala hace de conducto de humos (DB-SI SI 3-8)")
+    if not hasattr(obj, "PctEntrada"):
+        obj.addProperty("App::PropertyFloat", "PctEntrada", g,
+                        "Criterio RedAire: velocidad del conducto de entrada ≤ este % de la de la boca (aviso)")
+        obj.PctEntrada = 100.0
+    if not hasattr(obj, "PctSala"):
+        obj.addProperty("App::PropertyFloat", "PctSala", g,
+                        "Criterio RedAire: velocidad del aire en la sala ≤ este % de la de la boca (aviso)")
+        obj.PctSala = 25.0
+
+
+def plenum_rooms(doc) -> list:
+    """[(sala, contorno [(x, y)], suelo, altura)] de las salas marcadas como plenum."""
+    out = []
+    for r in rooms(doc):
+        if getattr(r, "Plenum", False) and len(r.Puntos) >= 3:
+            out.append((r, [(p.x, p.y) for p in r.Puntos], float(r.Suelo), float(r.AlturaLibre)))
+    return out
+
+
+def plenum_split_points(doc, lines) -> list:
+    """Puntos donde los ejes cruzan el muro de una sala-plenum (para cortar ahí la red)."""
+    from ..core.clash import seg_intersection
+    out = []
+    for _r, poly, z0, h in plenum_rooms(doc):
+        for a, b in lines:
+            for i in range(len(poly)):
+                c = seg_intersection(a[:2], b[:2], poly[i], poly[(i + 1) % len(poly)])
+                if c is None:
+                    continue
+                L = math.dist(a[:2], b[:2])
+                t = math.dist(a[:2], c) / L if L > 1e-9 else 0.0
+                z = a[2] + t * (b[2] - a[2])
+                if z0 - 1 <= z <= z0 + h + 1:
+                    out.append((c[0], c[1], z))
+    return out
+
+
+def plenum_of(doc, net, src_xyz):
+    """{"segs", "label"} de la sala-plenum donde está el ventilador de la red, o None."""
+    from ..core.clash import point_in_poly
+    for r, poly, z0, h in plenum_rooms(doc):
+        if not (point_in_poly(src_xyz[:2], poly) and z0 - 1 <= src_xyz[2] <= z0 + h + 1):
+            continue
+        segs = set()
+        for sid, sg in net.segments.items():
+            a, b = net.nodes[sg.n1].xyz, net.nodes[sg.n2].xyz
+            m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
+            if point_in_poly(m[:2], poly) and z0 - 1 <= m[2] <= z0 + h + 1:
+                segs.add(sid)
+        return {"segs": segs, "label": r.Label.lower(), "room": r.Name}
+    return None
+
+
+def _src_obj(net_obj, xyz=None):
+    """Ventilador de la red: el de su grupo o, si no, el que está en el nudo de arranque ``xyz``."""
+    for o in getattr(net_obj, "Group", []) or []:
+        if objects.proxy_type(o) == "RedAire_Source":
+            return o
+    if xyz is not None:
+        for o in net_obj.Document.Objects:
+            if objects.proxy_type(o) == "RedAire_Source":
+                b = o.Placement.Base
+                if math.dist((b.x, b.y, b.z), xyz) < 5.0:
+                    return o
+    return None
+
+
+def _bb_box(sh):
+    from ..core import plenum as pl
+    b = sh.BoundBox
+    return pl.Box([(b.XMin, b.YMin), (b.XMax, b.YMin), (b.XMax, b.YMax), (b.XMin, b.YMax)], b.ZMin, b.ZMax)
+
+
+def plenum_inputs(doc, room):
+    """Lo que la sala-plenum necesita para comprobarla y para su CFD, sacado de las redes calculadas:
+    [(red, ventilador, [Entry], Mouth)] y los obstáculos [Box] (ventiladores, pilares y vigas de la sala)."""
+    from ..core import plenum as pl
+    from ..core.clash import point_in_poly
+    poly = [(p.x, p.y) for p in room.Puntos]
+    z0, h = float(room.Suelo), float(room.AlturaLibre)
+    out, boxes = [], []
+    for n in doc.Objects:
+        if objects.proxy_type(n) != "RedAire_Network" or n.Name not in objects.RESULTS:
+            continue
+        net, res = objects.RESULTS[n.Name]
+        plen = getattr(net, "plenum", None) or {}
+        if plen.get("room") != room.Name or getattr(net, "source", None) is None:
+            continue
+        src = net.source.node
+        c = net.nodes[src].xyz
+        first = next((s for s in res.segments.values() if s.n_from == src and s.section is not None), None)
+        if first is None:
+            continue
+        far = net.nodes[first.n_to].xyz
+        nrm = _unit(tuple(far[i] - c[i] for i in range(3)))
+        d = _mouth_d(_src_obj(n, c)) or math.sqrt(4.0 * first.section.area_m2 / math.pi) * 1000.0
+        mouth = pl.Mouth(n.Label, tuple(c), nrm, d)
+        entries = []
+        for f in res.fittings.values():
+            if getattr(f, "subtype", "") != "descarga a sala-plenum":
+                continue
+            o = res.segments.get(f.seg_out)
+            if o is None or o.section is None:
+                continue
+            wall, away = net.nodes[o.n_from].xyz, net.nodes[o.n_to].xyz
+            entries.append(pl.Entry(f"{n.Label} {o.section.label()}", tuple(wall),
+                                    _unit(tuple(wall[i] - away[i] for i in range(3))), o.section.area_m2, o.q,
+                                    o.section.label()))
+        out.append((n, _src_obj(n, c), entries, mouth))
+    for o in doc.Objects:
+        t = objects.proxy_type(o)
+        sh = getattr(o, "Shape", None)
+        if t not in ("RedAire_Source", "RedAire_Structure") or sh is None or sh.isNull() or _vol(sh) <= 0:
+            continue
+        b = sh.BoundBox
+        if point_in_poly(((b.XMin + b.XMax) / 2, (b.YMin + b.YMax) / 2), poly) and b.ZMin < z0 + h and b.ZMax > z0:
+            boxes.append(_bb_box(sh))
+    return out, boxes
+
+
+def _behind(b, mouth, gap: float = 300.0):
+    """El cuerpo del ventilador que contiene su boca, recortado detrás de ella (la boca queda libre: en el CFD la
+    rejilla de la boca no puede caer dentro de un sólido). Los demás obstáculos no cambian."""
+    from ..core import plenum as pl
+    xs, ys = [p[0] for p in b.poly], [p[1] for p in b.poly]
+    lo, hi = [min(xs), min(ys), b.z0], [max(xs), max(ys), b.z1]
+    c, n = mouth.center, mouth.normal
+    if not all(lo[i] - 1 <= c[i] <= hi[i] + 1 for i in range(3)):
+        return b
+    k = max(range(3), key=lambda i: abs(n[i]))
+    if n[k] > 0:
+        hi[k] = min(hi[k], c[k] - gap)
+    else:
+        lo[k] = max(lo[k], c[k] + gap)
+    if hi[k] - lo[k] < 1:
+        return None
+    return pl.Box([(lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1])], lo[2], hi[2])
+
+
+def _mouth_d(src):
+    """Ø de la boca de aspiración del modelo de catálogo (core/fan_geom.py): circular = su Ø; rectangular = Ø de
+    la misma área. None sin caja de catálogo (entonces vale el Ø equivalente del primer tramo)."""
+    if src is None:
+        return None
+    try:
+        from .commands import fan_frame
+        fr_ = fan_frame(src)
+    except Exception as e:
+        App.Console.PrintLog(f"RedAire: boca del ventilador sin caja de catálogo ({e})\n")
+        fr_ = None
+    if not fr_:
+        return None
+    w, h = fr_[0].inlet[0], fr_[0].inlet[1]
+    if w <= 0 or h <= 0:
+        return None
+    return w if abs(w - h) < 1 else math.sqrt(4.0 * w * h / math.pi)
+
+
+def _unit(v):
+    n = math.sqrt(sum(x * x for x in v))
+    return tuple(x / n for x in v) if n > 1e-9 else (1.0, 0.0, 0.0)
+
+
+def plenum_checks(doc, room):
+    """[(título, PlenumCheck o None, avisos [texto])] de cada red que aspira de la sala-plenum."""
+    from ..core import plenum as pl
+    plenum_props(room)
+    poly = [(p.x, p.y) for p in room.Puntos]
+    z0, h = float(room.Suelo), float(room.AlturaLibre)
+    nets, boxes = plenum_inputs(doc, room)
+    out = []
+    for n, src, entries, mouth in nets:
+        extra = []
+        ub = str(getattr(src, "Ubicacion", "") or "") if src is not None else ""
+        if ub and not ub.startswith("inmerso"):
+            extra.append(f"El ventilador {src.Label} aspira de la sala-plenum: está dentro de los humos. Pon "
+                         f"«Ubicacion» = inmerso (F300 60, DB-SI SI 3-8)")
+        if not entries:
+            out.append((n.Label, None, extra + ["Ningún conducto descarga en la sala: ¿cruza el eje el muro?"]))
+            continue
+        mine = [x for x in (_behind(b, mouth) for b in boxes) if x is not None]
+        for e in entries:
+            c = pl.check(poly, z0, h, e, mouth, mine, float(room.PctEntrada), float(room.PctSala),
+                         getattr(room, "Sector", ""))
+            out.append((f"{n.Label}: {e.size} → boca Ø{mouth.d:.0f}", c, extra))
+    return out
+
+
+def plenum_cfd_dir(doc, room) -> str:
+    import re
+    base = os.path.dirname(getattr(doc, "FileName", "") or "") or os.path.join(os.path.expanduser("~"), "RedAire_CFD")
+    return os.path.join(base, re.sub(r"[^A-Za-z0-9_-]", "_", f"{doc.Name}_CFD_{room.Label}"))
+
+
+def plenum_cfd_write(doc, room):
+    """Escribe el caso de OpenFOAM de la sala (core/plenum.cfd_input). Devuelve (carpeta, entradas, bocas) o None."""
+    from ..core import cfd_case as cc
+    from ..core import plenum as pl
+    nets, boxes = plenum_inputs(doc, room)
+    entries = [e for _n, _s, es, _m in nets for e in es]
+    mouths = [m for _n, _s, es, m in nets if es]
+    if not entries or not mouths:
+        return None
+    for m in mouths:
+        boxes = [x for x in (_behind(b, m) for b in boxes) if x is not None]
+    poly = [(p.x, p.y) for p in room.Puntos]
+    case = plenum_cfd_dir(doc, room)
+    inp = pl.cfd_input(poly, float(room.Suelo), float(room.AlturaLibre), entries, mouths, boxes, room.Label)
+    cc.write_case(inp, case)
+    return case, entries, mouths
 
 
 def _sector_prop(obj) -> None:
@@ -475,7 +697,22 @@ class ReviewPanel:
         dxf.clicked.connect(self.export)
         row.addWidget(dxf)
         lay.addLayout(row)
-        show_step(self.step, "4 · " + fr.STEPS_TEXT)
+        plenum_props(room)
+        prow = QtWidgets.QHBoxLayout()
+        self.plenum = QtWidgets.QCheckBox("Sala-plenum (el ventilador aspira de la sala)")
+        self.plenum.setChecked(bool(room.Plenum))
+        self.plenum.setToolTip("La aspiración del ventilador no va conectada: el conducto descarga en la sala y el "
+                               "ventilador aspira de ella. El cálculo corta la red en el muro (ζ = 1) y RedAire "
+                               "comprueba la sala (velocidades, 1 D libre delante de la boca, chorro enfrentado)")
+        self.plenum.toggled.connect(self.toggle_plenum)
+        prow.addWidget(self.plenum)
+        self.cfd = QtWidgets.QPushButton("🌀 CFD de la sala")
+        self.cfd.setToolTip("Calcula el aire dentro de la sala con OpenFOAM (el mismo del barrido del garaje) y "
+                            "saca una imagen: plantas a la altura de la entrada y de la boca y corte por la boca")
+        self.cfd.clicked.connect(self.run_cfd)
+        prow.addWidget(self.cfd)
+        lay.addLayout(prow)
+        show_step(self.step, "5 · " + fr.STEPS_TEXT)
         self.refresh()
 
     def refresh(self):
@@ -508,12 +745,40 @@ class ReviewPanel:
                 except Exception:
                     pass
             self.list.addItem(it)
+        self.cfd.setVisible(bool(self.room.Plenum))
+        if self.room.Plenum:
+            for title, chk, extra in plenum_checks(self.doc, self.room):
+                self._row("◆ Sala-plenum · " + title, "dato")
+                for t in extra:
+                    self._row("⚠ " + t, "aviso")
+                for r in (chk.rows if chk is not None else []):
+                    self._row({"ok": "✓ ", "aviso": "⚠ ", "dato": "· "}[r.status] + r.text, r.status)
         txt = fr.summary([p for p, _ in self.results])
         if self.passes:
             txt += (f" {len(self.passes)} paso(s) por muros o techo con su hueco (azul en la vista; holgura 50 mm "
                     "por lado, criterio RedAire). Sector de la sala: " + getattr(self.room, "Sector", "") + ".")
         self.info.setText(txt)
         App.Console.PrintMessage("RedAire: " + self.info.text() + "\n")
+
+    def _row(self, text, status):
+        """Fila de la sala-plenum: ámbar si es aviso (nunca rojo: son criterios RedAire o de fabricante)."""
+        it = QtWidgets.QListWidgetItem(text)
+        if status == "aviso":
+            try:
+                from .qt import QtGui
+                it.setForeground(QtGui.QColor(190, 110, 0))
+            except Exception:
+                pass
+        self.list.addItem(it)
+
+    def toggle_plenum(self, on):
+        objects.begin(self.doc, "Sala-plenum")
+        self.room.Plenum = bool(on)
+        objects.end(self.doc)
+        self.refresh()
+
+    def run_cfd(self):
+        run_plenum_cfd(self.doc, self.room)
 
     def current(self):
         i = self.list.currentRow()
@@ -574,6 +839,83 @@ class ReviewPanel:
         return self.reject()
 
 
+PLENUM_RUNS = {}        # nombre de la sala → (proceso, carpeta, entradas, bocas)
+_TIMER = {"t": None}
+
+
+def run_plenum_cfd(doc, room):
+    """CFD de la sala-plenum: escribe el caso, lo lanza con OpenFOAM en segundo plano y, al terminar, saca la
+    imagen y el resumen (core/plenum.cfd_summary y render_png)."""
+    from . import foam
+    mb = QtWidgets.QMessageBox
+    out = plenum_cfd_write(doc, room)
+    if out is None:
+        mb.information(Gui.getMainWindow(), "RedAire · CFD de la sala",
+                       "Falta el cálculo de la red con la sala-plenum: marca la casilla, pulsa «Repasar» y mira que "
+                       "un conducto cruce el muro de la sala.")
+        return None
+    case, entries, mouths = out
+    f = foam.find()
+    if f is None:
+        mb.information(Gui.getMainWindow(), "RedAire · CFD de la sala",
+                       "No encuentro OpenFOAM. Instálalo desde «Barrido del aire (CFD)» (barra Garaje) y vuelve a "
+                       f"pulsar «CFD de la sala». El caso ya está escrito en\n{case}")
+        return case
+    PLENUM_RUNS[room.Name] = (foam.start(f, case), case, entries, mouths, doc.Name)
+    App.Console.PrintMessage(f"RedAire: CFD de la {room.Label.lower()} en marcha ({case})\n")
+    mb.information(Gui.getMainWindow(), "RedAire · CFD de la sala",
+                   f"Calculando la sala con {f.label} en segundo plano (unos minutos). Puedes seguir trabajando: "
+                   "cuando termine, RedAire abre la imagen.")
+    _plenum_timer()
+    return case
+
+
+def _plenum_timer():
+    from .qt import QtCore
+    t = _TIMER["t"]
+    if t is None:
+        t = QtCore.QTimer()
+        t.timeout.connect(_plenum_tick)
+        _TIMER["t"] = t
+    if not t.isActive():
+        t.start(3000)
+
+
+def _plenum_tick():
+    for name, (p, case, entries, mouths, dname) in list(PLENUM_RUNS.items()):
+        if p.poll() is None:
+            continue
+        PLENUM_RUNS.pop(name, None)
+        doc = App.getDocument(dname) if dname in App.listDocuments() else None
+        room = doc.getObject(name) if doc is not None else None
+        text = plenum_cfd_finish(room, case, entries, mouths, p.returncode)
+        App.Console.PrintMessage("RedAire: " + text + "\n")
+        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · CFD de la sala", text)
+    if not PLENUM_RUNS and _TIMER["t"] is not None:
+        _TIMER["t"].stop()
+
+
+def plenum_cfd_finish(room, case, entries, mouths, code: int = 0) -> str:
+    """Resumen y PNG del CFD de la sala (y lo abre)."""
+    from ..core import cfd_case as cc
+    from ..core import plenum as pl
+    if code != 0 or room is None:
+        pr = cc.progress(case)
+        return f"OpenFOAM se ha parado con error en «{pr.stage}». {pr.error}\n(registros log.* en {case})"
+    sm = pl.cfd_summary(case, mouths)
+    png = pl.render_png(case, os.path.join(case, "sala_plenum.png"), [(q.x, q.y) for q in room.Puntos],
+                        float(room.Suelo), float(room.AlturaLibre), entries, mouths,
+                        f"RedAire · CFD de la {room.Label.lower()} (OpenFOAM simpleFoam k-ε)")
+    text = (sm.text if sm else "Sin resultado de velocidad.") + (f"\nImagen: {png}" if png else "")
+    if png:
+        try:
+            from .qt import QtCore, QtGui
+            QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(png))
+        except Exception:
+            pass
+    return text
+
+
 def review(doc, room):
     """Abre el panel de revisión de la sala."""
     panel = ReviewPanel(doc, room)
@@ -616,6 +958,24 @@ def ask_sector():
     except Exception:
         return fr.SECTOR_CHOICES[0]
     return v if ok else None
+
+
+def ask_plenum():
+    """¿Aspira el ventilador de la sala (sala-plenum)? Sí / No; Cancelar sale."""
+    mb = QtWidgets.QMessageBox
+    try:
+        ans = mb.question(Gui.getMainWindow(), "RedAire · sala de ventiladores",
+                          "4 · ¿El ventilador aspira de la sala (aspiración no conectada: el conducto descarga en la "
+                          "sala)?\n\nSí: sala-plenum. El cálculo corta la red en el muro (descarga ζ = 1), el "
+                          "ventilador va inmerso F300 60 y la sala hace de conducto de humos: E300 60, o EI 60 si es "
+                          "sector (DB-SI SI 3-8). RedAire comprueba las velocidades y lo que queda libre delante de "
+                          "la boca, y puede sacar el CFD de la sala.\nNo: la aspiración va conectada con conducto.",
+                          mb.Yes | mb.No | mb.Cancel, mb.No)
+    except Exception:
+        return False
+    if ans == mb.Cancel:
+        return None
+    return ans == mb.Yes
 
 
 def sector_walls(doc):
@@ -682,8 +1042,12 @@ def created(doc, pts, floor):
     sector = ask_sector()
     if sector is None:
         return None
+    plenum = ask_plenum()
+    if plenum is None:
+        return None
     objects.begin(doc, "Sala de ventiladores")
     room = make_room(pts, floor, h, doc, sector)
+    room.Plenum = plenum
     objects.end(doc)
     try:
         doc.recompute()

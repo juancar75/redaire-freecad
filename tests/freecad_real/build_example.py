@@ -1514,6 +1514,30 @@ def build_fan_room():
     check(any(e.kind == "ei" for e in gpx.collect(doc)), "humos: el tramo EI va al plano DXF")
     check(any(getattr(it, "kind", "") == "conducto EI" for it, _c in panels.bc3_equipment(commands._networks(doc))),
           "humos: la partida entra en el BC3 de la red")
+    # sala-plenum: el ventilador aspira de la sala; la red se corta en el muro x = 3000 (descarga ζ = 1)
+    room.Plenum = True
+    doc.recompute()
+    commands.auto_calculate(doc, show=False)
+    nobj = next(n for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network")
+    pnet, pres = objects.RESULTS[nobj.Name]
+    inside = [sr for sr in pres.segments.values() if getattr(sr, "plenum", "")]
+    check(bool(inside) and all(sr.dp_friction == 0 and sr.sheet_m2 == 0 for sr in inside),
+          f"plenum: tramos de la sala sin rozamiento ni chapa ({len(inside)})")
+    exits = [f for f in pres.fittings.values() if f.subtype == "descarga a sala-plenum"]
+    check(len(exits) == 1 and exits[0].k == 1.0, "plenum: descarga ζ = 1 en el muro")
+    pc = fan_room_tool.plenum_checks(doc, room)
+    for title, c, extra in pc:
+        LOG.append("  plenum: " + title)
+        LOG.extend("    " + r.status + " " + r.text[:140] for r in (c.rows if c else []))
+        LOG.extend("    ! " + t for t in extra)
+    check(len(pc) == 1 and pc[0][1] is not None and pc[0][1].v_mouth > 0 and pc[0][1].s_min_m2 > 0,
+          "plenum: comprobaciones de la sala (velocidades y sección libre)")
+    check(bool(pc) and pc[0][1] is not None and "Ø523" in pc[0][0], "plenum: boca del CHGT de catálogo (Ø523)")
+    check(all(r.status != "mal" for _t, c, _e in pc for r in (c.rows if c else [])), "plenum: nunca rojo")
+    w = fan_room_tool.plenum_cfd_write(doc, room)
+    check(w is not None and os.path.exists(os.path.join(w[0], "Allrun")), "plenum: caso CFD de la sala escrito")
+    check(any("Sala-plenum" in (e.data or "") for e in gpx.collect(doc) if e.kind == "local"),
+          "plenum: la sala sale en el DXF como sala-plenum")
 
 
 def build_recovery_climaver():
