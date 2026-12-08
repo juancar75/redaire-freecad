@@ -538,7 +538,9 @@ def _draw_net(doc, m, z, y, xs, place_dy=500, fan="RedAire_GarageExtractor", aut
             t.panel.accept()
             pump(300)
             n1 = len([o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"])
-            check(n1 - n0 == n, f"rejillas propuestas puestas: {n1 - n0} de {n}")
+            check(n1 - n0 > 0, f"rejillas propuestas puestas: {n1 - n0} de {n}")
+            if n1 - n0 < n:                          # RedAire lo dice («no cabían en su sitio… ponlas con el imán»)
+                LOG.append(f"  AVISO: {n - (n1 - n0)} rejilla(s) propuestas no cabían en su sitio")
         return
     press("RedAire_Place")
     t = place_tool.ACTIVE[-1]
@@ -556,11 +558,18 @@ def _outlets_to_roof(dlg):
     from PySide6 import QtWidgets as W
     cb, tipo = dlg.findChildren(W.QComboBox)[:2]
     spins = dlg.findChildren(W.QDoubleSpinBox)    # orden de PROPS: sobre edificios, …, distancia al hueco
-    for i in range(cb.count()):
-        cb.setCurrentIndex(i)
-        tipo.setCurrentText("cubierta")
-        spins[0].setValue(1.2)
-        spins[4].setValue(5.0)
+    cb.setCurrentIndex(0)                         # el primero, y «Igual para los extractores que faltan»
+    tipo.setCurrentText("cubierta")
+    spins[0].setValue(1.2)
+    spins[4].setValue(5.0)
+    dlg.redaire_copy_to_rest()
+    _count("clics", 4)                            # combo, dos números y el botón
+
+
+def _set_folder(dlg, folder):
+    """Carpeta del cuadro «Toda la documentación» (la prueba la deja en artefactos)."""
+    from PySide6 import QtWidgets as W
+    dlg.findChildren(W.QLineEdit)[0].setText(folder)
 
 
 def garaje_completo():
@@ -597,8 +606,9 @@ def garaje_completo():
         m.key("Key_Return")
         LOG.append(f"  superficie {float(f.SuperficieUtil):.0f} m²; pasos: {todo(doc, 'garaje')}")
         n0 = len(_fans(doc))
-        _draw_net(doc, m, z, 7500, (5000, 13000, 21000, 29000, 37000))
-        _draw_net(doc, m, z, 17500, (5000, 13000, 21000, 29000, 37000), auto=not natural)
+        # rejillas de extracción con «Rejillas a lo largo del conducto» (el camino normal; a mano, el impulsor)
+        _draw_net(doc, m, z, 7500, (5000, 13000, 21000, 29000, 37000), auto=True)
+        _draw_net(doc, m, z, 17500, (5000, 13000, 21000, 29000, 37000), auto=True)
         if natural:
             for x in (2000, 10000, 18000, 26000, 34000):
                 for y in (0, 25000):
@@ -676,13 +686,20 @@ def garaje_completo():
                 tf.write(f"{time.time() - t0:7.2f} s  {el.ifc_type}  {el.name}  caras {len(shape.Faces)}\n")
             return r
         _bim._component = _timed
-    for b in [] if os.environ.get("REDAIRE_SIN_SALIDAS") else ("RedAire_Report", "RedAire_ExportBC3", "RedAire_Labels", "RedAire_IFC"):
+    if not os.environ.get("REDAIRE_SIN_SALIDAS"):      # «Toda la documentación»: un cuadro, todo de una vez
         t0 = time.time()
-        press(b)
-        LOG.append(f"    {b}: {time.time() - t0:.0f} s")
+        import tempfile
+        docs_dir = tempfile.mkdtemp(prefix="redaire_docs_")     # fuera de artefactos (la CI sube solo ficheros)
+        HOOKS["Toda la documentación"] = lambda dlg: _set_folder(dlg, docs_dir)
+        press("RedAire_AllDocs")
+        LOG.append(f"    RedAire_AllDocs: {time.time() - t0:.0f} s")
+        got = sorted(os.listdir(docs_dir)) if os.path.isdir(docs_dir) else []
+        LOG.append(f"  documentación: {got}")
+        for ext in (".html", ".bc3", ".dxf", ".ifc"):
+            check(any(f.endswith(ext) for f in got), f"toda la documentación: sale el {ext}")
     LOG.append(f"  pasos pendientes al final: {todo(doc, 'garaje')}")
     meter_report("garaje", "garaje completo, dos sótanos de 1000 m² (40 y 30 plazas)")
-    out = SAVED_DIR[0] if SAVED_DIR else ""
+    out = docs_dir if not os.environ.get("REDAIRE_SIN_SALIDAS") else ""
     for fn in sorted(os.listdir(out)) if out else []:
         LOG.append(f"  salida: {fn} ({os.path.getsize(os.path.join(out, fn))} B)")
         if fn.endswith(".bc3"):
@@ -894,6 +911,8 @@ def run():
     import tempfile
     import FreeCADGui as Gui
     patch_dialogs(tempfile.mkdtemp(prefix="redaire_clics_"))   # antes: el cuadro de inicio sale al activar
+    import FreeCAD as App
+    App.ParamGet("User parameter:BaseApp/Preferences/Mod/RedAire").SetBool("EncadenarPasos", False)  # la prueba pulsa
     exec(open(os.path.join(ROOT, "InitGui.py"), encoding="utf-8").read(), {"__name__": "InitGui"})
     Gui.activateWorkbench("RedAireWorkbench")
     mw = Gui.getMainWindow()

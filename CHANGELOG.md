@@ -1,5 +1,20 @@
 # Cambios de RedAire
 
+## 0.169.0 — 2026-12-08
+
+**Garaje más rápido** (menos clics y cuadros; medido con el recorrido de clics reales en FreeCAD).
+- **Toda la documentación** (barra Documentos y paso de Pasos del garaje): un solo cuadro con la carpeta; saca el
+  informe, el BC3, un DXF por planta y el IFC, y dice qué ha salido y qué no.
+- **Encadenar pasos** (casilla del panel Pasos, marcada): al terminar un paso y cerrar su herramienta, se abre la
+  del siguiente.
+- **Igual para los siguientes extractores** (cuadro del extractor o impulsor, marcado): los siguientes de la misma
+  función, en plantas con el mismo control de humo, copian catálogo, clase de humos, montaje y ubicación sin volver
+  a preguntar (lo dicen en la barra de estado; *RepetirAjuste* para que pregunte).
+- **Salida del aire**: botón «Igual para los extractores que faltan».
+- Arreglado: la marca rosa de «Conducto EI» contaba como eje al calcular y creaba una red vacía «RedConductos»
+  (y lo mismo podía pasar con las marcas provisionales de otras herramientas).
+- La CI recorre el garaje completo con clics de verdad en FreeCAD real y publica la tabla de tiempos por paso.
+
 ## 0.168.0 — 2026-12-08
 
 Lo que pide la **guía de comprobación de ventilación del Ayuntamiento de Madrid** (uso residencial, enero de 2026)

@@ -157,3 +157,38 @@ def test_boca_hibrida_con_obstaculo(monkeypatch, params):
     assert o.AlturaBoca == pytest.approx(1500.0)
     _o, p2, txt2 = riser_tool.make_roof(doc, sot, h, (9000, 9000))
     assert p2.ok and "no fija" in txt2
+
+
+def test_salida_igual_para_los_que_faltan(monkeypatch, params):
+    """Botón «Igual para los extractores que faltan»: lo dicho para uno se copia a los que están sin decir (los ya
+    dichos no se tocan)."""
+    import FreeCAD as App
+    from FreeCAD import Vector
+    from PySide6 import QtWidgets
+    from redaire.core import plantas
+    from redaire.gui import floor_wizard, floors, garage_outlet, objects, start
+    doc = start.start(None, "garaje")
+    App.ActiveDocument = doc
+    floor_wizard.apply_plan(doc, plantas.plan(1, 0, baja=False, libre=2600.0))
+    f = floors.floors(doc)[0]
+    exs = []
+    for x in (0, 9000, 18000):
+        e = objects.make_source(Vector(x, 0, float(f.Cota) + 2400), doc)
+        e.addProperty("App::PropertyString", "FuncionGaraje", "Red", "")
+        e.FuncionGaraje = "extractor"
+        exs.append(e)
+    garage_outlet.ensure_props(exs[2])
+    exs[2].SalidaAire, exs[2].SalidaBajoRasante, exs[2].SalidaRejillaM2 = "calzada", True, 1.0
+
+    def fill(dlg, *a):
+        cb, tipo = dlg.findChildren(QtWidgets.QComboBox)[:2]
+        cb.setCurrentIndex(0)
+        tipo.setCurrentText("cubierta")
+        dlg.findChildren(QtWidgets.QDoubleSpinBox)[4].setValue(5.0)
+        assert dlg.redaire_copy_to_rest() == 1
+        return 1
+    monkeypatch.setattr(QtWidgets.QDialog, "exec", fill, raising=False)
+    monkeypatch.setattr(QtWidgets.QDialog, "exec_", fill, raising=False)
+    assert garage_outlet.dialog(doc) == 3
+    assert [str(e.SalidaAire) for e in exs] == ["cubierta", "cubierta", "calzada"]
+    assert float(exs[1].SalidaDistanciaHueco) == 5.0

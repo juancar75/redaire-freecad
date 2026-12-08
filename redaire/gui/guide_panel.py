@@ -18,6 +18,7 @@ from .qt import QtCore, QtWidgets
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/RedAire"
 DOCK_PARAM = "PanelPasos"
+CHAIN_PARAM = "EncadenarPasos"      # al terminar un paso, se abre solo el siguiente (por defecto, sí)
 _DOCK = None            # (QDockWidget, GuidePanel, QTimer)
 
 _EQUIPOS = ("RedAire_Source", "RedAire_Recovery")
@@ -183,9 +184,58 @@ class GuidePanel:
         self.help.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px;"
                                 " padding: 6px; color: #3a2a00; }")
         lay.addWidget(self.help)
+        self.chain = QtWidgets.QCheckBox("Encadenar pasos: al terminar uno, se abre solo el siguiente")
+        self.chain.setToolTip("Para ir más rápido: cuando un paso queda hecho y cierras su herramienta, RedAire "
+                              "lanza la del paso siguiente (te sigue preguntando lo que necesita). Desmárcalo para "
+                              "ir pulsando tú cada paso.")
+        try:
+            self.chain.setChecked(App.ParamGet(PARAMS).GetBool(CHAIN_PARAM, True))
+        except Exception:
+            self.chain.setChecked(True)
+        self.chain.toggled.connect(self._chain_changed)
+        lay.addWidget(self.chain)
         lay.addStretch(1)
         self.last = None
+        self.prev = ("", "")                        # (documento, paso que tocaba) para encadenar
+        self.pending = None                         # paso que se lanzará al cerrar la herramienta abierta
         self.refresh(App.ActiveDocument)
+
+    def _chain_changed(self, on):
+        try:
+            App.ParamGet(PARAMS).SetBool(CHAIN_PARAM, bool(on))
+        except Exception:
+            pass
+        if not on:
+            self.pending = None
+
+    def _busy(self) -> bool:
+        """Hay una herramienta abierta (panel de tareas) o un cuadro modal: no se lanza nada encima."""
+        try:
+            if Gui.Control.activeDialog():
+                return True
+        except Exception:
+            pass
+        try:
+            return QtWidgets.QApplication.activeModalWidget() is not None
+        except Exception:
+            return False
+
+    def _launch_pending(self, doc):
+        """Lanza el paso encadenado cuando ya no hay ninguna herramienta abierta (mismo documento)."""
+        if self.pending is None or doc is None:
+            return
+        name, step = self.pending
+        if name != doc.Name or not self.chain.isChecked():
+            self.pending = None
+            return
+        if self._busy() or not self.form.isVisible():   # solo con el panel a la vista (y nada abierto encima)
+            return
+        self.pending = None
+        try:
+            Gui.getMainWindow().statusBar().showMessage(f"RedAire · Pasos encadenados: {step.title}", 8000)
+        except Exception:
+            pass
+        _run(step.command)
 
     def _build_buttons(self, steps):
         """Un botón por paso (se rehacen al cambiar de ambiente: garaje tiene sus pasos)."""
@@ -217,6 +267,7 @@ class GuidePanel:
         amb = _ambiente(doc)
         key = (amb,) + tuple(sorted(st.items()))
         if key == self.last:
+            self._launch_pending(doc)
             return
         self.last = key
         steps = guide.steps_for(amb)
@@ -227,6 +278,12 @@ class GuidePanel:
             self.head.setText(self.head.text() + "Pulsa el paso resaltado. Se marca solo cuando está hecho.")
         done = guide.done_steps(st)
         nxt = guide.next_step(st, amb)
+        name = getattr(doc, "Name", "")
+        if self.chain.isChecked() and doc is not None and self.prev[0] == name:
+            ch = guide.chained(self.prev[1], st, amb)
+            if ch is not None:
+                self.pending = (name, ch)
+        self.prev = (name, nxt.key)
         for i, (s, b) in enumerate(zip(steps, self.buttons), 1):
             mark = "✓" if done[s.key] else ("➜" if s.key == nxt.key else "○")
             b.setText(f"{mark}  {i}. {s.title}" + ("  (si hay)" if s.optional else ""))
@@ -237,6 +294,7 @@ class GuidePanel:
             self.help.setText("Abre o crea un documento para empezar.")
         else:
             self.help.setText(f"<b>Ahora:</b> {nxt.title}.<br>{nxt.help}")
+        self._launch_pending(doc)
 
 
 def _build_dock():

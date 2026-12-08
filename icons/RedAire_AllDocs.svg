@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Toda la documentación: tres hojas apiladas con una flecha de salida -->
+  <rect x="18" y="6" width="34" height="42" rx="3" fill="#dfe7ee" stroke="#5b6b7a" stroke-width="2"/>
+  <rect x="12" y="12" width="34" height="42" rx="3" fill="#eef3f7" stroke="#5b6b7a" stroke-width="2"/>
+  <rect x="6" y="18" width="34" height="42" rx="3" fill="#ffffff" stroke="#3d4a56" stroke-width="2"/>
+  <path d="M12 30h22M12 37h22M12 44h14" stroke="#1f97e8" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="48" cy="48" r="13" fill="#d96a00"/>
+  <path d="M48 40v14M42 49l6 6 6-6" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

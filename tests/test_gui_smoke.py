@@ -1314,7 +1314,7 @@ def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
     assert cmds[:6] == ["RedAire_GarageSetup", "RedAire_ReadPlan", "RedAire_CountParking", "RedAire_GarageArea",
                         "RedAire_Structure", "RedAire_GarageExtractor"]
     for c in ("RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_Silencer",
-              "RedAire_FanAccessories", "RedAire_GarageCheck", "RedAire_Report", "RedAire_ExportBC3"):
+              "RedAire_FanAccessories", "RedAire_GarageCheck", "RedAire_AllDocs", "RedAire_ExportBC3"):
         assert c in cmds and c in commands.COMMANDS
     commands.apply_fan_setup(ex, "S&P CHGT", "400ºC/2h", "apoyado en el suelo")
     assert ex.Ubicacion == "inmerso en la zona de riesgo"           # por defecto: le alcanzan los humos
@@ -1464,10 +1464,23 @@ def test_dialogos_guiados_de_garaje(monkeypatch):
     out = ambientes.setup_dialog(doc)
     assert "Sótano 1" in out and out["Sótano 1"]["ControlHumo"] is True
     ex = objects.make_source(Vector(0, 0, -500), doc, "extractor")
+    ex2 = objects.make_source(Vector(9000, 0, -500), doc, "extractor")
+    imp = objects.make_source(Vector(0, 9000, -500), doc, "impulsor")
+    ex3 = objects.make_source(Vector(0, 5000, -500), doc, "extractor")
     monkeypatch.setattr(commands.App, "GuiUp", True, raising=False)
     monkeypatch.setattr(doc, "recompute", lambda: None, raising=False)
     assert commands.fan_setup_dialog(ex)
     assert "CHGT" in ex.Catalogo and ex.TemperaturaHumos == "300ºC/2h" and ex.Montaje == "colgado del techo"
+    assert ex.RepetirAjuste                              # «igual para los siguientes», marcado por defecto
+    monkeypatch.setattr(commands, "fan_setup_dialog", lambda s: pytest.fail("no debe volver a preguntar"))
+    assert commands.fan_setup(ex2)
+    assert (ex2.Catalogo, ex2.TemperaturaHumos, ex2.Montaje) == (ex.Catalogo, ex.TemperaturaHumos, ex.Montaje)
+    asked = []
+    monkeypatch.setattr(commands, "fan_setup_dialog", lambda s: asked.append(s.Label) or True)
+    commands.fan_setup(imp)                              # otra función: sí pregunta
+    ex.RepetirAjuste = ex2.RepetirAjuste = False
+    commands.fan_setup(ex3)
+    assert len(asked) == 2                               # desmarcado: vuelve a preguntar
 
 
 def test_iman_en_extraccion_solo_modelos_de_extraccion():
@@ -2314,3 +2327,19 @@ def test_temporary_tool_marks_are_not_duct_axes():
     after = [n.Name for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network"]
     assert after == before
     assert not [o for o in objects.auto_lines(doc) if o.Name.startswith(objects.TEMP_MARKS)]
+
+
+def test_toda_la_documentacion_de_una_vez(demo, tmp_path, monkeypatch):
+    """«Toda la documentación»: informe, BC3 y DXF en la carpeta sin un cuadro por documento; lo que falla (aquí el
+    IFC, sin exportador en el FreeCAD simulado) se dice en el resumen y lo demás sale igual."""
+    from redaire.gui import all_docs, guide_panel
+    doc = demo[0] if isinstance(demo, tuple) else demo
+    monkeypatch.setattr(guide_panel, "_MARKS", {})
+    out = all_docs.export_all(doc, str(tmp_path))
+    assert out["informe"][0].endswith("_informe.html") and os.path.exists(out["informe"][0])
+    assert out["bc3"][0].endswith(".bc3") and os.path.exists(out["bc3"][0])
+    assert out["dxf"][0] and all(os.path.exists(p) for p in out["dxf"][0])
+    txt = all_docs.summary(out)
+    assert "✓ Informe de cálculo" in txt and "✓ Mediciones BC3" in txt
+    all_docs.mark_done(doc, out)
+    assert {"informe", "bc3", "planos"} <= guide_panel._MARKS[doc.Name]

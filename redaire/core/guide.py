@@ -184,10 +184,13 @@ STEPS_GARAJE: List[Step] = [
     Step("revisar", "Comprueba el CTE",
          "Informe por planta: CUMPLE / NO CUMPLE / PENDIENTE (HS 3 y SI 3), con su fuente.",
          "RedAire_GarageCheck"),
-    Step("informe", "Informe de cálculo",
-         "Calcula y abre el informe de la red (tramos, piezas, presiones, ventilador).", "RedAire_Report"),
+    Step("informe", "Toda la documentación: informe, BC3, DXF e IFC",
+         "Un solo cuadro: carpeta y qué sale. Calcula y saca el informe, las mediciones BC3 para Presto, un DXF "
+         "por planta y el IFC, y te dice qué ha salido. Para elegir plantas o capas, sus botones de Documentos.",
+         "RedAire_AllDocs"),
     Step("bc3", "Mediciones BC3",
-         "Mediciones para Presto por circuito y planta: conductos, rejillas, equipos, cuadros y CO.",
+         "Mediciones para Presto por circuito y planta: conductos, rejillas, equipos, cuadros y CO (sale también "
+         "con «Toda la documentación»).",
          "RedAire_ExportBC3"),
     Step("interferencias", "Interferencias y pasos de muro (opcional)",
          "Cruza los conductos con otras redes, estructura y otros oficios; marca los choques y lista los huecos.",
@@ -446,6 +449,21 @@ def next_step(state: Dict, ambiente: str = "") -> Step:
         if not s.optional and not done[s.key]:
             return s
     return steps[-1]
+
+
+def chained(prev_key: str, state: Dict, ambiente: str = "") -> "Step | None":
+    """Encadenar pasos: si el paso que tocaba (``prev_key``) acaba de quedar hecho, el siguiente que toca, para
+    lanzar su herramienta sin volver al panel. None si no se ha terminado nada (abrir un documento, cambiar de
+    ambiente o deshacer no lanzan nada) o si ya no queda ningún paso obligatorio."""
+    if not prev_key:
+        return None
+    done = done_steps(state)
+    if not done.get(prev_key):
+        return None
+    nxt = next_step(state, ambiente)
+    if nxt.key == prev_key or done.get(nxt.key):
+        return None
+    return nxt
 
 
 # ------------------------------------------------------------------ trazado

@@ -189,6 +189,28 @@ def dialog(doc):
             intro = "Fuera de Madrid la OCAS no aplica: la expulsión va a cubierta (HS 3, 3.2.1.4)."
         info.setText(f"{s.Label}: {intro} {go.hint(o, madrid)}")
 
+    def copy_to_rest(*_):
+        """Lo dicho para este extractor, a los que aún no tienen salida (el técnico lo pide con el botón)."""
+        save()
+        s = cur()
+        n = 0
+        for i, o in enumerate(exs):
+            if o is s or is_set(o):
+                continue
+            for p in PROPS:
+                setattr(o, p, getattr(s, p))
+            cb.setItemText(i, o.Label)
+            n += 1
+        cb.setItemText(cb.currentIndex(), s.Label)
+        update()
+        info.setText(info.text() + f" Copiado a {n} extractor{'es' if n != 1 else ''} sin decir.")
+        return n
+
+    rest = QtWidgets.QPushButton("Igual para los extractores que faltan")
+    rest.setToolTip("Copia por dónde sale el aire y sus datos a los extractores que aún están «sin decir».")
+    rest.clicked.connect(copy_to_rest)
+    form.addRow(rest)
+    dlg.redaire_copy_to_rest = copy_to_rest         # para las pruebas
     cb.currentIndexChanged.connect(load)
     tipo.currentIndexChanged.connect(update)
     for w in widgets.values():

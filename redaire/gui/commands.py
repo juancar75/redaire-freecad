@@ -309,6 +309,23 @@ class CmdReport(_Cmd):
             _mark("informe")
 
 
+class CmdAllDocs(_Cmd):
+    """Toda la documentación de una vez: informe, BC3, DXF por planta e IFC (gui/all_docs.py)."""
+    ICON = "RedAire_AllDocs.svg"
+    MENU = "Toda la documentación"
+    TIP = ("Un solo cuadro (carpeta y qué sale): calcula y saca el informe, el BC3, un DXF por planta y el IFC con "
+           "las opciones de siempre, y al final te dice qué ha salido y qué no. Para elegir plantas, capas u "
+           "opciones, usa el botón de cada uno.")
+
+    def Activated(self):
+        from . import all_docs
+        doc = App.ActiveDocument
+        if not _networks(doc):
+            _warn("Aún no hay ninguna red: dibuja el conducto (Pasos o R, T); la documentación sale de lo calculado.")
+            return
+        all_docs.dialog(doc)
+
+
 class CmdWorkshop(_Cmd):
     """Despiece de taller y lista de materiales (HTML para imprimir y CSV para Excel)."""
     ICON = "RedAire_Workshop.svg"
@@ -2026,6 +2043,11 @@ def fan_setup_dialog(src):
     c_ub.addItems(list(objects.LOCATIONS))
     lay.addRow("¿Inmerso en la zona de humos?", c_ub)
     impulsor = getattr(src, "FuncionGaraje", "") == "impulsor"
+    c_rep = QtWidgets.QCheckBox(f"Igual para los siguientes {'impulsores' if impulsor else 'extractores'} "
+                                "(no vuelvo a preguntar; lo verás en la barra de estado)")
+    c_rep.setChecked(True)
+    c_rep.setToolTip("Se copia este ajuste a cada nuevo ventilador de la misma función en plantas con el mismo "
+                     "control de humo. Para que vuelva a preguntar, desmarca RepetirAjuste en este ventilador.")
 
     def on_ub(_=None):
         """Clase de humos según la ubicación: extractor siempre (CTE SI 3-8: F300 60; con la UNE, F400 90); impulsor
@@ -2040,12 +2062,64 @@ def fan_setup_dialog(src):
     add_help(bb, "RedAire_GarageExtractor")
     bb.accepted.connect(dlg.accept)
     bb.rejected.connect(dlg.reject)
+    lay.addRow(c_rep)
     lay.addRow(bb)
     ok = dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()
     if ok:
         apply_fan_setup(src, c_cat.currentText(), c_hum.currentText(), c_mon.currentText(), c_ub.currentText())
+        _set_repeat(src, c_rep.isChecked())
         src.Document.recompute()
     return ok
+
+
+def _set_repeat(src, on: bool) -> None:
+    """Propiedad RepetirAjuste del ventilador de garaje: su ajuste se copia a los siguientes de su función."""
+    if not hasattr(src, "RepetirAjuste"):
+        src.addProperty("App::PropertyBool", "RepetirAjuste", "Garaje",
+                        "Copiar catálogo, clase de humos, montaje y ubicación de este ventilador a los siguientes de "
+                        "su función (sin volver a preguntar). Desmárcalo para que RedAire pregunte otra vez")
+    src.RepetirAjuste = bool(on)
+
+
+def _smoke_of(src) -> bool:
+    """Control de humo de la planta del ventilador (por su cota)."""
+    try:
+        from .floors import floor_for_z
+        f = floor_for_z(src.Document, float(src.Placement.Base.z))
+        return bool(getattr(f, "ControlHumo", False)) if f is not None else False
+    except Exception:
+        return False
+
+
+def fan_template(src):
+    """Ventilador anterior de la misma función, con RepetirAjuste y en una planta con el mismo control de humo, del
+    que se copia el ajuste (o None: se pregunta)."""
+    role = getattr(src, "FuncionGaraje", "")
+    smoke = _smoke_of(src)
+    cands = [o for o in src.Document.Objects if o is not src and objects.proxy_type(o) == "RedAire_Source"
+             and getattr(o, "FuncionGaraje", "") == role and getattr(o, "RepetirAjuste", False)
+             and _smoke_of(o) == smoke]
+    return cands[-1] if cands else None
+
+
+def fan_setup(src):
+    """Ajuste del ventilador de garaje recién colocado: copia el del anterior si el técnico lo pidió (y lo dice en
+    la barra de estado y en la consola), o abre el cuadro."""
+    tpl = fan_template(src)
+    if tpl is None:
+        return fan_setup_dialog(src)
+    apply_fan_setup(src, str(tpl.Catalogo), str(tpl.TemperaturaHumos), str(tpl.Montaje),
+                    str(getattr(tpl, "Ubicacion", "")))
+    _set_repeat(src, True)
+    src.Document.recompute()
+    txt = (f"{src.Label}: igual que {tpl.Label} ({tpl.Catalogo}, {tpl.TemperaturaHumos}, {tpl.Montaje}, "
+           f"{getattr(tpl, 'Ubicacion', '')}). Cámbialo en Propiedades; para que pregunte, desmarca RepetirAjuste.")
+    App.Console.PrintMessage("RedAire: " + txt + "\n")
+    try:
+        Gui.getMainWindow().statusBar().showMessage("RedAire: " + txt, 15000)
+    except Exception:
+        pass
+    return True
 
 
 #: qué equipo se coloca con «Ventilador / UTA» según el ambiente (el primero sale propuesto, el técnico lo cambia)
@@ -2155,7 +2229,7 @@ def _pick_source_point(role: str = ""):
         objects.end(doc)
         doc.recompute()
         if role:
-            fan_setup_dialog(s)
+            fan_setup(s)                             # el del anterior si se pidió «igual para los siguientes»
         else:
             source_setup_dialog(s)                   # qué equipo, fabricante, montaje y pérdidas: se pregunta
         App.Console.PrintMessage(f"RedAire: {s.Label} en ({x:.0f}, {y:.0f}, {z:.0f}). Ahora traza el conducto "
@@ -3288,6 +3362,7 @@ COMMANDS = {
     "RedAire_Recovery": CmdRecovery(),
     "RedAire_BIM": CmdBIM(),
     "RedAire_IFC": CmdIFC(),
+    "RedAire_AllDocs": CmdAllDocs(),
     "RedAire_Help": CmdHelp(),
     "RedAire_CheatSheet": CmdCheatSheet(),
     "RedAire_Organizer": CmdOrganizer(),

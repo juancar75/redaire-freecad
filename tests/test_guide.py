@@ -83,3 +83,16 @@ def test_place_and_magnet_hints():
     rojo = guide.magnet_hint(1, "mal", "arriba", ["se solapa"])
     assert "ROJO" in rojo and "se solapa" in rojo and "gírala con R" in rojo
     assert "TERMINA" in guide.magnet_hint(3)
+
+
+def test_chained_launches_next_only_when_the_step_gets_done():
+    """Encadenar pasos: al quedar hecho el paso que tocaba, el siguiente; abrir o deshacer no lanza nada."""
+    st = {"equipos": 0, "lineas": 0, "tes": 0, "terminales": 0, "calculada": False}
+    assert guide.chained("", st) is None                     # documento recién abierto
+    assert guide.chained("equipo", st) is None               # aún no está hecho
+    st["equipos"] = 1
+    assert guide.chained("equipo", st).key == "conducto"
+    st.update(lineas=3, terminales=4, calculada=True)
+    assert guide.chained("conducto", st).key == "revisar"    # salta lo ya hecho
+    st["equipos"] = 0                                        # deshacer: el paso vuelve a estar sin hacer
+    assert guide.chained("equipo", st) is None

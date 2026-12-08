@@ -497,7 +497,8 @@ sobre el cuadro de mando y la central de CO (SI 3-8). Va al BC3.
 3 m de tomas, ventanas y zonas con personas (HS 3, 3.2.1.4); en Madrid, además, 1 m sobre el edificio propio y los
 de 15 m y, con un torreón u otro obstáculo, a 2 veces su altura o 1 m por encima (OCAS anexo I). *Zona pisable*
 (OCAS art. 20.2): flujo vertical, boca a 2,5 m, 15 m al hueco receptor y protección en 2,5 m. *Calzada* por rejilla
-(art. 20.3): solo bajo rasante y a 4 m/s como mucho (te dice el área mínima de rejilla). Pide solo los datos de
+(art. 20.3): solo bajo rasante y a 4 m/s como mucho (te dice el área mínima de rejilla). El botón «Igual para los
+extractores que faltan» copia lo dicho a los que siguen sin decir. Pide solo los datos de
 cada caso y el recuadro amarillo te dice en vivo si cumple; Comprobar CTE lo recoge.
 
 **Ventilación natural del garaje** (columna *Ventilación* de Datos del garaje = natural, HS 3 3.1.4.1): sin
@@ -579,6 +580,15 @@ estructura) y si quieres las zonas de garaje como **IfcSpace** y las vigas y pil
 tomados del modelo BIM no se duplican). Al aceptar calcula, genera el modelo BIM y exporta IFC4 con un sistema por
 circuito; cada tramo lleva caudal, medida, «Bloqueo», «Pantalon» y «Montante», y el ventilador su clase de
 humos (F300 60…), montaje, ubicación y accesorios. Ya no hace falta pulsar antes «Generar modelo BIM».
+
+**Toda la documentación** (barra Documentos; paso de Pasos en garaje): un solo cuadro con la carpeta y lo que sale
+(todo marcado). Calcula y saca el informe, el BC3, un DXF por planta con las capas por defecto y el IFC con las
+zonas como IfcSpace y la estructura propia, sin un cuadro por documento, y al final dice qué ha salido y qué no
+(con su motivo). Para elegir plantas, capas u opciones, usa el botón de cada uno.
+
+**Encadenar pasos** (casilla del panel Pasos, marcada por defecto): cuando el paso que toca queda hecho y cierras su
+herramienta, se abre sola la del paso siguiente (sigue preguntando lo que necesita). Desmárcala para ir pulsando tú
+cada paso.
 
 ## Texto y cotas en el plano (R, 3 · R, 4)
 
@@ -714,7 +724,10 @@ Aceptar las pone, las conecta y calcula (Ctrl+Z las quita). Luego, Repartir caud
 el CFD. Para ponerlas a mano sigue el imán.
 
 **Colocar extractor**: clic donde va (o en el extremo de un conducto); lo que dibujes desde él es extracción. Pide
-catálogo, clase de humos (F300 por defecto, CTE DB-SI SI 3-8) y montaje.
+catálogo, clase de humos (F300 por defecto, CTE DB-SI SI 3-8) y montaje. Con «Igual para los siguientes
+extractores» (marcado) no vuelve a preguntar: los siguientes de la misma función, en plantas con el mismo control
+de humo, copian el ajuste y lo dicen en la barra de estado. Para que pregunte otra vez, desmarca *RepetirAjuste*
+en el ventilador.
 
 **Colocar impulsor**: clic donde va; lo que dibujes desde él es admisión mecánica (con control de humo, la
 aportación no pasa de 120 l/s·plaza, SI 3-8).
