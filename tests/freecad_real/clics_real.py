@@ -25,6 +25,8 @@ LOG, FAIL, SEEN = [], [], []
 SAVED_DIR = []       # carpeta de las salidas (BC3, IFC, DXF)
 CHOICE = []          # botón que se pulsa en el siguiente cuadro de opciones
 HOOKS = {}           # parte del título del cuadro → función que rellena el cuadro como el técnico
+METER = []           # REDAIRE_MEDIR: por botón pulsado, segundos de máquina, clics, teclas, cuadros y campos
+FIELDS = [0]         # campos (combos, números, textos, casillas) de los cuadros que se han abierto
 
 
 def check(ok, msg):
@@ -47,6 +49,9 @@ def patch_dialogs(tmp):
 
     def ex(self, *a):
         SEEN.append(("cuadro", self.windowTitle(), _texts(self)))
+        FIELDS[0] += sum(len(self.findChildren(k)) for k in (W.QComboBox, W.QAbstractSpinBox, W.QLineEdit,
+                                                              W.QCheckBox))
+        FIELDS[0] += sum(t.rowCount() * t.columnCount() for t in self.findChildren(W.QTableWidget))
         for key in [k for k in HOOKS if k in self.windowTitle()]:
             HOOKS.pop(key)(self)
             SEEN.append(("cuadro rellenado", self.windowTitle(), _texts(self)))
@@ -127,12 +132,14 @@ class Mouse:
 
     def click(self, x, y, z=0.0):
         from PySide6 import QtCore, QtTest
+        _count("clics")
         self.move(x, y, z)
         QtTest.QTest.mouseClick(self.gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, self.px(x, y, z))
         pump(80)
 
     def key(self, k):
         from PySide6 import QtCore, QtTest
+        _count("teclas")
         QtTest.QTest.keyClick(self.gl, getattr(QtCore.Qt, k))
         pump(80)
 
@@ -166,8 +173,75 @@ def todo(doc, amb):
     return [s.key for s in guide.steps_for(amb) if not s.optional and not d.get(s.key)]
 
 
+def _count(what, n=1):
+    """Suma un clic o una tecla al último botón pulsado (medición de tiempos)."""
+    if METER:
+        METER[-1][what] += n
+
+
+def meter_close():
+    """Cierra la medida del último botón: segundos de máquina hasta ahora y cuadros vistos desde que se pulsó."""
+    if METER and METER[-1]["s"] is None:
+        e = METER[-1]
+        e["s"] = time.time() - e["t0"]
+        e["cuadros"] = len(SEEN) - e["n0"]
+        e["campos"] = FIELDS[0] - e["f0"]
+
+
+#: tiempo del técnico, HIPÓTESIS de la medición (s): pulsar un botón, pinchar un punto sobre el plano, una tecla,
+#: leer un cuadro o mensaje, y revisar un campo de un cuadro (cota alta: no todos se tocan)
+HUMANO = {"boton": 2.0, "clic": 4.0, "tecla": 1.0, "cuadro": 4.0, "campo": 3.0}
+
+
+def meter_report(ambiente, title):
+    """Tabla por paso de Pasos: botones, clics, teclas, cuadros, campos, segundos de máquina y tiempo estimado del
+    técnico (HUMANO). Va al LOG y a artefactos/tiempos_<ambiente>.md."""
+    from redaire.core import guide
+    meter_close()
+    step_of = {}
+    for st in guide.steps_for(ambiente):
+        step_of.setdefault(st.command, st.title)
+    rows, order = {}, []
+    for e in METER:
+        k = step_of.get(e["boton"], "Fuera de Pasos: " + e["boton"].replace("RedAire_", ""))
+        if k not in rows:
+            rows[k] = dict(botones=0, clics=0, teclas=0, cuadros=0, campos=0, s=0.0)
+            order.append(k)
+        r = rows[k]
+        r["botones"] += 1
+        for f in ("clics", "teclas", "cuadros", "campos"):
+            r[f] += e[f]
+        r["s"] += e["s"] or 0.0
+
+    def human(r):
+        return (HUMANO["boton"] * r["botones"] + HUMANO["clic"] * r["clics"] + HUMANO["tecla"] * r["teclas"]
+                + HUMANO["cuadro"] * r["cuadros"] + HUMANO["campo"] * r["campos"])
+    out = [f"# Tiempos: {title}", "",
+           "| Paso | Botones | Clics | Teclas | Cuadros | Campos | Máquina (s) | Técnico estimado (s) |",
+           "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    tot = dict(botones=0, clics=0, teclas=0, cuadros=0, campos=0, s=0.0)
+    for k in order:
+        r = rows[k]
+        for f in tot:
+            tot[f] += r[f]
+        out.append(f"| {k} | {r['botones']} | {r['clics']} | {r['teclas']} | {r['cuadros']} | {r['campos']} | "
+                   f"{r['s']:.0f} | {human(r):.0f} |")
+    out.append(f"| **Total** | {tot['botones']} | {tot['clics']} | {tot['teclas']} | {tot['cuadros']} | "
+               f"{tot['campos']} | {tot['s']:.0f} | {human(tot):.0f} |")
+    out += ["", f"Técnico estimado = hipótesis {HUMANO} (s por acción). Máquina = lo que tarda RedAire en FreeCAD "
+            "real con xvfb, sin el tiempo de pensar."]
+    LOG.extend("  " + x for x in out)
+    os.makedirs(os.path.join(ROOT, "artefactos"), exist_ok=True)
+    with open(os.path.join(ROOT, "artefactos", f"tiempos_{ambiente}.md"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(out) + "\n")
+    METER.clear()
+
+
 def press(name):
     from redaire.gui import commands
+    meter_close()
+    METER.append({"boton": name, "t0": time.time(), "n0": len(SEEN), "f0": FIELDS[0], "s": None, "clics": 0,
+                  "teclas": 0, "cuadros": 0, "campos": 0})
     n0 = len(SEEN)
     cmd = commands.COMMANDS[name]
     if not cmd.IsActive():
@@ -497,6 +571,7 @@ def garaje_completo():
     from redaire.core import plantas
     from redaire.gui import ambientes, commands, floor_wizard, floors, objects, start
     LOG.append("== Garaje completo: dos sótanos (lo mismo en el mismo sitio en planta)")
+    METER.clear()
     doc = start.start(None, "garaje")
     App.setActiveDocument(doc.Name)
     floor_wizard.apply_plan(doc, plantas.plan(2, 0, baja=False, libre=2900.0))
@@ -602,6 +677,7 @@ def garaje_completo():
         press(b)
         LOG.append(f"    {b}: {time.time() - t0:.0f} s")
     LOG.append(f"  pasos pendientes al final: {todo(doc, 'garaje')}")
+    meter_report("garaje", "garaje completo, dos sótanos de 1000 m² (40 y 30 plazas)")
     out = SAVED_DIR[0] if SAVED_DIR else ""
     for fn in sorted(os.listdir(out)) if out else []:
         LOG.append(f"  salida: {fn} ({os.path.getsize(os.path.join(out, fn))} B)")
