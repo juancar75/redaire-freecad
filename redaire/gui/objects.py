@@ -2058,6 +2058,11 @@ def make_auto_network(doc=None, system: str = ""):
     return obj
 
 
+#: marcas provisionales de las herramientas (trazado, imán, tramos elegidos, vista previa...): líneas sin caras que
+#: NO son eje de conducto. Si una herramienta calcula con su marca puesta, la marca no debe crear otra red.
+TEMP_MARKS = ("RedAire_Conectando", "RedAire_Iman", "RedAire_Trazando", "RedAire_TramosElegidos", "RedAire_TramosEI",
+              "RedAire_PropuestaRejillas", "RedAire_ImanCF", "RedAire_VistaPrevia")
+
 _SKIP_TYPES = ("RedAire_Network", "RedAire_Terminal", "RedAire_Source", "RedAire_ExtraLoss", "RedAire_FittingChoice",
                "RedAire_Recovery", "RedAire_GarageZone", "RedAire_Structure")
 
@@ -2099,6 +2104,8 @@ def auto_lines(doc, net_obj=None):
             continue                                   # contenedores: su forma es la de lo que llevan dentro
         if getattr(o, "RedAireClave", ""):
             continue                                   # etiqueta o flecha de RedAire: no es eje
+        if str(getattr(o, "Name", "")).startswith(TEMP_MARKS):
+            continue                                   # marca provisional de una herramienta: no es eje
         sh = getattr(o, "Shape", None)
         edges = getattr(sh, "Edges", None) if sh is not None else None
         if not edges or getattr(sh, "Faces", None):

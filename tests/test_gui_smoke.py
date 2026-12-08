@@ -2294,3 +2294,23 @@ def test_biblioteca_propia_guiada(monkeypatch, tmp_path):
         assert done == ["Mi rejilla RX"] and len(bad) == 1 and dlg.glist.count() == 1
     finally:
         userlib.reload()
+
+
+def test_temporary_tool_marks_are_not_duct_axes():
+    """La marca rosa de «Conducto EI» (y las de otras herramientas) no es eje: calcular con ella puesta no crea una
+    red vacía «RedConductos» (lo encontró el recorrido de clics reales del garaje)."""
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects
+    doc = _route_doc()
+    for p in [(8000, 0, 2800), (4000, 3000, 2800)]:
+        objects.make_terminal(Vector(*p), 400, doc)
+    commands.auto_calculate(doc, show=False)
+    before = [n.Name for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network"]
+    for name in objects.TEMP_MARKS:
+        m = doc.addObject("Part::Feature", name)
+        m.Shape = Part.LineSegment(Vector(0, 9000, 2800), Vector(3000, 9000, 2800)).toShape()
+    commands.auto_calculate(doc, show=False)
+    after = [n.Name for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network"]
+    assert after == before
+    assert not [o for o in objects.auto_lines(doc) if o.Name.startswith(objects.TEMP_MARKS)]

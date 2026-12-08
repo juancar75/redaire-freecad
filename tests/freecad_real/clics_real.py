@@ -565,8 +565,8 @@ def _outlets_to_roof(dlg):
 
 def garaje_completo():
     """Garaje de dos sótanos de principio a fin: Madrid con control de humo y admisión natural en el -1; otro
-    municipio, con trabajadores y admisión mecánica (impulsor) en el -2. Silenciador, accesorios, compuerta con
-    imán, CO/NO₂, cuadros, Voronoi, comprobación, informe, BC3, DXF e IFC con IDS."""
+    municipio, con trabajadores y admisión mecánica (impulsor) en el -2. Silenciador, accesorios, conducto EI
+    (sin compuertas), CO/NO₂, cuadros, Voronoi, comprobación, informe, BC3, DXF e IFC con IDS."""
     import FreeCAD as App
     from redaire.core import plantas
     from redaire.gui import ambientes, commands, floor_wizard, floors, objects, start
@@ -615,14 +615,18 @@ def garaje_completo():
                and getattr(o, "Silenciador", "no") not in ("no", "")]
         check(bool(sil), f"silenciador puesto: {[(o.Label, getattr(o, 'Modelo', '')) for o in sil]}")
         press("RedAire_FanAccessories")
-        press("RedAire_FireDamper")
-        from redaire.gui import damper_tool
-        if damper_tool.ACTIVE:
-            t = damper_tool.ACTIVE[-1]
-            m.move(9000, 7500, z)
-            LOG.append(f"    compuerta imán: {t.panel.step.text()[-220:] if hasattr(t, 'panel') else '?'}")
+        from redaire.gui import fire_duct_tool             # en garajes no hay compuertas: conducto EI
+        fire_duct_tool.ACTIVE.clear()
+        press("RedAire_FireDuct")
+        if fire_duct_tool.ACTIVE:
+            t = fire_duct_tool.ACTIVE[-1]
             m.click(9000, 7500, z)
+            done = t.apply()
+            check(bool(done), f"conducto EI en el tramo pinchado: {done}")
+            LOG.append(f"    conducto EI: {t.panel.step.text()[-220:]}")
             t.finish()
+        else:
+            check(False, "conducto EI: no se abre la herramienta")
         CHOICE.append("Repartir detectores")
         press("RedAire_GarageCO")
         CHOICE.append("Central de detección")

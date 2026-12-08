@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -67,6 +68,14 @@ jobs:
           freecadcmd tests/freecad_real/build_example.py || true
           cat ejemplo_result.txt
           grep -q "RESULTADO: TODO OK" ejemplo_result.txt
+      - name: Garaje completo con clics de verdad (interfaz real) y tiempos por paso
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0
+          REDAIRE_CLICS=garaje_completo LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 2400 \
+            xvfb-run -a -s "-screen 0 3400x1600x24" freecad tests/freecad_real/clics_real.py || true
+          cat clics_real_result.txt          # si el recorrido no llegó a ejecutarse, este paso falla
+          if [ -f artefactos/tiempos_garaje.md ]; then cat artefactos/tiempos_garaje.md >> "$GITHUB_STEP_SUMMARY"; fi
+          grep -q "RESULTADO: TODO OK" clics_real_result.txt
       - name: Guardar STEP e imagen de comprobación
         if: always()
         uses: actions/upload-artifact@v4
