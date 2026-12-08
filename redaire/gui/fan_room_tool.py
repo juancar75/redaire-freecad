@@ -550,12 +550,13 @@ class ReviewPanel:
     def export(self):
         out = export_detail(self.doc, self.room, self.results)
         if out is None:
-            QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire", "No hay piezas en la sala.")
+            from .whatsthis import message
+            message(Gui.getMainWindow(), "RedAire", "No hay piezas en la sala.", "RedAire_FanRoom", warning=True)
             return
         path, det = out
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · detalle de la sala",
-                                          f"Detalle exportado:\n{path}\n\n{len(det.marks)} marcas y "
-                                          f"{len(det.cuts)} cortes.")
+        from .whatsthis import message
+        message(Gui.getMainWindow(), "RedAire · detalle de la sala",
+                f"Detalle exportado:\n{path}\n\n{len(det.marks)} marcas y {len(det.cuts)} cortes.", "RedAire_FanRoom")
 
     def reject(self):
         clear_overlay(self.doc)
@@ -677,11 +678,14 @@ def start(doc=None, view=None):
     from . import zone_tool
     doc = doc or App.ActiveDocument
     if not any(objects.proxy_type(n) == "RedAire_Network" for n in doc.Objects):
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · sala de ventiladores",
-                                          "Primero coloca el ventilador y dibuja su red: luego reviso la sala.")
+        from .whatsthis import message
+        message(Gui.getMainWindow(), "RedAire · sala de ventiladores",
+                "Primero coloca el ventilador y dibuja su red: luego reviso la sala.", "RedAire_FanRoom", warning=True)
         return None
     fls = fl.floors(doc)
-    floor = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+    floor = fl.work_floor(doc, what="sala de ventiladores")   # con varias plantas y ninguna activa: pregunta
+    if fls and floor is None:
+        return None
     sel = [o for o in Gui.Selection.getSelection() if objects.proxy_type(o) == TYPE]
     mine = [r for r in rooms(doc) if floor is None or r.Planta == floor.Label]
     if sel or len(mine) == 1:
