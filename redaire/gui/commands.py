@@ -1562,7 +1562,8 @@ class CmdGarageZones(_CmdGarage):
     ICON = "RedAire_GarageZones.svg"
     MENU = "Zonas de extracción (Voronoi)"
     TIP = ("Dibuja en cada planta la zona más cercana a cada rejilla de extracción (Voronoi): verde si todas "
-           "tienen ≤ 100 m² y ningún punto a 10 m o más; rojo si no. Separación < 10 m: CTE HS 3 3.1.4.2-3 b.")
+           "tienen ≤ 100 m² (HS 3 3.1.4.2-3 a); rojo si no. El punto más lejano de cada zona es solo un dato. "
+           "Separación < 10 m entre rejillas: CTE HS 3 3.1.4.2-3 b (Comprobar CTE).")
 
     def Activated(self):
         from . import ambientes

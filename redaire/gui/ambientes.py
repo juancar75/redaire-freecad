@@ -1006,7 +1006,7 @@ def zones(doc, draw: bool = True) -> dict:
         o.RedAirePlantilla = True
         o.Shape = Part.makeCompound(wires)
         try:
-            bad = any(a > gar.CELL_MAX_M2 or d >= gar.SEP_MAX / 1000 for _, a, d in rep)
+            bad = any(a > gar.CELL_MAX_M2 for _, a, d in rep)      # solo la norma (100 m²)
             o.ViewObject.LineColor = (0.85, 0.15, 0.1) if bad else (0.15, 0.65, 0.3)
             o.ViewObject.LineWidth = 2.0
         except Exception:
@@ -1018,11 +1018,12 @@ def zones(doc, draw: bool = True) -> dict:
 def zones_text(out: dict) -> str:
     """Resumen de las zonas por planta para el aviso."""
     lines = ["Zona de cada rejilla de extracción = la parte de la planta más cercana a ella (Voronoi).",
-             "Criterio: ≤ 100 m² por rejilla (1 cada 100 m², HS 3 3.1.4.2-3 a) y ningún punto de la zona a 10 m "
-             "o más (orientativo; lo exigido es la separación < 10 m entre rejillas, 3.1.4.2-3 b).",
+             "Comprueba: ≤ 100 m² por rejilla (1 cada 100 m², HS 3 3.1.4.2-3 a). El punto más lejano de cada zona "
+             "es solo un dato (ninguna norma lo limita; la separación < 10 m entre rejillas, 3.1.4.2-3 b, la mira "
+             "«Comprobar CTE»).",
              "Contorno: la zona de garaje de cada planta (o, sin ella, el rectángulo de la plantilla DXF).", ""]
     for fl_name, rep in out.items():
-        bad = [(n, a, d) for n, a, d in rep if a > gar.CELL_MAX_M2 or d >= 10.0]
+        bad = [(n, a, d) for n, a, d in rep if a > gar.CELL_MAX_M2]
         lines.append(f"{fl_name}: {len(rep)} rejillas, zona máx. {max(a for _, a, _ in rep):.0f} m², "
                      f"punto más lejano {max(d for _, _, d in rep):.1f} m")
         for n, a, d in bad[:8]:

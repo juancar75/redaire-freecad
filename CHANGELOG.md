@@ -25,6 +25,10 @@ que cumple caudal, ruido y Ak ≥ 4·q (mismo caudal y Ak en toda la fila), coge
 conducto más bajo donde va cualquiera de sus rejillas (alto exterior ≤ alto − 50 mm); si en esa fila no cabe
 ninguna, sube de fila. El garaje de referencia sigue con 1000x200.
 
+**Zonas de extracción (Voronoi): solo la norma.** Rojo solo si una zona pasa de 100 m² (HS 3 3.1.4.2-3 a). El
+punto más lejano de cada zona sigue saliendo, como dato: ninguna norma lo limita (lo exigido es la separación
+< 10 m entre rejillas, 3.1.4.2-3 b, que mira «Comprobar CTE»).
+
 **CFD: fuente de cómo se modelan las rejillas de extracción** (sin cambio de cálculo). Salida con su caudal por su
 Ak, sin alcance: la aspiración solo mueve el aire a una longitud de la rejilla (Krueger págs. a1-6 y a1-14, Titus
 pág. B22, Price pág. EG-4). Sale en la ficha «?» del botón CFD.

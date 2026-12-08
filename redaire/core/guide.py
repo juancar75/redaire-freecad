@@ -159,7 +159,7 @@ STEPS_GARAJE: List[Step] = [
          "Reparte el caudal exigido de cada planta en sus rejillas y en la admisión natural: calcula solo.",
          "RedAire_GarageDistribute"),
     Step("zonas", "Zonas de extracción (Voronoi)",
-         "Dibuja la zona de cada rejilla de extracción: verde si ≤ 100 m² y ningún punto a 10 m o más.",
+         "Dibuja la zona de cada rejilla de extracción: verde si ≤ 100 m² (HS 3); el punto más lejano es solo un dato.",
          "RedAire_GarageZones", optional=True),
     Step("cfd", "Barrido del aire (CFD, opcional)",
          "Comprueba que las rejillas barren la planta (zonas a menos de 0,10 m/s en rojo). Sin salir de RedAire: el cuadro instala OpenFOAM si falta, monta el caso de la planta (zona, vigas, "
