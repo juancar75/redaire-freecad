@@ -139,3 +139,17 @@ def test_escala_y_sin_capas(asb, monkeypatch):
     assert abs(x1 - x0) == pytest.approx(10000) and y1 == pytest.approx(y0)
     (bx, by), = __import__("redaire.gui.arq_tool", fromlist=["to_model"]).to_model(f, [(0, 0)])
     assert (x0, y0) == pytest.approx((bx, by))
+
+
+def test_trozos_sin_unir():
+    from types import SimpleNamespace as N
+    from redaire.gui import asbuilt_tool as T
+    tr = [N(id="T1", sistema="extraccion", conecta=([], ["T2"])), N(id="T2", sistema="extraccion", conecta=(["T1"], [])),
+          N(id="T3", sistema="extraccion", conecta=([], [])), N(id="T4", sistema="impulsion", conecta=([], []))]
+    rj = [N(sistema="extraccion", tramo="T1", caudal_m3h=1000.0), N(sistema="extraccion", tramo="T2", caudal_m3h=500.0),
+          N(sistema="extraccion", tramo="T3", caudal_m3h=700.0)]
+    ab = N(tramos=tr, rejillas=rj)
+    ps = T.pieces(ab, "extraccion")
+    assert [(p[0], p[1], p[2]) for p in ps] == [(["T1", "T2"], 2, 1500.0), (["T3"], 1, 700.0)]
+    txt = T.pieces_text(ab)
+    assert len(txt) == 1 and "2 trozos" in txt[0] and "1500 m³/h" in txt[0]

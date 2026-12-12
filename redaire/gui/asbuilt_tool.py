@@ -22,6 +22,7 @@ El núcleo (leer el DXF y medir) está en ``redaire/core/asbuilt.py``; aquí sol
 from __future__ import annotations
 
 import json
+import math
 
 import FreeCAD as App
 
@@ -32,9 +33,9 @@ G = "As-built"
 CMD_LAYERS = "RedAire_AsBuiltLayers"
 CMD_BUILD = "RedAire_AsBuiltBuild"
 CMD_MEASURE = "RedAire_AsBuiltMeasure"
-ROLES = ("extraccion", "impulsion", "etiquetas", "rejillas")
+ROLES = ("extraccion", "impulsion", "etiquetas")
 ROLE_NAMES = {"": "—", "extraccion": "Conductos de extracción", "impulsion": "Conductos de impulsión",
-              "etiquetas": "Etiquetas (medidas y caudales)", "rejillas": "Rejillas"}
+              "etiquetas": "Etiquetas (medidas y caudales)"}
 
 
 def core():
@@ -51,6 +52,9 @@ def ensure_props(f) -> None:
     if not hasattr(f, "VentanaAsBuilt"):
         f.addProperty("App::PropertyString", "VentanaAsBuilt", G,
                       "Parte del plano con la instalación (JSON [x0, y0, x1, y1] en mm del DXF; vacío = todo)")
+    if not hasattr(f, "EscalaAsBuilt"):
+        f.addProperty("App::PropertyFloat", "EscalaAsBuilt", G,
+                      "Escala del dibujo de la instalación que confirmó el técnico (0 = la deduce RedAire)")
 
 
 def saved_layers(f) -> dict:
@@ -305,6 +309,7 @@ def read_floor(floor, escala=None):
     """AsBuilt de la planta (``core.asbuilt.read``): coordenadas en mm reales. ``escala``: la que confirmó el
     técnico, si no coincide con la que deduce RedAire de las etiquetas."""
     d = arq_tool.drawing(floor)
+    escala = escala or float(getattr(floor, "EscalaAsBuilt", 0) or 0) or None
     kw = {"escala": escala} if escala else {}
     return core().read(d, saved_layers(floor), saved_window(floor), **kw)
 
@@ -362,14 +367,19 @@ def build_floor(doc, floor, ab):
     nt = 0
     for t in ab.tramos:
         pts = [to(*p) for p in t.eje]
-        w, h = float(t.ancho_mm or 0), float(t.alto_mm or 0)
+        w = float(t.ancho_mm or 0)
+        h = None if t.alto_mm is None else float(t.alto_mm)
         if len(pts) < 2 or w <= 0:
             avisos.append(f"tramo {t.id}: sin eje o sin medida; no lo dibujo")
             continue
         o = doc.addObject("Part::Feature", "Conducto")
         o.Shape = Part.makePolygon([App.Vector(x, y, z) for x, y in pts])
         objects.tag_line(o, SYSTEM.get(t.sistema, "extraccion"))
-        if h > 0:
+        if h is None:
+            medida = f"{w:.0f}x?"
+            avisos.append(f"tramo {t.id}: el plano da {w:.0f} mm de ancho pero no el alto; fija su medida "
+                          "(Fijar medida) o RedAire lo dimensiona al calcular")
+        elif h > 0:
             objects.set_line_size(o, "rectangular", w, h)
             medida = f"{w:.0f}x{h:.0f}"
         else:
@@ -383,7 +393,18 @@ def build_floor(doc, floor, ab):
                                      "Caudal de la etiqueta del plano (m³/h; 0 = sin etiqueta)")})
         o.Label = f"{floor.Label} {t.id} {medida}"
         nt += 1
-    zt = float(floor.Cota) + float(getattr(floor, "AlturaTerminal", floor.AlturaInstalacion))
+    zt = z          # rejilla lateral en la cara del conducto, como en el plano: sobre su eje, sin ramal colgado
+    axes = [[to(*p) for p in t.eje] for t in ab.tramos if len(t.eje) >= 2]
+
+    def on_axis(x, y, tol=5.0):
+        for pts in axes:
+            for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                dx, dy = bx - ax, by - ay
+                ll = dx * dx + dy * dy
+                u = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / ll)) if ll else 0.0
+                if math.hypot(ax + u * dx - x, ay + u * dy - y) <= tol:
+                    return True
+        return False
     nr = 0
     for r in ab.rejillas:
         x, y = to(*r.pos)
@@ -396,6 +417,9 @@ def build_floor(doc, floor, ab):
         _tag(term, floor, "rejilla", {
             "RedAireAsBuiltNombre": ("App::PropertyString", str(r.nombre or ""), "Nombre en el plano (RR-03)")})
         term.Label = f"{floor.Label} {r.nombre or r.id}"
+        if on_axis(x, y):
+            nr += 1
+            continue
         lines_objs = [lo for lo in existing_lines(doc) if objects.line_system(lo[1]) == SYSTEM.get(r.sistema, "extraccion")]
         try:
             made, notes = connect_terminal_obj(doc, term, lines_objs)
@@ -417,14 +441,56 @@ def ask_scale(floor, ab, parent=None):
     Devuelve la escala o None si cancela."""
     from .qt import QtWidgets
     esc = float(getattr(ab, "escala", 1.0) or 1.0)
-    if abs(esc - 1.0) < 1e-6:
+    src = str(getattr(ab, "escala_src", "") or "")
+    if abs(esc - 1.0) < 1e-6 and "CONFIRMAR" not in src:
         return 1.0
     v, ok = QtWidgets.QInputDialog.getDouble(
         parent, "RedAire · Escala de la instalación",
         f"En «{floor.Label}» la instalación está dibujada a escala ×{esc:g}: las medidas de las etiquetas (por "
         f"ejemplo, una rejilla de 1000 x 300) miden {esc:g} veces más en el plano. Reconstruyo la red a tamaño "
-        "real. ¿Es esa la escala?", esc, 0.01, 100.0, 3)
+        "real. ¿Es esa la escala?" + (f"\n({src.replace(' (CONFIRMAR)', '')})" if src else ""), esc, 0.01, 100.0, 3)
     return float(v) if ok else None
+
+
+def pieces(ab, sistema: str) -> list:
+    """Trozos sin unir de la red de un sistema, tal como viene dibujada: [(ids de tramos, nº de rejillas,
+    caudal de las rejillas en m³/h)], el mayor primero. En una sala de ventiladores sin el ventilador dibujado
+    como conducto, cada ramal que llega a él es un trozo aparte."""
+    ts = [t for t in ab.tramos if t.sistema == sistema]
+    ids = {t.id for t in ts}
+    up = {i: i for i in ids}
+
+    def root(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+    for t in ts:
+        for side in (t.conecta or ([], [])):
+            for o in side:
+                if o in ids:
+                    up[root(o)] = root(t.id)
+    comp = {}
+    for i in ids:
+        comp.setdefault(root(i), set()).add(i)
+    out = []
+    for c in comp.values():
+        rj = [r for r in ab.rejillas if r.sistema == sistema and r.tramo in c]
+        out.append((sorted(c, key=lambda x: (len(x), x)), len(rj), sum(float(r.caudal_m3h or 0) for r in rj)))
+    return sorted(out, key=lambda x: (-x[1], -len(x[0])))
+
+
+def pieces_text(ab) -> list:
+    """Avisos de red en varios trozos, para que el técnico los una o ponga un ventilador en cada uno."""
+    out = []
+    for sis, name in (("extraccion", "extracción"), ("impulsion", "impulsión")):
+        ps = [p for p in pieces(ab, sis) if p[1]]
+        if len(ps) > 1:
+            det = ", ".join(f"{n} rejilla(s), {q:.0f} m³/h" for _, n, q in ps)
+            out.append(f"la red de {name} llega en {len(ps)} trozos sin unir ({det}): el plano no dibuja cómo se "
+                       "juntan (suele ser en la sala de ventiladores). Únelos con «Ramal» hasta el extractor o pon un "
+                       "ventilador en cada trozo; si no, al calcular solo cuenta el trozo del ventilador")
+    return out
 
 
 def build(doc):
@@ -444,9 +510,12 @@ def build(doc):
         except (OSError, ValueError) as e:
             avisos.append(f"{f.Label}: no se pudo leer el plano: {e}")
             continue
+        ab = core().read(arq_tool.drawing(f), saved_layers(f), saved_window(f))   # deducida: la confirma él
         esc = ask_scale(f, ab, Gui.getMainWindow())
         if esc is None:
             return None
+        ensure_props(f)
+        f.EscalaAsBuilt = float(esc)
         if abs(esc - float(getattr(ab, "escala", 1.0) or 1.0)) > 1e-6:
             ab = read_floor(f, esc)
         moved = moved or abs(esc - 1.0) > 1e-6 or bool(saved_window(f))
@@ -456,6 +525,7 @@ def build(doc):
         for f, ab in reads:
             nt, nr, av = build_floor(doc, f, ab)
             lines.append(f"{f.Label}: {nt} tramo(s) y {nr} rejilla(s)")
+            lines += [f"{f.Label}: ⚠ {a}" for a in pieces_text(ab)]
             avisos += [f"{f.Label}: {a}" for a in av]
     finally:
         objects.end(doc)
@@ -581,6 +651,28 @@ def measure_rows(doc):
     out = []
     for f in floors_ready(doc):
         out.append((f.Label, core().measure(read_floor(f))))
+    return out + calculated_rows(doc)
+
+
+def calculated_rows(doc):
+    """Medición por piezas (UNE 100716/100717) de las redes ya calculadas: codos, tes y reducciones como piezas,
+    con lo que se haya modificado. [(red, medición)]."""
+    from collections import Counter
+    from . import objects
+    out = []
+    for n in doc.Objects:
+        if objects.proxy_type(n) != "RedAire_Network" or n.Name not in objects.RESULTS:
+            continue
+        net, res = objects.RESULTS[n.Name]
+        une = getattr(res, "une", None)
+        if une is None or not (une.total or une.total_ml):
+            continue
+        rj = Counter()
+        for t in getattr(net, "terminals", {}).values():
+            rj[(getattr(t, "size", None) or "sin medida",)] += 1
+        out.append((f"{n.Label} (calculada, por piezas)", {"m2_rect": une.total, "ml_circ": une.total_ml,
+                                                            "rejillas": rj, "avisos": list(une.warnings)[:5],
+                                                            "calculada": True}))
     return out
 
 
@@ -593,16 +685,17 @@ def measure_text(rows) -> str:
     for name, m in rows:
         m2, ml = float(m.get("m2_rect", 0) or 0), float(m.get("ml_circ", 0) or 0)
         rj = Counter(m.get("rejillas") or {})
-        tot_m2, tot_ml = tot_m2 + m2, tot_ml + ml
-        tot_r.update(rj)
+        if not m.get("calculada"):
+            tot_m2, tot_ml = tot_m2 + m2, tot_ml + ml
+            tot_r.update(rj)
         out.append(f"{name}: {m2:.2f} m² de chapa (UNE 100716)" + (f", {ml:.2f} m de conducto circular (UNE 100717)"
                                                                      if ml else "") + f", {sum(rj.values())} rejilla(s)")
         for k, n in sorted(rj.items(), key=lambda kv: str(kv[0])):
             out.append(f"    {n} × {_rej_key(k)}")
         for a in (m.get("avisos") or [])[:10]:
             out.append(f"    ⚠ {a}")
-    if len(rows) > 1:
-        out.append(f"TOTAL: {tot_m2:.2f} m² de chapa" + (f", {tot_ml:.2f} m de circular" if tot_ml else "")
+    if sum(1 for _, m in rows if not m.get("calculada")) > 1:
+        out.append(f"TOTAL del plano: {tot_m2:.2f} m² de chapa" + (f", {tot_ml:.2f} m de circular" if tot_ml else "")
                    + f", {sum(tot_r.values())} rejilla(s)")
     return "\n".join(out)
 

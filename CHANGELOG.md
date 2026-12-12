@@ -8,6 +8,14 @@
   (Comprobar CTE) y el barrido del aire (CFD), y haces modificados con los botones de siempre. Botones nuevos:
   **Capas de la instalación**, **Reconstruir conductos y rejillas**, **Alinear la red con la planta** y
   **Medición de chapa y rejillas**, con su propio panel Pasos.
+- Al reconstruir avisa si la red llega en trozos sin unir (en el plano suele faltar cómo se juntan en la sala de
+  ventiladores), para que los unas con «Ramal» o pongas un ventilador en cada uno. Las rejillas quedan en la cara del
+  conducto, como en el plano. La escala que confirmas se guarda en la planta. La medición añade, para cada red ya
+  calculada, la medición UNE por piezas (codos, tes y reducciones), con los modificados que hayas hecho.
+- Núcleo `redaire/core/asbuilt.py`: propone las capas de cada sistema, deduce la escala del dibujo de instalación
+  comparando anchos dibujados con las etiquetas «A x B mm» (el técnico la confirma), saca el eje de cada tramo de sus
+  dos caras, codos, reducciones y tes, lee medida, caudal y nº de tramo de las etiquetas, y las rejillas con su
+  nombre y caudal («RR-03 (1193 m3/h)»). Lo que no entiende (tramo sin alto, extremo suelto) lo dice en avisos.
 
 ## 0.170.0 — 2026-12-12
 
