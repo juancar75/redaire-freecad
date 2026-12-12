@@ -1,5 +1,17 @@
 # Cambios de RedAire
 
+## Sin publicar (rama asbuilt-nucleo)
+
+- **As-built de garaje, núcleo** (`redaire/core/asbuilt.py`): reconstruye la red de conductos y las rejillas
+  dibujadas en un DWG o DXF de otro proyecto (export de Revit o AutoCAD MEP) para medir, calcular, comprobar y
+  hacer modificados. Propone las capas de cada sistema, deduce la escala del dibujo de instalación comparando los
+  anchos dibujados con las etiquetas «A x B mm» (para que el técnico la confirme), saca el eje de cada tramo de sus
+  dos caras (rectángulos, polilíneas en U o líneas sueltas), codos en arco, reducciones en trapecio y tes; lee la
+  medida, el caudal y el nº de tramo de las etiquetas, y las rejillas con su nombre y caudal («RR-03 (1193 m3/h)»).
+  Lo que no entiende (tramo sin etiqueta, extremo suelto) lo pregunta en avisos. Da una red de RedAire con las
+  medidas bloqueadas y las rejillas como terminales, y un recuento rápido de chapa y rejillas. Probado con un
+  plano inventado (pruebas) y con la planta de un garaje real de Revit: 18 de 18 rejillas y escala ×2 bien leídas.
+
 ## 0.170.0 — 2026-12-12
 
 - **Conversor de DWG propio, en Rust** (`tools/redaire-dwg2dxf`, con la librería acadrust, MPL-2.0): RedAire ya
