@@ -195,7 +195,9 @@ def _bottom_grille(tid, size, P, u, sec) -> Optional[TermGeo]:
     h = sec.a if sec.shape == "circular" else (sec.b or sec.a)
     n = (0.0, 0.0, -1.0)
     d = _norm((u[0], u[1], 0.0))
-    origin = _add(P, n, h / 2.0)                     # el nudo es el centro de la rejilla del plano
+    # el nudo es el centro de la rejilla del plano; la rejilla va por fuera, con su trasera apoyada en la chapa
+    # (el dibujo de grille_prims ocupa de la cara vista hacia dentro un fondo REPR_FONDO)
+    origin = _add(P, n, h / 2.0 + REPR_FONDO)
     return TermGeo(tid, "abajo", grille_prims(origin, (d, _cross(n, d), n), L, H),
                    "rejilla en la cara de abajo del conducto, como en el plano")
 

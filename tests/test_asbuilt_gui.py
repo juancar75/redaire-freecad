@@ -162,4 +162,6 @@ def test_rejilla_abajo_en_la_chapa():
     g = termgeo._bottom_grille("R1", "1000x300", (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), sec)
     assert g is not None and g.mount == "abajo"
     zs = [p.origin[2] for p in g.prims]
-    assert all(abs(z + 125.0) < 60 for z in zs)          # en la cara de abajo (alto 250)
+    # por fuera de la cara de abajo (alto 250): la cara vista 30 mm por debajo y la trasera sobre la chapa
+    assert all(abs(z - (-125.0 - termgeo.REPR_FONDO)) < 1e-6 for z in zs)
+    assert all(p.params[2] == -termgeo.REPR_FONDO for p in g.prims[:4])

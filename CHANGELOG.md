@@ -13,7 +13,7 @@
   conducto, como en el plano. La escala que confirmas se guarda en la planta. La medición añade, para cada red ya
   calculada, la medición UNE por piezas (codos, tes y reducciones), con los modificados que hayas hecho.
 - Rejillas del as-built montadas como en el plano: en la cara de abajo del conducto (o en el lateral), sobre la
-  chapa, con su largo a lo largo del conducto, sin cuello ni ramal. El conducto sigue hasta su tapa pasada la última
+  chapa (por fuera, con la trasera apoyada en ella), con su largo a lo largo del conducto, sin cuello ni ramal. El conducto sigue hasta su tapa pasada la última
   rejilla: una punta sin caudal con medida fijada se dibuja y se mide con esa medida. Las rejillas abajo colgadas de
   un cuello también ponen su largo a lo largo del conducto.
 - Núcleo `redaire/core/asbuilt.py`: propone las capas de cada sistema, deduce la escala del dibujo de instalación
