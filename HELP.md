@@ -15,7 +15,7 @@ Resumen de bolsillo: **Hoja de ayuda** (R, U, barra Perfil).
    clics* (dos puntos de medida conocida y la medida real), *Alinear con X: 2 clics* (una línea
    que debe quedar horizontal) y *Mover: 2 clics* (desde, hasta). También se pueden teclear.
    *Activar* la planta de trabajo: trazado y terminales salen a su altura y solo se ve
-   su plantilla. DWG: guárdalo antes como DXF desde GstarCAD/AutoCAD.
+   su plantilla. DWG: RedAire lo lee con su propio conversor (se descarga con un clic la primera vez).
 1. **Dibuja el conducto**: *Dibujar conducto* (**R, T**). Pincha la boca del ventilador y luego cada
    cambio de dirección; el recuadro amarillo del panel te dice en cada momento qué hacer. Los ramales,
    con *Sacar ramal (te)*: pincha encima del conducto y sigue. ¿Primera vez? Abre el panel **Pasos**

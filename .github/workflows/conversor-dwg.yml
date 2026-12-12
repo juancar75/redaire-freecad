@@ -1,0 +1,72 @@
+name: Conversor DWG (Rust)
+
+# Compila el conversor de DWG a DXF de RedAire (tools/redaire-dwg2dxf, con acadrust) para Windows, Linux y macOS,
+# lo prueba y, en main, lo publica en la pre-release «conversor-dwg-<versión de Cargo.toml>». RedAire lo descarga
+# de ahí con un clic la primera vez que carga un DWG (redaire/core/dwg.py: OWN_TAG y asset_name).
+on:
+  push:                  # en cualquier rama compila y prueba; solo en main publica
+    paths: ["tools/redaire-dwg2dxf/**", ".github/workflows/conversor-dwg.yml"]
+  pull_request:
+    paths: ["tools/redaire-dwg2dxf/**", ".github/workflows/conversor-dwg.yml", "redaire/core/dwg.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  compilar:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, tag: linux-x86_64, exe: "" }
+          - { os: windows-latest, tag: windows-x86_64, exe: ".exe" }
+          - { os: macos-latest, tag: macos-arm64, exe: "" }
+          - { os: macos-13, tag: macos-x86_64, exe: "" }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar
+        working-directory: tools/redaire-dwg2dxf
+        run: |
+          cargo build --release --locked || cargo build --release
+          ./target/release/redaire-dwg2dxf${{ matrix.exe }} --version
+          mkdir -p ../../dist
+          cp target/release/redaire-dwg2dxf${{ matrix.exe }} ../../dist/redaire-dwg2dxf-${{ matrix.tag }}${{ matrix.exe }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Probar con RedAire (DXF → DWG → DXF)
+        env:
+          REDAIRE_DWG2DXF: ${{ github.workspace }}/dist/redaire-dwg2dxf-${{ matrix.tag }}${{ matrix.exe }}
+        run: |
+          pip install pytest
+          python -m pytest -q tests/test_plantillas.py -k "dwg and not cuadros"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: redaire-dwg2dxf-${{ matrix.tag }}
+          path: dist/*
+
+  publicar:
+    needs: compilar
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publicar en la pre-release conversor-dwg-<versión>
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' tools/redaire-dwg2dxf/Cargo.toml | head -1)
+          T="conversor-dwg-$V"
+          gh release view "$T" >/dev/null 2>&1 || gh release create "$T" --prerelease --target "$GITHUB_SHA" \
+            --title "Conversor de DWG de RedAire $V" \
+            --notes "Conversor de DWG a DXF de RedAire (Rust, con la librería acadrust, MPL-2.0: https://crates.io/crates/acadrust). RedAire lo descarga solo la primera vez que cargas un DWG. No es una versión de RedAire."
+          gh release upload "$T" dist/* --clobber

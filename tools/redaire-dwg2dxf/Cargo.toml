@@ -1,0 +1,18 @@
+[package]
+name = "redaire-dwg2dxf"
+version = "1.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Conversor de DWG a DXF de RedAire (lee el DWG con acadrust, sin programas externos)"
+publish = false
+
+[dependencies]
+# acadrust (MPL-2.0): lectura nativa de DWG R13-R2018+. Versión fija: cada cambio se prueba antes.
+acadrust = { version = "=0.6.9", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

@@ -1,14 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Planos DWG como plantilla: se pasan a DXF con un conversor instalado en el equipo y se leen con core/dxf.py.
+"""Planos DWG como plantilla: se pasan a DXF con un conversor y se leen con core/dxf.py.
 
-El formato DWG es cerrado: RedAire no lo lee directamente. Usa, por este orden, el primero que encuentre:
+Usa, por este orden, el primero que encuentre:
   1. el conversor que el técnico haya elegido en RedAire (ruta guardada);
-  2. el **ODA File Converter** que FreeCAD ya tenga configurado (Preferencias → Importar/Exportar → DWG);
-  3. el **ODA File Converter** en su carpeta habitual (Windows, macOS, Linux) o en el PATH (gratuito, de la
+  2. el **conversor de RedAire** (``redaire-dwg2dxf``, en Rust con la librería acadrust, MPL-2.0; código en
+     tools/redaire-dwg2dxf). No hace falta instalar nada: se descarga con un clic la primera vez desde las
+     versiones de GitHub (:func:`download_own`) y se guarda fuera de la carpeta del banco de trabajo
+     (:func:`data_dir`), para que «Buscar actualizaciones» no lo borre;
+  3. el **ODA File Converter** que FreeCAD ya tenga configurado (Preferencias → Importar/Exportar → DWG);
+  4. el **ODA File Converter** en su carpeta habitual (Windows, macOS, Linux) o en el PATH (gratuito, de la
      Open Design Alliance: https://www.opendesign.com/guestfiles/oda_file_converter);
-  4. ``dwg2dxf`` de **LibreDWG** (libre, GPL) en el PATH.
-Si no hay ninguno, el técnico puede guardar el plano como DXF desde GstarCAD o AutoCAD («Guardar como» → DXF)
-o instalar el ODA File Converter; RedAire se lo explica y no supone nada.
+  5. ``dwg2dxf`` de **LibreDWG** (libre, GPL) en el PATH.
+Si no hay ninguno, RedAire ofrece descargar el suyo; si no hay red, el técnico puede guardar el plano como DXF
+desde GstarCAD o AutoCAD («Guardar como» → DXF) o instalar el ODA File Converter. RedAire se lo explica y no
+supone nada.
 
 Sin FreeCAD: la ruta que FreeCAD tenga configurada se pasa como argumento.
 
@@ -25,15 +30,21 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 from typing import List, Optional
 
 ODA_URL = "https://www.opendesign.com/guestfiles/oda_file_converter"
 LIBREDWG_URL = "https://www.gnu.org/software/libredwg/"
 TIMEOUT_S = 300
 ODA_VERSION = "ACAD2018"        # versión del DXF que pide al ODA (la lee core/dxf.py)
+REPO = "juancar75/redaire-freecad"
+OWN_NAME = "redaire-dwg2dxf"
+OWN_VERSION = "1.0.0"           # la de tools/redaire-dwg2dxf/Cargo.toml (una prueba lo comprueba)
+OWN_TAG = f"conversor-dwg-{OWN_VERSION}"   # versión de GitHub con los ejecutables (workflow conversor-dwg.yml)
 CACHE_MAX = 8                   # DXF convertidos que se guardan (los más recientes)
 
 HOW_TO = ("Para cargar un DWG, RedAire necesita un conversor a DXF en tu equipo:\n"
+          "  · el conversor de RedAire (recomendado): se descarga una sola vez con un clic, sin instalar nada;\n"
           f"  · ODA File Converter (gratuito): {ODA_URL}\n"
           "    Instálalo y pulsa «Buscar el conversor…» (o ponlo en FreeCAD: Preferencias → Importar/Exportar → DWG).\n"
           "  · o, desde GstarCAD o AutoCAD: «Guardar como» → tipo «DXF» (AutoCAD 2018 DXF o anterior) y carga el DXF.")
@@ -47,6 +58,88 @@ def _oda_globs() -> List[str]:
     if sys.platform == "darwin":
         return ["/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter"]
     return ["/usr/bin/ODAFileConverter", "/usr/local/bin/ODAFileConverter", "/opt/ODAFileConverter*/ODAFileConverter*"]
+
+
+def platform_tag() -> str:
+    """Sistema y procesador, como en el nombre de los ejecutables publicados (``windows-x86_64``…)."""
+    import platform
+    m = platform.machine().lower()
+    arch = "arm64" if m in ("arm64", "aarch64") else "x86_64"
+    if sys.platform.startswith("win"):
+        return "windows-x86_64"
+    if sys.platform == "darwin":
+        return "macos-" + arch
+    return "linux-" + arch
+
+
+def _exe_suffix() -> str:
+    return ".exe" if sys.platform.startswith("win") else ""
+
+
+def data_dir() -> str:
+    """Carpeta de RedAire fuera del banco de trabajo para sus programas (no la toca «Buscar actualizaciones»)."""
+    if sys.platform.startswith("win"):
+        base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+    elif sys.platform == "darwin":
+        base = os.path.join(os.path.expanduser("~"), "Library", "Application Support")
+    else:
+        base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+    return os.path.join(base, "RedAire", "bin")
+
+
+def own_path() -> str:
+    """Dónde está (o estará) el conversor de RedAire de esta versión."""
+    return os.path.join(data_dir(), f"{OWN_NAME}-{OWN_VERSION}{_exe_suffix()}")
+
+
+def asset_name(tag: str = "") -> str:
+    """Nombre del ejecutable publicado en GitHub para este equipo."""
+    return f"{OWN_NAME}-{tag or platform_tag()}{'.exe' if (tag or platform_tag()).startswith('windows') else ''}"
+
+
+def own_url(tag: str = "") -> str:
+    """Dirección de descarga del conversor de RedAire (versión pública de GitHub, sin token)."""
+    return f"https://github.com/{REPO}/releases/download/{OWN_TAG}/{asset_name(tag)}"
+
+
+def download_own(url: str = "", dest: str = "", timeout: float = 120.0) -> str:
+    """Descarga el conversor de RedAire, comprueba que arranca (``--version``) y lo deja en :func:`own_path`.
+    Devuelve su ruta. ValueError (con la explicación para el técnico) si no se puede."""
+    url = url or own_url()
+    dest = dest or own_path()
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    part = dest + ".descarga"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "RedAire-FreeCAD"})
+        with urllib.request.urlopen(req, timeout=timeout) as r, open(part, "wb") as fh:
+            shutil.copyfileobj(r, fh)
+    except Exception as e:
+        _rm(part)
+        raise ValueError(f"no se pudo descargar el conversor de RedAire ({e}).\n" + HOW_TO)
+    if not sys.platform.startswith("win"):
+        os.chmod(part, 0o755)
+    try:
+        r = subprocess.run([part, "--version"], capture_output=True, text=True, timeout=30)
+        ok = r.returncode == 0 and OWN_NAME in r.stdout
+    except OSError:
+        ok = False
+    if not ok:
+        _rm(part)
+        raise ValueError("el conversor de RedAire descargado no arranca en este equipo.\n" + HOW_TO)
+    os.replace(part, dest)
+    return dest
+
+
+def _rm(path: str) -> None:
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def is_own(exe: str) -> bool:
+    """¿Es el conversor de RedAire?"""
+    return os.path.basename(exe or "").lower().startswith(OWN_NAME)
 
 
 def is_oda(exe: str) -> bool:
@@ -63,11 +156,12 @@ def candidates(chosen: str = "", freecad_oda: str = "") -> List[str]:
             out.append(p)
 
     add(chosen)
+    add(own_path())
     add(freecad_oda)
     for g in _oda_globs():
         for p in sorted(glob.glob(g), reverse=True):     # la versión más nueva primero
             add(p)
-    for name in ("ODAFileConverter", "dwg2dxf"):
+    for name in (OWN_NAME, "ODAFileConverter", "dwg2dxf"):
         add(shutil.which(name) or "")
     return out
 
@@ -80,6 +174,8 @@ def find(chosen: str = "", freecad_oda: str = "") -> Optional[str]:
 
 def label(exe: str) -> str:
     """Nombre legible del conversor."""
+    if is_own(exe):
+        return "conversor de RedAire"
     return "ODA File Converter" if is_oda(exe) else ("LibreDWG dwg2dxf" if "dwg2dxf" in os.path.basename(exe)
                                                      else os.path.basename(exe))
 
@@ -87,9 +183,11 @@ def label(exe: str) -> str:
 def command(exe: str, dwg: str, outdir: str) -> List[str]:
     """Orden para convertir ``dwg`` a DXF en ``outdir``.
 
-    ODA File Converter: ``ODAFileConverter <carpeta entrada> <carpeta salida> <versión> DXF <recursivo 0>
+    Conversor de RedAire: ``redaire-dwg2dxf <entrada.dwg> <salida.dxf>``. ODA File Converter: ``ODAFileConverter <carpeta entrada> <carpeta salida> <versión> DXF <recursivo 0>
     <auditar 1> <filtro>``. dwg2dxf: ``dwg2dxf -y -o <salida.dxf> <entrada.dwg>``."""
     base = os.path.splitext(os.path.basename(dwg))[0]
+    if is_own(exe):
+        return [exe, dwg, os.path.join(outdir, base + ".dxf")]
     if is_oda(exe):
         return [exe, os.path.dirname(os.path.abspath(dwg)), outdir, ODA_VERSION, "DXF", "0", "1",
                 os.path.basename(dwg)]

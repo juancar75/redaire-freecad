@@ -40,10 +40,13 @@ Para Claude Code sale la línea `claude mcp add redaire -- …`. También aquí 
 
    **Cargar plano (DXF, DWG, PDF o IFC)**: el mismo botón y el asistente aceptan los cuatro formatos.
    - **DXF**: tal cual (capas, bloques, unidades del archivo).
-   - **DWG** (GstarCAD, AutoCAD): RedAire lo pasa a DXF con el **ODA File Converter** (gratuito) que tengas
-     instalado, el que tenga configurado FreeCAD (Preferencias → Importar/Exportar → DWG) o `dwg2dxf` de LibreDWG.
-     Si no hay ninguno, el cuadro te lo dice y te deja buscarlo o descargarlo; también puedes guardar el plano
-     como DXF desde el CAD («Guardar como» → DXF).
+   - **DWG** (GstarCAD, AutoCAD, Revit; versiones R14 a 2018 y posteriores): RedAire lo pasa a DXF con **su
+     propio conversor** (hecho en Rust con la librería acadrust, sin instalar nada). La primera vez que cargas un
+     DWG, el cuadro te ofrece **Descargar el conversor de RedAire** (unos 6 MB, una sola vez; se guarda fuera de
+     la carpeta de RedAire y las actualizaciones no lo borran). También vale el **ODA File Converter** (gratuito)
+     que tengas instalado, el que tenga configurado FreeCAD (Preferencias → Importar/Exportar → DWG) o `dwg2dxf`
+     de LibreDWG, o guardar el plano como DXF desde el CAD («Guardar como» → DXF). El plano convertido se guarda:
+     cambiar de planta o contar plazas no lo vuelve a convertir.
    - **PDF**: solo PDF vectorial (trazado desde el CAD; uno escaneado no tiene líneas y se avisa). Te pregunta la
      **página** y la **escala** del plano (1:50, 1:100…, la del cajetín): el PDF no la guarda. Lee las capas del PDF
      si las trae (AutoCAD y GstarCAD las sacan); si no, agrupa por color, y los rellenos van aparte para poder

@@ -260,6 +260,14 @@ def dwg_converter() -> str:
     return dwg.find(chosen, oda) or ""
 
 
+def download_own_converter() -> str:
+    """Descarga el conversor de RedAire (core/dwg.download_own) y lo apunta en la consola. ValueError si falla."""
+    from ..core import dwg
+    exe = dwg.download_own()
+    App.Console.PrintMessage(f"RedAire: conversor de DWG descargado en {exe}.\n")
+    return exe
+
+
 def set_dwg_converter(path: str) -> None:
     try:
         App.ParamGet(PARAMS).SetString("ConversorDWG", path or "")
@@ -655,17 +663,26 @@ def _exec(dlg):
 
 
 def dwg_dialog(parent=None) -> str:
-    """Sin conversor DWG → DXF: explica las salidas (ODA File Converter gratuito o «Guardar como» DXF desde
-    GstarCAD/AutoCAD) y deja buscar el ejecutable. Devuelve la ruta del conversor o "" si se cancela."""
+    """Sin conversor DWG → DXF: ofrece descargar el de RedAire con un clic (recomendado) y explica las otras salidas
+    (ODA File Converter gratuito o «Guardar como» DXF desde GstarCAD/AutoCAD), y deja buscar el ejecutable.
+    Devuelve la ruta del conversor o "" si se cancela."""
     from .qt import QtWidgets
     from ..core import dwg
     dlg = QtWidgets.QDialog(parent)
     dlg.setWindowTitle("RedAire · Cargar plano DWG")
     lay = QtWidgets.QVBoxLayout(dlg)
-    lay.addWidget(_info("No encuentro en este equipo un conversor de DWG a DXF (el DWG es un formato cerrado; "
-                        "RedAire lo pasa a DXF y lo lee).\n\n" + dwg.HOW_TO))
-    row = QtWidgets.QHBoxLayout()
+    lay.addWidget(_info("Para leer un DWG, RedAire lo pasa a DXF con un conversor. Todavía no tienes el de RedAire "
+                        "en este equipo: pulsa «Descargar el conversor de RedAire» (se descarga una sola vez de "
+                        "GitHub, unos pocos MB, sin instalar nada).\n\n" + dwg.HOW_TO))
     found = {"exe": ""}
+    b_own = QtWidgets.QPushButton("⬇ Descargar el conversor de RedAire (recomendado)")
+    b_own.setMinimumHeight(32)
+    b_own.setDefault(True)
+    lay.addWidget(b_own)
+    status = QtWidgets.QLabel("")
+    status.setWordWrap(True)
+    lay.addWidget(status)
+    row = QtWidgets.QHBoxLayout()
     b_find = QtWidgets.QPushButton("Buscar el conversor…")
     b_web = QtWidgets.QPushButton("Descargar ODA File Converter")
     row.addWidget(b_find)
@@ -673,7 +690,8 @@ def dwg_dialog(parent=None) -> str:
     lay.addLayout(row)
 
     def pick():
-        path, _ = QtWidgets.QFileDialog.getOpenFileName(dlg, "ODAFileConverter o dwg2dxf", "", "Programas (*)")
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(dlg, "redaire-dwg2dxf, ODAFileConverter o dwg2dxf", "",
+                                                        "Programas (*)")
         if path:
             found["exe"] = path
             set_dwg_converter(path)
@@ -686,6 +704,21 @@ def dwg_dialog(parent=None) -> str:
         except Exception:
             pass
 
+    def own():
+        from .qt import QtCore
+        status.setText("Descargando el conversor de RedAire…")
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        QtWidgets.QApplication.processEvents()
+        try:
+            found["exe"] = download_own_converter()
+        except ValueError as e:
+            status.setText(f"No se pudo: {e}".split("\n")[0] + " Prueba con el ODA o guarda el plano como DXF.")
+            return
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        dlg.accept()
+
+    b_own.clicked.connect(own)
     b_find.clicked.connect(pick)
     b_web.clicked.connect(web)
     bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Cancel)

@@ -1,5 +1,16 @@
 # Cambios de RedAire
 
+## 0.170.0 — 2026-12-12
+
+- **Conversor de DWG propio, en Rust** (`tools/redaire-dwg2dxf`, con la librería acadrust, MPL-2.0): RedAire ya
+  no necesita el ODA File Converter. La primera vez que cargas un DWG, el cuadro ofrece **Descargar el conversor
+  de RedAire** (unos 6 MB, una sola vez, de las versiones de GitHub; se guarda fuera de la carpeta del banco y
+  las actualizaciones no lo borran). Va antes que el ODA y LibreDWG, que siguen valiendo. Probado con los DWG de
+  un garaje real de tres sótanos (export de Revit, 2018) y con DWG de R14, 2000, 2004, 2007, 2010, 2013 y 2018:
+  lo que lee RedAire es idéntico a lo que da LibreDWG, en menos de un segundo por plano.
+- La CI compila el conversor para Windows, Linux y macOS, lo prueba y lo publica en la pre-release
+  «conversor-dwg-1.0.0».
+
 ## 0.169.1 — 2026-12-12
 
 Probado con los DWG de un garaje real de tres sótanos (export de Revit) y FreeCAD real: cada plano entra a su cota,
