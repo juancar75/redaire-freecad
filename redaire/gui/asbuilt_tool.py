@@ -418,6 +418,12 @@ def build_floor(doc, floor, ab):
             "RedAireAsBuiltNombre": ("App::PropertyString", str(r.nombre or ""), "Nombre en el plano (RR-03)")})
         term.Label = f"{floor.Label} {r.nombre or r.id}"
         if on_axis(x, y):
+            if getattr(r, "cara", ""):
+                # en la cara del plano (abajo o lateral), sobre la chapa del conducto: sin cuello ni ramal
+                if not hasattr(term, "Cara"):
+                    term.addProperty("App::PropertyString", "Cara", "RedAire",
+                                     "Cara del conducto donde va montada la rejilla (abajo, lateral)")
+                term.Cara = str(r.cara)
             nr += 1
             continue
         lines_objs = [lo for lo in existing_lines(doc) if objects.line_system(lo[1]) == SYSTEM.get(r.sistema, "extraccion")]

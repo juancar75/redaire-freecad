@@ -108,6 +108,7 @@ class Rejilla:
     nombre: str = ""
     tramo: str = ""
     giro_deg: float = 0.0
+    cara: str = ""                     # «abajo»: dibujada dentro de la huella del conducto; «lateral»: asoma por un lado
 
 
 @dataclass
@@ -665,6 +666,9 @@ def read(d, roles: Dict[str, List[str]], window: Optional[Tuple[float, float, fl
             t, q = _nearest_tramo(tramos, pos)
             rj = Rejilla(f"R{nr}", sis, q if t else pos, f"{_round5(L / k):.0f}x{_round5(W / k):.0f}",
                          giro_deg=math.degrees(math.atan2(ax[1], ax[0])), tramo=t.id if t else "")
+            if t is not None:
+                off = math.dist(pos, q)
+                rj.cara = "abajo" if off + (W / k) / 2 <= t.ancho_mm / 2 + 25 else "lateral"
             if t is None:
                 ab.avisos.append(f"Rejilla {rj.id} en ({pos[0]:.0f}, {pos[1]:.0f}) no está sobre ningún conducto.")
             ab.rejillas.append(rj)

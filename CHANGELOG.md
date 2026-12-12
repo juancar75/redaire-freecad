@@ -12,6 +12,10 @@
   ventiladores), para que los unas con «Ramal» o pongas un ventilador en cada uno. Las rejillas quedan en la cara del
   conducto, como en el plano. La escala que confirmas se guarda en la planta. La medición añade, para cada red ya
   calculada, la medición UNE por piezas (codos, tes y reducciones), con los modificados que hayas hecho.
+- Rejillas del as-built montadas como en el plano: en la cara de abajo del conducto (o en el lateral), sobre la
+  chapa, con su largo a lo largo del conducto, sin cuello ni ramal. El conducto sigue hasta su tapa pasada la última
+  rejilla: una punta sin caudal con medida fijada se dibuja y se mide con esa medida. Las rejillas abajo colgadas de
+  un cuello también ponen su largo a lo largo del conducto.
 - Núcleo `redaire/core/asbuilt.py`: propone las capas de cada sistema, deduce la escala del dibujo de instalación
   comparando anchos dibujados con las etiquetas «A x B mm» (el técnico la confirma), saca el eje de cada tramo de sus
   dos caras, codos, reducciones y tes, lee medida, caudal y nº de tramo de las etiquetas, y las rejillas con su

@@ -826,6 +826,12 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
 
         if sr.q <= 0:
             warnings.append(f"Tramo {sid} sin caudal")
+            # punta con medida fijada (p. ej. as-built: el conducto sigue hasta su tapa pasada la última
+            # rejilla): se dibuja y se mide con esa medida, sin caudal ni pérdida
+            if shape == "circular" and seg.fixed_d:
+                sr.section, sr.locked, sr.lock = Section("circular", seg.fixed_d), True, "medida"
+            elif shape != "circular" and seg.fixed_w and seg.fixed_h:
+                sr.section, sr.locked, sr.lock = Section(shape, seg.fixed_w, seg.fixed_h), True, "medida"
             segs[sid] = sr
             continue
 

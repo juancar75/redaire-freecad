@@ -58,7 +58,7 @@ class Prim:
 class TermGeo:
     """Dibujo de un terminal: primitivas + tipo de montaje + avisos."""
     tid: str
-    mount: str                       # extremo | lateral | techo | esquema
+    mount: str                       # extremo | lateral | abajo | techo | esquema
     prims: List[Prim] = field(default_factory=list)
     note: str = ""
     hide: List[str] = field(default_factory=list)   # tramos que no se dibujan (cuello dentro de la rejilla)
@@ -185,6 +185,21 @@ def diffuser_prims(origin: Vec, frame: Frame, A: float, B: float, slots: int,
 
 
 # ----------------------------------------------------------------- plan de terminales
+def _bottom_grille(tid, size, P, u, sec) -> Optional[TermGeo]:
+    """Rejilla en la cara de abajo del conducto, en un nudo de paso (as-built: como la dibuja el plano):
+    L a lo largo del eje, mirando hacia abajo, sobre la chapa. None si no hay medida o sección."""
+    dims = _dims(size)
+    if dims is None or sec is None or abs(u[2]) > 0.7:
+        return None
+    L, H = dims
+    h = sec.a if sec.shape == "circular" else (sec.b or sec.a)
+    n = (0.0, 0.0, -1.0)
+    d = _norm((u[0], u[1], 0.0))
+    origin = _add(P, n, h / 2.0)                     # el nudo es el centro de la rejilla del plano
+    return TermGeo(tid, "abajo", grille_prims(origin, (d, _cross(n, d), n), L, H),
+                   "rejilla en la cara de abajo del conducto, como en el plano")
+
+
 def plan_terminals(net, res, plan3d=None) -> List[TermGeo]:
     """Geometría de cada terminal de la red según su modelo, medida y el tramo que lo alimenta."""
     out: List[TermGeo] = []
@@ -208,6 +223,16 @@ def plan_terminals(net, res, plan3d=None) -> List[TermGeo]:
         sec = res.segments[seg_id].section if (res is not None and seg_id in res.segments) else None
         sg = segs.get(seg_id)
         frame = _face_frame(sg.frame if sg else None, u)
+        if other and abs(u[2]) > 0.99:
+            # rejilla abajo (o arriba) colgada de un cuello: su largo L a lo largo del conducto del que cuelga
+            for sid, s in net.segments.items():
+                if sid != seg_id and other in (s.n1, s.n2):
+                    far = s.n2 if s.n1 == other else s.n1
+                    d = _sub(pos[far], pos[other])
+                    if abs(d[2]) < 1e-6 and (d[0] or d[1]):
+                        d = _norm(d)
+                        frame = (d, _cross(u, d), u)
+                        break
         wall = _wall_grille(net, res, tid, model, size, seg_id, other, P, u) if other else None
         at = [(sid, s) for sid, s in net.segments.items() if t.node in (s.n1, s.n2)]
         side = None
@@ -218,7 +243,10 @@ def plan_terminals(net, res, plan3d=None) -> List[TermGeo]:
             bsec = res.segments[big[0]].section if big[0] in res.segments else None
             far = big[1].n2 if big[1].n1 == t.node else big[1].n1
             d = _norm(_sub(pos[far], P))
-            side = _inline_grille(tid, model, size, P, d, bsec)
+            if getattr(t, "face", "") == "abajo":
+                side = _bottom_grille(tid, size, P, d, bsec)
+            else:
+                side = _inline_grille(tid, model, size, P, d, bsec)
         out.append(wall or side or _one(tid, t, model, size, P, u, frame, sec))
     return out
 

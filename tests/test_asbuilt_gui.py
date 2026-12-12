@@ -153,3 +153,13 @@ def test_trozos_sin_unir():
     assert [(p[0], p[1], p[2]) for p in ps] == [(["T1", "T2"], 2, 1500.0), (["T3"], 1, 700.0)]
     txt = T.pieces_text(ab)
     assert len(txt) == 1 and "2 trozos" in txt[0] and "1500 m³/h" in txt[0]
+
+
+def test_rejilla_abajo_en_la_chapa():
+    from types import SimpleNamespace as N
+    from redaire.core import termgeo
+    sec = N(shape="rectangular", a=600.0, b=250.0)
+    g = termgeo._bottom_grille("R1", "1000x300", (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), sec)
+    assert g is not None and g.mount == "abajo"
+    zs = [p.origin[2] for p in g.prims]
+    assert all(abs(z + 125.0) < 60 for z in zs)          # en la cara de abajo (alto 250)

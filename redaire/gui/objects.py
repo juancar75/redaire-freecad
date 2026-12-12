@@ -762,6 +762,7 @@ class DuctNetwork(_Proxy):
                                       (getattr(o, "Medida", "") or "").strip() or None,
                                       getattr(o, "LwAMax", 35.0) or 35.0)
                 tt.opening = (getattr(o, "Apertura", "") or "").strip()
+                tt.face = (getattr(o, "Cara", "") or "").strip()     # rejilla en la chapa: abajo / lateral
             else:
                 sources.append(o)
         if len(sources) > 1:
