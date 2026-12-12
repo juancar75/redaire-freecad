@@ -130,6 +130,36 @@ def download_own(url: str = "", dest: str = "", timeout: float = 120.0) -> str:
     return dest
 
 
+def older_own() -> List[str]:
+    """Conversores de RedAire de otras versiones que quedan en :func:`data_dir` (el más nuevo primero)."""
+    try:
+        names = os.listdir(data_dir())
+    except OSError:
+        return []
+    mine = os.path.basename(own_path())
+    out = [os.path.join(data_dir(), n) for n in names
+           if n.startswith(OWN_NAME + "-") and n != mine and not n.endswith(".descarga")]
+    return sorted(out, key=os.path.getmtime, reverse=True)
+
+
+def update_own(download=None) -> tuple:
+    """Si hay un conversor de RedAire de otra versión y falta el de esta, trae el nuevo y borra los viejos.
+    Devuelve (ruta o "", mensaje para el técnico o ""). Si no se puede descargar, sigue con el viejo y lo dice."""
+    if os.path.isfile(own_path()):
+        return own_path(), ""
+    old = older_own()
+    if not old:
+        return "", ""
+    try:
+        exe = (download or download_own)()
+    except ValueError as e:
+        return old[0], (f"Hay una versión nueva del conversor de DWG de RedAire ({OWN_VERSION}), pero no se pudo "
+                        f"descargar ({str(e).splitlines()[0]}); sigo con la que tenías.")
+    for o in old:
+        _rm(o)
+    return exe, f"Conversor de DWG de RedAire actualizado a la versión {OWN_VERSION}."
+
+
 def _rm(path: str) -> None:
     try:
         os.remove(path)
@@ -157,6 +187,8 @@ def candidates(chosen: str = "", freecad_oda: str = "") -> List[str]:
 
     add(chosen)
     add(own_path())
+    for o in older_own():          # uno de otra versión, mejor que nada (update_own lo renueva)
+        add(o)
     add(freecad_oda)
     for g in _oda_globs():
         for p in sorted(glob.glob(g), reverse=True):     # la versión más nueva primero

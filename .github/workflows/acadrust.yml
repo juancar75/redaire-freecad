@@ -1,0 +1,72 @@
+name: Revisar acadrust
+
+# Cada lunes mira si hay una versión nueva de acadrust (la librería con la que el conversor de DWG de RedAire lee
+# los DWG). Si la hay, la prueba (compila el conversor y pasa las pruebas del DWG) y abre una PR con el cambio, la
+# versión nueva del conversor y la de RedAire. Si las pruebas fallan, abre un aviso (issue) y no toca nada.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ¿Hay versión nueva?
+        id: v
+        run: |
+          NUEVA=$(curl -sf -A "RedAire-CI (github.com/juancar75/redaire-freecad)" https://crates.io/api/v1/crates/acadrust | jq -r .crate.max_stable_version)
+          ACTUAL=$(sed -n 's/^acadrust = { version = "=\([^"]*\)".*/\1/p' tools/redaire-dwg2dxf/Cargo.toml)
+          echo "acadrust: usada $ACTUAL, publicada $NUEVA"
+          echo "nueva=$NUEVA" >> "$GITHUB_OUTPUT"
+          echo "actual=$ACTUAL" >> "$GITHUB_OUTPUT"
+          RAMA="acadrust-$NUEVA"
+          echo "rama=$RAMA" >> "$GITHUB_OUTPUT"
+          if [ -z "$NUEVA" ] || [ "$NUEVA" = "null" ] || [ "$NUEVA" = "$ACTUAL" ] || git ls-remote --exit-code origin "$RAMA" >/dev/null; then
+            echo "hay=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "hay=si" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.v.outputs.hay == 'si'
+        with:
+          python-version: "3.11"
+      - name: Cambiar a la versión nueva, compilar y probar
+        id: prueba
+        if: steps.v.outputs.hay == 'si'
+        continue-on-error: true
+        run: |
+          python tools/redaire-dwg2dxf/actualizar_acadrust.py "${{ steps.v.outputs.nueva }}"
+          (cd tools/redaire-dwg2dxf && cargo update -p acadrust && cargo build --release --locked 2>&1 | tail -30)
+          pip install pytest
+          REDAIRE_DWG2DXF=$PWD/tools/redaire-dwg2dxf/target/release/redaire-dwg2dxf python -m pytest -q tests/test_plantillas.py -k "dwg or acadrust" 2>&1 | tee pruebas.txt
+          grep -q " passed" pruebas.txt && ! grep -q " failed" pruebas.txt
+      - name: Abrir la PR
+        if: steps.v.outputs.hay == 'si' && steps.prueba.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "${{ steps.v.outputs.rama }}"
+          git add tools/redaire-dwg2dxf redaire/core/dwg.py redaire/__init__.py package.xml CHANGELOG.md
+          git commit -m "Conversor de DWG con acadrust ${{ steps.v.outputs.nueva }} (revisión semanal)"
+          git push origin "${{ steps.v.outputs.rama }}"
+          gh api repos/${{ github.repository }}/pulls -f head="${{ steps.v.outputs.rama }}" -f base=main \
+            -f title="Conversor de DWG con acadrust ${{ steps.v.outputs.nueva }}" \
+            -f body="Hay una versión nueva de acadrust (${{ steps.v.outputs.actual }} → ${{ steps.v.outputs.nueva }}). El conversor compila y pasa las pruebas del DWG en Linux. Al fusionarla, la CI lo compila para Windows y macOS y lo publica; RedAire lo descarga solo. Conviene probar antes un DWG real."
+      - name: Avisar si falla
+        if: steps.v.outputs.hay == 'si' && steps.prueba.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T="acadrust ${{ steps.v.outputs.nueva }}: el conversor de DWG no pasa las pruebas"
+          if gh api "repos/${{ github.repository }}/issues?state=open&per_page=100" --jq '.[].title' | grep -qxF "$T"; then exit 0; fi
+          gh api repos/${{ github.repository }}/issues -f title="acadrust ${{ steps.v.outputs.nueva }}: el conversor de DWG no pasa las pruebas" \
+            -f body="La revisión semanal probó acadrust ${{ steps.v.outputs.nueva }} (usamos ${{ steps.v.outputs.actual }}) y algo falla. RedAire sigue con la versión que tiene. Registro: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

@@ -189,6 +189,27 @@ def test_dwg_descarga_del_conversor(tmp_path, monkeypatch):
         dwg.download_own("file://" + str(tmp_path / "no_existe"))
 
 
+def test_dwg_conversor_de_redaire_se_actualiza(tmp_path, monkeypatch):
+    """Con un conversor de RedAire de otra versión, se trae el de esta y se borra el viejo; sin red, sigue el viejo."""
+    monkeypatch.setattr(dwg, "data_dir", lambda: str(tmp_path / "datos"))
+    assert dwg.update_own() == ("", "")                        # nunca descargado: lo ofrece el cuadro
+    os.makedirs(dwg.data_dir())
+    viejo = os.path.join(dwg.data_dir(), "redaire-dwg2dxf-0.9.0")
+    open(viejo, "w").close()
+    assert dwg.find() == viejo
+
+    def falla():
+        raise ValueError("sin red")
+    exe, msg = dwg.update_own(falla)
+    assert exe == viejo and "sigo con la que tenías" in msg and os.path.exists(viejo)
+
+    def bien():
+        open(dwg.own_path(), "w").close()
+        return dwg.own_path()
+    exe, msg = dwg.update_own(bien)
+    assert exe == dwg.own_path() and "actualizado" in msg and not os.path.exists(viejo)
+    assert dwg.update_own() == (dwg.own_path(), "") and dwg.find() == dwg.own_path()
+
 def _conversor_compilado():
     exe = os.environ.get("REDAIRE_DWG2DXF") or os.path.join(ROOT, "tools", "redaire-dwg2dxf", "target", "release",
                                                              "redaire-dwg2dxf" + (".exe" if os.name == "nt" else ""))
@@ -434,3 +455,32 @@ def test_cuadros_pdf_ifc_y_dwg(gui, tmp_path, monkeypatch):
     sot = floors.make_floor(doc, "Sótano 1", -3200)
     o = floors.ask_plan_options(str(ip), sot)
     assert o["planta"] == "Sotano -1" and o["corte"] == 1000 and o["vigas"] and o["locales"]
+
+
+def test_actualizar_acadrust(tmp_path, monkeypatch):
+    """El script de la revisión semanal sube acadrust, el conversor y RedAire, y lo anota (sobre una copia)."""
+    import importlib.util
+    import shutil
+    for rel in ("tools/redaire-dwg2dxf/Cargo.toml", "tools/redaire-dwg2dxf/src/main.rs", "redaire/core/dwg.py",
+                "package.xml", "redaire/__init__.py", "CHANGELOG.md"):
+        os.makedirs(tmp_path / os.path.dirname(rel), exist_ok=True)
+        shutil.copy(os.path.join(ROOT, rel), tmp_path / rel)
+    spec = importlib.util.spec_from_file_location("act", os.path.join(ROOT, "tools", "redaire-dwg2dxf",
+                                                                       "actualizar_acadrust.py"))
+    act = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(act)
+    monkeypatch.setattr(act, "ROOT", str(tmp_path))
+    old = act.current_acadrust()
+    assert act.update(old) == ""
+    conv = act.update("9.9.9", "2030-01-01")
+    assert conv and act.current_acadrust() == "9.9.9"
+    assert f'version = "{conv}"' in (tmp_path / "tools/redaire-dwg2dxf/Cargo.toml").read_text()
+    assert "(acadrust 9.9.9)" in (tmp_path / "tools/redaire-dwg2dxf/src/main.rs").read_text()
+    assert f'OWN_VERSION = "{conv}"' in (tmp_path / "redaire/core/dwg.py").read_text()
+    pkg = (tmp_path / "package.xml").read_text()
+    v = pkg.split("<version>")[1].split("<")[0]
+    from redaire import __version__
+    assert v != __version__
+    assert f'__version__ = "{v}"' in (tmp_path / "redaire/__init__.py").read_text()
+    assert (tmp_path / "CHANGELOG.md").read_text().startswith(f"# Cambios de RedAire\n\n## {v} — 2030-01-01")
+    assert "(acadrust " + old + ")" in open(os.path.join(ROOT, "tools/redaire-dwg2dxf/src/main.rs")).read()

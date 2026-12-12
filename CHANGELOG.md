@@ -10,6 +10,9 @@
   lo que lee RedAire es idéntico a lo que da LibreDWG, en menos de un segundo por plano.
 - La CI compila el conversor para Windows, Linux y macOS, lo prueba y lo publica en la pre-release
   «conversor-dwg-1.0.0».
+- **Actualizaciones del conversor**: cada lunes GitHub mira si hay una versión nueva de acadrust; si la hay, la
+  prueba y abre una PR (o un aviso si falla). Cuando RedAire trae un conversor nuevo, al cargar el siguiente DWG
+  lo descarga solo y borra el viejo; sin red, sigue con el que tenías y te lo dice.
 
 ## 0.169.1 — 2026-12-12
 

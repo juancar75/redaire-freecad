@@ -43,7 +43,7 @@ Para Claude Code sale la línea `claude mcp add redaire -- …`. También aquí 
    - **DWG** (GstarCAD, AutoCAD, Revit; versiones R14 a 2018 y posteriores): RedAire lo pasa a DXF con **su
      propio conversor** (hecho en Rust con la librería acadrust, sin instalar nada). La primera vez que cargas un
      DWG, el cuadro te ofrece **Descargar el conversor de RedAire** (unos 6 MB, una sola vez; se guarda fuera de
-     la carpeta de RedAire y las actualizaciones no lo borran). También vale el **ODA File Converter** (gratuito)
+     la carpeta de RedAire y las actualizaciones no lo borran; si sale uno nuevo, RedAire lo trae solo). También vale el **ODA File Converter** (gratuito)
      que tengas instalado, el que tenga configurado FreeCAD (Preferencias → Importar/Exportar → DWG) o `dwg2dxf`
      de LibreDWG, o guardar el plano como DXF desde el CAD («Guardar como» → DXF). El plano convertido se guarda:
      cambiar de planta o contar plazas no lo vuelve a convertir.

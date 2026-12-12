@@ -248,7 +248,8 @@ def plan_options(floor) -> dict:
 
 
 def dwg_converter() -> str:
-    """Conversor DWG → DXF: el elegido en RedAire, el ODA que tenga FreeCAD o el primero que se encuentre."""
+    """Conversor DWG → DXF: el elegido en RedAire, el de RedAire (renovado solo si hay versión nueva), el ODA que
+    tenga FreeCAD o el primero que se encuentre."""
     from ..core import dwg
     chosen = ""
     oda = ""
@@ -257,6 +258,15 @@ def dwg_converter() -> str:
         oda = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft").GetString("TeighaFileConverter", "")
     except Exception:
         pass
+    if not chosen:
+        _, msg = dwg.update_own()          # ¿hay un conversor de RedAire más nuevo? se trae solo
+        if msg:
+            App.Console.PrintMessage("RedAire: " + msg + "\n")
+            try:
+                import FreeCADGui as Gui
+                Gui.getMainWindow().statusBar().showMessage("RedAire: " + msg, 15000)
+            except Exception:
+                pass
     return dwg.find(chosen, oda) or ""
 
 
