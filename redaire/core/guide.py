@@ -380,8 +380,60 @@ _insert_after(STEPS_VENT, "vertical", _BY_KEY["sectorizacion"], _BY_KEY["compuer
 _insert_after(STEPS_VENT, "planos", LAMINAS)
 
 
+#: pasos del as-built de garaje (ambiente «asbuilt_garaje»): la red de un proyecto ya hecho, sacada de su DWG, para
+#: medir materiales, calcularla tal cual está y modificarla
+STEPS_ASBUILT: List[Step] = [
+    Step("plantas", "Plantas y su DWG",
+         "El asistente pregunta cuántos sótanos hay y la cota de cada uno, y su plano (DWG, DXF o PDF): cada uno "
+         "queda a su cota.", "RedAire_Floors"),
+    Step("datos", "Datos del garaje",
+         "Plazas, superficie útil, altura libre y si hay control de humo de cada planta, en un solo cuadro: con "
+         "ellos se comprueba la normativa.", "RedAire_GarageSetup"),
+    Step("plazas", "Cuenta las plazas",
+         "Busco las plazas en el plano y te propongo el número de cada planta.", "RedAire_CountParking",
+         optional=True),
+    Step("zona", "Marca la zona de garaje",
+         "Pincha dentro del garaje (o sus esquinas): da la superficie útil y limita las zonas y el CFD.",
+         "RedAire_GarageArea", optional=True),
+    Step("asbuilt_capas", "Capas de la instalación",
+         "Te propongo qué capas son conductos de extracción, de impulsión, etiquetas (medidas y caudales) y "
+         "rejillas; lo corriges y aceptas. Si el plano trae varias copias de la planta, eliges la de la instalación "
+         "con dos clics. Y la altura del eje de los conductos.", "RedAire_AsBuiltLayers"),
+    Step("asbuilt_red", "Reconstruye conductos y rejillas",
+         "Saco del plano cada tramo con su medida (bloqueada, como en obra) y cada rejilla con su caudal, y los "
+         "dibujo como red de RedAire a la cota de su planta. Lo que no se puede leer, te lo digo: no supongo nada.",
+         "RedAire_AsBuiltBuild"),
+    Step("equipo", "Coloca el extractor (y el impulsor) que hay",
+         "Clic en la punta de la red donde está el ventilador de obra: es el origen para calcular.",
+         "RedAire_GarageExtractor"),
+    Step("calcular", "Calcula la red tal cual está",
+         "Con las medidas del plano y los caudales de las rejillas: velocidades, pérdidas y presión del ventilador.",
+         "RedAire_Calculate"),
+    Step("avisos", "Revisa los avisos del cálculo",
+         "Lo que no cumple sale en rojo; «Consultar» dice por qué. Para un modificado, cambia conductos o rejillas "
+         "con los botones de Editar y vuelve a calcular.", "RedAire_Warnings", optional=True),
+    Step("revisar", "Comprueba la normativa",
+         "Informe por planta: CUMPLE / NO CUMPLE / PENDIENTE (HS 3 y SI 3 y, si aplica, la ordenanza), con la red "
+         "tal cual está.", "RedAire_GarageCheck"),
+    Step("zonas", "Zonas de extracción (Voronoi)",
+         "La zona de cada rejilla: verde si ≤ 100 m² (HS 3).", "RedAire_GarageZones", optional=True),
+    Step("cfd", "Barrido del aire (CFD)",
+         "Comprueba que las rejillas que hay barren la planta (zonas a menos de 0,10 m/s en rojo).",
+         "RedAire_GarageCFD", optional=True),
+    Step("asbuilt_medicion", "Medición de chapa y rejillas",
+         "m² de chapa (UNE 100716), metros de conducto circular (UNE 100717) y rejillas por medida, por planta y "
+         "en total; se puede guardar en CSV.", "RedAire_AsBuiltMeasure"),
+    Step("informe", "Informe de cálculo", "Informe de la red calculada.", "RedAire_Report", optional=True),
+    Step("bc3", "Mediciones BC3", "Mediciones para Presto por circuito y planta.", "RedAire_ExportBC3",
+         optional=True),
+    Step("ifc", "Exportar IFC (opcional)", "Modelo BIM de la red as-built.", "RedAire_IFC", optional=True),
+]
+
+
 def steps_for(ambiente: str = "") -> List[Step]:
     """Pasos del modo guiado según el ambiente del proyecto ("" = red de aire general)."""
+    if ambiente == "asbuilt_garaje":
+        return STEPS_ASBUILT
     if ambiente == "garaje":
         return STEPS_GARAJE
     if ambiente == "zonas_comunes":
@@ -435,7 +487,10 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "reconocer": bool(state.get("plano_reconocido")), "plazas": bool(state.get("plazas_contadas")),
             "locales_plano": n("locales_vivienda"), "impulsor": n("impulsores"), "fancoil": n("fancoils"),
             "recuperador_equipo": n("recuperadores"), "laminas": bool(state.get("laminas")),
-            "salida": state.get("salidas", 0) >= state.get("extractores", 0)}
+            "salida": state.get("salidas", 0) >= state.get("extractores", 0),
+            "asbuilt_capas": bool(state.get("asbuilt_capas")), "asbuilt_red": n("asbuilt_lineas"),
+            "asbuilt_medicion": bool(state.get("asbuilt_medicion")),
+            "avisos": bool(state.get("avisos_vistos"))}
     if garaje_nat:                                    # sin extractores: ni CO, ni cuadro de mando, ni salida
         out.update(co=True, mando=True, salida=True)
     return out

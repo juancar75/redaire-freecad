@@ -517,6 +517,35 @@ admisión abajo y cuadro de mandos fuera (ordenanza de robotizados de Madrid de 
 suave, directo), *ControlHumo* (prioridad de incendio, SI 3-8) y *Ventiladores* (0 = todos los del garaje) en
 Propiedades; *Modelo* DEMARO por defecto (añade la referencia). Partida en el BC3 (RA5, ud, sin precio).
 
+## Ambiente as-built de garaje (barra Edificio → Ambiente del proyecto)
+
+Para un proyecto de garaje **ya hecho**: sacas de su DWG los conductos (con su medida) y las rejillas (con su
+caudal) como una red de RedAire de verdad, y con ella mides la chapa y las rejillas, la calculas tal cual está,
+compruebas la normativa y el barrido del aire (CFD), y haces modificados con los botones de siempre. El panel
+«Pasos» te lleva en orden: plantas con su DWG, datos del garaje, capas, reconstruir, extractor, calcular, comprobar
+y medir.
+
+**Capas de la instalación** (barra As-built): en la planta activa te propongo qué capas son conductos de
+extracción, de impulsión, etiquetas (medidas como «950 x 350» y caudales) y rejillas, y lo corriges. Si el plano
+trae varias copias de la planta (los export de Revit traen la de arquitectura y la de instalación una al lado de
+otra), eliges la de la instalación con dos clics; si no, se contaría dos veces. Te pregunta también la altura del
+eje de los conductos (propone la de trabajo de la planta; solo cambia dónde se dibujan, no los m²).
+
+**Reconstruir conductos y rejillas** (barra As-built): crea una línea de conducto por tramo, con su circuito y su
+medida **bloqueada** como en el plano, y una rejilla por cada una del plano, con su caudal, conectada al conducto.
+Si la instalación está dibujada a otra escala (por ejemplo ×2), te lo dice y la reconstruye a tamaño real. Lo que
+no puede leer (un tramo sin etiqueta, una rejilla sin caudal) sale en una lista: no supone nada. Puedes volver a
+pulsarlo: rehace lo reconstruido de cada planta.
+
+**Alinear la red con la planta** (barra As-built): si la red quedó sobre la copia de la instalación, pincha un punto
+que reconozcas junto a ella (la esquina de un pilar) y el mismo punto en la planta de arquitectura: la red se mueve
+entera, con sus rejillas y ventiladores. Así la zona de garaje, las zonas de extracción y el CFD usan la planta
+buena.
+
+**Medición de chapa y rejillas** (barra As-built): m² de chapa de los conductos rectangulares (UNE 100716), metros
+de conducto circular (UNE 100717) y rejillas por medida, por planta y en total, sacados del plano; «Guardar CSV…» lo
+guarda para Excel. Tras calcular, el BC3 y el informe salen como en cualquier red.
+
 ## Vigas y pilares (barra Edificio)
 
 Con la planta activa: **viga** = clic en el inicio y el final de su eje (ancho y descuelgue bajo el techo en el

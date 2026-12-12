@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.171.0 — 2026-12-12
+
+- **Ambiente nuevo «As-built de garaje»** (Ambiente del proyecto): para un proyecto de garaje ya hecho. Del DWG de
+  cada planta saca los conductos (con su medida, bloqueada) y las rejillas (con su caudal) como red de RedAire de
+  verdad: con ella mides chapa (UNE 100716/100717) y rejillas, la calculas tal cual está, compruebas la normativa
+  (Comprobar CTE) y el barrido del aire (CFD), y haces modificados con los botones de siempre. Botones nuevos:
+  **Capas de la instalación**, **Reconstruir conductos y rejillas**, **Alinear la red con la planta** y
+  **Medición de chapa y rejillas**, con su propio panel Pasos.
+
 ## 0.170.0 — 2026-12-12
 
 - **Conversor de DWG propio, en Rust** (`tools/redaire-dwg2dxf`, con la librería acadrust, MPL-2.0): RedAire ya

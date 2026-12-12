@@ -53,6 +53,8 @@ def state(doc) -> dict:
         from . import floors as fl
         fls = fl.floors(doc)
         st["plantas"] = len(fls)
+        if any(getattr(f, "CapasAsBuilt", "") not in ("", "{}") for f in fls):
+            st["asbuilt_capas"] = True
         if any(getattr(f, "CapasArq", "") for f in fls):
             st["plano_reconocido"] = True
         st["garaje_natural"] = bool(fls) and all(str(getattr(f, "Ventilacion", "")) == "natural" for f in fls)
@@ -64,6 +66,8 @@ def state(doc) -> dict:
         pass
     for o in doc.Objects:
         t = objects.proxy_type(o)
+        if getattr(o, "RedAireAsBuilt", ""):                 # as-built: tramos y rejillas sacados del plano
+            st["asbuilt_lineas"] = st.get("asbuilt_lineas", 0) + 1
         if t == "RedAire_ExtraLoss" and getattr(o, "Silenciador", "no") not in ("no", ""):
             st["silenciadores"] += 1
         if t == "RedAire_ExtraLoss" and getattr(o, "Tipo", "") == "compuerta cortafuegos" \
@@ -274,6 +278,7 @@ class GuidePanel:
         if steps is not self.steps:
             self._build_buttons(steps)
             self.head.setText("<b>Garaje, paso a paso</b><br>" if amb == "garaje" else
+                              "<b>As-built de garaje, paso a paso</b><br>" if amb == "asbuilt_garaje" else
                               "<b>Dibujar una red, paso a paso</b><br>")
             self.head.setText(self.head.text() + "Pulsa el paso resaltado. Se marca solo cuando está hecho.")
         done = guide.done_steps(st)

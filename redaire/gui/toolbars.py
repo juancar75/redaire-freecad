@@ -81,13 +81,23 @@ BY_AMBIENTE["ventilacion_viviendas"] = [
     ("RedAire · Calcular ventilación", ["RedAire_Calculate", "RedAire_Results", "RedAire_Warnings",
                                         "RedAire_FireDampers", "RedAire_FireDamper", "RedAire_Noise"]),
     ("RedAire · Documentos ventilación", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet", "RedAire_ExportBC3"])]
+# as-built de garaje: la red sale del DWG; luego, lo del garaje que aplica (datos, comprobar, CFD) y editar la red
+BY_AMBIENTE["asbuilt_garaje"] = [
+    ("RedAire · As-built", ["RedAire_Guide", "RedAire_AsBuiltLayers", "RedAire_AsBuiltBuild", "RedAire_AsBuiltAlign",
+                            "RedAire_GarageExtractor", "RedAire_GarageImpulsor", "RedAire_Calculate",
+                            "RedAire_Warnings", "RedAire_AsBuiltMeasure"]),
+    ("RedAire · Garaje as-built", ["RedAire_GarageSetup", "RedAire_CountParking", "RedAire_GarageArea",
+                                   "RedAire_GarageCheck", "RedAire_GarageZones", "RedAire_GarageCFD"]),
+    ("RedAire · Modificar as-built", ["RedAire_Route", "RedAire_Branch", "RedAire_Place", "RedAire_Terminal",
+                                      "RedAire_LockSize", "RedAire_Query", "RedAire_Results"]),
+    ("RedAire · Documentos as-built", ["RedAire_Report", "RedAire_ExportBC3", "RedAire_Labels", "RedAire_IFC"])]
 #: barras que sobran en un ambiente (garaje: sin UTA, fancoils ni recuperadores)
 HIDE_IN_AMBIENTE = {
     "garaje": ["RedAire · Trazado", "RedAire · Climatización"],
     "zonas_comunes": ["RedAire · Trazado", "RedAire · Climatización", "RedAire · Editar red", "RedAire · Cálculo",
                       "RedAire · Documentos"],
 }
-for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas", "ventilacion_viviendas"):
+for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas", "ventilacion_viviendas", "asbuilt_garaje"):
     HIDE_IN_AMBIENTE[_k] = ["RedAire · Trazado", "RedAire · Climatización", "RedAire · Editar red",
                             "RedAire · Cálculo", "RedAire · Documentos"]
 #: botones de las barras ocultas que siguen en el menú RedAire en ese ambiente (poco usados, pero aplican)
@@ -107,6 +117,8 @@ _MENU_RED = ["RedAire_Terminal", "RedAire_Network", "RedAire_Series", "RedAire_C
              "RedAire_Dimension", "RedAire_CutLine", "RedAire_ExportView", "RedAire_Workshop"]
 for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas"):
     MENU_IN_AMBIENTE[_k] = ["RedAire_Diffuser", "RedAire_Flex"] + _MENU_RED
+MENU_IN_AMBIENTE["asbuilt_garaje"] = ["RedAire_Riser", "RedAire_Silencer", "RedAire_GarageNatural",
+                                      "RedAire_ReadPlan", "RedAire_Balance", "RedAire_Clash"] + _MENU_RED
 # ventilación de viviendas (HS 3): sin fancoils, difusores de climatización, flexibles ni pérdidas térmicas
 MENU_IN_AMBIENTE["ventilacion_viviendas"] = ["RedAire_Riser", "RedAire_Balance", "RedAire_Clash",
                                              "RedAire_Simulate"] + _MENU_RED

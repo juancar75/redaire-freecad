@@ -45,7 +45,15 @@ AMBIENTES = {
     "clima_oficinas": ("Climatización de oficinas", "RITE", True),
     "clima_residencias": ("Climatización de residencias", "RITE", True),
     "clima_viviendas": ("Climatización de viviendas", "RITE", True),
+    "asbuilt_garaje": ("As-built de garaje (desde el DWG)", "medición UNE 100716/100717, CTE DB-HS 3 y DB-SI", True),
 }
+#: ambientes que son un garaje (sus plantas llevan los datos del garaje y valen sus botones)
+GARAJES = ("garaje", "asbuilt_garaje")
+
+
+def is_garage(doc) -> bool:
+    """¿El proyecto es un garaje (nuevo o as-built)?"""
+    return doc is not None and current(doc) in GARAJES
 G = "Garaje"
 ABIERTO = ("sin decir", "sí", "no")
 
@@ -150,7 +158,7 @@ def apply(doc, key: str) -> str:
     if key not in AMBIENTES or not AMBIENTES[key][2]:
         raise ValueError(f"Ambiente «{key}» aún no disponible")
     set_current(doc, key)
-    if key == "garaje":
+    if key in GARAJES:
         from . import floors as fl
         for f in fl.floors(doc):
             ensure_garage_props(f)
@@ -894,7 +902,7 @@ def dialog(doc):
     cur = current(doc)
     opts = [f"{v[0]}" + ("" if v[2] else " (próximamente)") for v in AMBIENTES.values()]
     keys = list(AMBIENTES)
-    if cur == "garaje":
+    if cur in GARAJES:
         opts = ["Garaje: repartir caudal exigido en las aberturas", "Garaje: comprobar CTE (HS 3 / SI 3)"] + opts
         keys = ["_repartir", "_comprobar"] + keys
     item, ok = QtWidgets.QInputDialog.getItem(mw, "RedAire · Ambiente del proyecto",
@@ -911,13 +919,14 @@ def dialog(doc):
         return None
     name = apply(doc, k)
     _wt_message(mw, "RedAire · Ambiente", applied_message(doc, k), "")
-    if k == "garaje":                                # modo guiado: datos del garaje y panel de pasos
+    if k in GARAJES:                                 # modo guiado: panel de pasos (y datos del garaje nuevo)
         try:
             from . import guide_panel
             guide_panel.start()
         except Exception:
             pass
-        setup_dialog(doc)
+        if k == "garaje":
+            setup_dialog(doc)
     return name
 
 
@@ -1069,7 +1078,7 @@ def spacing_hint(doc, p) -> str:
     if doc is None or p is None:
         return ""
     amb = current(doc)
-    if amb == "garaje":
+    if amb in GARAJES:
         return gar.spacing_hint(p, extraction_points(doc, p[2]))
     if amb == "zonas_comunes":
         from . import zonas
@@ -1181,6 +1190,14 @@ def applied_message(doc, key: str) -> str:
         else:
             msg += ("\nSiguiente: crea las plantas (R, P) con su DXF; luego, los datos del garaje (plazas, "
                     "superficie útil, altura libre…) en un solo cuadro.")
+    elif key == "asbuilt_garaje":
+        msg += ("\n\n· Para un proyecto de garaje ya hecho: sacas de su DWG los conductos (con su medida) y las "
+                "rejillas (con su caudal) como red de RedAire, y con ella mides chapa y rejillas, la calculas tal cual "
+                "está, compruebas la normativa y el barrido del aire (CFD), y haces modificados."
+                "\n· Barra «RedAire · As-built»: Capas de la instalación, Reconstruir conductos y rejillas y Medición."
+                "\n\nTe acompaña el panel «Pasos» de la derecha: pulsa el paso resaltado.")
+        msg += ("\nSiguiente: «Capas de la instalación» en la planta que tiene la instalación." if fl.floors(doc) else
+                "\nSiguiente: crea las plantas (R, P) con el DWG de cada una.")
     elif key == "zonas_comunes":
         msg += ("\n\n· Las plantas y sus DXF se aprovechan tal cual (no se borra nada)."
                 "\n· Circuito de trazado: extracción, conducto circular (helicoidal: bocas de TD, CAB y CVAB); "

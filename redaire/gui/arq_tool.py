@@ -289,7 +289,7 @@ def apply_roles(doc, floor, roles: dict) -> str:
         msg += f" (también en {', '.join(f.Label for f in others)}, que usan el mismo plano)"
     from . import ambientes
     amb = ambientes.current(doc)
-    if amb == "garaje":
+    if amb in ambientes.GARAJES:
         msg += ". Siguiente: «Contar plazas» y «Zona de garaje» (puedes pinchar dentro del garaje)."
     elif amb == "ventilacion_viviendas":
         msg += ". Siguiente: «Locales desde el plano» (dos esquinas que abarquen una vivienda)."

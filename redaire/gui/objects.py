@@ -575,7 +575,7 @@ class DuctNetwork(_Proxy):
                             "zonas comunes, ventilación con aire exterior sin tratar, sale desmarcado)")
             try:                                     # ventilación (garaje, zonas comunes): aire exterior sin tratar
                 from .ambientes import current
-                obj.AireTratado = current(obj.Document) not in ("garaje", "zonas_comunes")
+                obj.AireTratado = current(obj.Document) not in ("garaje", "asbuilt_garaje", "zonas_comunes")
             except Exception:
                 obj.AireTratado = True
         if not hasattr(obj, "ParedDoble"):

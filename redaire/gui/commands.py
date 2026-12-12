@@ -1170,7 +1170,7 @@ def sheet_discipline(doc) -> str:
     """Disciplina del título de la lámina: la del ambiente del proyecto (garaje → ventilación)."""
     try:
         from . import ambientes
-        if ambientes.current(doc) == "garaje":
+        if ambientes.is_garage(doc):
             return "Ventilación de garaje"
     except Exception:
         pass
@@ -1526,7 +1526,7 @@ class _CmdGarage(_Cmd):
     def IsActive(self):
         from . import ambientes
         doc = App.ActiveDocument
-        return doc is not None and ambientes.current(doc) == "garaje"
+        return ambientes.is_garage(doc)
 
 
 class CmdGarageSetup(_CmdGarage):
@@ -1601,6 +1601,69 @@ class CmdCountParking(_CmdGarage):
     def Activated(self):
         from . import arq_tool
         arq_tool.start_count(App.ActiveDocument)
+
+
+class _CmdAsBuilt(_Cmd):
+    """Base de los botones del as-built de garaje: activos solo con el ambiente «asbuilt_garaje»."""
+
+    def IsActive(self):
+        from . import ambientes
+        doc = App.ActiveDocument
+        return doc is not None and ambientes.current(doc) == "asbuilt_garaje"
+
+
+class CmdAsBuiltLayers(_CmdAsBuilt):
+    """As-built: qué capas del plano son conductos, etiquetas y rejillas; parte del plano y altura del eje."""
+    ICON = "RedAire_AsBuiltLayers.svg"
+    MENU = "Capas de la instalación"
+    TIP = ("As-built: te propongo qué capas del plano de la planta activa son conductos de extracción, de "
+           "impulsión, etiquetas (medidas y caudales) y rejillas; lo corriges y aceptas. Si el plano trae varias "
+           "copias de la planta, eliges la de la instalación con dos clics. Y la altura del eje de los conductos.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import asbuilt_tool
+        asbuilt_tool.start_layers(App.ActiveDocument)
+
+
+class CmdAsBuiltBuild(_CmdAsBuilt):
+    """As-built: crear la red de RedAire (tramos con su medida bloqueada y rejillas con su caudal) desde el plano."""
+    ICON = "RedAire_AsBuiltBuild.svg"
+    MENU = "Reconstruir conductos y rejillas"
+    TIP = ("As-built: saca del plano cada tramo con su medida (bloqueada, como en obra) y cada rejilla con su "
+           "caudal, y los crea como red de RedAire a la cota de su planta: luego se calcula, se comprueba, se "
+           "mide y se modifica como cualquier red. Lo que no puede leer, te lo dice.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import asbuilt_tool
+        asbuilt_tool.build(App.ActiveDocument)
+
+
+class CmdAsBuiltAlign(_CmdAsBuilt):
+    """As-built: mover la red reconstruida encima de la planta de arquitectura (dos clics)."""
+    ICON = "RedAire_AsBuiltAlign.svg"
+    MENU = "Alinear la red con la planta"
+    TIP = ("As-built: si la instalación estaba en otra copia del plano, pincha un punto junto a la red (la esquina "
+           "de un pilar) y el mismo punto en la planta de arquitectura: la red se mueve entera.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import asbuilt_tool
+        asbuilt_tool.start_align(App.ActiveDocument)
+
+
+class CmdAsBuiltMeasure(_CmdAsBuilt):
+    """As-built: m² de chapa y rejillas por medida, por planta y en total."""
+    ICON = "RedAire_AsBuiltMeasure.svg"
+    MENU = "Medición de chapa y rejillas"
+    TIP = ("As-built: m² de chapa (UNE 100716), metros de conducto circular (UNE 100717) y rejillas por medida, "
+           "por planta y en total, sacados del plano; se puede guardar en CSV.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import asbuilt_tool
+        asbuilt_tool.measure(App.ActiveDocument)
 
 
 class CmdGarageZones(_CmdGarage):
@@ -2789,7 +2852,10 @@ class CmdWarnings(_Cmd):
             return
         auto_calculate(doc, show=False)
         n = inspect_tool.show_marks(doc, True)
-        _mark("comprobado")
+        _mark("avisos_vistos")
+        from . import ambientes
+        if ambientes.current(doc) != "asbuilt_garaje":     # en el as-built, «revisar» es Comprobar la normativa
+            _mark("comprobado")
         msg = (f"{n} elementos con avisos marcados en rojo: haz clic en uno con «Consultar» para ver qué "
                "le pasa y cómo arreglarlo. Pulsa de nuevo este botón para quitar las marcas."
                if n else "Sin avisos: todo cumple. Siguiente: el informe y el BC3.")
@@ -3393,6 +3459,10 @@ COMMANDS = {
     "RedAire_GarageOutlet": CmdGarageOutlet(),
     "RedAire_FittingChoice": CmdFittingChoice(),
     "RedAire_GarageCheck": CmdGarageCheck(),
+    "RedAire_AsBuiltLayers": CmdAsBuiltLayers(),
+    "RedAire_AsBuiltBuild": CmdAsBuiltBuild(),
+    "RedAire_AsBuiltAlign": CmdAsBuiltAlign(),
+    "RedAire_AsBuiltMeasure": CmdAsBuiltMeasure(),
     "RedAire_Room": CmdRoom(),
     "RedAire_RoomSetup": CmdRoomSetup(),
     "RedAire_RoomVent": CmdRoomVent(),

@@ -34,7 +34,7 @@ def default_circuit(doc) -> str:
     """Garaje: extracción; si no, el último circuito trazado."""
     try:
         from . import ambientes
-        if ambientes.current(doc) == "garaje":
+        if ambientes.is_garage(doc):
             return "extraccion"
     except Exception:
         pass
