@@ -1,5 +1,15 @@
 # Cambios de RedAire
 
+## 0.169.1 — 2026-12-12
+
+Probado con los DWG de un garaje real de tres sótanos (export de Revit) y FreeCAD real: cada plano entra a su cota,
+«Pinchar dentro» saca la zona de garaje y «Contar plazas» da lo que dice el plano en cada sótano.
+- **DWG sin reconvertir**: el DXF convertido (ODA File Converter o LibreDWG) se guarda en una caché por archivo y
+  fecha. Cambiar de planta, contar plazas o pinchar dentro ya no vuelve a convertir el plano, y no se acumulan
+  copias en la carpeta temporal (antes, unos 260 MB tras una sesión con tres sótanos); se guardan los 8 últimos.
+- **Zona de garaje**: si otra herramienta cierra su panel a medias, deja de escuchar la vista (antes daba errores
+  de Qt en cada clic o tecla).
+
 ## 0.169.0 — 2026-12-08
 
 **Garaje más rápido** (menos clics y cuadros; medido con el recorrido de clics reales en FreeCAD).

@@ -11,10 +11,15 @@ Si no hay ninguno, el técnico puede guardar el plano como DXF desde GstarCAD o 
 o instalar el ODA File Converter; RedAire se lo explica y no supone nada.
 
 Sin FreeCAD: la ruta que FreeCAD tenga configurada se pasa como argumento.
+
+El DXF convertido se guarda en una caché (carpeta ``redaire_dwg`` de los temporales) por ruta, tamaño y fecha del
+DWG y conversor: cambiar de planta, contar plazas o pinchar dentro no vuelve a convertir el plano, y solo se
+guardan los :data:`CACHE_MAX` últimos (cada DXF de un garaje real pesa 20-40 MB).
 """
 from __future__ import annotations
 
 import glob
+import hashlib
 import os
 import shutil
 import subprocess
@@ -26,6 +31,7 @@ ODA_URL = "https://www.opendesign.com/guestfiles/oda_file_converter"
 LIBREDWG_URL = "https://www.gnu.org/software/libredwg/"
 TIMEOUT_S = 300
 ODA_VERSION = "ACAD2018"        # versión del DXF que pide al ODA (la lee core/dxf.py)
+CACHE_MAX = 8                   # DXF convertidos que se guardan (los más recientes)
 
 HOW_TO = ("Para cargar un DWG, RedAire necesita un conversor a DXF en tu equipo:\n"
           f"  · ODA File Converter (gratuito): {ODA_URL}\n"
@@ -90,15 +96,49 @@ def command(exe: str, dwg: str, outdir: str) -> List[str]:
     return [exe, "-y", "-o", os.path.join(outdir, base + ".dxf"), dwg]
 
 
+def cache_root() -> str:
+    """Carpeta de la caché de DXF convertidos."""
+    return os.path.join(tempfile.gettempdir(), "redaire_dwg")
+
+
+def cache_dir(dwg: str, exe: str) -> str:
+    """Carpeta de la caché para este DWG (ruta, tamaño y fecha) y este conversor."""
+    st = os.stat(dwg)
+    key = f"{os.path.abspath(dwg)}|{st.st_size}|{st.st_mtime_ns}|{os.path.abspath(exe)}"
+    return os.path.join(cache_root(), hashlib.sha1(key.encode("utf-8")).hexdigest()[:16])
+
+
+def _prune(keep: str, n: int = CACHE_MAX) -> None:
+    """Borra de la caché lo más antiguo, salvo ``keep``, hasta dejar ``n`` carpetas."""
+    root = cache_root()
+    try:
+        dirs = [os.path.join(root, x) for x in os.listdir(root)]
+    except OSError:
+        return
+    dirs = sorted((d for d in dirs if os.path.isdir(d) and d != keep), key=os.path.getmtime, reverse=True)
+    for d in dirs[max(0, n - 1):]:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def convert(dwg: str, exe: str, outdir: Optional[str] = None) -> str:
-    """Convierte el DWG a DXF con ``exe``. Devuelve la ruta del DXF. ValueError si falla."""
+    """Convierte el DWG a DXF con ``exe``. Devuelve la ruta del DXF. ValueError si falla.
+
+    Sin ``outdir``, usa la caché: si el mismo DWG (sin cambios) ya se convirtió con ese conversor, devuelve ese
+    DXF sin volver a convertir."""
     if not os.path.isfile(dwg):
         raise ValueError(f"no encuentro el DWG «{dwg}»")
     if not exe or not os.path.isfile(exe):
         raise ValueError("no hay conversor de DWG a DXF.\n" + HOW_TO)
-    outdir = outdir or tempfile.mkdtemp(prefix="redaire_dwg_")
-    os.makedirs(outdir, exist_ok=True)
     base = os.path.splitext(os.path.basename(dwg))[0]
+    cached = not outdir
+    if cached:
+        outdir = cache_dir(dwg, exe)
+        hit = os.path.join(outdir, base + ".dxf")
+        if os.path.isfile(hit) and os.path.getsize(hit) > 0:
+            os.utime(outdir)                      # recién usado: lo último que se borra
+            return hit
+        _prune(outdir)
+    os.makedirs(outdir, exist_ok=True)
     target = os.path.join(outdir, base + ".dxf")
     if os.path.exists(target):
         os.remove(target)
@@ -106,16 +146,24 @@ def convert(dwg: str, exe: str, outdir: Optional[str] = None) -> str:
     if is_oda(exe) and not sys.platform.startswith("win") and not env.get("DISPLAY"):
         env.setdefault("QT_QPA_PLATFORM", "offscreen")     # el ODA de Linux es una aplicación Qt
     try:
-        r = subprocess.run(command(exe, dwg, outdir), capture_output=True, text=True, timeout=TIMEOUT_S, env=env)
-    except subprocess.TimeoutExpired:
-        raise ValueError(f"{label(exe)} no terminó en {TIMEOUT_S} s")
-    except OSError as e:
-        raise ValueError(f"no se pudo ejecutar {label(exe)}: {e}")
-    if not os.path.exists(target):
-        hits = glob.glob(os.path.join(outdir, "*.dxf"))
-        if len(hits) == 1:
-            target = hits[0]
-        else:
-            msg = (r.stderr or r.stdout or "").strip().splitlines()[-3:]
-            raise ValueError(f"{label(exe)} no generó el DXF" + (": " + " ".join(msg) if msg else ""))
+        try:
+            r = subprocess.run(command(exe, dwg, outdir), capture_output=True, text=True, timeout=TIMEOUT_S,
+                               env=env)
+        except subprocess.TimeoutExpired:
+            raise ValueError(f"{label(exe)} no terminó en {TIMEOUT_S} s")
+        except OSError as e:
+            raise ValueError(f"no se pudo ejecutar {label(exe)}: {e}")
+        if not os.path.exists(target):
+            hits = glob.glob(os.path.join(outdir, "*.dxf"))
+            if len(hits) == 1 and not cached:
+                target = hits[0]
+            elif len(hits) == 1:
+                os.replace(hits[0], target)     # en la caché, con el nombre que se busca la próxima vez
+            else:
+                msg = (r.stderr or r.stdout or "").strip().splitlines()[-3:]
+                raise ValueError(f"{label(exe)} no generó el DXF" + (": " + " ".join(msg) if msg else ""))
+    except ValueError:
+        if cached:                              # nada a medias en la caché
+            shutil.rmtree(outdir, ignore_errors=True)
+        raise
     return target

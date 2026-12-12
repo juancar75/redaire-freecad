@@ -251,7 +251,21 @@ class ZoneTool:
                   "Enter o «Terminar». Si no, pincha dentro de otro sitio; Retroceso lo quita.")
         return reg
 
+    def _panel_gone(self) -> bool:
+        """¿Otra herramienta cerró el panel (Qt ya borró sus botones)? Entonces esta deja de escuchar la vista."""
+        try:
+            self.panel.step.objectName()
+            return False
+        except RuntimeError:
+            try:
+                self.view.removeEventCallback("SoEvent", self.cb)
+            except Exception:
+                pass
+            return True
+
     def on_event(self, info):
+        if self._panel_gone():
+            return
         t = info.get("Type")
         if t == "SoKeyboardEvent" and info.get("State") == "DOWN":
             k = str(info.get("Key", "")).upper()

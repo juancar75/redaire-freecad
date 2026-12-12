@@ -148,6 +148,38 @@ def test_dwg_convierte_con_dwg2dxf_falso(tmp_path):
         dwg.convert(str(plano), str(bad), str(tmp_path / "sal2"))
 
 
+@pytest.mark.skipif(sys.platform.startswith("win"), reason="conversor falso en shell")
+def test_dwg_cache_no_reconvierte(tmp_path, monkeypatch):
+    """Sin carpeta de salida, el DXF va a la caché: el mismo DWG no se vuelve a convertir (cambiar de planta,
+    contar plazas o pinchar dentro releen el plano), uno cambiado sí, un fallo no deja nada y solo se guardan
+    los CACHE_MAX últimos."""
+    monkeypatch.setattr(dwg.tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
+    cuenta = tmp_path / "veces"
+    exe = tmp_path / "dwg2dxf"
+    exe.write_text(f"#!/bin/sh\necho x >> '{cuenta}'\necho DXF > \"$3\"\n")
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    plano = tmp_path / "planta.dwg"
+    plano.write_bytes(b"AC1032")
+    a = dwg.convert(str(plano), str(exe))
+    b = dwg.convert(str(plano), str(exe))
+    assert a == b and a.startswith(dwg.cache_root()) and cuenta.read_text().count("x") == 1
+    plano.write_bytes(b"AC1032 cambiado")
+    os.utime(plano, ns=(1, 2_000_000_000_000_000_000))
+    c = dwg.convert(str(plano), str(exe))
+    assert c != a and cuenta.read_text().count("x") == 2
+    bad = tmp_path / "malo"
+    bad.write_text("#!/bin/sh\nexit 1\n")
+    bad.chmod(bad.stat().st_mode | stat.S_IEXEC)
+    with pytest.raises(ValueError):
+        dwg.convert(str(plano), str(bad))
+    assert not os.path.exists(dwg.cache_dir(str(plano), str(bad)))
+    for i in range(dwg.CACHE_MAX + 3):
+        p = tmp_path / f"p{i}.dwg"
+        p.write_bytes(b"AC1032")
+        dwg.convert(str(p), str(exe))
+    assert len(os.listdir(dwg.cache_root())) == dwg.CACHE_MAX
+
+
 # ---------------------------------------------------------------- IFC: corte de mallas (sin ifcopenshell)
 def box(x0, y0, z0, x1, y1, z1):
     v = [(x, y, z) for z in (z0, z1) for y in (y0, y1) for x in (x0, x1)]
