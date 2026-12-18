@@ -11,7 +11,9 @@ Solo valores y cláusulas (la norma no se guarda en el repositorio):
 * Cap. 4, aislamiento de conductos metálicos: recto S = 2·(a+b)·L, circular S = Pm·L; codos
   S = P·L con L la longitud mayor del arco (4.3); reducciones S = (Pm·L)·1,4 con Pm en la mitad
   (4.4); injertos y tes S = P1·L1 + P2·L2 con L2 hasta el eje del principal (4.5); pantalón ×1,4
-  (4.6); superficies irregulares, cajeados y tolvas: recargo del 40 %.
+  (4.6, con los ejes del común y de las piernas + 40 %); superficies irregulares, cajeados y tolvas: recargo
+  del 40 %. En CLIMAVER la te se dibuja como el injerto recto de la fig. 5 (no con los codos de la bifurcación
+  de chapa de la UNE 100716) y el codo que cambia de medida, como codo y reducción aparte (3.2 y 3.3).
 
 Cómo lo aplica RedAire: cada tramo se mide por su eje entre nudos (perímetro exterior del
 aislamiento × longitud) y las piezas añaden lo que la norma cuenta de más o de menos respecto
@@ -88,6 +90,17 @@ def fitting_lines(res, duct_type: str, cfg: dict) -> List[Line]:
                 extra = 0.4 * (Pi + P) / 2 * l_red
                 note = f"{UNE} 4.4: (Pm·L)·1,4 con L = {c(l_red)} m (largo: criterio)"
             out.append(Line(f.id, so.id, "reduccion", extra, note))
+        elif f.kind == "pantalon" and m == "aislamiento" and si is not None and si.section is not None:
+            # 4.6: (P1·l1 + P2·l2 + P3·l3)·1,4; los ejes ya cuentan la pieza (mitad en el común, mitad en las
+            # piernas): se suma el 40 %
+            l_red = cfg.get("une100716", {}).get("reduction_length", 0.30)
+            Pc = ext_perimeter_m(si.section.envelope() if getattr(si.section, "n", 1) > 1 else si.section,
+                                 si.insulation_mm or e)
+            n_leg = getattr(so.section, "n", 1)
+            Pl = n_leg * ext_perimeter_m(so.section.single() if n_leg > 1 else so.section, e)
+            extra = 0.4 * (Pc + Pl) * l_red / 2
+            out.append(Line(f.id, so.id, "pantalon", extra,
+                            f"{UNE} 4.6: pantalón ×1,4 con L = {c(l_red)} m (largo: criterio)"))
         elif f.kind == "derivacion" and f.path == "ramal" and m == "aislante" \
                 and si is not None and si.section is not None:
             # L2 hasta la cara exterior del principal: se descuenta medio lado (ancho) del principal

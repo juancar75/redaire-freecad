@@ -106,3 +106,36 @@ def test_injerto_rectangular_sobre_circular():
     sec = res.segments[br.seg_out].section
     assert sec.shape == "rectangular"
     assert f"ØE {2 * (sec.a + sec.b) / math.pi:.0f}" in inj[0].size
+
+
+def test_climaver_te_injerto_recto_y_codo_con_reduccion_aparte():
+    """UNE 92315 (conductos aislantes): la te de CLIMAVER es un injerto recto (fig. 5), sin los codos de la
+    bifurcación de chapa, y el codo que cambia de medida va como codo y reducción (3.2 y 3.3)."""
+    from redaire.core import geom3d
+    st = Settings(shape="rectangular", circuit_name="IMP", duct_type="climaver")
+    lines = [((0, 0, 2600), (4000, 0, 2600)), ((4000, 0, 2600), (8000, 0, 2600)),
+             ((4000, 0, 2600), (4000, 3000, 2600))]
+    net = Network.from_lines(lines, st)
+    net.set_source((0, 0, 2600))
+    net.add_terminal((8000, 0, 2600), 600, 20)
+    net.add_terminal((4000, 3000, 2600), 400, 20)
+    res = solve(net)
+    g = geom3d.plan(net, res, load_config())
+    body = next(f for f in g.fittings if f.kind == "derivacion")
+    assert body.branch_elbows == []
+    net = _codo_que_reduce()
+    net.settings.duct_type = "climaver"
+    res = solve(net)
+    g = geom3d.plan(net, res, load_config())
+    assert [f.subtype for f in g.fittings if f.kind == "codo"] != ["reducción"]
+    assert [f for f in g.fittings if f.kind == "reduccion"]
+
+
+def test_aislamiento_de_pantalon_con_recargo():
+    """UNE 92315 4.6: aislamiento de un pantalón de chapa = (P1·l1 + P2·l2 + P3·l3)·1,4."""
+    from test_structure import _red_bajo_altura_libre
+    net = _red_bajo_altura_libre(4000)
+    net.settings.duct_type = "aislado_exterior"
+    res = solve(net)
+    pl = [x for x in res.ins_lines if x.kind == "pantalon"]
+    assert len(pl) == 2 and all(x.m2 > 0 and "4.6" in x.note for x in pl)

@@ -233,7 +233,7 @@ def plan(net, res, cfg: dict) -> Plan3D:
                 # reducción va dentro del codo de radio (el codo recto 3.4 sigue llevando la reducción aparte)
                 red_in_elbow = s_in.section != s_out.section and s_in.section.shape == "rectangular" and \
                     s_out.section.shape == "rectangular" and s_in.section.n == s_out.section.n and \
-                    getattr(s_out, "material", "") != "flexible"
+                    getattr(s_out, "material", "") != "flexible" and not is_cv     # en CLIMAVER, piezas aparte
                 free_out = length[so] - (l_red if s_out.section != s_in.section and not red_in_elbow else 0.0) \
                     - emb_res.get(so, 0.0)
                 if ends_in_elbow(so):
@@ -324,7 +324,8 @@ def plan(net, res, cfg: dict) -> Plan3D:
             branches = [so for so in outs if so != straight]
             from .une_en1506 import rect_elbow_center_radius_mm
             elbows = {}
-            if s_in.section.shape == "rectangular":
+            # en CLIMAVER la te es un injerto recto (UNE 92315 fig. 5): sin los codos de la bifurcación de chapa
+            if s_in.section.shape == "rectangular" and not is_cv:
                 for b in branches:
                     sb = segs[b].section
                     if sb is None or sb.shape != "rectangular" or abs(_dot(u_in, unit[b])) > 0.17:
