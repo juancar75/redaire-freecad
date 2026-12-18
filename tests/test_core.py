@@ -330,9 +330,11 @@ def test_une100717_round_pieces_in_ml():
     pcs = res.une.pieces
     assert pcs and all(p.unit == "ml" and p.norm.startswith("UNE 100717") for p in pcs)
     assert all(p.s == max(p.s_formula, 1.0) for p in pcs)          # mínimo 1 ml por pieza
-    cruz = [p for p in pcs if p.kind == "cruz" and p.ref == "A2"][0]
-    # cruz Ø400 con dos ramales Ø200: L = L1 + L2 + L3 + Ø, L1 = 0,20 + 0,10, L2 = L3 = 0,10
-    assert cruz.s_formula == pytest.approx(0.30 + 0.10 + 0.10 + 0.40)
+    cruz = [p for p in pcs if p.kind == "cruz conica" and p.ref == "A2"][0]
+    # cruz cónica (4.9) Ø400 a Ø355 con dos ramales Ø200: L = L1 + L2 + L3 + Ø, L1 = 0,20 + 0,10 + cono 0,30,
+    # L2 = L3 = 0,10; el cono va en la pieza, no como reducción aparte
+    assert cruz.s_formula == pytest.approx(0.30 + 0.30 + 0.10 + 0.10 + 0.40)
+    assert not [p for p in pcs if p.kind == "reduccion"]
     codo = [p for p in pcs if p.kind == "codo"][0]
     # codo Ø200, R = D (UNE-EN 1506 tabla 3): desarrollo exterior = π/2 · (0,20 + 0,10)
     assert codo.s_formula == pytest.approx(math.pi / 2 * (1.0 * 0.2 + 0.1))
@@ -700,8 +702,8 @@ def test_grille_neck_takes_grille_size():
     for s in necks:
         t = next(t for t in res.terminals.values() if s.id in t.route[-1:])
         assert s.section.label() == t.size and "lateral" in t.fit_note
-    # cuello recto medido como injerto (sin codo) y sin avisos de piezas que no caben
-    assert sum(p.kind == "injerto" for p in res.une.pieces) == 4
+    # cuello recto medido como cuello UNE 100716 3.17 (sin codo) y sin avisos de piezas que no caben
+    assert sum(p.kind == "cuello" for p in res.une.pieces) == 4
     assert not any("ocupan más" in w for w in res.warnings)
     # un ramal largo (> 1 m) se dimensiona normal
     res2 = solve(_rect_side_grilles(stub=1500))

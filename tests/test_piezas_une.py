@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Piezas de conducto como las definen la UNE 100716 (rectangular) y la UNE 100717 (circular): se dibujan y se
+miden como una sola pieza cuando la norma las define así (codo reducción, pantalón, cuello, te y cruz cónicas,
+derivación en Y, injerto rectangular sobre circular). Redes sintéticas, sin datos de obra."""
+import math
+import os
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from redaire.core import Network, load_config, solve  # noqa: E402
+from redaire.core.model import Settings  # noqa: E402
+
+
+def _codo_que_reduce():
+    st = Settings(shape="rectangular", circuit_name="EXT")
+    pts = [(0, 0, 2600), (6000, 0, 2600), (6000, 6000, 2600)]
+    net = Network.from_lines(list(zip(pts, pts[1:])), st)
+    net.set_source(pts[0])
+    net.add_terminal(pts[1], 2500, 20)
+    net.add_terminal(pts[2], 800, 20)
+    return net
+
+
+def test_codo_reduccion_una_pieza():
+    """UNE 100716 3.5 (fig. 4): codo y cambio de medida en el mismo nudo = un codo reducción, sin reducción aparte;
+    L = desarrollo exterior con la boca mayor, S con la boca de mayor perímetro."""
+    from redaire.core import geom3d
+    from redaire.core.une_en1506 import rect_elbow_center_radius_mm
+    net = _codo_que_reduce()
+    res = solve(net)
+    pcs = res.une.pieces
+    cr = [p for p in pcs if p.kind == "codo reduccion"]
+    assert len(cr) == 1 and "3.5" in cr[0].note
+    assert not [p for p in pcs if p.kind in ("reduccion", "codo")]
+    si = res.segments["T1"].section
+    so = res.segments["T2"].section
+    w = max(si.a, so.a) / 1000
+    rc = rect_elbow_center_radius_mm(w * 1000, 1.0) / 1000
+    L = math.pi / 2 * (rc + w / 2)
+    assert cr[0].s_formula == pytest.approx(max(si.perimeter_m, so.perimeter_m) * (L + 0.024))
+    g = geom3d.plan(net, res, load_config())
+    codos = [f for f in g.fittings if f.kind == "codo"]
+    assert len(codos) == 1 and codos[0].subtype == "reducción"
+    assert codos[0].section_in == si and codos[0].section_out == so
+    assert not [f for f in g.fittings if f.kind == "reduccion"]
+
+
+def test_pantalon_una_pieza_con_la_boca_comun():
+    """UNE 100716 3.12 (fig. 11): S = 2(A+B)·(L+UT) con la boca común (o el bulto de las piernas si es mayor)."""
+    from test_structure import _red_bajo_altura_libre
+    res = solve(_red_bajo_altura_libre(4000))
+    pants = [p for p in res.une.pieces if p.kind == "pantalon"]
+    assert len(pants) == 2 and all("3.12" in p.note for p in pants)
+    t3 = res.segments["T3"].section
+    env = t3.envelope()
+    for p in pants:
+        f = res.fittings[p.ref]
+        common = res.segments[f.seg_in].section
+        perim = max(common.perimeter_m, 2 * (env.a + env.b) / 1000)
+        assert p.s_formula == pytest.approx(perim * (0.30 + 0.024))
+
+
+def _y(shape_legs="circular"):
+    st = Settings(shape="circular", circuit_name="EXT")
+    lines = [((0, 0, 2600), (3000, 0, 2600)), ((3000, 0, 2600), (5000, 2000, 2600)),
+             ((3000, 0, 2600), (5000, -2000, 2600))]
+    net = Network.from_lines(lines, st)
+    net.set_source((0, 0, 2600))
+    net.add_terminal((5000, 2000, 2600), 600, 20)
+    net.add_terminal((5000, -2000, 2600), 600, 20)
+    return net
+
+
+def test_derivacion_en_y_sin_diametro():
+    """UNE 100717 4.10/4.11: dos piernas a 45° = derivación, L = L1 + L2 + L3 (sin sumar el Ø como la cruz)."""
+    res = solve(_y())
+    d = [p for p in res.une.pieces if p.kind.startswith("derivacion")]
+    assert len(d) == 1 and not [p for p in res.une.pieces if p.kind in ("cruz", "te")]
+    body = res.segments["T1"].section.a / 1000
+    leg = res.segments["T2"].section.a / 1000
+    conical = leg < body
+    assert d[0].kind == ("derivacion conica" if conical else "derivacion")
+    l1 = body / 2 + (0.30 if conical else 0.0)
+    assert d[0].s_formula == pytest.approx(l1 + 2 * (leg + 0.10))
+
+
+def test_injerto_rectangular_sobre_circular():
+    """UNE 100717 4.16: ramal rectangular sobre conducto circular, ØE = 2(A+B)/π y 1 ml."""
+    st = Settings(shape="circular", circuit_name="EXT")
+    lines = [((0, 0, 2600), (4000, 0, 2600)), ((4000, 0, 2600), (8000, 0, 2600)),
+             ((4000, 0, 2600), (4000, 3000, 2600))]
+    net = Network.from_lines(lines, st)
+    net.set_source((0, 0, 2600))
+    net.add_terminal((8000, 0, 2600), 600, 20)
+    net.add_terminal((4000, 3000, 2600), 400, 20)
+    res0 = solve(net)
+    br = next(f for f in res0.fittings.values() if f.kind == "derivacion" and f.path == "ramal")
+    net.segments[br.seg_out].shape = "rectangular"
+    res = solve(net)
+    inj = [p for p in res.une.pieces if p.kind == "injerto rectangular"]
+    assert len(inj) == 1 and inj[0].unit == "ml" and inj[0].s == 1.0
+    sec = res.segments[br.seg_out].section
+    assert sec.shape == "rectangular"
+    assert f"ØE {2 * (sec.a + sec.b) / math.pi:.0f}" in inj[0].size

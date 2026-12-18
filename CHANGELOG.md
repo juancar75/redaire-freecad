@@ -27,6 +27,16 @@
   tronco) y 3.11 «bifurcación triple» (paso recto y dos ramales), sin contar el tronco dos veces. El codo que no
   cabe con radio es en chapa el «codo recto» de 3.4 (fig. 3, en escuadra), dibujado y medido con S = 2(A+B)·(C+D+UT);
   el talón achaflanado queda solo para CLIMAVER.
+- Resto de piezas repasadas contra la UNE 100716 y la UNE 100717, una a una: donde la norma define una sola pieza,
+  RedAire ya no pone dos sueltas.
+  - **Codo reducción** (100716 3.5): el codo de radio que cambia de medida es una pieza curva que pasa de una boca a
+    la otra (antes, codo y reducción aparte); se mide con el desarrollo exterior y la boca de mayor perímetro.
+  - **Pantalón** (100716 3.12): se dibuja con cada mitad de la boca común pasando a su pierna, con la separación
+    abierta como en la figura (antes, una caja), y se mide como una pieza, S = 2(A+B)·(L+UT) con la boca común.
+  - **Cuello** de rejilla (100716 3.17) en vez de «injerto».
+  - **Te cónica y cruz cónica** (100717 4.6 y 4.9): el cono del paso recto va en la pieza, no como reducción aparte.
+  - **Derivación en Y** (100717 4.10 y 4.11, cónica si las piernas son menores): L = L1 + L2 + L3, sin sumar el Ø.
+  - **Injerto rectangular sobre circular** (100717 4.16): ØE = 2(A+B)/π, 1 ml.
 - Núcleo `redaire/core/asbuilt.py`: propone las capas de cada sistema, deduce la escala del dibujo de instalación
   comparando anchos dibujados con las etiquetas «A x B mm» (el técnico la confirma), saca el eje de cada tramo de sus
   dos caras, codos, reducciones y tes, lee medida, caudal y nº de tramo de las etiquetas, y las rejillas con su

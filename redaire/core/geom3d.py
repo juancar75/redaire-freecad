@@ -211,6 +211,7 @@ def plan(net, res, cfg: dict) -> Plan3D:
             s_out = segs[so]
             u_out = unit[so]
             ang = math.degrees(math.acos(max(-1.0, min(1.0, _dot(u_in, u_out)))))
+            done_red = False
             if ang >= min_ang and ang < 179:
                 n_vec = _norm(_add(u_out, u_in, -_dot(u_out, u_in)))
                 if s_in.section.shape == "circular":
@@ -221,10 +222,20 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     R = rd * 2 * _extent(f_in, s_in.section, n_vec)
                 else:
                     from .une_en1506 import rect_elbow_center_radius_mm
-                    R = rect_elbow_center_radius_mm(2 * _extent(f_in, s_in.section, n_vec), rw)
+                    w_bend = 2 * _extent(f_in, s_in.section, n_vec)
+                    if s_out.section != s_in.section and s_out.section.shape == "rectangular":
+                        n_out = _norm(_add(tuple(-x for x in u_in), u_out, _dot(u_in, u_out)))
+                        w_bend = max(w_bend, 2 * _extent(frames[so], s_out.section, n_out))   # codo reducción
+                    R = rect_elbow_center_radius_mm(w_bend, rw)
                 half = math.radians(ang) / 2
                 t = R * math.tan(half)
-                free_out = length[so] - (l_red if s_out.section != s_in.section else 0.0) - emb_res.get(so, 0.0)
+                # codo reducción (UNE 100716 3.5): rectangular que cambia de medida en el codo = una pieza, la
+                # reducción va dentro del codo de radio (el codo recto 3.4 sigue llevando la reducción aparte)
+                red_in_elbow = s_in.section != s_out.section and s_in.section.shape == "rectangular" and \
+                    s_out.section.shape == "rectangular" and s_in.section.n == s_out.section.n and \
+                    getattr(s_out, "material", "") != "flexible"
+                free_out = length[so] - (l_red if s_out.section != s_in.section and not red_in_elbow else 0.0) \
+                    - emb_res.get(so, 0.0)
                 if ends_in_elbow(so):
                     free_out *= 0.5                              # el otro medio, para el codo siguiente
                 free_in = length[sin] - trim_s[sin]
@@ -257,6 +268,16 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     R = t / math.tan(half) if half > 0 else 0.0
                     note = "radio reducido: no cabe el de SMACNA entre los nudos"
                     out.notes.append(f"Codo en {node}: {note}")
+                if R > 0 and t >= 0 and red_in_elbow:
+                    start = _add(p, u_in, -t)
+                    axis = _norm(_cross(u_in, u_out))
+                    out.fittings.append(FitGeo("codo", node, start, f_in, s_in.section, s_out.section,
+                                               center=_add(start, n_vec, R), axis=axis, angle_deg=ang,
+                                               radius=R, note=note, frame_out=frames[so], subtype="reducción"))
+                    trim_e[sin] += t
+                    trim_s[so] += t
+                    t = -1.0                                     # reducción ya hecha dentro del codo
+                    done_red = True
                 if R > 0 and t >= 0:
                     start = _add(p, u_in, -t)
                     axis = _norm(_cross(u_in, u_out))
@@ -267,7 +288,7 @@ def plan(net, res, cfg: dict) -> Plan3D:
                                                else (cv_elbow if s_in.section.shape == "rectangular" else "")))
                     trim_e[sin] += t
                     trim_s[so] += t
-            if s_out.section != s_in.section:
+            if s_out.section != s_in.section and not done_red:
                 p0 = _add(p, u_out, trim_s[so])
                 L = min(red_len(s_in.section, s_out.section), 0.9 * (length[so] - trim_s[so]))
                 out.fittings.append(FitGeo("reduccion", node, p0, frames[so], s_in.section, s_out.section,

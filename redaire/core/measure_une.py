@@ -208,6 +208,11 @@ def measure(net, res, cfg: dict) -> UneMeasurement:
 
     cut = defaultdict(float)   # m descontados de cada tramo recto
     bif: Dict[str, list] = {}  # nudo → ramales de la bifurcación (rectangular)
+    # codo reducción (UNE 100716 3.5): codo de radio y reducción en el mismo nudo y tramo = una sola pieza
+    elbow_at = {(f.node, f.seg_out) for f in res.fittings.values() if f.kind == "codo" and f.subtype != "tacón"}
+    red_at = {(f.node, f.seg_out) for f in res.fittings.values() if f.kind == "reduccion"
+              and f.seg_in in segs and not is_transformation(segs[f.seg_in].section, segs[f.seg_out].section)}
+    codo_red = elbow_at & red_at
     for f in res.fittings.values():
         so = segs[f.seg_out]
         si = segs.get(f.seg_in)
@@ -221,14 +226,16 @@ def measure(net, res, cfg: dict) -> UneMeasurement:
             continue
         sec = so.section
         if f.kind == "pantalon" and si is not None:
-            # pantalón (bifurcación o unión en Y): tramo común + n piernas, L = largo de fabricación
-            # repartido entre los dos tramos (criterio RedAire, como una transición)
+            # pantalón (UNE 100716 3.12, fig. 11): una pieza, S = 2(A+B)·(L+UT) con A x B la boca común y L el largo de
+            # la pieza (largo de fabricación, criterio); se toma la boca de mayor perímetro (común o bulto de las piernas)
             cut[f.seg_out] += l_red / 2
             cut[si.id] += l_red / 2
-            perim = si.section.perimeter_m + sec.perimeter_m          # común + las n piernas
-            out.pieces.append(_piece("pantalon", f.id, f"{si.section.label()} / {sec.label()}", perim, l_red / 2,
-                                     ut, f"pantalón ({f.subtype}): común y piernas con L = {l_red / 2:.2f} m "
-                                     "cada uno (criterio RedAire)"))
+            common, legs = (si.section, sec) if getattr(sec, "n", 1) > 1 else (sec, si.section)
+            env = legs.envelope() if getattr(legs, "n", 1) > 1 else legs
+            perim = max(common.perimeter_m, 2 * (env.a + env.b) / 1000)
+            out.pieces.append(_piece("pantalon", f.id, f"{si.section.label()} / {sec.label()}", perim, l_red,
+                                     ut, f"pantalón (3.12, fig. 11; {f.subtype}): boca común {common.label()}, "
+                                     f"L = {l_red:.2f} m (largo de fabricación, criterio)"))
             continue
         if f.kind == "codo" and f.subtype == "tacón":
             # no cabe el codo de radio: codo recto de la UNE 100716 3.4 (fig. 3), S = 2(A+B)·(C+D+UT), con C y D
@@ -245,15 +252,26 @@ def measure(net, res, cfg: dict) -> UneMeasurement:
         elif f.kind == "codo":
             from .une_en1506 import rect_elbow_center_radius_mm
             w = f.bend_w / 1000
-            rc = rect_elbow_center_radius_mm(f.bend_w, rw) / 1000     # r interior ≥ 100 mm (UNE-EN 1505)
+            if (f.node, f.seg_out) in codo_red and si is not None:     # codo reducción: radio con la boca mayor
+                w = max(w, (si.section.a if abs(f.bend_w - sec.a) < 1e-6 else si.section.b) / 1000)
+            rc = rect_elbow_center_radius_mm(w * 1000, rw) / 1000     # r interior ≥ 100 mm (UNE-EN 1505)
             tang = rc * math.tan(math.radians(f.angle) / 2)
             cut[f.seg_out] += tang
             if si is not None:
                 cut[si.id] += tang
-            L = math.radians(f.angle) * (rc + w / 2)
             big = max(sec.perimeter_m, si.section.perimeter_m if si else 0)
+            if (f.node, f.seg_out) in codo_red and si is not None:
+                # codo reducción (3.5, fig. 4): la reducción va dentro del codo; L = desarrollo exterior con el ancho
+                # mayor de las dos bocas, boca de mayor perímetro
+                L = math.radians(f.angle) * (rc + w / 2)
+                out.pieces.append(_piece("codo reduccion", f.id, f"{f.size_in}→{f.size_out}", big, L, ut,
+                                         f"codo reducción (3.5, fig. 4): L = desarrollo exterior; R/W {rw} (criterio)"))
+                continue
+            L = math.radians(f.angle) * (rc + w / 2)
             out.pieces.append(_piece("codo", f.id, sec.label(), big, L, ut,
                                      f"L = desarrollo exterior (3.3, fig. 2); R/W {rw} (criterio)"))
+        elif f.kind == "reduccion" and (f.node, f.seg_out) in codo_red:
+            continue                                       # va dentro del codo reducción
         elif f.kind == "reduccion":
             cut[f.seg_out] += l_red / 2
             if si is not None:
@@ -270,13 +288,23 @@ def measure(net, res, cfg: dict) -> UneMeasurement:
                                      f"tras la te; L = {l_red} m (largo de fabricación, criterio); boca de "
                                      "mayor perímetro (3.6)"))
         elif f.kind == "derivacion" and f.path == "ramal" and "cuello de rejilla" in (so.size_src or ""):
-            # cuello recto de rejilla lateral: injerto sobre el tronco, sin codo (criterio)
+            # cuello recto de rejilla lateral: cuello de la UNE 100716 (3.17, fig. 19), S = 2(A+B)·(L+UT), con L desde
+            # la cara del tronco hasta la rejilla
             main = si.section if si else sec
             l2 = max(so.length - main.a / 2000, 0.0)
             cut[f.seg_out] += so.length
-            out.pieces.append(_piece("injerto", f.id, f"{main.label()} / {sec.label()} (cuello rejilla)",
+            out.pieces.append(_piece("cuello", f.id, f"{sec.label()} sobre {main.label()}",
                                      sec.perimeter_m, l2, ut,
-                                     "cuello recto de rejilla: L = desde la cara del tronco (criterio)"))
+                                     "cuello (3.17, fig. 19): L = desde la cara del tronco hasta la rejilla"))
+        elif f.kind == "derivacion" and f.path == "ramal" and si is not None and \
+                si.section.shape in ("circular", "oval"):
+            # ramal rectangular que sale de un conducto circular u oval: injerto rectangular sobre circular
+            # (UNE 100717 4.16, fig. 15): ØE = 2(A+B)/π, 1 ml
+            de = 2 * (sec.a + sec.b) / math.pi
+            cut[f.seg_out] += cfg.get("une100717", {}).get("tap_length", 0.10)
+            out.pieces.append(_ml("injerto rectangular", f.id, f"ØE {de:.0f} ({sec.label()} sobre "
+                                  f"{si.section.label()})", 1.0,
+                                  "UNE 100717 4.16: ØE = 2(A+B)/π, L = 1 ml"))
         elif f.kind == "derivacion" and f.path == "ramal":
             bif.setdefault(f.node, []).append(f)
 
@@ -403,31 +431,60 @@ def measure_round(net, res, cfg: dict, out: UneMeasurement) -> None:
                                       f"UNE 100717 4.13 injerto plano sobre {segs[b.seg_in].section.label()}: "
                                       "L = 1 ml"))
             branches = []
+        ders = branches + straight
+        y_split = len(ders) == 2 and all(15 <= (f.angle or 0) <= 75 for f in ders)
+        if y_split:
+            # derivación en Y (UNE 100717 4.10 simple, 4.11 cónica si las piernas son menores que el cuerpo):
+            # L = L1 + L2 + L3, sin Ø (cuerpo L1 y las dos piernas)
+            body = segs[ders[0].seg_in].section
+            d = major(body) / 1000
+            legs = [segs[f.seg_out].section for f in ders]
+            conical = any(major(x) < major(body) - 1e-6 for x in legs)
+            l1 = d / 2 + (l_red if conical else 0.0)
+            l_leg = max(major(x) for x in legs) / 1000 + l_inj
+            cut[ders[0].seg_in] += l1
+            for f in ders:
+                cut[f.seg_out] += l_leg
+            L = l1 + 2 * l_leg
+            kind = "derivacion conica" if conical else "derivacion"
+            out.pieces.append(_ml(kind, ders[0].id, f"{body.label()} a " + "/".join(x.label() for x in legs), L,
+                                  f"L = L1 + L2 + L3 ({'4.11' if conical else '4.10'}); L1 = Ø/2"
+                                  + (f" + cono {l_red} m" if conical else "")
+                                  + f", piernas Ø + {l_inj} m (criterio de fabricación)"))
+            branches, straight = [], []
         if branches:
             body = segs[branches[0].seg_in].section
             d = major(body) / 1000
             l1 = max(major(segs[b.seg_out].section) for b in branches) / 1000 + body_extra
+            # te o cruz cónica (4.6, 4.9): el paso recto sale menor que el cuerpo; el cono va en el cuerpo de la pieza
+            conical = any(f.size_in != f.size_out for f in straight)
+            lc = l_red if conical else 0.0
             cut[branches[0].seg_in] += l1 / 2
             for f in straight:
-                cut[f.seg_out] += l1 / 2
+                cut[f.seg_out] += l1 / 2 + lc
             for b in branches:
                 cut[b.seg_out] += d / 2 + l_inj
             if len(branches) == 1:
-                L = l1 + l_inj + d / 2
-                kind = "te"
+                L = l1 + lc + l_inj + d / 2
+                kind, ref_no = ("te conica", "4.6") if conical else ("te", "4.5")
                 note = "L = L1 + L2 + Ø/2"
             else:
-                L = l1 + l_inj * len(branches) + d
-                kind = "cruz"
+                L = l1 + lc + l_inj * len(branches) + d
+                kind, ref_no = ("cruz conica", "4.9") if conical else ("cruz", "4.8")
                 note = "L = L1 + L2 + L3 + Ø"
             sizes = "/".join(segs[b.seg_out].section.label() for b in branches)
+            if conical:
+                sizes += " salida " + "/".join(f.size_out for f in straight)
             out.pieces.append(_ml(kind, branches[0].id, f"{body.label()} ramal {sizes}", L,
-                                  f"{note} (4.5/4.8); L1 = Ø ramal + {body_extra} m, L2 = {l_inj} m (criterio de fabricación)"))
+                                  f"{note} ({ref_no}); L1 = Ø ramal + {body_extra} m"
+                                  + (f" + cono {l_red} m" if conical else "")
+                                  + f", L2 = {l_inj} m (criterio de fabricación)"))
+        elif straight and segs[straight[0].seg_in].section.shape != "rectangular":
             for f in straight:
                 if f.size_in != f.size_out:
                     cut[f.seg_out] += l_red
                     out.pieces.append(_ml("reduccion", f.id, f"{f.size_in}→{f.size_out}", l_red,
-                                          f"tras la te; L = {l_red} m (criterio de fabricación)"))
+                                          f"tras el injerto; L = {l_red} m (criterio de fabricación)"))
     for sid, node in capped_ends(net, res):
         if sid in rnd:
             out.pieces.append(_ml("tapa", sid, segs[sid].section.label(), 1.0, "UNE 100717 4.15 tapa: L = 1 ml"))

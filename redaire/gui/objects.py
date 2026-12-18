@@ -1110,9 +1110,7 @@ def element_solids(net, res, cfg=None, pl=None):
             elif f.kind == "compuerta":
                 out.append((("fit", i), damper_solid(f)))
             elif f.kind in ("reduccion", "embocadura"):
-                w0 = _placed(section_face(f.section_in), f.start, f.frame_in).OuterWire
-                w1 = _placed(section_face(f.section_out), f.end, f.frame_out).OuterWire
-                out.append((("fit", i), Part.makeLoft([w0, w1], True)))
+                out.append((("fit", i), fitting_solid(f)))
         except Exception as e:
             App.Console.PrintWarning(f"RedAire: no se pudo dibujar {f.kind} en {f.node}: {e}\n")
     from ..core.geom3d import panels
@@ -1203,6 +1201,8 @@ def fitting_solid(f):
         except Exception:
             pass
         return Part.makeCompound(parts)
+    if f.kind == "reduccion" and _is_pantalon(f):
+        return pantalon_solid(f)
     if f.kind in ("reduccion", "embocadura"):
         w0 = _placed(section_face(f.section_in), f.start, f.frame_in).OuterWire
         w1 = _placed(section_face(f.section_out), f.end, f.frame_out).OuterWire
@@ -1254,6 +1254,11 @@ def elbow_solid(f):
     side = abs(sum(x[i] * c[i] for i in range(3))) * a + abs(sum(y[i] * c[i] for i in range(3))) * b
     if f.subtype == "tres piezas":
         return three_piece_elbow(f, side)
+    if f.subtype == "reducción" and f.section_out is not None and f.section_out != f.section_in:
+        try:
+            return reducing_elbow(f)
+        except Exception as ex:
+            App.Console.PrintWarning(f"RedAire: codo reducción en {f.node} sin dibujar entero: {ex}\n")
     if f.subtype == "tacón":
         return heel_elbow(f, side)
     if f.radius >= 0.5 * side + 1.0:
@@ -1282,6 +1287,69 @@ def elbow_solid(f):
         fr = transport(f.frame_in, (u.x, u.y, u.z))
         pieces.append(duct_solid(vtx - u * ext, b, f.section_in, fr))
     return Part.makeCompound(pieces)
+
+
+REDUCING_ELBOW_STEPS = 8   # dibujo: secciones intermedias del codo reducción
+
+
+def reducing_elbow(f):
+    """Codo reducción de la UNE 100716 (3.5, fig. 4): una pieza curva cuya sección pasa de la de entrada a la de
+    salida a lo largo del codo (loft de secciones rectangulares giradas alrededor del eje de curvatura)."""
+    import dataclasses
+    c = App.Vector(*f.center)
+    ax = App.Vector(*f.axis)
+    s0 = App.Vector(*f.start)
+    x0, y0, z0 = (App.Vector(*v) for v in f.frame_in)
+    rot_end = App.Rotation(ax, f.angle_deg)
+    # qué lado de la salida corresponde al lado A de la entrada (los ejes de salida pueden ir cambiados)
+    a_out, b_out = f.section_out.a, f.section_out.b
+    if f.frame_out is not None and abs(rot_end.multVec(x0).dot(App.Vector(*f.frame_out[0]))) < 0.5:
+        a_out, b_out = b_out, a_out
+    wires = []
+    for k in range(REDUCING_ELBOW_STEPS + 1):
+        t = k / REDUCING_ELBOW_STEPS
+        rot = App.Rotation(ax, f.angle_deg * t)
+        p = c + rot.multVec(s0 - c)
+        fr = tuple((v.x, v.y, v.z) for v in (rot.multVec(x0), rot.multVec(y0), rot.multVec(z0)))
+        sec = dataclasses.replace(f.section_in, a=f.section_in.a + (a_out - f.section_in.a) * t,
+                                  b=f.section_in.b + (b_out - f.section_in.b) * t)
+        wires.append(_placed(section_face(sec), (p.x, p.y, p.z), fr).OuterWire)
+    return Part.makeLoft(wires, True)
+
+
+def pantalon_solid(f):
+    """Pantalón de la UNE 100716 (3.12, fig. 11): cada parte de la boca común pasa a su pierna (un loft por
+    pierna, fusionados), con la separación entre piernas abierta como en la figura."""
+    import dataclasses
+    si, so = f.section_in, f.section_out
+    common_in = getattr(si, "n", 1) <= 1
+    common, legs = (si, so) if common_in else (so, si)
+    n = legs.n
+    one, env = legs.single(), legs.envelope()
+    lap = 2.0                                      # mm: las partes de la boca común se solapan para fundirse
+    parts = []
+    for i in range(n):
+        x0 = -common.a / 2 + i * common.a / n - (lap if i > 0 else 0.0)
+        x1 = -common.a / 2 + (i + 1) * common.a / n + (lap if i < n - 1 else 0.0)
+        dx_l = -env.a / 2 + one.a / 2 + i * (env.a - one.a) / (n - 1)
+        fc = section_face(dataclasses.replace(common, a=x1 - x0))
+        fc.translate(App.Vector((x0 + x1) / 2, 0, 0))
+        fl = section_face(one)
+        fl.translate(App.Vector(dx_l, 0, 0))
+        w_c = _placed(fc, f.start if common_in else f.end, f.frame_in if common_in else f.frame_out).OuterWire
+        w_l = _placed(fl, f.end if common_in else f.start, f.frame_out if common_in else f.frame_in).OuterWire
+        parts.append(Part.makeLoft([w_c, w_l] if common_in else [w_l, w_c], True))
+    try:
+        sol = parts[0].fuse(parts[1:]).removeSplitter()
+        if sol.isValid():
+            return sol
+    except Exception:
+        pass
+    return Part.makeCompound(parts)
+
+
+def _is_pantalon(f) -> bool:
+    return f.section_out is not None and (getattr(f.section_in, "n", 1) > 1) != (getattr(f.section_out, "n", 1) > 1)
 
 
 def heel_elbow(f, side):
