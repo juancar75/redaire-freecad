@@ -170,3 +170,11 @@ def test_bim_clase_material_y_medicion_une_de_cada_pieza():
     pant = [e for e in els if e.name.startswith("Pantalón")]
     assert len(pant) == 2 and all(e.predefined == "JUNCTION" and "pantalon" in e.props["Medicion_piezas"][1]
                                   for e in pant)
+
+
+def test_une_en1506_reduccion_excentrica():
+    """UNE-EN 1506 5.4.5 (fig. 8): concéntrica l = (d1 − d2)/(2·tg(α/2)); excéntrica l = (d1 − d2)/tg α."""
+    from redaire.core.une_en1506 import eccentric_reduction_length_mm, reduction_length_mm
+    assert reduction_length_mm(400, 300, 30, False) == pytest.approx(100 / (2 * math.tan(math.radians(15))))
+    assert eccentric_reduction_length_mm(400, 300, 30, False) == pytest.approx(100 / math.tan(math.radians(30)))
+    assert eccentric_reduction_length_mm(400, 300, 30) == pytest.approx(100 / math.tan(math.radians(30)) + 2 * 50)

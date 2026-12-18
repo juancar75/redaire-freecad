@@ -9,8 +9,11 @@ Lo que usa RedAire (valores de la norma; su texto no se reproduce):
   (R/D = 1); largo efectivo l = r_m · tg(α/2).
 - **Piezas en T** (5.4.3): l1 > 0,5·d3 + r y l3 > 0,5·d1 + r con r ≥ 10 mm (embutidas); en T
   cónicas, s > 0,15·d3 en lugar de r.
-- **Reducciones** (5.4.5): l = (d1 − d2) / (2·tg(α/2)) en concéntricas, 15° < α < 60° (hasta
-  Ø315, embutidas, hasta 90°).
+- **Reducciones** (5.4.5, fig. 8): l = (d1 − d2) / (2·tg(α/2)) en concéntricas y l = (d1 − d2) / tg α en
+  excéntricas (una generatriz recta), 15° < α < 60° (hasta Ø315, embutidas, hasta 90°).
+  Contrastado con el texto completo de la norma (18/12/2026): diámetros (tabla 1), solapes (tabla 2), codos
+  (tabla 3, l = r_m·tg(α/2); segmentados: 90° con tres segmentos como mínimo, 45° y 30° con dos), ramales y T
+  (figs. 4 a 6) y cierres (5.4.6).
 """
 from __future__ import annotations
 
@@ -37,6 +40,13 @@ def reduction_length_mm(d1: float, d2: float, alpha_deg: float = 30.0, with_over
     """Largo de una reducción concéntrica: tramo cónico (5.4.5) + los dos solapes de unión."""
     a = max(15.0, min(60.0, alpha_deg))
     cone = abs(d1 - d2) / (2 * math.tan(math.radians(a) / 2))
+    return cone + (2 * overlap_mm(max(d1, d2)) if with_overlaps else 0.0)
+
+
+def eccentric_reduction_length_mm(d1: float, d2: float, alpha_deg: float = 30.0, with_overlaps: bool = True) -> float:
+    """Largo de una reducción excéntrica (fig. 8 b): l = (d1 − d2) / tg α, más los dos solapes de unión."""
+    a = max(15.0, min(60.0, alpha_deg))
+    cone = abs(d1 - d2) / math.tan(math.radians(a))
     return cone + (2 * overlap_mm(max(d1, d2)) if with_overlaps else 0.0)
 
 
