@@ -367,6 +367,9 @@ def _per_floor(doc):
                                 inmerso=None if not ub else ub.startswith("inmerso"),
                                 outlet=gout.outlet(src, res.q_total or 0.0)))
         for t in res.terminals.values():
+            nt = net.terminals.get(t.id) if hasattr(net, "terminals") and hasattr(t, "id") else None
+            if getattr(nt, "kind", "") == "salida exterior":
+                continue                       # boca de expulsión en cubierta: no es abertura del garaje
             nd = net.nodes.get(t.node) if hasattr(net.nodes, "get") else None
             if nd is None:
                 continue
@@ -1063,7 +1066,8 @@ def extraction_points(doc, z: float, exclude=()) -> list:
     f = fl.floor_for_z(doc, z)
     out = []
     for o in doc.Objects:
-        if objects.proxy_type(o) != "RedAire_Terminal" or o in exclude:
+        if objects.proxy_type(o) != "RedAire_Terminal" or o in exclude or \
+                getattr(o, "Tipo", "") == "salida exterior":
             continue
         if (tcat.catalogs().get(getattr(o, "Modelo", "")) or {}).get("system") == "impulsion":
             continue

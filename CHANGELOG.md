@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.172.2 — 2026-12-18
+
+- Comprobar CTE (garaje): la boca de expulsión de la vertical en cubierta ya no cuenta como abertura de extracción
+  del garaje. Antes entraba en la separación entre aberturas y en el recuento, y podía dar una separación falsa
+  de más de 10 m.
+
 ## 0.172.1 — 2026-12-18
 
 - En los ambientes de climatización (oficinas, residencias, viviendas: también gimnasios, colegios…) las redes nuevas
