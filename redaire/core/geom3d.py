@@ -17,7 +17,8 @@ Piezas que se dibujan (en mm):
 - **Derivación (te)**: cuerpo recto con la sección del tronco y longitud L1 = mayor dimensión de
   los ramales + `une100717.tee_body_extra` (0,10 m), centrado en el nudo (como mide la UNE
   100717). El paso recto sigue tras el cuerpo (con reducción si cambia de sección) y cada ramal
-  nace en la pared del cuerpo.
+  nace en la pared del cuerpo. Sin paso recto (el tronco llega de frente y se abre a los dos lados), el cuerpo
+  pasa del nudo hasta la pared del otro lado de los ramales, para que la boca de cada ramal quede entera.
 
 Orientación de las secciones rectangulares y ovales: en tramos horizontales el ancho va en
 horizontal y el alto en vertical (como el dimensionado); en montantes se hereda la del tramo
@@ -297,8 +298,15 @@ def plan(net, res, cfg: dict) -> Plan3D:
                 straight = None
             branches = [so for so in outs if so != straight]
             l1 = max(2 * _extent(frames[b], segs[b].section, u_in) for b in branches) + tee_extra
-            half_in = min(l1 / 2 if straight else l1, 0.9 * (length[sin] - trim_s[sin]))
-            half_out = min(l1 / 2, 0.9 * length[straight]) if straight else 0.0
+            if straight:
+                half_in = min(l1 / 2, 0.9 * (length[sin] - trim_s[sin]))
+                half_out = min(l1 / 2, 0.9 * length[straight])
+            else:
+                # te sin paso recto (el tronco llega de frente y se abre a los dos lados, o en codo): el cuerpo
+                # pasa del nudo hasta la pared del otro lado de los ramales, para que su boca quede entera
+                ext = max(_extent(frames[b], segs[b].section, u_in) for b in branches)
+                half_out = ext
+                half_in = min(max(l1 - ext, ext), 0.9 * (length[sin] - trim_s[sin]))
             body = FitGeo("derivacion", node, _add(p, u_in, -half_in), f_in, s_in.section, s_in.section,
                           end=_add(p, u_in, half_out), frame_out=f_in)
             body.branch_starts = []

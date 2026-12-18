@@ -165,3 +165,23 @@ def test_rejilla_abajo_en_la_chapa():
     # por fuera de la cara de abajo (alto 250): la cara vista 30 mm por debajo y la trasera sobre la chapa
     assert all(abs(z - (-125.0 - termgeo.REPR_FONDO)) < 1e-6 for z in zs)
     assert all(p.params[2] == -termgeo.REPR_FONDO for p in g.prims[:4])
+
+
+def test_te_sin_paso_recto_cubre_los_ramales():
+    """Tronco que llega de frente y se abre a izquierda y derecha: el cuerpo de la te cubre la boca entera de los
+    ramales (antes acababa en su eje y dejaba un hueco)."""
+    from redaire.core import geom3d
+    from redaire.core.model import Network
+    from redaire.core.solver import solve
+    net = Network.from_lines([((0, 5000, 0), (0, 0, 0)), ((0, 0, 0), (-4000, 0, 0)), ((0, 0, 0), (4000, 0, 0))])
+    net.add_terminal((-4000, 0, 0), 1000.0)
+    net.add_terminal((4000, 0, 0), 1000.0)
+    net.set_source((0, 5000, 0))
+    res = solve(net)
+    from redaire.core.data import load_config
+    g = geom3d.plan(net, res, load_config())
+    body = next(f for f in g.fittings if f.kind == "derivacion")
+    half_branch = max(s.section.a for s in res.segments.values() if abs(net.nodes[s.n_from].xyz[1] - 0) < 1
+                      and abs(net.nodes[s.n_to].xyz[1]) < 1) / 2
+    ys = sorted([body.start[1], body.end[1]])
+    assert ys[0] <= -half_branch + 1e-6          # pasa del eje hasta la pared del otro lado

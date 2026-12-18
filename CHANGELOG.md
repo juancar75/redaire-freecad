@@ -16,6 +16,9 @@
   chapa (por fuera, con la trasera apoyada en ella), con su largo a lo largo del conducto, sin cuello ni ramal. El conducto sigue hasta su tapa pasada la última
   rejilla: una punta sin caudal con medida fijada se dibuja y se mide con esa medida. Las rejillas abajo colgadas de
   un cuello también ponen su largo a lo largo del conducto.
+- Te sin paso recto (el tronco llega de frente y se abre a izquierda y derecha, como en los ramales del garaje):
+  el cuerpo de la te llegaba solo hasta el eje de los ramales y dejaba un hueco en la mitad de su boca; ahora pasa
+  hasta la pared del otro lado y los ramales nacen enteros.
 - Núcleo `redaire/core/asbuilt.py`: propone las capas de cada sistema, deduce la escala del dibujo de instalación
   comparando anchos dibujados con las etiquetas «A x B mm» (el técnico la confirma), saca el eje de cada tramo de sus
   dos caras, codos, reducciones y tes, lee medida, caudal y nº de tramo de las etiquetas, y las rejillas con su
