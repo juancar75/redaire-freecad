@@ -117,6 +117,8 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     storeys = _storeys(f, owner, context)
     _dbg("estandar")
     std = _standard(f)
+    _dbg("materiales")
+    n_mat = _materials(f, owner)
     _dbg("aislamientos")
     n_cov = _coverings(f, owner)
     _dbg("colores")
@@ -126,7 +128,7 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     _dbg("fin")
     return {"sistemas": list(systems), "tipos": typed, "puertos": n_ports, "conexiones": n_links,
             "plantas": storeys, "estandar": std, "colores": painted,
-            "aislamientos": n_cov, "globalid_estables": n_guid}
+            "aislamientos": n_cov, "materiales": n_mat, "globalid_estables": n_guid}
 
 
 def _dbg(step):
@@ -352,6 +354,41 @@ def _standard(f) -> dict:
             ifcopenshell.api.run("pset.edit_pset", f, pset=ps, properties={"Manufacturer": maker, "ModelLabel": model})
             n["fabricante"] += 1
     return n
+
+
+#: material de RedAire → nombre y categoría del IfcMaterial
+MATERIAL_NAMES = {"galvanizado": ("Acero galvanizado", "steel"), "acero": ("Acero", "steel"),
+                  "inoxidable": ("Acero inoxidable", "steel"), "aluminio": ("Aluminio", "aluminium"),
+                  "flexible": ("Conducto flexible", "flexible"), "panel_lana_vidrio": ("Panel de lana de vidrio",
+                                                                                   "mineral wool")}
+
+
+def _materials(f, owner) -> int:
+    """IfcMaterial de cada tramo y pieza (IfcRelAssociatesMaterial), a partir de su propiedad «Material» o, en
+    CLIMAVER, de su «Producto». Un IfcMaterial por material, compartido."""
+    import ifcopenshell.guid
+    mats: Dict[str, object] = {}
+    by_mat: "OrderedDict[str, list]" = OrderedDict()
+    for prod in f.by_type("IfcElement"):
+        if not prod.is_a("IfcFlowSegment") and not prod.is_a("IfcFlowFitting"):
+            continue
+        props = _pset(prod)
+        if not props:
+            continue
+        name = None
+        if props.get("Producto") and str(props.get("TipoConducto", "")) == "CLIMAVER":
+            name = (f"Panel de lana de vidrio {props['Producto']}", "mineral wool")
+        elif props.get("Material") not in (None, "", "-"):
+            m = str(props["Material"])
+            name = MATERIAL_NAMES.get(m, (m, None))
+        if name is None:
+            continue
+        if name[0] not in mats:
+            mats[name[0]] = f.createIfcMaterial(name[0], None, name[1])
+        by_mat.setdefault(name[0], []).append(prod)
+    for nm, prods in by_mat.items():
+        f.createIfcRelAssociatesMaterial(ifcopenshell.guid.new(), owner, f"Material {nm}", None, prods, mats[nm])
+    return sum(len(v) for v in by_mat.values())
 
 
 def _coverings(f, owner) -> int:

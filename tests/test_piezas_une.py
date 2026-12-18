@@ -141,3 +141,32 @@ def test_aislamiento_de_pantalon_con_recargo():
     res = solve(net)
     pl = [x for x in res.ins_lines if x.kind == "pantalon"]
     assert len(pl) == 2 and all(x.m2 > 0 and "4.6" in x.note for x in pl)
+
+
+def test_bim_clase_material_y_medicion_une_de_cada_pieza():
+    """IFC: cada pieza con su tipo (BEND, TRANSITION, JUNCTION, OBSTRUCTION), su material y sus m² UNE; la tapa del
+    extremo cerrado es una pieza (OBSTRUCTION) y el pantalón una bifurcación (JUNCTION)."""
+    from redaire.core import geom3d
+    from redaire.core.bim import network_elements
+    net = _codo_que_reduce()
+    net.settings.system = "extraccion"
+    res = solve(net)
+    pl = geom3d.plan(net, res, load_config())
+    els = network_elements(net, res, pl, res.settings)
+    by = {}
+    for e in els:
+        by.setdefault((e.ifc_type, e.predefined), []).append(e)
+    bend = by[("Duct Fitting", "BEND")][0]
+    assert bend.props["Material"][1] == "galvanizado" and bend.props["Superficie_UNE_m2"][1] > 0
+    assert "codo reduccion" in bend.props["Medicion_piezas"][1]
+    segs = by[("Duct Segment", "RIGIDSEGMENT")]
+    assert all(e.props["Superficie_UNE_m2"][1] > 0 for e in segs)
+    total = sum(e.props.get("Superficie_UNE_m2", ("", 0))[1] for e in els)
+    assert total == pytest.approx(res.une.total, abs=0.01)     # todas las piezas UNE van a algún elemento
+    from test_structure import _red_bajo_altura_libre
+    net = _red_bajo_altura_libre(4000)
+    res = solve(net)
+    els = network_elements(net, res, geom3d.plan(net, res, load_config()), res.settings)
+    pant = [e for e in els if e.name.startswith("Pantalón")]
+    assert len(pant) == 2 and all(e.predefined == "JUNCTION" and "pantalon" in e.props["Medicion_piezas"][1]
+                                  for e in pant)

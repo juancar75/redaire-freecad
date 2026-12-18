@@ -978,6 +978,8 @@ def _part_label(key, pl, res):
         return (getattr(f, "name", "") or f.kind).capitalize(), f.kind
     if k == "reg":
         return "Registro de limpieza", "UNE-EN 12097"
+    if k == "tapa":
+        return f"Tapa {key[1]}", "extremo cerrado"
     if k == "ins":
         return f"Aislamiento {key[1] if len(key) > 1 else ''}".strip(), ""
     if k == "term":
@@ -1113,6 +1115,19 @@ def element_solids(net, res, cfg=None, pl=None):
                 out.append((("fit", i), fitting_solid(f)))
         except Exception as e:
             App.Console.PrintWarning(f"RedAire: no se pudo dibujar {f.kind} en {f.node}: {e}\n")
+    from ..core.measure_une import capped_ends
+    for sid, node in capped_ends(net, res):          # tapa del extremo cerrado (UNE 100716 3.14 / 100717 4.15)
+        sg = pl.segments.get(sid)
+        if sg is None or sg.length < 1.0:
+            continue
+        try:
+            a, b = App.Vector(*sg.start), App.Vector(*sg.end)
+            u = b - a
+            u.normalize()
+            face = _placed(section_face(sg.section), (b.x, b.y, b.z), sg.frame)
+            out.append((("tapa", sid), face.extrude(u * TAPA_MM)))
+        except Exception as e:
+            App.Console.PrintWarning(f"RedAire: no se pudo dibujar la tapa de {sid}: {e}\n")
     from ..core.geom3d import panels
     ins_on = st is not None and getattr(st, "duct_type", "sin_aislar") not in ("sin_aislar", "climaver")
     for pg in panels(net, res, pl, ins_on):
@@ -1148,6 +1163,7 @@ def element_solids(net, res, cfg=None, pl=None):
     return out
 
 
+TAPA_MM = 2.0            # dibujo: grueso de la tapa del extremo (representativo)
 PANEL_MM = 15.0          # dibujo: grueso del marco del registro (representativo)
 
 

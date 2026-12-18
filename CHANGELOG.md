@@ -45,6 +45,10 @@
 - m² de CLIMAVER por la UNE 92315 con cada pieza como se dibuja: el codo MTR mide L1 + L2 + L3 por la cara exterior
   de sus tres tramos (3.2.2), el redondo su arco exterior (3.2.1) y la reducción su largo real de 7 a 1 del manual
   (antes, siempre codo en escuadra y reducción de 0,30 m).
+- IFC: cada tramo y cada pieza llevan su material como IfcMaterial (acero galvanizado, panel de lana de vidrio…) y
+  su medición UNE como propiedades (norma, piezas, m² de la UNE 100716 o ml de la UNE 100717; en CLIMAVER, lo que la
+  pieza añade por la UNE 92315); la suma de todo el IFC da la medición de la red. Las tapas de los extremos cerrados
+  van como IfcDuctFitting OBSTRUCTION y el pantalón como JUNCTION (antes, TRANSITION).
 - Núcleo `redaire/core/asbuilt.py`: propone las capas de cada sistema, deduce la escala del dibujo de instalación
   comparando anchos dibujados con las etiquetas «A x B mm» (el técnico la confirma), saca el eje de cada tramo de sus
   dos caras, codos, reducciones y tes, lee medida, caudal y nº de tramo de las etiquetas, y las rejillas con su

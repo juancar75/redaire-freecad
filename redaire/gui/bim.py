@@ -164,7 +164,7 @@ def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
         tokens = element_tokens(net, res, pl, {k: o.Name for k, o in terms.items()})
         uid = doc_uid(doc)
         for el in network_elements(net, res, pl, st):
-            if el.key[0] in ("seg", "fit", "ins", "reg"):
+            if el.key[0] in ("seg", "fit", "ins", "reg", "tapa"):
                 shape = solids.get(el.key)
                 if shape is not None and el.key[0] == "seg" and len(getattr(shape, "Solids", [])) > 1:
                     shape = shape.Solids[0]          # flexible: al IFC va el tubo, sin los anillos del dibujo

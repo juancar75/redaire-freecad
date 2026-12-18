@@ -53,8 +53,8 @@ def key_ifc_class(key: tuple, fit_kind: str = "") -> str:
         return "IfcAirToAirHeatRecovery"
     if k == "ins":
         return "IfcCovering"
-    if k == "reg":
-        return "IfcDuctFitting"            # registro de limpieza: pieza del conducto
+    if k in ("reg", "tapa"):
+        return "IfcDuctFitting"            # registro de limpieza o tapa del extremo: pieza del conducto
     return ""
 
 
