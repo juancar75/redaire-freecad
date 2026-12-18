@@ -2343,3 +2343,18 @@ def test_toda_la_documentacion_de_una_vez(demo, tmp_path, monkeypatch):
     assert "✓ Informe de cálculo" in txt and "✓ Mediciones BC3" in txt
     all_docs.mark_done(doc, out)
     assert {"informe", "bc3", "planos"} <= guide_panel._MARKS[doc.Name]
+
+
+def test_climatizacion_fibra_por_defecto():
+    """Juancar: en climatización (oficinas, gimnasios, colegios…) lo común es el conducto de fibra: las redes nuevas
+    de los ambientes clima_* nacen CLIMAVER; en garaje, sin aislar."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import ambientes, objects
+    for key, want in (("clima_oficinas", "climaver"), ("garaje", "sin_aislar")):
+        doc = App.newDocument(key)
+        ambientes.set_current(doc, key)
+        o = doc.addObject("Part::Feature", "L")
+        o.Shape = Part.LineSegment(Vector(0, 0, 2600), Vector(5000, 0, 2600)).toShape()
+        assert objects.make_network([o], doc).TipoConducto == want

@@ -575,7 +575,10 @@ class DuctNetwork(_Proxy):
                             "zonas comunes, ventilación con aire exterior sin tratar, sale desmarcado)")
             try:                                     # ventilación (garaje, zonas comunes): aire exterior sin tratar
                 from .ambientes import current
-                obj.AireTratado = current(obj.Document) not in ("garaje", "asbuilt_garaje", "zonas_comunes")
+                amb = current(obj.Document)
+                obj.AireTratado = amb not in ("garaje", "asbuilt_garaje", "zonas_comunes")
+                if str(amb or "").startswith("clima_"):  # Juancar: en climatización lo común es la fibra
+                    obj.TipoConducto = "climaver"
             except Exception:
                 obj.AireTratado = True
         if not hasattr(obj, "ParedDoble"):

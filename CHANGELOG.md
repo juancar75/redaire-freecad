@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.172.1 — 2026-12-18
+
+- En los ambientes de climatización (oficinas, residencias, viviendas: también gimnasios, colegios…) las redes nuevas
+  nacen con conducto de fibra CLIMAVER y sección rectangular, lo más común en esas obras. Se cambia en la propiedad
+  TipoConducto de la red.
+
 ## 0.172.0 — 2026-12-18
 
 - Cálculo de fibra (CLIMAVER) con el **Manual de conductos CLIMAVER** de Isover (nov. 2021):

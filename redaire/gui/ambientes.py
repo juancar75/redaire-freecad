@@ -165,8 +165,10 @@ def apply(doc, key: str) -> str:
         p = App.ParamGet(PARAMS)
         p.SetString("Circuito", "extraccion")
         p.SetString("Seccion", "rectangular")
-    elif key.startswith("clima_"):
-        App.ParamGet(PARAMS).SetString("Circuito", "impulsion")
+    elif key.startswith("clima_"):                   # conducto de fibra (CLIMAVER), rectangular, por defecto
+        p = App.ParamGet(PARAMS)
+        p.SetString("Circuito", "impulsion")
+        p.SetString("Seccion", "rectangular")
     elif key == "ventilacion_viviendas":             # VMC individual: bocas Ø125 y conducto circular
         p = App.ParamGet(PARAMS)
         p.SetString("Circuito", "extraccion")
