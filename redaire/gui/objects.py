@@ -666,7 +666,7 @@ class DuctNetwork(_Proxy):
                         double_wall=getattr(obj, "ParedDoble", "galva_galva") or "galva_galva",
                         union=getattr(obj, "UnionPreaislado", "manguitos") or "manguitos",
                         climaver=getattr(obj, "ProductoClimaver", "neto") or "neto",
-                        climaver_elbow=getattr(obj, "CodoClimaver", "redondo") or "redondo",
+                        climaver_elbow=getattr(obj, "CodoClimaver", "tres piezas") or "tres piezas",
                         ins_measure=getattr(obj, "MedicionAislamiento", "une92315") or "une92315",
                         nc=float(getattr(obj, "CriterioNC", 0.0) or 0.0),
                         duct_zone=getattr(obj, "UbicacionConducto", "techo_registrable") or "techo_registrable",
@@ -2629,7 +2629,7 @@ def add_flex_props(obj):
                         "Codo CLIMAVER por el Método del Tramo Recto: redondo (K 0,75) o de tres piezas (K 0,60), "
                         "manual CLIMAVER 2026 anexo III, tabla 2 p. 105")
         obj.CodoClimaver = list(ELBOW_TYPES)
-        obj.CodoClimaver = "redondo"
+        obj.CodoClimaver = "tres piezas"         # Método del Tramo Recto (manual CLIMAVER)
     if not hasattr(obj, "RegistrosLimpieza"):
         obj.addProperty("App::PropertyBool", "RegistrosLimpieza", GROUP,
                         "Registros de inspección y limpieza automáticos según UNE-EN 12097 (4.3 y 4.4: "

@@ -37,9 +37,11 @@
   - **Te cónica y cruz cónica** (100717 4.6 y 4.9): el cono del paso recto va en la pieza, no como reducción aparte.
   - **Derivación en Y** (100717 4.10 y 4.11, cónica si las piernas son menores): L = L1 + L2 + L3, sin sumar el Ø.
   - **Injerto rectangular sobre circular** (100717 4.16): ØE = 2(A+B)/π, 1 ml.
-- Fibra de vidrio (CLIMAVER) según la UNE 92315:2022: la te se dibuja como el injerto recto de la figura 5, sin los
-  codos de la bifurcación de chapa, y el codo que cambia de medida sigue siendo codo y reducción aparte (el codo
-  reducción es solo de chapa). Aislamiento de un pantalón de chapa con el recargo del 40 % de 4.6.
+- Fibra de vidrio (CLIMAVER) según su manual de montaje 2026 (Método del Tramo Recto) y la UNE 92315:2022: el
+  codo por defecto es el MTR de tres piezas (dos cambios de 45°; el «redondo» por tapas sigue a elegir); el ramal a
+  90° sale del tronco a 45° y gira otros 45° (derivación 2.4.1, pantalón 2.4.2 y triple 2.4.3); el codo que cambia
+  de medida sigue siendo codo y reducción aparte (el codo reducción es solo de chapa). Aislamiento de un pantalón de
+  chapa con el recargo del 40 % de la UNE 92315 4.6.
 - Núcleo `redaire/core/asbuilt.py`: propone las capas de cada sistema, deduce la escala del dibujo de instalación
   comparando anchos dibujados con las etiquetas «A x B mm» (el técnico la confirma), saca el eje de cada tramo de sus
   dos caras, codos, reducciones y tes, lee medida, caudal y nº de tramo de las etiquetas, y las rejillas con su

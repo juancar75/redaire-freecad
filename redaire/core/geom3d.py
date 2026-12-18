@@ -148,7 +148,7 @@ def plan(net, res, cfg: dict) -> Plan3D:
 
     st = getattr(res, "settings", None)
     is_cv = getattr(st, "duct_type", "") == "climaver"
-    cv_elbow = getattr(st, "climaver_elbow", "redondo") if is_cv else ""
+    cv_elbow = getattr(st, "climaver_elbow", "tres piezas") if is_cv else ""
 
     def red_len(a, b):
         """Largo de la reducción (mm): UNE-EN 1506 entre circulares; CLIMAVER con la relación 7 a 1 del
@@ -324,8 +324,9 @@ def plan(net, res, cfg: dict) -> Plan3D:
             branches = [so for so in outs if so != straight]
             from .une_en1506 import rect_elbow_center_radius_mm
             elbows = {}
-            # en CLIMAVER la te es un injerto recto (UNE 92315 fig. 5): sin los codos de la bifurcación de chapa
-            if s_in.section.shape == "rectangular" and not is_cv:
+            # en CLIMAVER, la derivación del Método del Tramo Recto (manual de montaje CLIMAVER 2026, 2.4): el ramal
+            # sale del tronco a 45° y gira otros 45° (codo MTR de tres piezas, o redondo si se elige así)
+            if s_in.section.shape == "rectangular":
                 for b in branches:
                     sb = segs[b].section
                     if sb is None or sb.shape != "rectangular" or abs(_dot(u_in, unit[b])) > 0.17:
@@ -381,7 +382,9 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     fr = (_cross(frames[so][1], u_in), frames[so][1], u_in)
                     eb = FitGeo("codo", node, st0, fr, s_out.section, s_out.section,
                                 center=_add(st0, d, rc), axis=_norm(_cross(u_in, d)), angle_deg=90.0,
-                                radius=rc, note="ramal de la bifurcación (UNE 100716 3.9)")
+                                radius=rc, subtype=cv_elbow if is_cv else "",
+                                note="derivación MTR a 45° (manual CLIMAVER 2.4)" if is_cv else
+                                "ramal de la bifurcación (UNE 100716 3.9)")
                     body.branch_elbows.append(eb)
                     trim_s[so] += o + rc
                     body.branch_starts.append((so, _add(p, d, trim_s[so])))

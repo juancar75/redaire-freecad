@@ -108,9 +108,10 @@ def test_injerto_rectangular_sobre_circular():
     assert f"ØE {2 * (sec.a + sec.b) / math.pi:.0f}" in inj[0].size
 
 
-def test_climaver_te_injerto_recto_y_codo_con_reduccion_aparte():
-    """UNE 92315 (conductos aislantes): la te de CLIMAVER es un injerto recto (fig. 5), sin los codos de la
-    bifurcación de chapa, y el codo que cambia de medida va como codo y reducción (3.2 y 3.3)."""
+def test_climaver_derivacion_mtr_y_codo_con_reduccion_aparte():
+    """CLIMAVER (manual de montaje 2026, 2.4 y Método del Tramo Recto): el ramal a 90° sale a 45° y gira otros 45°
+    (codo de tres piezas, el codo por defecto); el codo que cambia de medida va como codo y reducción (UNE 92315
+    3.2 y 3.3: el codo reducción es solo de chapa)."""
     from redaire.core import geom3d
     st = Settings(shape="rectangular", circuit_name="IMP", duct_type="climaver")
     lines = [((0, 0, 2600), (4000, 0, 2600)), ((4000, 0, 2600), (8000, 0, 2600)),
@@ -122,7 +123,8 @@ def test_climaver_te_injerto_recto_y_codo_con_reduccion_aparte():
     res = solve(net)
     g = geom3d.plan(net, res, load_config())
     body = next(f for f in g.fittings if f.kind == "derivacion")
-    assert body.branch_elbows == []
+    assert [e.subtype for e in body.branch_elbows] == ["tres piezas"]
+    assert abs(body.branch_elbows[0].angle_deg - 90) < 1e-6
     net = _codo_que_reduce()
     net.settings.duct_type = "climaver"
     res = solve(net)
