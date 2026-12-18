@@ -167,21 +167,43 @@ def test_rejilla_abajo_en_la_chapa():
     assert all(p.params[2] == -termgeo.REPR_FONDO for p in g.prims[:4])
 
 
-def test_te_sin_paso_recto_cubre_los_ramales():
-    """Tronco que llega de frente y se abre a izquierda y derecha: el cuerpo de la te cubre la boca entera de los
-    ramales (antes acababa en su eje y dejaba un hueco)."""
+def _te_frontal(shape):
     from redaire.core import geom3d
-    from redaire.core.model import Network
-    from redaire.core.solver import solve
-    net = Network.from_lines([((0, 5000, 0), (0, 0, 0)), ((0, 0, 0), (-4000, 0, 0)), ((0, 0, 0), (4000, 0, 0))])
+    from redaire.core.data import load_config
+    from redaire.core.model import Network, Settings
+    st = Settings()
+    st.shape = shape
+    net = Network.from_lines([((0, 5000, 0), (0, 0, 0)), ((0, 0, 0), (-4000, 0, 0)), ((0, 0, 0), (4000, 0, 0))], st)
     net.add_terminal((-4000, 0, 0), 1000.0)
     net.add_terminal((4000, 0, 0), 1000.0)
     net.set_source((0, 5000, 0))
+    from redaire.core.solver import solve
     res = solve(net)
-    from redaire.core.data import load_config
-    g = geom3d.plan(net, res, load_config())
+    return net, res, geom3d.plan(net, res, load_config())
+
+
+def test_te_sin_paso_recto_cubre_los_ramales():
+    """Circular: tronco que llega de frente y se abre a izquierda y derecha: el cuerpo de la te cubre la boca
+    entera de los ramales (antes acababa en su eje y dejaba un hueco)."""
+    net, res, g = _te_frontal("circular")
     body = next(f for f in g.fittings if f.kind == "derivacion")
-    half_branch = max(s.section.a for s in res.segments.values() if abs(net.nodes[s.n_from].xyz[1] - 0) < 1
-                      and abs(net.nodes[s.n_to].xyz[1]) < 1) / 2
-    ys = sorted([body.start[1], body.end[1]])
-    assert ys[0] <= -half_branch + 1e-6          # pasa del eje hasta la pared del otro lado
+    half_branch = max(s.section.a for sid, s in res.segments.items()
+                      if abs(net.nodes[s.n_to].xyz[1]) < 1 and abs(net.nodes[s.n_from].xyz[1]) < 1) / 2
+    assert min(body.start[1], body.end[1]) <= -half_branch + 1e-6
+
+
+def test_bifurcacion_rectangular_con_codos_une():
+    """Rectangular: cada ramal sale del tronco con un codo de 90° (UNE 100716 3.9), sin caja; el tronco acaba en
+    el plano de entrada de los codos y cada ramal empieza a la salida de su codo."""
+    from redaire.core.geom3d import elbow_end
+    net, res, g = _te_frontal("rectangular")
+    body = next(f for f in g.fittings if f.kind == "derivacion")
+    assert len(body.branch_elbows) == 2
+    assert abs(body.start[1] - body.end[1]) < 1e-6           # sin cuerpo recto: todo son codos
+    for e in body.branch_elbows:
+        assert abs(e.angle_deg - 90) < 1e-6
+        end = elbow_end(e)
+        assert abs(end[1]) < 1e-6                             # sale en el eje de los ramales
+    starts = sorted(abs(pt[0]) for _, pt in body.branch_starts)
+    ends = sorted(abs(elbow_end(e)[0]) for e in body.branch_elbows)
+    assert all(abs(a - b) < 1e-6 for a, b in zip(starts, ends))

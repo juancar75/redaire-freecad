@@ -102,6 +102,7 @@ class FitGeo:
     frame_out: Optional[Frame] = None
     note: str = ""
     branch_starts: list = field(default_factory=list)   # derivación: [(tramo ramal, punto de su boca)]
+    branch_elbows: list = field(default_factory=list)   # derivación: codo de 90° de cada ramal (UNE 100716 3.9)
     subtype: str = ""                # compuerta: tipo (model.DAMPER_TYPES)
     name: str = ""                   # compuerta: descripción del usuario
 
@@ -292,26 +293,54 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     trim_s[so] += h_out
         else:
             # derivación: cuerpo de te (tramo del tronco de L1 = mayor ramal + holgura, como la
-            # UNE 100717) con el ramal naciendo en su pared y el paso recto a continuación
+            # UNE 100717) con el ramal naciendo en su pared y el paso recto a continuación. En rectangular, la
+            # bifurcación de la UNE 100716 (3.9): cada ramal a 90° sale del tronco con un codo de 90° (su L2 es el
+            # desarrollo del codo), con la pared interior del codo en la del tronco.
             straight = min(outs, key=lambda so: math.acos(max(-1.0, min(1.0, _dot(u_in, unit[so])))))
             if _dot(u_in, unit[straight]) < math.cos(math.radians(45)):
                 straight = None
             branches = [so for so in outs if so != straight]
-            l1 = max(2 * _extent(frames[b], segs[b].section, u_in) for b in branches) + tee_extra
-            if straight:
-                half_in = min(l1 / 2, 0.9 * (length[sin] - trim_s[sin]))
-                half_out = min(l1 / 2, 0.9 * length[straight])
+            from .une_en1506 import rect_elbow_center_radius_mm
+            elbows = {}
+            if s_in.section.shape == "rectangular":
+                for b in branches:
+                    sb = segs[b].section
+                    if sb is None or sb.shape != "rectangular" or abs(_dot(u_in, unit[b])) > 0.17:
+                        continue
+                    wb = 2 * _extent(frames[b], sb, u_in)            # ancho del ramal en el plano del giro
+                    W = 2 * _extent(f_in, s_in.section, unit[b])     # ancho del tronco hacia el ramal
+                    rc = rect_elbow_center_radius_mm(wb, rw)
+                    o = W / 2 - wb / 2                               # pared interior del codo en la del tronco
+                    if rc > 0.9 * (length[sin] - trim_s[sin]) or o + rc > 0.9 * length[b]:
+                        continue                                     # no cabe: te de cuerpo recto
+                    elbows[b] = (wb, rc, o)
+            if elbows:
+                # el tronco llega hasta el plano de entrada de los codos; si hay paso recto (o ramales sin
+                # codo), sigue con su sección hasta el nudo; si todo son codos, el cuerpo no tiene largo
+                d_up = min(max(rc for _, rc, _ in elbows.values()), 0.9 * (length[sin] - trim_s[sin]))
+                rest = [b for b in branches if b not in elbows]
+                half_in = d_up
+                half_out = max((_extent(frames[b], segs[b].section, u_in) for b in rest), default=0.0)
+                if not straight and not rest:
+                    half_in, half_out = d_up, -d_up
             else:
-                # te sin paso recto (el tronco llega de frente y se abre a los dos lados, o en codo): el cuerpo
-                # pasa del nudo hasta la pared del otro lado de los ramales, para que su boca quede entera
-                ext = max(_extent(frames[b], segs[b].section, u_in) for b in branches)
-                half_out = ext
-                half_in = min(max(l1 - ext, ext), 0.9 * (length[sin] - trim_s[sin]))
+                l1 = max(2 * _extent(frames[b], segs[b].section, u_in) for b in branches) + tee_extra
+                if straight:
+                    half_in = min(l1 / 2, 0.9 * (length[sin] - trim_s[sin]))
+                    half_out = min(l1 / 2, 0.9 * length[straight])
+                else:
+                    # te sin paso recto (el tronco llega de frente y se abre a los dos lados): el cuerpo
+                    # pasa del nudo hasta la pared del otro lado de los ramales, para que su boca quede entera
+                    ext = max(_extent(frames[b], segs[b].section, u_in) for b in branches)
+                    half_out = ext
+                    half_in = min(max(l1 - ext, ext), 0.9 * (length[sin] - trim_s[sin]))
             body = FitGeo("derivacion", node, _add(p, u_in, -half_in), f_in, s_in.section, s_in.section,
                           end=_add(p, u_in, half_out), frame_out=f_in)
             body.branch_starts = []
+            body.branch_elbows = []
             out.fittings.append(body)
             trim_e[sin] += half_in
+            half_out = max(half_out, 0.0)
             for so in outs:
                 s_out = segs[so]
                 if so == straight:
@@ -322,6 +351,17 @@ def plan(net, res, cfg: dict) -> Plan3D:
                         out.fittings.append(FitGeo("reduccion", node, p0, frames[straight], s_in.section,
                                                    s_out.section, end=_add(p0, unit[so], L), frame_out=frames[so]))
                         trim_s[so] += L
+                elif so in elbows:
+                    wb, rc, o = elbows[so]
+                    d = unit[so]
+                    st0 = _add(_add(p, d, o), u_in, -rc)
+                    fr = (_cross(frames[so][1], u_in), frames[so][1], u_in)
+                    eb = FitGeo("codo", node, st0, fr, s_out.section, s_out.section,
+                                center=_add(st0, d, rc), axis=_norm(_cross(u_in, d)), angle_deg=90.0,
+                                radius=rc, note="ramal de la bifurcación (UNE 100716 3.9)")
+                    body.branch_elbows.append(eb)
+                    trim_s[so] += o + rc
+                    body.branch_starts.append((so, _add(p, d, trim_s[so])))
                 else:
                     off = _extent(f_in, s_in.section, unit[so])
                     trim_s[so] += min(off, 0.9 * length[so])

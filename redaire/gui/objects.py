@@ -1104,9 +1104,9 @@ def element_solids(net, res, cfg=None, pl=None):
             if f.kind == "codo":
                 out.append((("fit", i), elbow_solid(f)))
             elif f.kind == "derivacion":
-                a, b = App.Vector(*f.start), App.Vector(*f.end)
-                if (b - a).Length >= 1.0:
-                    out.append((("fit", i), duct_solid(a, b, f.section_in, f.frame_in)))
+                sol = fitting_solid(f)
+                if sol is not None:
+                    out.append((("fit", i), sol))
             elif f.kind == "compuerta":
                 out.append((("fit", i), damper_solid(f)))
             elif f.kind in ("reduccion", "embocadura"):
@@ -1184,8 +1184,25 @@ def fitting_solid(f):
     if f.kind == "codo":
         return elbow_solid(f)
     if f.kind == "derivacion":
+        # cuerpo recto del tronco (si tiene largo) y el codo de 90° de cada ramal (bifurcación, UNE 100716 3.9)
         a, b = App.Vector(*f.start), App.Vector(*f.end)
-        return duct_solid(a, b, f.section_in, f.frame_in) if (b - a).Length >= 1.0 else None
+        parts = [duct_solid(a, b, f.section_in, f.frame_in)] if (b - a).Length >= 1.0 else []
+        for e in getattr(f, "branch_elbows", []) or []:
+            try:
+                parts.append(elbow_solid(e))
+            except Exception as ex:
+                App.Console.PrintWarning(f"RedAire: no se pudo dibujar el codo del ramal en {f.node}: {ex}\n")
+        if not parts:
+            return None
+        if len(parts) == 1:
+            return parts[0]
+        try:
+            sol = parts[0].fuse(parts[1:]).removeSplitter()
+            if sol.isValid():
+                return sol
+        except Exception:
+            pass
+        return Part.makeCompound(parts)
     if f.kind in ("reduccion", "embocadura"):
         w0 = _placed(section_face(f.section_in), f.start, f.frame_in).OuterWire
         w1 = _placed(section_face(f.section_out), f.end, f.frame_out).OuterWire
