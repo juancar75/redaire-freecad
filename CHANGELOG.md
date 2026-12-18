@@ -1,5 +1,20 @@
 # Cambios de RedAire
 
+## 0.172.0 — 2026-12-18
+
+- Cálculo de fibra (CLIMAVER) con el **Manual de conductos CLIMAVER** de Isover (nov. 2021):
+  - **Rozamiento** de CLIMAVER Plus R y Neto como chapa galvanizada: el manual dice que sus pérdidas ensayadas son
+    prácticamente las del gráfico de ASHRAE de chapa (Plus R hasta 15 m/s, Neto hasta 10 m/s). Antes se tomaba la
+    rugosidad de panel de lana de vidrio de ASHRAE (0,9 mm), que daba más pérdida. Por encima de la velocidad ensayada,
+    aviso. El resto de productos (APTA, A2, STAR), sin ensayo publicado, siguen con 0,9 mm.
+  - **Derivación de 1 a 2** (te sin paso recto en dos ramales rectangulares): coeficiente de la «Y simétrica de
+    sección rectangular» del manual (6.3.1.2). Antes quedaba PENDIENTE porque la te de SMACNA no tiene dato. En chapa se
+    usa solo cuando SMACNA no lo tiene.
+  - **Zapato**: coeficiente de la «derivación a bisel» de 45° del manual, como hipótesis marcada (el manual no da
+    el zapato), sobre la mayor presión dinámica de entrada y ramal.
+  - Te, reducciones y demás piezas siguen con los coeficientes de chapa, como dice el manual (6.3.1.2: en Plus R y
+    Neto son los de la chapa galvanizada de ASHRAE).
+
 ## 0.171.0 — 2026-12-18
 
 - **Ambiente nuevo «As-built de garaje»** (Ambiente del proyecto): para un proyecto de garaje ya hecho. Del DWG de

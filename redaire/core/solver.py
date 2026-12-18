@@ -808,6 +808,9 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         if mat not in mats:
             raise NetworkError(f"Material desconocido '{mat}' en tramo {sid}")
         rough = mats[mat]["roughness_mm"]
+        if st.duct_type == "climaver" and sid not in flex_of:
+            from . import climaver as cv
+            rough = cv.product(st.climaver).get("roughness_mm", rough)
         sr.material = mat
         # aislado por dentro: el aire pasa por la sección libre (nominal − 2·espesor) y roza con
         # el aislante (core/insulation.py; rugosidad de la configuración, VERIFICAR)
@@ -1011,6 +1014,10 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             sr.hangers, sr.hanger_rod = n, "M4"
             sr.hanger_info = {"src": cv.SRC + " p. 91-92", "n": n, "spacing": s, "rod": "M4",
                               "climaver": True}
+            vt = pr.get("v_tested")
+            if vt and vt < sr.v <= cv.MAX_VELOCITY:
+                warnings.append(f"Tramo {sid}: {sr.v:.1f} m/s, por encima de los {vt:g} m/s ensayados de "
+                                f"{pr['label']} ({cv.ROUGHNESS_SRC}); rozamiento como chapa galvanizada fuera de ensayo")
             if sr.v > cv.MAX_VELOCITY:
                 warnings.append(f"Tramo {sid}: {sr.v:.1f} m/s, más de {cv.MAX_VELOCITY:g} m/s de CLIMAVER")
         segs[sid] = sr
@@ -1160,6 +1167,42 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         fits[fid] = f
         segs[f.seg_out].fittings.append(fid)
 
+    def _y_symmetric(n, branches, angs):
+        """Te sin paso recto que se abre en dos ramales rectangulares a 90° (la derivación de 1 a 2): coeficiente de
+        la «Y simétrica de sección rectangular» del Manual de conductos CLIMAVER (Isover, nov. 2021, 6.3.1.2, de
+        ASHRAE: válido también en chapa). En chapa solo sustituye a la te de SMACNA si esta no tiene dato."""
+        from . import climaver as cv
+        conv = getattr(lib, "converging", st.system not in POSITIVE_SYSTEMS)
+        for b in branches:
+            f = next((x for x in fits.values() if x.node == n and x.seg_out == b and x.kind == "derivacion"), None)
+            if f is None or f.shape != "rectangular" or f.shape_in != "rectangular" or not 75 <= angs[b] <= 105:
+                return
+            if st.duct_type != "climaver" and f.k is not None:
+                return
+        for b in branches:
+            f = next(x for x in fits.values() if x.node == n and x.seg_out == b and x.kind == "derivacion")
+            c, note = cv.y_symmetric_c(f.a_out / f.a_in if f.a_in else 1.0, conv)
+            ratio = (f.v_in / f.v_out) ** 2 if f.v_out > 0 else 0.0      # C sobre la Pv del común (lado seguro)
+            f.k = c * ratio
+            f.source = note
+            f.detail = "derivación de 1 a 2 (Y simétrica)"
+            f.dp = f.k * dynamic_pressure(f.v_out, st.air_temp)
+
+    def _zapatos(n, u_in, branches):
+        """CLIMAVER: el ramal más bajo que el principal es un zapato (manual de montaje 2.4.4, como lo dibuja
+        core/geom3d): C de la derivación a bisel de 45° del manual de conductos (climaver.zapato_c)."""
+        from . import climaver as cv
+        for b in branches:
+            f = next((x for x in fits.values() if x.node == n and x.seg_out == b and x.kind == "derivacion"), None)
+            sb, si = segs[b].section, segs[f.seg_in].section if f is not None else None
+            if f is None or cv.zapato_dims(si, sb, u_in, _vec(net, segs[b].n_from, segs[b].n_to)) is None:
+                continue
+            c, note = cv.zapato_c(f.v_out / f.v_in if f.v_in else 1.0)
+            f.k = c * max(1.0, (f.v_in / f.v_out) ** 2 if f.v_out > 0 else 1.0)
+            f.source, f.subtype = note, "zapato"
+            f.detail = "zapato MTR (manual de montaje CLIMAVER 2.4.4)"
+            f.dp = f.k * dynamic_pressure(f.v_out, st.air_temp)
+
     for n in order:
         sin = parent_seg[n]
         outs = [s for s in children[n] if segs[s].section is not None]
@@ -1199,6 +1242,10 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                 add_fit(kind="derivacion", seg_out=s, shape=o.section.shape, angle=round(angs[s], 1),
                         path="recto" if s == straight else "ramal", q_out=o.q, v_out=o.v,
                         size_out=o.section.label(), a_out=o.flow_section.area_m2, **base, **extra)
+            if straight is None and len(branches) == 2:
+                _y_symmetric(n, branches, angs)
+            if straight is not None and st.duct_type == "climaver":
+                _zapatos(n, u, branches)
 
     # pantalón: bifurcación y unión de las piernas (cargan en el propio tramo, sobre la Pv de cada pierna)
     supply = not getattr(lib, "converging", st.system not in POSITIVE_SYSTEMS)

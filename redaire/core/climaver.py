@@ -51,9 +51,11 @@ Fuentes (no se copian textos, solo valores y referencias):
   - pp. 51-62 derivaciones (simple a 45°, pantalón, triple, zapato), pp. 77-82 conexión a rejillas y
     difusores (zapato a 45° con manguito corona, flexible ≤ 1,5 m).
 
-Rugosidad: la del material ``panel_lana_vidrio`` de la configuración, 0,9 mm: ASHRAE Duct Systems
-Design Guide 2019, pág. 20, «Fibrous glass duct, rigid», categoría «medium rough» (0,003 ft). El
-manual de Isover no da rugosidad.
+Rugosidad: en CLIMAVER Plus R y Neto, la de chapa galvanizada (0,09 mm): el Manual de conductos CLIMAVER de
+Isover (nov. 2021, 6.2.1.1) dice que sus pérdidas ensayadas son prácticamente las del gráfico de ASHRAE de chapa
+galvanizada (Plus R de 0 a 15 m/s, Neto de 0 a 10 m/s), y en 6.3.1.2 que sus coeficientes de piezas son los de la
+chapa (ASHRAE Fundamentals). El resto de productos, sin ensayo publicado: la del material ``panel_lana_vidrio``,
+0,9 mm (ASHRAE Duct Systems Design Guide 2019, pág. 20, «Fibrous glass duct, rigid», 0,003 ft).
 
 Medida del conducto en RedAire: la **interior** (la de cálculo); la exterior suma 2·espesor.
 """
@@ -64,8 +66,10 @@ from typing import Optional, Tuple
 
 #: productos: espesor (mm), λ a 10 °C, reacción al fuego, apto para exterior
 PRODUCTS = {
-    "neto": {"label": "CLIMAVER Neto", "e": 25.0, "lambda": 0.032, "fire": "B-s1,d0", "exterior": False},
-    "plus_r": {"label": "CLIMAVER Plus R", "e": 25.0, "lambda": 0.032, "fire": "B-s1,d0", "exterior": False},
+    "neto": {"label": "CLIMAVER Neto", "e": 25.0, "lambda": 0.032, "fire": "B-s1,d0", "exterior": False,
+             "roughness_mm": 0.09, "v_tested": 10.0},
+    "plus_r": {"label": "CLIMAVER Plus R", "e": 25.0, "lambda": 0.032, "fire": "B-s1,d0", "exterior": False,
+               "roughness_mm": 0.09, "v_tested": 15.0},
     "a2_neto": {"label": "CLIMAVER A2 Neto", "e": 25.0, "lambda": 0.032, "fire": "A2 (ver ficha)", "exterior": False},
     "a2_plus": {"label": "CLIMAVER A2 Plus", "e": 25.0, "lambda": 0.032, "fire": "A2 (ver ficha)", "exterior": False},
     "apta": {"label": "CLIMAVER APTA", "e": 40.0, "lambda": 0.032, "fire": "ver ficha", "exterior": False},
@@ -95,6 +99,7 @@ MIN_AIR_TEMP_C = -30.0               # UNE-EN 13403 5 (p. 11)
 MAX_VERTICAL_M = 10.0                # UNE-EN 13403 5 (p. 11): montante sin soporte adicional
 NORM = "UNE-EN 13403:2003"
 SRC = "Isover, manual de montaje CLIMAVER 2026"
+CONDUCTOS_SRC = "Isover, Manual de conductos CLIMAVER (nov. 2021)"
 
 #: p. 89: (lado hasta mm, [separación mm para <200, 200-400, 401-600, 601-800 Pa]); None = sin refuerzo
 REINFORCEMENT = [
@@ -128,6 +133,13 @@ def reduction_length_mm(d_mm: float, minimum: float = 0.0) -> float:
     return max(minimum, REDUCTION_RATIO * abs(d_mm))
 
 
+#: Manual de conductos CLIMAVER (nov. 2021) 6.2.1.1: en Plus R y Neto las pérdidas por rozamiento ensayadas son
+#: «prácticamente iguales» a las del gráfico de ASHRAE de chapa galvanizada, de 0 a 15 m/s (Plus R) y de 0 a 10 m/s
+#: (Neto, que se recomienda a baja velocidad por acústica): rugosidad de chapa galvanizada. El resto de productos,
+#: sin ensayo publicado: la del panel de lana de vidrio rígido de ASHRAE (core/data.py).
+ROUGHNESS_SRC = f"{CONDUCTOS_SRC} 6.2.1.1"
+
+
 def zapato_dims(trunk, branch, u_in, d) -> Optional[Tuple[float, float]]:
     """Ramificación lateral «zapato» (manual CLIMAVER 2026, 2.4.4, pp. 60-62): la derivación de una cara del
     ramal principal cuando el ramal es más bajo que el principal (medido perpendicular al plano del giro). El ramal
@@ -138,6 +150,9 @@ def zapato_dims(trunk, branch, u_in, d) -> Optional[Tuple[float, float]]:
     if trunk is None or branch is None or trunk.shape != "rectangular" or branch.shape != "rectangular" \
             or getattr(trunk, "n", 1) > 1 or getattr(branch, "n", 1) > 1:
         return None
+    nu = sum(x * x for x in u_in) ** 0.5 or 1.0
+    nd = sum(x * x for x in d) ** 0.5 or 1.0
+    u_in, d = [x / nu for x in u_in], [x / nd for x in d]
     if abs(u_in[2]) > 0.17 or abs(sum(u_in[i] * d[i] for i in range(3))) > 0.17:
         return None
     vertical = abs(d[2]) > 0.98
@@ -146,6 +161,43 @@ def zapato_dims(trunk, branch, u_in, d) -> Optional[Tuple[float, float]]:
     if hb >= ht - 1.0:
         return None
     return wb, hb
+
+
+#: Manual de conductos CLIMAVER (Isover, nov. 2021) 6.3.1.2, «Y simétrica y sección rectangular» (r/b0 = 1,5,
+#: Q1 = Q0/2): C según A1/A0
+Y_SYM_A = (0.5, 1.0)
+Y_SYM_C = {"divergente": (0.30, 0.25), "convergente": (0.23, 0.07)}
+
+
+#: 6.3.1.2, «Derivación a bisel y conducto rectangular», fila θ = 45°: Cd (en derivación) según Vd/Ve
+BEVEL45_V = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0)
+BEVEL45_C = (0.87, 0.74, 0.63, 0.54, 0.45, 0.38, 0.29, 0.24, 0.23, 0.30, 0.51, 0.76, 1.0)
+
+
+def zapato_c(v_ratio: float) -> Tuple[float, str]:
+    """C del zapato (ramal con la entrada a 45°): la derivación a bisel de 45° del manual de conductos (6.3.1.2),
+    interpolada en Vd/Ve. Hipótesis: el manual no da el zapato; es la pieza publicada que más se le parece."""
+    x = min(max(v_ratio, BEVEL45_V[0]), BEVEL45_V[-1])
+    for i in range(len(BEVEL45_V) - 1):
+        if BEVEL45_V[i] <= x <= BEVEL45_V[i + 1]:
+            t = (x - BEVEL45_V[i]) / (BEVEL45_V[i + 1] - BEVEL45_V[i])
+            c = BEVEL45_C[i] + t * (BEVEL45_C[i + 1] - BEVEL45_C[i])
+            break
+    out = " (fuera de tabla: valor del extremo)" if x != v_ratio else ""
+    return c, (f"{CONDUCTOS_SRC} 6.3.1.2: derivación a bisel de 45°, Vd/Ve {v_ratio:.2f} → C {c:.2f}{out} — "
+               "HIPÓTESIS: el manual no da el zapato y es la pieza publicada que más se le parece; sobre la mayor "
+               "Pv de entrada y ramal (lado seguro): VERIFICAR")
+
+
+def y_symmetric_c(a_ratio: float, converging: bool) -> Tuple[float, str]:
+    """C de la Y simétrica rectangular del manual de conductos (interpolado en A1/A0 entre 0,5 y 1, sin extrapolar)."""
+    kind = "convergente" if converging else "divergente"
+    c0, c1 = Y_SYM_C[kind]
+    x = min(max(a_ratio, Y_SYM_A[0]), Y_SYM_A[1])
+    c = c0 + (c1 - c0) * (x - Y_SYM_A[0]) / (Y_SYM_A[1] - Y_SYM_A[0])
+    out = " (fuera de tabla: valor del extremo)" if x != a_ratio else ""
+    return c, (f"{CONDUCTOS_SRC} 6.3.1.2: Y simétrica rectangular, flujo {kind}, A1/A0 {a_ratio:.2f} → C {c:.2f}"
+               f"{out}; tabla para r/b0 = 1,5 y sobre la Pv del común (lado seguro): VERIFICAR")
 
 
 def product(key: str) -> dict:
