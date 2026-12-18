@@ -1,6 +1,6 @@
 # Cambios de RedAire
 
-## 0.171.0 — 2026-12-12
+## 0.171.0 — 2026-12-18
 
 - **Ambiente nuevo «As-built de garaje»** (Ambiente del proyecto): para un proyecto de garaje ya hecho. Del DWG de
   cada planta saca los conductos (con su medida, bloqueada) y las rejillas (con su caudal) como red de RedAire de
