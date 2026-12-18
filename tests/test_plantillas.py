@@ -474,13 +474,13 @@ def test_actualizar_acadrust(tmp_path, monkeypatch):
     assert act.update(old) == ""
     conv = act.update("9.9.9", "2030-01-01")
     assert conv and act.current_acadrust() == "9.9.9"
-    assert f'version = "{conv}"' in (tmp_path / "tools/redaire-dwg2dxf/Cargo.toml").read_text()
-    assert "(acadrust 9.9.9)" in (tmp_path / "tools/redaire-dwg2dxf/src/main.rs").read_text()
-    assert f'OWN_VERSION = "{conv}"' in (tmp_path / "redaire/core/dwg.py").read_text()
-    pkg = (tmp_path / "package.xml").read_text()
+    assert f'version = "{conv}"' in (tmp_path / "tools/redaire-dwg2dxf/Cargo.toml").read_text(encoding="utf-8")
+    assert "(acadrust 9.9.9)" in (tmp_path / "tools/redaire-dwg2dxf/src/main.rs").read_text(encoding="utf-8")
+    assert f'OWN_VERSION = "{conv}"' in (tmp_path / "redaire/core/dwg.py").read_text(encoding="utf-8")
+    pkg = (tmp_path / "package.xml").read_text(encoding="utf-8")
     v = pkg.split("<version>")[1].split("<")[0]
     from redaire import __version__
     assert v != __version__
-    assert f'__version__ = "{v}"' in (tmp_path / "redaire/__init__.py").read_text()
-    assert (tmp_path / "CHANGELOG.md").read_text().startswith(f"# Cambios de RedAire\n\n## {v} — 2030-01-01")
-    assert "(acadrust " + old + ")" in open(os.path.join(ROOT, "tools/redaire-dwg2dxf/src/main.rs")).read()
+    assert f'__version__ = "{v}"' in (tmp_path / "redaire/__init__.py").read_text(encoding="utf-8")
+    assert (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8").startswith(f"# Cambios de RedAire\n\n## {v} — 2030-01-01")
+    assert "(acadrust " + old + ")" in open(os.path.join(ROOT, "tools/redaire-dwg2dxf/src/main.rs"), encoding="utf-8").read()
