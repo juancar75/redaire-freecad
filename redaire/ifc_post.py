@@ -138,6 +138,8 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     n_mat = _materials(f, owner)
     _dbg("aislamientos")
     n_cov = _coverings(f, owner)
+    _dbg("clasificacion")
+    n_cls = _classify(f, owner)
     _dbg("colores")
     painted = _colors(f)
     _dbg("escribir")
@@ -145,7 +147,36 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     _dbg("fin")
     return {"sistemas": list(systems), "tipos": typed, "puertos": n_ports, "conexiones": n_links,
             "plantas": storeys, "estandar": std, "colores": painted,
-            "aislamientos": n_cov, "materiales": n_mat, "globalid_estables": n_guid}
+            "aislamientos": n_cov, "materiales": n_mat, "clasificados": n_cls, "globalid_estables": n_guid}
+
+
+def _classify(f, owner) -> int:
+    """Clasificación GuBIMClass v1.2 (core/gubimclass.py): IfcClassification + una IfcClassificationReference por
+    código, asociada a sus elementos. Devuelve cuántos elementos quedan clasificados."""
+    import ifcopenshell.guid
+    from .core import gubimclass as gbc
+    items = []
+    smoke = set()
+    for prod in f.by_type("IfcElement"):
+        props = _pset(prod)
+        items.append((prod, props))
+        if prod.is_a("IfcFan") and gbc.is_smoke_fan(props):
+            smoke.update(c.strip() for c in str(props.get("Circuito", "")).split(" | ") if c.strip())
+    groups: "OrderedDict[str, list]" = OrderedDict()
+    for prod, props in items:
+        circs = {c.strip() for c in str(props.get("Circuito", "")).split(" | ")}
+        c = gbc.code(prod.is_a(), getattr(prod, "PredefinedType", None), props, bool(circs & smoke))
+        if c:
+            groups.setdefault(c, []).append(prod)
+    if not groups:
+        return 0
+    cls = f.createIfcClassification(gbc.SOURCE, gbc.EDITION, None, gbc.NAME,
+                                    "Clasificación de elementos constructivos por su función (GuBIMCat)",
+                                    gbc.LOCATION, None)
+    for c, prods in sorted(groups.items()):
+        ref = f.createIfcClassificationReference(None, c, gbc.TITLES.get(c), cls, None, None)
+        f.createIfcRelAssociatesClassification(ifcopenshell.guid.new(), owner, f"{gbc.NAME} {c}", None, prods, ref)
+    return sum(len(p) for p in groups.values())
 
 
 def _dbg(step):

@@ -1,5 +1,13 @@
 # Cambios de RedAire
 
+## 0.173.0 — 2026-12-18
+
+- **Clasificación GuBIMClass v1.2** en el IFC: cada elemento lleva su código de la tabla oficial de GuBIMCat
+  (IfcClassification e IfcClassificationReference). Conductos y piezas según su red (aportación, extracción,
+  impulsión, retorno; «Extracción de humos» si su ventilador tiene clase de humos), ventiladores, recuperadores,
+  silenciadores, compuertas, difusores, rejillas, detectores, cuadros, vigas y pilares. Las clases y tipos
+  predefinidos IFC4 (buildingSMART) siguen como estaban.
+
 ## 0.172.2 — 2026-12-18
 
 - Comprobar CTE (garaje): la boca de expulsión de la vertical en cubierta ya no cuenta como abertura de extracción

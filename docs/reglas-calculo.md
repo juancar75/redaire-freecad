@@ -423,6 +423,15 @@ cortafuegos, cortahumos, antirretorno):
   Qto_DuctSegmentBaseQuantities (Length, GrossCrossSectionArea), Pset_AirTerminalOccurrence
   (AirFlowRate en m³/s; AirflowType SUPPLYAIR/RETURNAIR/EXHAUSTAIR/OTHER como valor enumerado) y
   Pset_ManufacturerTypeInformation (Manufacturer, ModelLabel) en terminales y equipos de catálogo.
+- **Clasificación GuBIMClass v1.2** (GuBIMCat, `core/gubimclass.py`): `ifc_post.py` escribe un
+  IfcClassification y asocia cada elemento a su IfcClassificationReference (IfcRelAssociatesClassification).
+  Conductos, piezas y aislamiento por su red: admisión 50.30.40.10, extracción y expulsión 50.30.40.20 (50.30.40.50
+  «Extracción de humos» si el ventilador del circuito tiene clase de humos), impulsión 50.30.40.30, retorno
+  50.30.40.40. Ventiladores 50.30.10.80, recuperadores 50.30.10.90, silenciadores 50.30.20.20, compuertas
+  50.30.20.30, difusores 50.30.50.20, rejillas y tomas 50.30.50.50, cuadro de mando 50.60.20.20, cuadro de bomberos
+  50.50.30.20, vigas 20.20.20.20, pilares 20.20.10.10. Sin entrada exacta en la tabla (criterio RedAire): detectores
+  de CO/NO₂ 50.40.50.20 «Detector de gases», central de CO 50.30.60, panel de alarma 50.80.50. Los espacios no se
+  clasifican (GuBIMClass es de elementos).
 - **IDS**: `docs/ids/redaire.ids` (IDS 1.0) fija lo que debe llevar el IFC; se comprueba con
   ifctester en las pruebas y en la CI con FreeCAD real (ver `docs/ids/README.md`).
 - Validación en la CI con FreeCAD real: oficina (11 tramos, 4 piezas, 7 terminales, 1 ventilador,
