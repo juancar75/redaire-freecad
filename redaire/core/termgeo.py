@@ -139,7 +139,7 @@ def _inline_grille(tid, model, size, P, u, sec) -> Optional[TermGeo]:
         n = (1.0, 0.0, 0.0)
     else:
         n = _norm(_cross((0.0, 0.0, 1.0), u))
-    half = sec.a / 2.0
+    half = sec.a / 2.0 + REPR_FONDO                   # apoyada por fuera: la trasera del marco en la chapa
     origin = _add(_add(P, u, L / 2.0 + GAP_INLINE), n, half)   # u: hacia el conducto mayor
     y = _cross(n, u)
     prims = grille_prims(origin, (u, y, n), L, H)
@@ -236,7 +236,8 @@ def plan_terminals(net, res, plan3d=None) -> List[TermGeo]:
                         d = _norm(d)
                         frame = (d, _cross(u, d), u)
                         break
-        wall = _wall_grille(net, res, tid, model, size, seg_id, other, P, u, ndz) if other else None
+        wall = (_wall_grille(net, res, tid, model, size, seg_id, other, P, u, ndz) or
+                _rect_face_grille(net, res, tid, model, size, ndz)) if other else None
         at = [(sid, s) for sid, s in net.segments.items() if t.node in (s.n1, s.n2)]
         side = None
         if len(at) >= 2 and not wall and res is not None:
@@ -345,6 +346,90 @@ def duct_grille_prims(C: Vec, frame: Frame, R: float, L: float, H: float, g: dic
             y = -w + k * 2 * w / m - REPR_LAMA_GRUESO / 2
             out.append(Prim("box", C, frame, (x0 + 1, y, -Lh / 2, depth - 25.0 - 2, REPR_LAMA_GRUESO, Lh, 0.0)))
     return out
+
+
+FACE_NECK_EXTRA_MM = 400.0   # cuello de rejilla lateral en conducto rectangular: hasta media anchura + esto
+
+
+def face_neck(net, res, tid, ndz=None):
+    """Rejilla de pared (rejilla o toma de catálogo) puesta con el imán o «Rejillas a lo largo del conducto» en el
+    lateral o en la cara de abajo de un tramo RECTANGULAR horizontal que sigue (nudo de paso): la red la une con
+    un cuello corto perpendicular (la te de la rejilla). Devuelve (nudo del eje, tramo del cuello, sección del
+    conducto, dirección del conducto, dirección hacia fuera, L de la rejilla) o None si no es el caso.
+
+    El cuello sale de la medida del conducto al ponerla; si el cálculo ensancha el conducto, la punta del cuello
+    queda DENTRO: por eso la rejilla se dibuja siempre en la cara del conducto (_rect_face_grille) y geom3d no le
+    pone codo ni embocadura y deja la reducción del nudo pasada la rejilla."""
+    if res is None or tid not in net.terminals:
+        return None
+    t = net.terminals[tid]
+    tr = res.terminals.get(tid)
+    model = (tr.model if tr else None) or t.model or ""
+    dims = _dims((tr.size if tr else "") or (t.size or ""))
+    if dims is None or _catalog(model).get("type") not in ("rejilla", "toma"):
+        return None
+    ndz = ndz or {}
+    pos = {nid: (n.xyz[0], n.xyz[1], n.xyz[2] + ndz.get(nid, 0.0)) for nid, n in net.nodes.items()}
+    at = [(sid, s) for sid, s in net.segments.items() if t.node in (s.n1, s.n2)]
+    if len(at) != 1:
+        return None
+    neck, s = at[0]
+    other = s.n2 if s.n1 == t.node else s.n1
+    u = _sub(pos[t.node], pos[other])
+    down = math.hypot(u[0], u[1]) < 1.0 and u[2] < -1.0          # cuello hacia abajo: rejilla en la cara de abajo
+    if not down and (abs(u[2]) > 1.0 or math.hypot(u[0], u[1]) < 1.0):
+        return None
+    u = _norm(u)
+    run = []
+    for sid, sg in net.segments.items():
+        if sid == neck or other not in (sg.n1, sg.n2):
+            continue
+        far = sg.n2 if sg.n1 == other else sg.n1
+        d = _sub(pos[far], pos[other])
+        if abs(d[2]) > 1.0 or math.hypot(d[0], d[1]) < 1.0:
+            continue
+        d = _norm(d)
+        if abs(_dot(d, u)) < 0.2:
+            run.append((getattr(res.segments.get(sid), "section", None), d))
+    if len(run) != 2 or _dot(run[0][1], run[1][1]) > -0.98:
+        return None
+    run = [(sec, d) for sec, d in run if sec is not None]       # el tramo sin caudal tras la rejilla no tiene medida
+    if not run or any(sec.shape != "rectangular" for sec, _ in run):
+        return None
+    sec, d = max(run, key=lambda kv: kv[0].area_m2)
+    if math.dist(pos[t.node], pos[other]) > _half_toward(sec, u) + FACE_NECK_EXTRA_MM:
+        return None
+    return other, neck, sec, d, u, dims[0]
+
+
+def _half_toward(sec, u) -> float:
+    """Media dimensión de un conducto rectangular horizontal hacia u (lateral: ancho/2; abajo: alto/2)."""
+    return (sec.b if abs(u[2]) > 0.9 else sec.a) / 2.0
+
+
+def face_neck_room(L: float) -> float:
+    """Medio largo que ocupa a lo largo del conducto una rejilla de cara de largo L (marco + holgura)."""
+    return L / 2.0 + REPR_MARCO + GAP_INLINE
+
+
+def _rect_face_grille(net, res, tid, model, size, ndz=None) -> Optional[TermGeo]:
+    """Rejilla de pared en el lateral de un conducto rectangular (face_neck): ENTERA sobre la chapa, apoyada por
+    fuera (trasera del marco en la cara), centrada en su cuello y L a lo largo del eje (regla de Juancar: las
+    rejillas van montadas sobre la chapa de un tramo recto). El cuello queda dentro de la rejilla y no se dibuja."""
+    fn = face_neck(net, res, tid, ndz)
+    dims = _dims(size)
+    if fn is None or dims is None:
+        return None
+    other, neck, sec, d, u, _ = fn
+    ndz = ndz or {}
+    n0 = net.nodes[other].xyz
+    P = (n0[0], n0[1], n0[2] + ndz.get(other, 0.0))
+    L, H = dims
+    origin = _add(P, u, _half_toward(sec, u) + REPR_FONDO)
+    face = "abajo" if abs(u[2]) > 0.9 else "lateral"
+    return TermGeo(tid, face, grille_prims(origin, (d, _cross(u, d), u), L, H),
+                   f"rejilla sobre la cara {'de abajo' if face == 'abajo' else 'lateral'} del conducto, apoyada por "
+                   "fuera", [neck])
 
 
 WALL_NECK_EXTRA_MM = 400.0   # cuello de la rejilla de conducto circular: hasta R + esto se toma como «en la pared»

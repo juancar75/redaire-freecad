@@ -2357,4 +2357,6 @@ def test_climatizacion_fibra_por_defecto():
         ambientes.set_current(doc, key)
         o = doc.addObject("Part::Feature", "L")
         o.Shape = Part.LineSegment(Vector(0, 0, 2600), Vector(5000, 0, 2600)).toShape()
-        assert objects.make_network([o], doc).TipoConducto == want
+        net = objects.make_network([o], doc)
+        assert net.TipoConducto == want
+        assert net.Forma == "rectangular"           # Juancar: en garaje (y en fibra) los conductos son rectangulares

@@ -509,6 +509,13 @@ class DuctNetwork(_Proxy):
         add("App::PropertyFloat", "LargoTubo", GROUP, "m, largo comercial del tubo helicoidal").LargoTubo = st.tube_length
         add("App::PropertyEnumeration", "Forma", GROUP, "Forma de conducto")
         obj.Forma = list(SHAPES)
+        try:                         # Juancar: en garaje los conductos son rectangulares (también en fibra)
+            from .ambientes import GARAJES, current
+            amb = str(current(obj.Document) or "")
+            if amb in GARAJES or amb.startswith("clima_"):
+                obj.Forma = "rectangular"
+        except Exception:
+            pass
         add("App::PropertyEnumeration", "Metodo", GROUP, "friccion: pérdida constante + vmax; velocidad: solo vmax")
         obj.Metodo = METHODS
         add("App::PropertyFloat", "FriccionObjetivo", GROUP, "Pa/m").FriccionObjetivo = st.target_friction

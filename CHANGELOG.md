@@ -1,5 +1,16 @@
 # Cambios de RedAire
 
+## 0.173.1 — 2026-12-18
+
+- **Rejillas laterales y de abajo puestas con cuello** (imán y «Rejillas a lo largo del conducto») en conducto
+  rectangular: se dibujan siempre ENTERAS sobre la chapa de la cara, apoyadas por fuera y centradas en su cuello.
+  Antes el cuello salía de la medida del conducto al ponerlas y, si el cálculo lo ensanchaba, la rejilla quedaba
+  dentro del conducto. El cuello ya no lleva codo ni embocadura (piezas que no están en la UNE para una rejilla
+  sobre la chapa) y la reducción del nudo queda pasada la rejilla.
+- **Garaje: las redes nacen rectangulares** (también en climatización con fibra). Antes la red nacía circular y
+  solo era rectangular la primera línea dibujada: cuellos, verticales y a veces la red entera salían circulares.
+- Rejillas en línea sobre el lateral: apoyadas por fuera de la chapa (antes el marco entraba 30 mm).
+
 ## 0.173.0 — 2026-12-18
 
 - **Clasificación GuBIMClass v1.2** en el IFC: cada elemento lleva su código de la tabla oficial de GuBIMCat

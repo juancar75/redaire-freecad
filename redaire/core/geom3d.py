@@ -191,6 +191,14 @@ def plan(net, res, cfg: dict) -> Plan3D:
     fits = {f.node: [] for f in res.fittings.values()}
     for f in res.fittings.values():
         fits[f.node].append(f)
+    # rejillas sobre la cara lateral de un tramo rectangular (termgeo.face_neck): su cuello no lleva codo ni
+    # embocadura y la te ocupa al menos el largo de la rejilla, para que la reducción del nudo quede pasada ella
+    from .termgeo import face_neck, face_neck_room
+    face_necks = {}
+    for tid in res.terminals:
+        fn = face_neck(net, res, tid)
+        if fn:
+            face_necks[fn[1]] = max(face_necks.get(fn[1], 0.0), face_neck_room(fn[5]))
     # reservas al final de cada tramo: embocadura de su rejilla y medio tramo si acaba en otro codo
     emb_res = {}
     for tr in res.terminals.values():
@@ -340,13 +348,15 @@ def plan(net, res, cfg: dict) -> Plan3D:
             if is_cv and straight:
                 from .climaver import ZAPATO_MM, zapato_dims
                 for b in branches:
+                    if b in face_necks:
+                        continue
                     zd = zapato_dims(s_in.section, segs[b].section, u_in, unit[b])
                     o = _extent(f_in, s_in.section, unit[b])
                     if zd and o + ZAPATO_MM < 0.9 * length[b]:
                         shoes[b] = (zd[0], o, ZAPATO_MM)
             if s_in.section.shape == "rectangular":
                 for b in branches:
-                    if b in shoes:
+                    if b in shoes or b in face_necks:
                         continue
                     sb = segs[b].section
                     if sb is None or sb.shape != "rectangular" or abs(_dot(u_in, unit[b])) > 0.17:
@@ -378,6 +388,10 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     ext = max(_extent(frames[b], segs[b].section, u_in) for b in branches)
                     half_out = ext
                     half_in = min(max(l1 - ext, ext), 0.9 * (length[sin] - trim_s[sin]))
+            room = max((face_necks[b] for b in branches if b in face_necks), default=0.0)
+            if room and straight:                        # la rejilla de cara cabe entera antes de la reducción
+                half_in = max(half_in, min(room, 0.9 * (length[sin] - trim_s[sin])))
+                half_out = max(half_out, min(room, 0.9 * length[straight]))
             if shoes:                                    # el cuerpo abarca la base del zapato (ancho + 45°)
                 half_in = max(half_in, min(max(wb / 2 + lz for wb, _, lz in shoes.values()) + tee_extra / 2,
                                            0.9 * (length[sin] - trim_s[sin])))
@@ -435,6 +449,8 @@ def plan(net, res, cfg: dict) -> Plan3D:
         sid = into.get(tr.node)
         if not getattr(tr, "emb_size", "") or sid is None:
             continue
+        if any(fn and fn[1] == sid for fn in [face_neck(net, res, tid)]):
+            continue                                 # rejilla sobre la cara del conducto: sin embocadura
         w, h = (float(x) for x in tr.emb_size.split("x"))
         free = length[sid] - trim_s[sid] - trim_e[sid]
         L = min(tr.emb_len, 0.9 * free)
