@@ -178,6 +178,7 @@ class Settings:
     double_wall: str = "galva_galva"     # pared doble: core.insulation.DOUBLE_WALL
     union: str = "manguitos"             # preaislados: core.insulation.UNIONS
     climaver: str = "neto"               # producto CLIMAVER: core.climaver.PRODUCTS
+    guide: str = "centro"                # eje guía del trazado: centro | arriba | abajo (cara que se mantiene)
     climaver_elbow: str = "tres piezas"      # codo MTR: "redondo" o "tres piezas" (core.climaver.ELBOW_K90)
     ins_measure: str = "une92315"        # medición de aislamiento/CLIMAVER: une92315 (con piezas) | ejes (CYPE)
     panel_waste_pct: float = 10.0        # % de merma del panel CLIMAVER (al rendimiento, no a la medición)

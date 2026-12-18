@@ -85,6 +85,7 @@ ELBOW_TYPES = tuple(ELBOW_K90)
 ELBOW_SRC = "Isover, manual CLIMAVER 2026, anexo III tabla 2 (p. 105)"
 THREE_PIECE_MIN_MM = 150.0          # anexo III p. 101: los dos cambios de 45° separados 15 cm como mínimo
 REDUCTION_RATIO = 7.0               # p. 64: 7 a 1
+ZAPATO_MM = 100.0                   # pp. 61-62: zapato MTR, cortes a 22,5° y 45° separados 7-10 cm (se toma 10)
 FAN_STRAIGHT = (1.5, 2.5)           # p. 76: tramo recto a la salida del ventilador, en veces el lado mayor
 
 MAX_PRESSURE_PA = 800.0
@@ -125,6 +126,26 @@ def elbow_k(angle_deg: float, kind: str, angle_factor=None) -> tuple:
 def reduction_length_mm(d_mm: float, minimum: float = 0.0) -> float:
     """Largo de una reducción CLIMAVER con la relación 7 a 1 de la p. 64 (``d_mm``: cambio de lado mayor)."""
     return max(minimum, REDUCTION_RATIO * abs(d_mm))
+
+
+def zapato_dims(trunk, branch, u_in, d) -> Optional[Tuple[float, float]]:
+    """Ramificación lateral «zapato» (manual CLIMAVER 2026, 2.4.4, pp. 60-62): la derivación de una cara del
+    ramal principal cuando el ramal es más bajo que el principal (medido perpendicular al plano del giro). El ramal
+    sale a 90° y su cara de aguas arriba se une al principal a 45°. Solo con el principal horizontal (cara lateral
+    o de abajo/arriba) y el ramal a 90°. Devuelve (ancho del ramal a lo largo del principal, alto del ramal) en mm,
+    o None si no es zapato. Convención de RedAire: tramo horizontal con «a» en horizontal y «b» en vertical; el
+    ramal vertical hereda los ejes del principal (su «a» queda perpendicular al plano del giro)."""
+    if trunk is None or branch is None or trunk.shape != "rectangular" or branch.shape != "rectangular" \
+            or getattr(trunk, "n", 1) > 1 or getattr(branch, "n", 1) > 1:
+        return None
+    if abs(u_in[2]) > 0.17 or abs(sum(u_in[i] * d[i] for i in range(3))) > 0.17:
+        return None
+    vertical = abs(d[2]) > 0.98
+    hb, wb = (branch.a, branch.b) if vertical else (branch.b, branch.a)
+    ht = trunk.a if vertical else trunk.b                 # lado del principal perpendicular al plano del giro
+    if hb >= ht - 1.0:
+        return None
+    return wb, hb
 
 
 def product(key: str) -> dict:

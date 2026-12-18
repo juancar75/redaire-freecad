@@ -86,7 +86,7 @@ class SegGeo:
 @dataclass
 class FitGeo:
     """Pieza especial para dibujar."""
-    kind: str                        # codo | reduccion | derivacion (cuerpo de la te)
+    kind: str                        # codo | reduccion | derivacion (cuerpo de la te) | zapato (en branch_elbows)
     node: str
     start: Vec                       # punto de entrada en el eje
     frame_in: Frame                  # ejes de la sección de entrada (z = dirección de entrada)
@@ -106,6 +106,7 @@ class FitGeo:
     subtype: str = ""                # compuerta: tipo (model.DAMPER_TYPES)
     name: str = ""                   # compuerta: descripción del usuario
     climaver: bool = False           # codo de tacón de CLIMAVER (talón achaflanado); en chapa, codo recto UNE
+    seg_out: str = ""                # tramo de salida (reducción, codo del ramal): eje guía
 
 
 @dataclass
@@ -115,6 +116,9 @@ class Plan3D:
     fittings: List[FitGeo] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
     tacon: List[str] = field(default_factory=list)   # nudos con codo de tacón (no cabe el de radio)
+    guide: str = "centro"                            # eje guía (core.model.Settings.guide)
+    node_dz: Dict[str, float] = field(default_factory=dict)   # desplazamiento vertical del eje en cada nudo (mm)
+    seg_dz: Dict[str, float] = field(default_factory=dict)    # el de cada tramo horizontal (mm)
 
 
 def _extent(frame: Frame, section, direction) -> float:
@@ -148,13 +152,16 @@ def plan(net, res, cfg: dict) -> Plan3D:
 
     st = getattr(res, "settings", None)
     is_cv = getattr(st, "duct_type", "") == "climaver"
+    guide = getattr(st, "guide", "centro") or "centro"
     cv_elbow = getattr(st, "climaver_elbow", "tres piezas") if is_cv else ""
 
     def red_len(a, b):
         """Largo de la reducción (mm): UNE-EN 1506 entre circulares; CLIMAVER con la relación 7 a 1 del
         manual (p. 64); si no, el de la configuración."""
         if a.shape == "circular" and b.shape == "circular":
-            from .une_en1506 import reduction_length_mm
+            from .une_en1506 import eccentric_reduction_length_mm, reduction_length_mm
+            if guide != "centro":                                   # excéntrica (UNE-EN 1506 fig. 8 b)
+                return eccentric_reduction_length_mm(a.a, b.a, alpha)
             return reduction_length_mm(a.a, b.a, alpha)
         if is_cv and a.shape == "rectangular" and b.shape == "rectangular":
             from .climaver import reduction_length_mm as cv_len
@@ -233,7 +240,8 @@ def plan(net, res, cfg: dict) -> Plan3D:
                 # reducción va dentro del codo de radio (el codo recto 3.4 sigue llevando la reducción aparte)
                 red_in_elbow = s_in.section != s_out.section and s_in.section.shape == "rectangular" and \
                     s_out.section.shape == "rectangular" and s_in.section.n == s_out.section.n and \
-                    getattr(s_out, "material", "") != "flexible" and not is_cv     # en CLIMAVER, piezas aparte
+                    getattr(s_out, "material", "") != "flexible" and not is_cv and \
+                    guide == "centro"         # en CLIMAVER y con eje guía en una cara: codo y reducción aparte
                 free_out = length[so] - (l_red if s_out.section != s_in.section and not red_in_elbow else 0.0) \
                     - emb_res.get(so, 0.0)
                 if ends_in_elbow(so):
@@ -292,7 +300,7 @@ def plan(net, res, cfg: dict) -> Plan3D:
                 p0 = _add(p, u_out, trim_s[so])
                 L = min(red_len(s_in.section, s_out.section), 0.9 * (length[so] - trim_s[so]))
                 out.fittings.append(FitGeo("reduccion", node, p0, frames[so], s_in.section, s_out.section,
-                                           end=_add(p0, u_out, L), frame_out=frames[so]))
+                                           end=_add(p0, u_out, L), frame_out=frames[so], seg_out=so))
                 trim_s[so] += L
             dampers = [f for f in fits.get(node, []) if f.kind == "adicional" and f.subtype in DAMPER_TYPES]
             if dampers:
@@ -326,8 +334,20 @@ def plan(net, res, cfg: dict) -> Plan3D:
             elbows = {}
             # en CLIMAVER, la derivación del Método del Tramo Recto (manual de montaje CLIMAVER 2026, 2.4): el ramal
             # sale del tronco a 45° y gira otros 45° (codo MTR de tres piezas, o redondo si se elige así)
+            # zapato (manual CLIMAVER 2.4.4): con paso recto, el ramal más bajo que el principal sale a 90° con su
+            # cara de aguas arriba a 45° (core/climaver.zapato_dims)
+            shoes = {}
+            if is_cv and straight:
+                from .climaver import ZAPATO_MM, zapato_dims
+                for b in branches:
+                    zd = zapato_dims(s_in.section, segs[b].section, u_in, unit[b])
+                    o = _extent(f_in, s_in.section, unit[b])
+                    if zd and o + ZAPATO_MM < 0.9 * length[b]:
+                        shoes[b] = (zd[0], o, ZAPATO_MM)
             if s_in.section.shape == "rectangular":
                 for b in branches:
+                    if b in shoes:
+                        continue
                     sb = segs[b].section
                     if sb is None or sb.shape != "rectangular" or abs(_dot(u_in, unit[b])) > 0.17:
                         continue
@@ -358,6 +378,11 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     ext = max(_extent(frames[b], segs[b].section, u_in) for b in branches)
                     half_out = ext
                     half_in = min(max(l1 - ext, ext), 0.9 * (length[sin] - trim_s[sin]))
+            if shoes:                                    # el cuerpo abarca la base del zapato (ancho + 45°)
+                half_in = max(half_in, min(max(wb / 2 + lz for wb, _, lz in shoes.values()) + tee_extra / 2,
+                                           0.9 * (length[sin] - trim_s[sin])))
+                half_out = max(half_out, min(max(wb / 2 for wb, _, _ in shoes.values()) + tee_extra / 2,
+                                             0.9 * length[straight]))
             body = FitGeo("derivacion", node, _add(p, u_in, -half_in), f_in, s_in.section, s_in.section,
                           end=_add(p, u_in, half_out), frame_out=f_in)
             body.branch_starts = []
@@ -373,8 +398,20 @@ def plan(net, res, cfg: dict) -> Plan3D:
                         p0 = _add(p, unit[so], trim_s[so])
                         L = min(red_len(s_in.section, s_out.section), 0.9 * (length[so] - trim_s[so]))
                         out.fittings.append(FitGeo("reduccion", node, p0, frames[straight], s_in.section,
-                                                   s_out.section, end=_add(p0, unit[so], L), frame_out=frames[so]))
+                                                   s_out.section, end=_add(p0, unit[so], L), frame_out=frames[so],
+                                                   seg_out=so))
                         trim_s[so] += L
+                elif so in shoes:
+                    wb, o, lz = shoes[so]
+                    d = unit[so]
+                    base = _add(p, d, o)                     # boca en la pared del principal, en el eje del ramal
+                    body.branch_elbows.append(FitGeo(
+                        "zapato", node, base, frames[so], s_out.section, s_out.section, center=base, axis=u_in,
+                        end=_add(base, d, lz), frame_out=frames[so], radius=lz, seg_out=so, climaver=True,
+                        note="zapato MTR: ramal más bajo que el principal, cara de aguas arriba a 45° "
+                             "(manual CLIMAVER 2.4.4)"))
+                    trim_s[so] += o + lz
+                    body.branch_starts.append((so, _add(p, d, trim_s[so])))
                 elif so in elbows:
                     wb, rc, o = elbows[so]
                     d = unit[so]
@@ -382,7 +419,7 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     fr = (_cross(frames[so][1], u_in), frames[so][1], u_in)
                     eb = FitGeo("codo", node, st0, fr, s_out.section, s_out.section,
                                 center=_add(st0, d, rc), axis=_norm(_cross(u_in, d)), angle_deg=90.0,
-                                radius=rc, subtype=cv_elbow if is_cv else "",
+                                radius=rc, subtype=cv_elbow if is_cv else "", seg_out=so,
                                 note="derivación MTR a 45° (manual CLIMAVER 2.4)" if is_cv else
                                 "ramal de la bifurcación (UNE 100716 3.9)")
                     body.branch_elbows.append(eb)
@@ -418,7 +455,63 @@ def plan(net, res, cfg: dict) -> Plan3D:
                                    s.section, trim_s[sid], trim_e[sid])
         if trim_s[sid] + trim_e[sid] > length[sid] + 1e-6:
             out.notes.append(f"Tramo {sid} más corto que sus piezas: revisar trazado")
+    if guide in ("arriba", "abajo"):
+        _apply_guide(out, segs, frames, into, children, guide)
     return out
+
+
+def _guide_dz(section, frame, guide: str) -> float:
+    """Desplazamiento vertical del eje (mm) para que la cara de arriba o de abajo quede en la línea del trazado
+    (eje guía); 0 en montantes (eje vertical) y con eje centrado."""
+    if guide not in ("arriba", "abajo") or section is None or abs(frame[2][2]) > 0.99:
+        return 0.0
+    h = 2 * _extent(frame, section, (0.0, 0.0, 1.0))
+    return -h / 2 if guide == "arriba" else h / 2
+
+
+def _apply_guide(out: "Plan3D", segs, frames, into, children, guide: str) -> None:
+    """Eje guía en una cara (arriba o abajo): baja o sube cada tramo horizontal medio alto, para que esa cara
+    siga la línea del trazado en toda la red. Las reducciones quedan excéntricas (la cara guía, recta), los codos
+    y tes se mueven con su tramo y los montantes se alargan o acortan hasta los tramos que unen."""
+    out.guide = guide
+    dz = {sid: _guide_dz(segs[sid].section, frames[sid], guide) for sid in segs}
+    out.seg_dz = dict(dz)
+    up = lambda p, d: (p[0], p[1], p[2] + d)                       # noqa: E731
+    for sid, sg in out.segments.items():
+        if abs(frames[sid][2][2]) > 0.99:                          # montante: hasta el eje de lo que une
+            s = segs[sid]
+            par = into.get(s.n_from)
+            kid = next((c for c in children.get(s.n_to, []) if abs(frames[c][2][2]) <= 0.99), None)
+            sg.start = up(sg.start, dz.get(par, 0.0) if par else 0.0)
+            sg.end = up(sg.end, dz.get(kid, 0.0) if kid else 0.0)
+        else:
+            sg.start, sg.end = up(sg.start, dz[sid]), up(sg.end, dz[sid])
+    for f in out.fittings:
+        sin = into.get(f.node)
+        d_in = d_out = _guide_dz(f.section_in, f.frame_in, guide)
+        if f.kind == "codo" and abs(f.frame_in[2][2]) > 0.99:      # codo que sale de un montante
+            kid = next((c for c in children.get(f.node, []) if abs(frames[c][2][2]) <= 0.99), None)
+            d_in = dz.get(kid, 0.0) if kid else 0.0
+        f.start = up(f.start, d_in)
+        if f.center is not None:
+            f.center = up(f.center, d_in)
+        if f.end is not None:
+            d_out = _guide_dz(f.section_out or f.section_in, f.frame_out or f.frame_in, guide)
+            f.end = up(f.end, d_out if f.kind in ("reduccion", "embocadura") else d_in)
+        if f.kind == "reduccion" and f.section_out is not None and abs(d_out - d_in) > 0.5:
+            f.subtype = f"excéntrica, cara de {guide} recta"
+        for e in f.branch_elbows:
+            d_b = _guide_dz(e.section_in, e.frame_in, guide)
+            e.start = up(e.start, d_b)
+            e.center = up(e.center, d_b)
+            if e.end is not None:
+                e.end = up(e.end, d_b)
+        f.branch_starts = [(so, up(pt, dz.get(so, 0.0))) for so, pt in f.branch_starts]
+        if sin is not None:
+            out.node_dz.setdefault(f.node, dz.get(sin, 0.0))
+    for sid, s in segs.items():                                    # nudos (rejillas, registros): el del tramo
+        out.node_dz.setdefault(s.n_to, dz[sid])
+        out.node_dz.setdefault(s.n_from, dz[sid])
 
 
 def elbow_end(f: FitGeo) -> Vec:
@@ -451,6 +544,8 @@ def panels(net, res, pl: "Plan3D", with_insulation: bool = False) -> List[PanelG
             continue
         p0 = pos[s.n_from]
         u = _norm(tuple(pos[s.n_to][i] - p0[i] for i in range(3)))
+        dz = getattr(pl, "seg_dz", {}).get(r.seg, 0.0)              # eje guía en una cara
+        p0 = (p0[0], p0[1], p0[2] + dz)
         t0 = sum((sg.start[i] - p0[i]) * u[i] for i in range(3))
         t1 = sum((sg.end[i] - p0[i]) * u[i] for i in range(3))
         half = r.a / 2.0

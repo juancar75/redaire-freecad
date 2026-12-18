@@ -52,8 +52,31 @@ def mode(duct_type: str) -> str:
     return {"climaver": "aislante", "aislado_exterior": "aislamiento"}.get(duct_type, "")
 
 
-def fitting_lines(res, duct_type: str, cfg: dict) -> List[Line]:
-    """Correcciones por pieza respecto de la medición por ejes."""
+def _zapato(net, res, f, si, so):
+    """(ancho, alto) del ramal si la derivación es un zapato de CLIMAVER (como lo dibuja core/geom3d)."""
+    if net is None:
+        return None
+    if not any(x.node == f.node and x.kind == "derivacion" and x.path == "recto" for x in res.fittings.values()):
+        return None
+    from .climaver import zapato_dims
+    pos = {nid: n.xyz for nid, n in net.nodes.items()}
+
+    def unit(sr):
+        a, b = pos.get(sr.n_from), pos.get(sr.n_to)
+        if a is None or b is None:
+            return None
+        v = [b[i] - a[i] for i in range(3)]
+        n = math.sqrt(sum(x * x for x in v)) or 1.0
+        return tuple(x / n for x in v)
+    u_in, d = unit(si), unit(so)
+    if u_in is None or d is None:
+        return None
+    return zapato_dims(si.section, so.section, u_in, d)
+
+
+def fitting_lines(res, duct_type: str, cfg: dict, net=None) -> List[Line]:
+    """Correcciones por pieza respecto de la medición por ejes (``net``: posiciones de los nudos, para el
+    zapato de CLIMAVER)."""
     m = mode(duct_type)
     if not m:
         return []
@@ -128,4 +151,13 @@ def fitting_lines(res, duct_type: str, cfg: dict) -> List[Line]:
             out.append(Line(f.id, so.id, "derivacion", -P * min(half, so.length),
                             f"{UNE} 3.4: ramal hasta la cara exterior del principal (−{c(half)} m; "
                             "lado atravesado: el ancho, criterio)"))
+            zd = _zapato(net, res, f, si, so)
+            if zd is not None:
+                from .climaver import ZAPATO_MM
+                lz = ZAPATO_MM / 1000
+                hb = (zd[1] + 2 * e) / 1000
+                extra = lz * lz + (math.sqrt(2) - 1) * hb * lz
+                out.append(Line(f.id, so.id, "zapato", extra,
+                                f"{UNE} 3.4 por la cara exterior: zapato MTR (manual CLIMAVER 2.4.4), cara a 45° en "
+                                f"L = {c(lz)} m: + {c(extra)} m²"))
     return out

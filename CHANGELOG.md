@@ -42,6 +42,17 @@
   90° sale del tronco a 45° y gira otros 45° (derivación 2.4.1, pantalón 2.4.2 y triple 2.4.3); el codo que cambia
   de medida sigue siendo codo y reducción aparte (el codo reducción es solo de chapa). Aislamiento de un pantalón de
   chapa con el recargo del 40 % de la UNE 92315 4.6.
+- **Zapato** de CLIMAVER (manual de montaje 2.4.4, ramificación lateral): el ramal más bajo que el principal sale a
+  90° con su cara de aguas arriba unida al principal a 45° (10 cm, la separación de los cortes del manual); el de su
+  misma altura sigue con la derivación MTR. Se dibuja, se mide por la cara exterior (UNE 92315) y el IFC dice qué
+  pieza lleva cada ramal de la derivación (`Ramal1_pieza`: codo o zapato).
+- **Eje guía** del trazado (propiedad EjeGuia de la red, pestaña Conducto): centrado (como hasta ahora), cara de
+  arriba (enrasado al techo) o cara de abajo. Con una cara como guía, todos los tramos horizontales la mantienen a la
+  cota del trazado, las reducciones salen excéntricas con esa cara recta (en circular, con el largo de la UNE-EN 1506
+  para la excéntrica) y los montantes, rejillas y registros se ajustan. En el IFC la reducción (TRANSITION) lleva
+  `Forma_reduccion` (concéntrica o excéntrica) y `Cara_recta`.
+- IFC: las propiedades numéricas negativas (lo que una derivación de CLIMAVER descuenta por la UNE 92315) salían como
+  0 por el exportador de FreeCAD; ahora salen con su valor.
 - m² de CLIMAVER por la UNE 92315 con cada pieza como se dibuja: el codo MTR mide L1 + L2 + L3 por la cara exterior
   de sus tres tramos (3.2.2), el redondo su arco exterior (3.2.1) y la reducción su largo real de 7 a 1 del manual
   (antes, siempre codo en escuadra y reducción de 0,30 m).

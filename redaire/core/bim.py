@@ -33,6 +33,9 @@ FAN_ENUM = {"S&P CVHT": "CENTRIFUGALFORWARDCURVED",   # "centrífugo de álabes 
             "S&P CHGT": "TUBEAXIAL"}                  # "helicoidales tubulares"
 
 
+NEG_REAL = "IfcReal:"      # prefijo de un IfcReal negativo escrito como texto (ver BimElement.ifc_properties)
+
+
 @dataclass
 class BimElement:
     """Un elemento para el modelo BIM."""
@@ -60,6 +63,10 @@ class BimElement:
                 t, v = "IfcLabel", "PENDIENTE"
             if t == "IfcReal":
                 v = f"{float(v):.4g}"
+                if float(v) < 1e-9 and float(v) != 0:
+                    # el exportador de FreeCAD escribe 0 en todo IfcReal menor que 1e-9 (también los negativos):
+                    # va como texto marcado y ifc_post lo vuelve a poner como IfcReal
+                    t, v = "IfcLabel", f"{NEG_REAL}{v}"
             if v == "-" and k in ("Puertos", "Conexiones"):
                 continue
             out[k] = f"{PSET};;{t};;{v}"
@@ -238,7 +245,15 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
             props.update({"Angulo_grados": _num(round(g.angle_deg, 1)), "Radio_eje_mm": _num(round(g.radius))})
             if g.note:
                 props["Nota"] = ("IfcLabel", g.note)
+        if kind == "reduccion" and not pant:          # concéntrica o excéntrica (eje guía en una cara)
+            exc = (g.subtype or "").startswith("excéntrica")
+            props["Forma_reduccion"] = ("IfcLabel", "excéntrica" if exc else "concéntrica")
+            if exc:
+                props["Cara_recta"] = ("IfcLabel", g.subtype.split("cara de ", 1)[-1].replace(" recta", ""))
         if kind == "derivacion":
+            for j, e in enumerate(g.branch_elbows or [], 1):   # pieza de cada ramal: codo de 90° o zapato
+                props[f"Ramal{j}_pieza"] = ("IfcLabel", f"{'zapato' if e.kind == 'zapato' else 'codo'} → {e.seg_out}"
+                                            + (f" ({e.note})" if e.note else ""))
             for j, fb in enumerate(match, 1):         # una K por camino (paso recto y ramales)
                 props.update({f"Camino{j}": ("IfcLabel", f"{fb.path} → {fb.seg_out} {fb.size_out}"),
                               f"Camino{j}_K": _num(fb.k), f"Camino{j}_DP_Pa": _num(fb.dp),

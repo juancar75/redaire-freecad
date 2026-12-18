@@ -205,7 +205,8 @@ def _bottom_grille(tid, size, P, u, sec) -> Optional[TermGeo]:
 def plan_terminals(net, res, plan3d=None) -> List[TermGeo]:
     """Geometría de cada terminal de la red según su modelo, medida y el tramo que lo alimenta."""
     out: List[TermGeo] = []
-    pos = {nid: n.xyz for nid, n in net.nodes.items()}
+    ndz = getattr(plan3d, "node_dz", {}) if plan3d is not None else {}       # eje guía en una cara
+    pos = {nid: (n.xyz[0], n.xyz[1], n.xyz[2] + ndz.get(nid, 0.0)) for nid, n in net.nodes.items()}
     segs = getattr(plan3d, "segments", {}) if plan3d is not None else {}
     for tid, t in net.terminals.items():
         tr = res.terminals.get(tid) if res is not None else None
@@ -235,7 +236,7 @@ def plan_terminals(net, res, plan3d=None) -> List[TermGeo]:
                         d = _norm(d)
                         frame = (d, _cross(u, d), u)
                         break
-        wall = _wall_grille(net, res, tid, model, size, seg_id, other, P, u) if other else None
+        wall = _wall_grille(net, res, tid, model, size, seg_id, other, P, u, ndz) if other else None
         at = [(sid, s) for sid, s in net.segments.items() if t.node in (s.n1, s.n2)]
         side = None
         if len(at) >= 2 and not wall and res is not None:
@@ -349,7 +350,7 @@ def duct_grille_prims(C: Vec, frame: Frame, R: float, L: float, H: float, g: dic
 WALL_NECK_EXTRA_MM = 400.0   # cuello de la rejilla de conducto circular: hasta R + esto se toma como «en la pared»
 
 
-def _wall_grille(net, res, tid, model, size, seg_id, other, P, u) -> Optional[TermGeo]:
+def _wall_grille(net, res, tid, model, size, seg_id, other, P, u, ndz=None) -> Optional[TermGeo]:
     """21-SVC/21-DVC puesta con el imán en el lateral de un conducto: la red la une con un cuello corto
     perpendicular (la te de la rejilla). Se dibuja sobre la pared del conducto del que sale, a lo largo
     de su eje, y el cuello no se dibuja (queda dentro de la rejilla). None si no es el caso."""
@@ -359,7 +360,8 @@ def _wall_grille(net, res, tid, model, size, seg_id, other, P, u) -> Optional[Te
     dims = _dims(size)
     if dims is None:
         return None
-    pos = {nid: n.xyz for nid, n in net.nodes.items()}
+    ndz = ndz or {}
+    pos = {nid: (n.xyz[0], n.xyz[1], n.xyz[2] + ndz.get(nid, 0.0)) for nid, n in net.nodes.items()}
     parent = None
     for sid, s in net.segments.items():
         if sid == seg_id or other not in (s.n1, s.n2):

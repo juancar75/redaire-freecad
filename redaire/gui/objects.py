@@ -667,6 +667,7 @@ class DuctNetwork(_Proxy):
                         union=getattr(obj, "UnionPreaislado", "manguitos") or "manguitos",
                         climaver=getattr(obj, "ProductoClimaver", "neto") or "neto",
                         climaver_elbow=getattr(obj, "CodoClimaver", "tres piezas") or "tres piezas",
+                        guide=getattr(obj, "EjeGuia", "centro") or "centro",
                         ins_measure=getattr(obj, "MedicionAislamiento", "une92315") or "une92315",
                         nc=float(getattr(obj, "CriterioNC", 0.0) or 0.0),
                         duct_zone=getattr(obj, "UbicacionConducto", "techo_registrable") or "techo_registrable",
@@ -1163,6 +1164,7 @@ def element_solids(net, res, cfg=None, pl=None):
     return out
 
 
+GUIDES = ("centro", "arriba", "abajo")   # eje guía del trazado (core.model.Settings.guide)
 TAPA_MM = 2.0            # dibujo: grueso de la tapa del extremo (representativo)
 PANEL_MM = 15.0          # dibujo: grueso del marco del registro (representativo)
 
@@ -1203,7 +1205,7 @@ def fitting_solid(f):
         parts = [duct_solid(a, b, f.section_in, f.frame_in)] if (b - a).Length >= 1.0 else []
         for e in getattr(f, "branch_elbows", []) or []:
             try:
-                parts.append(elbow_solid(e))
+                parts.append(zapato_solid(e) if e.kind == "zapato" else elbow_solid(e))
             except Exception as ex:
                 App.Console.PrintWarning(f"RedAire: no se pudo dibujar el codo del ramal en {f.node}: {ex}\n")
         if not parts:
@@ -1224,6 +1226,26 @@ def fitting_solid(f):
         w1 = _placed(section_face(f.section_out), f.end, f.frame_out).OuterWire
         return Part.makeLoft([w0, w1], True)
     return None
+
+
+def zapato_solid(f):
+    """Zapato CLIMAVER (manual 2.4.4): prisma de alto el del ramal cuya planta, en el plano principal-ramal, es un
+    trapecio: la cara de aguas abajo a 90° y la de aguas arriba a 45°, con la base en la pared del principal
+    (ancho del ramal + largo del zapato). Entra 2 mm en el principal para que se fundan en un sólido."""
+    from ..core.geom3d import _extent
+    d = App.Vector(*f.frame_in[2])
+    u = App.Vector(*f.axis)
+    n = u.cross(d)
+    n.normalize()
+    wb = 2 * _extent(f.frame_in, f.section_in, tuple(u))
+    hb = 2 * _extent(f.frame_in, f.section_in, tuple(n))
+    lz = f.radius
+    base = App.Vector(*f.start)
+    pts = [base - d * 2 + u * (wb / 2), base + d * lz + u * (wb / 2), base + d * lz - u * (wb / 2),
+           base - u * (wb / 2 + lz), base - d * 2 - u * (wb / 2 + lz)]
+    pts = [p - n * (hb / 2) for p in pts]
+    face = Part.Face(Part.makePolygon(pts + [pts[0]]))
+    return face.extrude(n * hb)
 
 
 def fitting_insulation(pl, res, st):
@@ -1407,7 +1429,8 @@ def climaver_outer(f, e):
     import dataclasses
     from ..core.insulation import enlarged_section
     big = lambda sec: enlarged_section(sec, e) if sec is not None and sec.shape == "rectangular" else sec
-    return dataclasses.replace(f, section_in=big(f.section_in), section_out=big(f.section_out))
+    return dataclasses.replace(f, section_in=big(f.section_in), section_out=big(f.section_out),
+                               branch_elbows=[climaver_outer(x, e) for x in getattr(f, "branch_elbows", []) or []])
 
 
 def three_piece_elbow(f, side):
@@ -2646,6 +2669,12 @@ def add_flex_props(obj):
                         "manual CLIMAVER 2026 anexo III, tabla 2 p. 105")
         obj.CodoClimaver = list(ELBOW_TYPES)
         obj.CodoClimaver = "tres piezas"         # Método del Tramo Recto (manual CLIMAVER)
+    if not hasattr(obj, "EjeGuia"):
+        obj.addProperty("App::PropertyEnumeration", "EjeGuia", GROUP,
+                        "Eje guía del trazado: la línea dibujada es el eje (centro) o la cara de arriba o de abajo "
+                        "del conducto, que se mantiene en toda la red; las reducciones salen excéntricas")
+        obj.EjeGuia = list(GUIDES)
+        obj.EjeGuia = "centro"
     if not hasattr(obj, "RegistrosLimpieza"):
         obj.addProperty("App::PropertyBool", "RegistrosLimpieza", GROUP,
                         "Registros de inspección y limpieza automáticos según UNE-EN 12097 (4.3 y 4.4: "

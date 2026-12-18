@@ -49,6 +49,22 @@ def _pset(product) -> Dict[str, object]:
     return out
 
 
+def _neg_reals(f) -> int:
+    """IfcReal negativos (p. ej. la corrección UNE 92315 de una derivación): el exportador de FreeCAD los deja en 0,
+    así que core/bim los escribe como texto «IfcReal:-0.455»; aquí vuelven a ser IfcReal."""
+    from .core.bim import NEG_REAL
+    n = 0
+    for p in f.by_type("IfcPropertySingleValue"):
+        v = p.NominalValue
+        if v is not None and v.is_a("IfcLabel") and str(v.wrappedValue).startswith(NEG_REAL):
+            try:
+                p.NominalValue = f.create_entity("IfcReal", float(str(v.wrappedValue)[len(NEG_REAL):]))
+                n += 1
+            except ValueError:
+                pass
+    return n
+
+
 def _enum_items(f, entity: str):
     """Valores posibles del PredefinedType de una clase en el esquema del fichero."""
     import ifcopenshell
@@ -79,6 +95,7 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     n_guid = _globalids(f)
     _dbg("spatial")
     _spatial(f, context)
+    _neg_reals(f)
     _dbg("sistemas")
     systems: "OrderedDict[str, list]" = OrderedDict()
     sys_enum: Dict[str, str] = {}

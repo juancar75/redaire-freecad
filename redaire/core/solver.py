@@ -1401,7 +1401,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         res.flex.append({"terminal": tr.name if tr else tid, "d": max(x.section.a for x in srs),
                          "m": round(sum(x.length for x in srs), 2), "tramos": [x.id for x in srs]})
     from .une92315 import fitting_lines
-    res.ins_lines = fitting_lines(res, st.duct_type, cfg) if st.ins_measure == "une92315" else []
+    res.ins_lines = fitting_lines(res, st.duct_type, cfg, net) if st.ins_measure == "une92315" else []
     from .measure_une import measure
     res.une = measure(net, res, cfg)
     if st.duct_type == "climaver":       # la UNE 100716 es de chapa: CLIMAVER se mide por UNE 92315

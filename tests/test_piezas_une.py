@@ -120,6 +120,8 @@ def test_climaver_derivacion_mtr_y_codo_con_reduccion_aparte():
     net.set_source((0, 0, 2600))
     net.add_terminal((8000, 0, 2600), 600, 20)
     net.add_terminal((4000, 3000, 2600), 400, 20)
+    for s in net.segments.values():                  # mismo alto: derivación (más bajo sería un zapato)
+        s.fixed_h = 300
     res = solve(net)
     g = geom3d.plan(net, res, load_config())
     body = next(f for f in g.fittings if f.kind == "derivacion")
@@ -178,3 +180,94 @@ def test_une_en1506_reduccion_excentrica():
     assert reduction_length_mm(400, 300, 30, False) == pytest.approx(100 / (2 * math.tan(math.radians(15))))
     assert eccentric_reduction_length_mm(400, 300, 30, False) == pytest.approx(100 / math.tan(math.radians(30)))
     assert eccentric_reduction_length_mm(400, 300, 30) == pytest.approx(100 / math.tan(math.radians(30)) + 2 * 50)
+
+
+def ejemplo_climaver():
+    """Red CLIMAVER de ejemplo: codo, te (derivación MTR), zapato y derivación de 1 a 2 al final."""
+    st = Settings(shape="rectangular", circuit_name="IMP", duct_type="climaver")
+    A, B, C, D = (0, 0, 2600), (4000, 0, 2600), (4000, 4000, 2600), (7000, 4000, 2600)
+    E, F, G = (4000, 8000, 2600), (1500, 8000, 2600), (4000, 11000, 2600)
+    H, J = (6500, 11000, 2600), (1500, 11000, 2600)
+    net = Network.from_lines([(A, B), (B, C), (C, D), (C, E), (E, F), (E, G), (G, H), (G, J)], st)
+    net.set_source(A)
+    for p, q in ((D, 1200), (F, 400), (H, 800), (J, 800)):
+        net.add_terminal(p, q, 20)
+    pos = {n.xyz: nid for nid, n in net.nodes.items()}
+    for s in net.segments.values():
+        s.fixed_h = 200 if {s.n1, s.n2} == {pos[E], pos[F]} else 300
+    return net, pos
+
+
+def test_climaver_zapato():
+    """Manual CLIMAVER 2026, 2.4.4: el ramal más bajo que el principal sale con un zapato (cara de aguas arriba a
+    45°, 10 cm); el de su misma altura, con la derivación MTR; la te sin paso recto, con dos codos MTR. La medición
+    UNE 92315 suma la cara exterior del zapato y el IFC dice qué pieza lleva cada ramal."""
+    from redaire.core import bim, geom3d
+    from redaire.core.climaver import ZAPATO_MM
+    net, pos = ejemplo_climaver()
+    res = solve(net)
+    g = geom3d.plan(net, res, load_config())
+    bodies = {f.node: f for f in g.fittings if f.kind == "derivacion"}
+    kinds = {xyz: [e.kind for e in bodies[nid].branch_elbows] for xyz, nid in pos.items() if nid in bodies}
+    assert kinds[(4000, 4000, 2600)] == ["codo"]
+    assert kinds[(4000, 8000, 2600)] == ["zapato"]
+    assert kinds[(4000, 11000, 2600)] == ["codo", "codo"]
+    assert len([f for f in g.fittings if f.kind == "codo"]) == 1
+    z = bodies[pos[(4000, 8000, 2600)]].branch_elbows[0]
+    trunk = res.segments[[sid for sid, s in res.segments.items() if s.n_to == pos[(4000, 8000, 2600)]][0]].section
+    br = res.segments[z.seg_out].section
+    assert br.b == 200 and trunk.b == 300
+    # el ramal empieza tras el zapato: pared del principal + 10 cm
+    sg = g.segments[z.seg_out]
+    assert abs(sg.start[0] - (4000 - trunk.a / 2 - ZAPATO_MM)) < 1e-6
+    # el cuerpo de la te abarca la base del zapato (ancho del ramal + 45°)
+    body = bodies[pos[(4000, 8000, 2600)]]
+    assert body.start[1] <= 8000 - br.a / 2 - ZAPATO_MM
+    lines = [ln for ln in res.ins_lines if ln.kind == "zapato"]
+    assert len(lines) == 1
+    e = res.segments[z.seg_out].insulation_mm / 1000
+    lz = ZAPATO_MM / 1000
+    assert lines[0].m2 == pytest.approx(lz * lz + (math.sqrt(2) - 1) * (0.2 + 2 * e) * lz)
+    els = bim.network_elements(net, res, g, res.settings)
+    j = [x for x in els if x.key[0] == "fit" and x.predefined == "JUNCTION"]
+    zj = [x for x in j if any("zapato" in str(v[1]) for v in x.props.values())]
+    assert len(zj) == 1 and zj[0].props["Correccion_UNE92315_m2"][1] == pytest.approx(
+        sum(ln.m2 for ln in res.ins_lines if ln.ref in {f.id for f in res.fittings.values()
+                                                         if f.node == pos[(4000, 8000, 2600)]}), abs=1e-3)
+
+
+def test_ifcreal_negativo_no_se_pierde():
+    """El exportador IFC de FreeCAD pone 0 en los IfcReal negativos: core/bim los marca como texto y ifc_post los
+    devuelve a IfcReal (la corrección UNE 92315 de una derivación resta)."""
+    from redaire.core.bim import NEG_REAL, BimElement
+    e = BimElement(("fit", 0), "Duct Fitting", "x", props={"A": ("IfcReal", -0.4554), "B": ("IfcReal", 0.531),
+                                                           "C": ("IfcReal", 0.0)})
+    p = e.ifc_properties()
+    assert p["A"].endswith(f";;IfcLabel;;{NEG_REAL}-0.4554")
+    assert p["B"].endswith(";;IfcReal;;0.531") and p["C"].endswith(";;IfcReal;;0")
+
+
+def test_eje_guia_arriba_reduccion_excentrica():
+    """Eje guía en la cara de arriba (regla de Juancar: siempre un eje guía en todo el trazado): las caras de arriba
+    de todos los tramos quedan a la cota del trazado, la reducción sale excéntrica con la cara de arriba recta y el
+    IFC lo dice (TRANSITION, Forma_reduccion, Cara_recta)."""
+    from redaire.core import bim, geom3d
+    st = Settings(shape="rectangular", circuit_name="EXT", guide="arriba")
+    pts = [(0, 0, 2600), (5000, 0, 2600), (10000, 0, 2600), (10000, 3000, 2600)]
+    net = Network.from_lines(list(zip(pts, pts[1:])), st)
+    net.set_source(pts[0])
+    net.add_terminal(pts[1], 2500, 20)
+    net.add_terminal(pts[3], 600, 20)
+    res = solve(net)
+    g = geom3d.plan(net, res, load_config())
+    for sid, sg in g.segments.items():
+        h = res.segments[sid].section.b
+        assert sg.start[2] + h / 2 == pytest.approx(2600) and sg.end[2] + h / 2 == pytest.approx(2600)
+    reds = [f for f in g.fittings if f.kind == "reduccion"]
+    assert reds and all(f.subtype == "excéntrica, cara de arriba recta" for f in reds
+                        if f.section_in.b != f.section_out.b)
+    els = bim.network_elements(net, res, g, res.settings)
+    tr = [x for x in els if x.predefined == "TRANSITION"]
+    assert tr and all(x.props["Forma_reduccion"][1] in ("excéntrica", "concéntrica") for x in tr)
+    exc = [x for x in tr if x.props["Forma_reduccion"][1] == "excéntrica"]
+    assert exc and all(x.props["Cara_recta"][1] == "arriba" for x in exc)
