@@ -57,6 +57,7 @@ def fitting_lines(res, duct_type: str, cfg: dict) -> List[Line]:
     m = mode(duct_type)
     if not m:
         return []
+    from .une_en1506 import rect_elbow_center_radius_mm
     segs = res.segments
     rw = cfg.get("fittings", {}).get("rect_elbow_rw", 1.0)
     out: List[Line] = []
@@ -71,7 +72,22 @@ def fitting_lines(res, duct_type: str, cfg: dict) -> List[Line]:
             th = math.radians(f.angle)
             w = (f.bend_w or so.section.a) / 1000
             w_ext = w + 2 * e / 1000
-            if m == "aislante":          # codo rectangular, L1+L2+L3 por la cara exterior
+            if m == "aislante" and f.subtype == "tres piezas":
+                # codo MTR (manual CLIMAVER: dos cambios de θ/2): 3.2.2, L = L1 + L2 + L3 por la cara exterior, con
+                # los tramos que dibuja RedAire (radio al eje R/W, ingletes a w/2·tan(θ/4) de las bocas)
+                r = rect_elbow_center_radius_mm(w * 1000, rw) / 1000
+                t = r * math.tan(th / 2)
+                g = min(w / 2 * math.tan(th / 4) + 0.01, t)
+                L = 2 * g + 2 * (t - g) * math.cos(th / 2) + 2 * w_ext * math.tan(th / 4)
+                extra = P * (L - 2 * t)
+                note = f"{UNE} 3.2.2: codo MTR de tres piezas, L1+L2+L3 = {c(L)} m por la cara exterior"
+            elif m == "aislante" and f.subtype == "redondo":
+                # codo por tapas, curvo: 3.2.1, L = arco exterior (fig. 2)
+                r = rect_elbow_center_radius_mm(w * 1000, rw) / 1000
+                L = th * (r + w_ext / 2)
+                extra = P * (L - 2 * r * math.tan(th / 2))
+                note = f"{UNE} 3.2.1: codo curvo, L = arco exterior {c(L)} m (R = {c(r)} m, criterio)"
+            elif m == "aislante":        # codo rectangular en escuadra (tacón), L1+L2 por la cara exterior
                 extra = P * w_ext * math.tan(th / 2)
                 note = f"{UNE} 3.2.2: L por la cara exterior (+{c(w_ext * math.tan(th / 2))} m)"
             else:                        # longitud mayor del arco
@@ -82,6 +98,10 @@ def fitting_lines(res, duct_type: str, cfg: dict) -> List[Line]:
         elif f.kind == "reduccion" and si is not None and si.section is not None:
             key = "une100717" if so.section.shape in ("circular", "oval") else "une100716"
             l_red = cfg.get(key, {}).get("reduction_length", 0.30)
+            if m == "aislante" and so.section.shape == "rectangular" and si.section.shape == "rectangular":
+                from .climaver import reduction_length_mm       # 7 a 1 del manual, como se dibuja (core/geom3d)
+                d = max(abs(si.section.a - so.section.a), abs((si.section.b or 0) - (so.section.b or 0)))
+                l_red = reduction_length_mm(d, l_red * 1000) / 1000
             Pi = ext_perimeter_m(si.section, si.insulation_mm or e)
             if m == "aislante":          # sección mayor en toda la reducción
                 extra = abs(Pi - P) * l_red / 2

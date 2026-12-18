@@ -115,11 +115,25 @@ def test_une92315_piezas():
     red = next(ln for ln in res.ins_lines if ln.kind == "reduccion")
     f = res.fittings[red.ref]
     pi, po = (ext_perimeter_m(res.segments[x].section, 25) for x in (f.seg_in, f.seg_out))
-    assert red.m2 == pytest.approx(abs(pi - po) * 0.30 / 2)      # sección mayor en toda la pieza
+    from redaire.core.climaver import reduction_length_mm
+    si, so = res.segments[f.seg_in].section, res.segments[f.seg_out].section
+    l_red = reduction_length_mm(max(abs(si.a - so.a), abs(si.b - so.b)), 300) / 1000   # 7 a 1, como se dibuja
+    assert red.m2 == pytest.approx(abs(pi - po) * l_red / 2)     # sección mayor en toda la pieza
+    from redaire.core.une_en1506 import rect_elbow_center_radius_mm
     codo = next(ln for ln in res.ins_lines if ln.kind == "codo")
     f = res.fittings[codo.ref]
+    assert f.subtype == "tres piezas"                            # codo MTR por defecto
+    w = f.bend_w / 1000
     w_ext = (f.bend_w + 50) / 1000
-    assert codo.m2 == pytest.approx(ext_perimeter_m(res.segments[f.seg_out].section, 25) * w_ext)  # tan 45º = 1
+    P = ext_perimeter_m(res.segments[f.seg_out].section, 25)
+    r = rect_elbow_center_radius_mm(f.bend_w, 1.0) / 1000
+    t, q = r, math.tan(math.pi / 8)                              # 90°: tan 45° = 1, dos cambios de 45°
+    g = min(w / 2 * q + 0.01, t)
+    L = 2 * g + 2 * (t - g) * math.cos(math.pi / 4) + 2 * w_ext * q
+    assert codo.m2 == pytest.approx(P * (L - 2 * t))             # 3.2.2: L1 + L2 + L3 por la cara exterior
+    res = _codo_y_reduccion("climaver", climaver_elbow="redondo")
+    codo = next(ln for ln in res.ins_lines if ln.kind == "codo")
+    assert codo.m2 == pytest.approx(P * (math.pi / 2 * (r + w_ext / 2) - 2 * r))   # 3.2.1: arco exterior
     steel = _codo_y_reduccion("aislado_exterior", insulation_mm=30)
     red = next(ln for ln in steel.ins_lines if ln.kind == "reduccion")
     f = steel.fittings[red.ref]

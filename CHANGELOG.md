@@ -42,6 +42,9 @@
   90° sale del tronco a 45° y gira otros 45° (derivación 2.4.1, pantalón 2.4.2 y triple 2.4.3); el codo que cambia
   de medida sigue siendo codo y reducción aparte (el codo reducción es solo de chapa). Aislamiento de un pantalón de
   chapa con el recargo del 40 % de la UNE 92315 4.6.
+- m² de CLIMAVER por la UNE 92315 con cada pieza como se dibuja: el codo MTR mide L1 + L2 + L3 por la cara exterior
+  de sus tres tramos (3.2.2), el redondo su arco exterior (3.2.1) y la reducción su largo real de 7 a 1 del manual
+  (antes, siempre codo en escuadra y reducción de 0,30 m).
 - Núcleo `redaire/core/asbuilt.py`: propone las capas de cada sistema, deduce la escala del dibujo de instalación
   comparando anchos dibujados con las etiquetas «A x B mm» (el técnico la confirma), saca el eje de cada tramo de sus
   dos caras, codos, reducciones y tes, lee medida, caudal y nº de tramo de las etiquetas, y las rejillas con su
