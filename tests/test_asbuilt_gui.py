@@ -207,3 +207,19 @@ def test_bifurcacion_rectangular_con_codos_une():
     starts = sorted(abs(pt[0]) for _, pt in body.branch_starts)
     ends = sorted(abs(elbow_end(e)[0]) for e in body.branch_elbows)
     assert all(abs(a - b) < 1e-6 for a, b in zip(starts, ends))
+
+
+def test_bifurcacion_doble_se_mide_como_dos_codos():
+    """UNE 100716 3.10 (fig. 9): tronco que se abre a los dos lados = dos codos de 90°, sin tramo de tronco."""
+    import math
+    from redaire.core.une_en1506 import rect_elbow_center_radius_mm
+    net, res, _ = _te_frontal("rectangular")
+    b = [p for p in res.une.pieces if p.kind == "bifurcacion doble"]
+    assert len(b) == 1 and "3.10" in b[0].note
+    exp = 0.0
+    for f in res.fittings.values():
+        if f.kind == "derivacion" and f.path == "ramal":
+            br = res.segments[f.seg_out].section
+            rc = rect_elbow_center_radius_mm(br.a, 1.0) / 1000
+            exp += br.perimeter_m * (math.pi / 2 * (rc + br.a / 2000) + 0.024)
+    assert b[0].s_formula == pytest.approx(exp)

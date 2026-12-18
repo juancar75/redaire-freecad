@@ -291,16 +291,26 @@ def test_une100716_straight_piece_formula_and_minimum():
 
 
 def test_une100716_bifurcation_l2_is_90_elbow():
+    """UNE 100716 3.9-3.11: cada ramal es un codo de 90° (L = desarrollo exterior); con paso recto, el tronco
+    lleva su tramo L1 (lo que ocupa el codo mayor). En el ejemplo, cruces: bifurcación triple (3.11)."""
     res = _rect_res()
-    b = [p for p in res.une.pieces if p.kind == "bifurcacion"][0]
+    b = [p for p in res.une.pieces if p.kind.startswith("bifurcacion")][0]
     f = res.fittings[b.ref]
-    main, br = res.segments[f.seg_in].section, res.segments[f.seg_out].section
-    w = br.a / 1000
+    node = f.node
+    main = res.segments[f.seg_in].section
+    rams = [x for x in res.fittings.values() if x.node == node and x.kind == "derivacion" and x.path == "ramal"]
+    straight = [x for x in res.fittings.values() if x.node == node and x.kind == "derivacion" and x.path == "recto"]
     from redaire.core.une_en1506 import rect_elbow_center_radius_mm
-    rc = rect_elbow_center_radius_mm(br.a, 1.0) / 1000             # R/W 1 con r interior ≥ 100 mm
-    l2 = math.pi / 2 * (rc + w / 2)                                 # codo de 90° por el exterior
-    l1 = rc + w
-    assert b.s_formula == pytest.approx(main.perimeter_m * (l1 + 0.024) + br.perimeter_m * (l2 + 0.024))
+    s_exp, occ = 0.0, 0.0
+    for r in rams:
+        br = res.segments[r.seg_out].section
+        rc = rect_elbow_center_radius_mm(br.a, 1.0) / 1000          # R/W 1 con r interior ≥ 100 mm
+        s_exp += br.perimeter_m * (math.pi / 2 * (rc + br.a / 2000) + 0.024)
+        occ = max(occ, rc)
+    if straight:
+        s_exp += main.perimeter_m * (occ + 0.024)
+    assert b.kind == ("bifurcacion triple" if straight and len(rams) == 2 else b.kind)
+    assert b.s_formula == pytest.approx(s_exp)
 
 
 def test_une100716_union_profiles():
@@ -1061,6 +1071,12 @@ def test_codo_de_tacon_si_no_cabe():
     pl = plan(n, res, load_config())
     assert {g.node for g in pl.fittings if g.subtype == "tacón"} == {x.node for x in tac}
     assert any("tacón" in w for w in res.warnings)
+    # en chapa se dibuja y se mide como el codo recto de la UNE 100716 (3.4, fig. 3): S = 2(A+B)·(C+D+UT)
+    assert not any(g.climaver for g in pl.fittings if g.subtype == "tacón")
+    rectos = [p for p in res.une.pieces if p.kind == "codo recto"]
+    assert len(rectos) == len(tac) and all("3.4" in p.note for p in rectos)
+    w = tac[0].bend_w / 1000
+    assert rectos[0].length == pytest.approx(2 * w, rel=1e-6)        # C = D = lado, a 90°
     # con sitio, codos de radio
     n2 = Network.from_lines([((0, 0, 3000), (3000, 0, 3000)), ((3000, 0, 3000), (3000, 4000, 3000)),
                              ((3000, 4000, 3000), (6000, 4000, 3000))], st)

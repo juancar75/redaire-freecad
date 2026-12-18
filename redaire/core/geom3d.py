@@ -105,6 +105,7 @@ class FitGeo:
     branch_elbows: list = field(default_factory=list)   # derivación: codo de 90° de cada ramal (UNE 100716 3.9)
     subtype: str = ""                # compuerta: tipo (model.DAMPER_TYPES)
     name: str = ""                   # compuerta: descripción del usuario
+    climaver: bool = False           # codo de tacón de CLIMAVER (talón achaflanado); en chapa, codo recto UNE
 
 
 @dataclass
@@ -247,7 +248,7 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     axis = _norm(_cross(u_in, u_out))
                     out.fittings.append(FitGeo("codo", node, start, f_in, s_in.section, s_in.section,
                                                center=_add(start, n_vec, R), axis=axis, angle_deg=ang,
-                                               radius=R, note=note, subtype="tacón"))
+                                               radius=R, note=note, subtype="tacón", climaver=bool(is_cv)))
                     trim_e[sin] += t
                     trim_s[so] += t
                     t = -1.0                                     # ya colocado

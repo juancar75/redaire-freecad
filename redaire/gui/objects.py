@@ -1285,8 +1285,9 @@ def elbow_solid(f):
 
 
 def heel_elbow(f, side):
-    """Codo de tacón: garganta en escuadra y talón achaflanado (chaflán de lado mitad del ancho, dibujo).
-    Prisma del polígono en el plano del codo: arranque, garganta, salida y los dos puntos del chaflán."""
+    """Codo que no cabe con radio. En chapa, el codo recto de la UNE 100716 (3.4, fig. 3): garganta y talón en
+    escuadra. En CLIMAVER, codo de tacón: talón achaflanado (chaflán de lado mitad del ancho, dibujo).
+    Prisma del polígono en el plano del codo: arranque, garganta, salida y la esquina (o el chaflán)."""
     from ..core.geom3d import elbow_end
     half = math.radians(f.angle_deg) / 2
     t = f.radius * math.tan(half)
@@ -1301,8 +1302,11 @@ def heel_elbow(f, side):
     n_out = n * math.cos(th) - z_in * math.sin(th)   # interior en la salida (perpendicular a d)
     w = side / 2
     po = s0 - n * w + z_in * (2 * t)                 # talón: esquina exterior (Po en la línea exterior)
-    c = min(w, t)
-    pts = [s0 - n * w, po - z_in * c, po + d * c, s3 - n_out * w, s0 + n * w]
+    if getattr(f, "climaver", False):
+        c = min(w, t)
+        pts = [s0 - n * w, po - z_in * c, po + d * c, s3 - n_out * w, s0 + n * w]
+    else:
+        pts = [s0 - n * w, po, s3 - n_out * w, s0 + n * w]
     ax = App.Vector(*f.axis)
     ax.normalize()
     a = f.section_in.a

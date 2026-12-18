@@ -22,6 +22,11 @@
 - Bifurcación rectangular dibujada como la UNE 100716 (3.9), que ya era como se medía: cada ramal a 90° sale del
   tronco con un codo de 90° de radio, con la pared interior en la del tronco, en vez de una caja. Va en el 3D, en
   el IFC (una sola pieza «Derivación») y en los puertos.
+- Piezas como las figuras de la UNE 100716 (subida por Juancar): la bifurcación se mide como se dibuja, 3.9 con
+  paso recto y un ramal, 3.10 «bifurcación doble» (el tronco se abre a los dos lados: los dos codos, sin tramo de
+  tronco) y 3.11 «bifurcación triple» (paso recto y dos ramales), sin contar el tronco dos veces. El codo que no
+  cabe con radio es en chapa el «codo recto» de 3.4 (fig. 3, en escuadra), dibujado y medido con S = 2(A+B)·(C+D+UT);
+  el talón achaflanado queda solo para CLIMAVER.
 - Núcleo `redaire/core/asbuilt.py`: propone las capas de cada sistema, deduce la escala del dibujo de instalación
   comparando anchos dibujados con las etiquetas «A x B mm» (el técnico la confirma), saca el eje de cada tramo de sus
   dos caras, codos, reducciones y tes, lee medida, caudal y nº de tramo de las etiquetas, y las rejillas con su

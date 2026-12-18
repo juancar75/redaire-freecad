@@ -6,7 +6,9 @@ UNE 100716:2012 (rectangular), contrastada con el texto de la norma (noviembre 2
 
 Fórmulas (apartado 3; metros y m²; toda pieza con S < 1 m² se mide como 1 m²):
   conducto recto (3.2), codo (3.3), reducción (3.6):  S = 2(A+B)·(L+UT)
-  bifurcación (3.9):  S = 2(A1+B1)·(L1+UT) + 2(A2+B2)·(L2+UT), L2 = desarrollo de un codo de 90°
+  bifurcación (3.9):  S = 2(A1+B1)·(L1+UT) + 2(A2+B2)·(L2+UT), L2 = desarrollo de un codo de 90°;
+      doble (3.10, el tronco se abre a los dos lados): los dos codos de 90°; triple (3.11): tronco + dos codos
+  codo recto (3.4, el codo que no cabe con radio):  S = 2(A+B)·(C+D+UT)
   transformación rectangular-circular (3.13):  S = (C+C)·2·L, C = mayor de A, B, Ø (mín. 0,250 m);
       concéntrica: L = 2,00 si H ≤ C/2 + 50 mm; si no, L = 2,00 + exceso de H (ver nota)
   UT (3.1): vaina 0,024; perfil integral 20: 0,120 y 30: 0,170 («a determinar por cada fabricante»).
@@ -16,7 +18,7 @@ Fórmulas (apartado 3; metros y m²; toda pieza con S < 1 m² se mide como 1 m²
 Lo que la norma no fija porque depende de la pieza fabricada (criterio RedAire, configurable):
   - radio del codo (R/W = 1,0), largo de las reducciones y transformaciones (0,30 m), largo
     máximo de cada pieza recta entre uniones (1,50 m) y lo que ocupa la bifurcación sobre el
-    tronco (L1 = radio exterior del codo del ramal);
+    tronco (L1 = radio al eje del codo mayor de los ramales, con la pared interior del codo en la del tronco);
   - transformación con H > C/2 + 50: la norma escribe «L = 2,00 + (H1 − H)» sin definir H1; se
     toma el exceso de H sobre C/2 + 50 mm (INTERPRETACIÓN, VERIFICAR).
 Los tramos rectos se miden descontando lo que ocupan las piezas en sus extremos.
@@ -205,6 +207,7 @@ def measure(net, res, cfg: dict) -> UneMeasurement:
         return out
 
     cut = defaultdict(float)   # m descontados de cada tramo recto
+    bif: Dict[str, list] = {}  # nudo → ramales de la bifurcación (rectangular)
     for f in res.fittings.values():
         so = segs[f.seg_out]
         si = segs.get(f.seg_in)
@@ -227,7 +230,19 @@ def measure(net, res, cfg: dict) -> UneMeasurement:
                                      ut, f"pantalón ({f.subtype}): común y piernas con L = {l_red / 2:.2f} m "
                                      "cada uno (criterio RedAire)"))
             continue
-        if f.kind == "codo":
+        if f.kind == "codo" and f.subtype == "tacón":
+            # no cabe el codo de radio: codo recto de la UNE 100716 3.4 (fig. 3), S = 2(A+B)·(C+D+UT), con C y D
+            # los lados exteriores desde cada boca hasta la esquina (como lo dibuja core/geom3d)
+            w = f.bend_w / 1000
+            tang = w / 2 * math.tan(math.radians(f.angle) / 2)
+            cut[f.seg_out] += tang
+            if si is not None:
+                cut[si.id] += tang
+            c = d = tang + w / 2
+            big = max(sec.perimeter_m, si.section.perimeter_m if si else 0)
+            out.pieces.append(_piece("codo recto", f.id, sec.label(), big, c + d, ut,
+                                     f"codo recto (3.4, fig. 3): C = D = {c:.2f} m"))
+        elif f.kind == "codo":
             from .une_en1506 import rect_elbow_center_radius_mm
             w = f.bend_w / 1000
             rc = rect_elbow_center_radius_mm(f.bend_w, rw) / 1000     # r interior ≥ 100 mm (UNE-EN 1505)
@@ -263,20 +278,49 @@ def measure(net, res, cfg: dict) -> UneMeasurement:
                                      sec.perimeter_m, l2, ut,
                                      "cuello recto de rejilla: L = desde la cara del tronco (criterio)"))
         elif f.kind == "derivacion" and f.path == "ramal":
-            from .une_en1506 import rect_elbow_center_radius_mm
-            wb = sec.a / 1000                          # ancho del ramal (en planta)
+            bif.setdefault(f.node, []).append(f)
+
+    # bifurcaciones (UNE 100716 3.9 a 3.11): cada ramal a 90° es un codo de 90° (L = desarrollo exterior) que sale
+    # del tronco con su pared interior en la del tronco, como lo dibuja core/geom3d; con paso recto, el tronco
+    # lleva además su tramo L1 hasta el nudo (lo que ocupa el codo mayor)
+    from .une_en1506 import rect_elbow_center_radius_mm
+    for node, rams in bif.items():
+        si = segs.get(rams[0].seg_in)
+        main = si.section if si else segs[rams[0].seg_out].section
+        straight = [f for f in res.fittings.values() if f.node == node and f.kind == "derivacion"
+                    and f.path == "recto"]
+        parts, notes, l_parts = [], [], []
+        occ = 0.0
+        for f in rams:
+            sec = segs[f.seg_out].section
+            wb = sec.a / 1000                              # ancho del ramal (en planta)
             rc = rect_elbow_center_radius_mm(sec.a, rw) / 1000
-            l2 = math.pi / 2 * (rc + wb / 2)          # desarrollo de codo de 90° (norma 3.9)
-            l1 = rc + wb                               # ocupación sobre el tronco (criterio)
-            main = si.section if si else sec
-            cut[f.seg_out] += main.a / 2000 + rc        # medio ancho del tronco + radio del codo
-            if si is not None:
-                cut[si.id] += l1 / 2
-            s1 = main.perimeter_m * (l1 + ut)
-            s2 = sec.perimeter_m * (l2 + ut)
-            sf = s1 + s2
-            out.pieces.append(Piece("bifurcacion", f.id, f"{main.label()} / {sec.label()}", l1 + l2, sf,
-                                    max(sf, 1.0), f"L2 = codo 90° (3.9); L1 = {l1:.2f} m sobre el tronco (criterio)"))
+            l2 = math.pi / 2 * (rc + wb / 2)              # desarrollo exterior del codo de 90°
+            o = max(main.a / 2000 - wb / 2, 0.0)
+            cut[f.seg_out] += o + rc
+            occ = max(occ, rc)
+            parts.append(sec.perimeter_m * (l2 + ut))
+            l_parts.append(l2)
+            notes.append(f"{sec.label()} L = {l2:.2f}")
+        if si is not None:
+            cut[si.id] += occ
+        kind = "bifurcacion"
+        if not straight and len(rams) == 2:
+            kind = "bifurcacion doble"
+        elif straight and len(rams) == 2:
+            kind = "bifurcacion triple"
+        ref_no = {"bifurcacion": "3.9, fig. 8", "bifurcacion doble": "3.10, fig. 9",
+                  "bifurcacion triple": "3.11, fig. 10"}.get(kind, "3.9")
+        l1 = 0.0
+        if straight:
+            l1 = occ                                       # el tronco hasta el nudo, a lo largo del codo mayor
+            parts.insert(0, main.perimeter_m * (l1 + ut))
+        sf = sum(parts)
+        out.pieces.append(Piece(kind, rams[0].id, f"{main.label()} / " + " / ".join(segs[f.seg_out].section.label()
+                                                                                for f in rams),
+                                l1 + sum(l_parts), sf, max(sf, 1.0),
+                                f"{ref_no}: ramales con codo de 90° ({'; '.join(notes)})"
+                                + (f"; tronco L1 = {l1:.2f} m" if straight else "")))
 
     for sid, node in capped_ends(net, res):
         if sid in rect:
