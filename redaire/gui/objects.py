@@ -1257,6 +1257,8 @@ def fitting_solid(f):
         return Part.makeCompound(parts)
     if f.kind == "reduccion" and _is_pantalon(f):
         return pantalon_solid(f)
+    if f.kind == "reduccion" and f.subtype == "tapa" and f.section_out is not None:
+        return tapa_corona_solid(f)
     if f.kind in ("reduccion", "embocadura"):
         w0 = _placed(section_face(f.section_in), f.start, f.frame_in).OuterWire
         w1 = _placed(section_face(f.section_out), f.end, f.frame_out).OuterWire
@@ -1432,6 +1434,26 @@ def pantalon_solid(f):
     except Exception:
         pass
     return Part.makeCompound(parts)
+
+
+def tapa_corona_solid(f):
+    """CLIMAVER que sigue en circular (manual 3.3): tapa de panel en el extremo del rectangular y manguito corona
+    del Ø del circular saliendo de ella (sin pieza de cuadrado a redondo)."""
+    from ..core.climaver import TAPA_MM
+    d = App.Vector(*f.frame_in[2])
+    plate = _placed(section_face(f.section_in), f.start, f.frame_in).extrude(d * TAPA_MM)
+    d_out = App.Vector(*(f.frame_out or f.frame_in)[2])
+    end = App.Vector(*f.end)
+    long_ = max((end - (App.Vector(*f.start) + d * TAPA_MM)).dot(d_out), 1.0) + 2.0
+    collar = _placed(section_face(f.section_out), tuple(end - d_out * long_), f.frame_out or f.frame_in).extrude(
+        d_out * long_)
+    try:
+        sol = plate.fuse(collar).removeSplitter()
+        if sol.isValid():
+            return sol
+    except Exception:
+        pass
+    return Part.makeCompound([plate, collar])
 
 
 def _is_pantalon(f) -> bool:

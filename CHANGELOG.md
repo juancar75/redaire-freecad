@@ -20,6 +20,11 @@
     montaje CLIMAVER 3.3, pp. 81-83), no con un injerto de chapa. Se dibuja (zapato de lado Ø + 50 mm, criterio
     RedAire a VERIFICAR, y como mucho del alto del principal; con el manguito), calcula con la K del zapato, se mide por la UNE 92315 y va al BC3 como
     «Manguito corona». En chapa sigue el injerto.
+  - **Sin cuadrado a redondo en CLIMAVER** (Juancar: «¿y la reducción cuadrada circular?»): donde el conducto
+    CLIMAVER sigue en circular, se cierra con una tapa de panel y el circular sale de un manguito corona en ella
+    (manual 3.3; el manual no tiene esa pieza en panel). Se dibuja, calcula como cambio brusco (SMACNA 14-12A,
+    θ 180°), se mide la tapa (UNE 92315), sale «Manguito corona … en tapa» en el BC3 y «Tapa con manguito corona»
+    en el IFC. Si el manguito no cabe en la tapa, aviso.
 
 ## 0.178.0 — 2026-12-19
 

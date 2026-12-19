@@ -155,6 +155,15 @@ def plan(net, res, cfg: dict) -> Plan3D:
     guide = getattr(st, "guide", "centro") or "centro"
     cv_elbow = getattr(st, "climaver_elbow", "tres piezas") if is_cv else ""
 
+    def tapa(a, b, L):
+        """CLIMAVER que sigue en circular: tapa con manguito corona (manual 3.3), no transformación."""
+        if is_cv:
+            from .climaver import CORONA_LARGO_MM, TAPA_MM, tapa_corona
+            if tapa_corona(a, b):
+                return (TAPA_MM + CORONA_LARGO_MM, "tapa",
+                        f"tapa CLIMAVER con manguito corona Ø{b.a:.0f} (manual CLIMAVER 3.3)")
+        return L, "", ""
+
     def red_len(a, b):
         """Largo de la reducción (mm): UNE-EN 1506 entre circulares; CLIMAVER con la relación 7 a 1 del
         manual (p. 64); si no, el de la configuración."""
@@ -307,8 +316,10 @@ def plan(net, res, cfg: dict) -> Plan3D:
             if s_out.section != s_in.section and not done_red:
                 p0 = _add(p, u_out, trim_s[so])
                 L = min(red_len(s_in.section, s_out.section), 0.9 * (length[so] - trim_s[so]))
+                L, sub, note = tapa(s_in.section, s_out.section, L)
                 out.fittings.append(FitGeo("reduccion", node, p0, frames[so], s_in.section, s_out.section,
-                                           end=_add(p0, u_out, L), frame_out=frames[so], seg_out=so))
+                                           end=_add(p0, u_out, L), frame_out=frames[so], seg_out=so,
+                                           subtype=sub, note=note))
                 trim_s[so] += L
             dampers = [f for f in fits.get(node, []) if f.kind == "adicional" and f.subtype in DAMPER_TYPES]
             if dampers:
@@ -412,9 +423,10 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     if s_out.section != s_in.section:
                         p0 = _add(p, unit[so], trim_s[so])
                         L = min(red_len(s_in.section, s_out.section), 0.9 * (length[so] - trim_s[so]))
+                        L, sub, note = tapa(s_in.section, s_out.section, L)
                         out.fittings.append(FitGeo("reduccion", node, p0, frames[straight], s_in.section,
                                                    s_out.section, end=_add(p0, unit[so], L), frame_out=frames[so],
-                                                   seg_out=so))
+                                                   seg_out=so, subtype=sub, note=note))
                         trim_s[so] += L
                 elif so in shoes:
                     wb, o, lz, hz = shoes[so]
@@ -523,7 +535,7 @@ def _apply_guide(out: "Plan3D", segs, frames, into, children, guide: str) -> Non
         if f.end is not None:
             d_out = _guide_dz(f.section_out or f.section_in, f.frame_out or f.frame_in, guide)
             f.end = up(f.end, d_out if f.kind in ("reduccion", "embocadura") else d_in)
-        if f.kind == "reduccion" and f.section_out is not None and abs(d_out - d_in) > 0.5:
+        if f.kind == "reduccion" and f.subtype != "tapa" and f.section_out is not None and abs(d_out - d_in) > 0.5:
             f.subtype = f"excéntrica, cara de {guide} recta"
         for e in f.branch_elbows:
             d_b = _guide_dz(e.section_in, e.frame_in, guide)

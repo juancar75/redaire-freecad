@@ -148,6 +148,17 @@ CORONA_HOLGURA_MM = 50.0     # zapato para un manguito Ø D: interior (D + esto)
 CORONA_LARGO_MM = 50.0       # largo dibujado del manguito corona fuera de la tapa (representativo)
 
 
+TAPA_MM = 25.0               # tapa de panel CLIMAVER donde va el manguito corona (espesor del panel)
+
+
+def tapa_corona(trunk, out) -> bool:
+    """El conducto CLIMAVER rectangular sigue en circular: se cierra con una tapa y el circular sale de un manguito
+    corona en ella (manual 3.3; el manual no tiene pieza de cuadrado a redondo en panel). Hace falta que el
+    manguito quepa en la tapa (Ø ≤ lado menor del rectangular)."""
+    return (trunk is not None and out is not None and trunk.shape == "rectangular" and out.shape == "circular"
+            and getattr(trunk, "n", 1) == 1 and getattr(out, "n", 1) == 1 and out.a <= min(trunk.a, trunk.b) + 1.0)
+
+
 def corona_zapato_mm(d_mm: float) -> float:
     """Lado interior del zapato cuadrado que lleva en su tapa el manguito corona de Ø d (criterio RedAire)."""
     return float(d_mm) + CORONA_HOLGURA_MM
@@ -276,3 +287,16 @@ def support_text(sec_label: str, info: dict) -> str:
     s = f"{info['spacing']:.2f}".replace(".", ",")
     return (f"Soporte CLIMAVER para {sec_label}: perfil en U 15x25 mm de chapa galvanizada 0,8 mm "
             f"y 2 varillas roscadas M4 mínimo, cada {s} m como máximo")
+
+
+def tapas(res):
+    """[(pieza, Ø)] de cada sitio donde el conducto CLIMAVER rectangular sigue en circular con tapa y manguito
+    corona (reducción del solver o paso recto de una te)."""
+    segs = res.segments
+    out = []
+    for f in res.fittings.values():
+        if f.kind == "reduccion" or (f.kind == "derivacion" and f.path == "recto"):
+            si, so = segs.get(f.seg_in), segs.get(f.seg_out)
+            if si is not None and so is not None and tapa_corona(si.section, so.section):
+                out.append((f, so.section.a))
+    return out
