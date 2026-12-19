@@ -1,0 +1,10 @@
+IDS redaire.ids sobre ventilador_CVHT.ifc
+NO CUMPLE · Tramos de conducto
+NO CUMPLE · Piezas especiales
+NO CUMPLE · Registros de limpieza
+NO CUMPLE · Rejillas y difusores
+CUMPLE · Compuertas
+CUMPLE · Ventiladores
+CUMPLE · Circuitos
+CUMPLE · Puertos
+CUMPLE · Aislamiento de conductos

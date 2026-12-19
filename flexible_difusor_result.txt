@@ -1,0 +1,48 @@
+== Oficina: flexible a la boca de los difusores
+  vista 3D: 583×938 px, 40 mm/px
+  conducto a la cota [2450]
+OK modelo KOOLAIR DF-RA en la lista de impulsión
+OK modelo KOOLAIR DF-LIT-E-4.0 en la lista de impulsión
+OK modelo KOOLAIR KVE (impulsión) en la lista de impulsión
+    colocar: Sigue pinchando donde va cada terminal. Para TERMINAR: botón «Terminar y calcular la red», Enter o Esc. | 4 terminal(es) colocados
+OK terminales colocados: [('Terminal', 'KOOLAIR DF-RA'), ('Terminal001', 'KOOLAIR DF-RA'), ('Terminal002', 'KOOLAIR DF-LIT-E-4.0'), ('Terminal003', 'KOOLAIR KVE (impulsión)')]
+OK una red: ['Red Impulsión']
+OK Flexible a difusores activado en la red
+OK red calculada: CÁLCULO COMPLETO, NO VALIDADO
+  flexibles: [{'terminal': 'Terminal', 'd': 200.0, 'm': 0.4, 'tramos': ['T7']}, {'terminal': 'Terminal002', 'd': 125.0, 'm': 0.17, 'tramos': ['T11']}, {'terminal': 'Terminal001', 'd': 200.0, 'm': 0.4, 'tramos': ['T9']}, {'terminal': 'Terminal003', 'd': 100.0, 'm': 0.28, 'tramos': ['T13']}]
+  derivaciones a los difusores: [('N2', 'zapato', 'zapato con tapa y manguito corona (manual de montaje CLIMAVER 3.3)'), ('N3', 'zapato', 'zapato con tapa y manguito corona (manual de montaje CLIMAVER 3.3)'), ('N4', '', '')]
+  avisos: ['Extremo N6 sin terminal (fondo de saco)', 'Tramo T10: con el Ø125 de la boca del plenum la velocidad supera 4 m/s; revisa la medida del difusor', 'Tramo T11: con el Ø125 de la boca del plenum la velocidad supera 4 m/s; revisa la medida del difusor', 'Tramo T5 sin caudal', 'Nudo N4: el manguito corona Ø200 no cabe en un zapato del conducto 250x150 (manual CLIMAVER 3.3); se mide como injerto: revisa la medida']
+  Terminal KOOLAIR DF-RA 16: flexible [('T7', 'Ø200', 0.4)]; fin del flexible (3001, 4549, 2450); cara a 2300 mm; Plenum de catálogo A388×B370×D300, boca Ø199; boca centrada en D (VERIFICAR). Fuente: Guía de selección técnica KOOLAIR,
+OK Terminal: le llega flexible
+OK Terminal: cara a 2300 mm (pinchada)
+    flexible → boca: 0 mm; Ø flexible 200, Ø boca 199
+OK Terminal: el flexible llega a la boca (0 mm)
+  Terminal001 KOOLAIR DF-RA 16: flexible [('T9', 'Ø200', 0.4)]; fin del flexible (6019, 4549, 2450); cara a 2300 mm; Plenum de catálogo A388×B370×D300, boca Ø199; boca centrada en D (VERIFICAR). Fuente: Guía de selección técnica KOOLAIR,
+OK Terminal001: le llega flexible
+OK Terminal001: cara a 2300 mm (pinchada)
+    flexible → boca: 0 mm; Ø flexible 200, Ø boca 199
+OK Terminal001: el flexible llega a la boca (0 mm)
+  Terminal002 KOOLAIR DF-LIT-E-4.0 LIT-15-1500: flexible [('T11', 'Ø125', 0.17)]; fin del flexible (4490, 1275, 2280); cara a 2000 mm; plenum PFL-RL de catálogo; la boca se dibuja arriba en el centro, donde llega el flexible (en la PFL-RL va en un lateral
+OK Terminal002: le llega flexible
+OK Terminal002: cara a 2000 mm (pinchada)
+    flexible → boca: 0 mm; Ø flexible 125, Ø boca 125
+OK Terminal002: el flexible llega a la boca (0 mm)
+  Terminal003 KOOLAIR KVE (impulsión) KVE-100: flexible [('T13', 'Ø100', 0.28)]; fin del flexible (8018, 1275, 2165); cara a 2000 mm; cuello dibujado con altura representativa
+OK Terminal003: le llega flexible
+OK Terminal003: cara a 2000 mm (pinchada)
+    flexible → boca: 0 mm; Ø flexible 100, Ø boca 98
+OK Terminal003: el flexible llega a la boca (0 mm)
+    [RedAire_AllDocs] cuadro «RedAire · Toda la documentación»: Calcula y saca de una vez el informe, el BC3, un DXF por planta y el IFC en la carpeta. Para elegir plantas, capas u opciones, usa el botón de cada uno. | Carpeta
+    [RedAire_AllDocs] cuadro rellenado «RedAire · Toda la documentación»: Calcula y saca de una vez el informe, el BC3, un DXF por planta y el IFC en la carpeta. Para elegir plantas, capas u opciones, usa el botón de cada uno. | Carpeta
+    [RedAire_AllDocs] mensaje «RedAire · Toda la documentación»: ✓ Informe de cálculo: Climatización de oficinas_informe.html
+✓ Mediciones BC3: Climatización de oficinas.bc3
+✓ Plano DXF por planta: Climatización de oficinas_plano_Planta_baja.dxf
+✓ Modelo IFC: Climatización de oficinas
+  documentación: ['Climatización de oficinas.bc3', 'Climatización de oficinas.ifc', 'Climatización de oficinas_IDS.txt', 'Climatización de oficinas_informe.html', 'Climatización de oficinas_plano_Planta_baja.dxf']
+  BC3 flexible: ['~C|RA2.004|ml|Conducto flexible aislado Ø200|0|191226|0|', '~T|RA2.004|Conducto flexible aislado térmicamente Ø200 según UNE-EN 13180, para conexión de la red con el difusor, instalado totalmente desplegado, con curvas de radio igual o mayor que su diámetro y longitud no mayor de 1,5 m por conexión (RITE IT 1.3.4.2.10.3), incluso abrazaderas, cinta y pequeño material.|', '~T|RA2.005|Manguito corona de chapa galvanizada Ø200 con garras dobladas hacia el interior, en la tapa del zapato del conducto CLIMAVER, para la conexión del flexible del difusor (manual de montaje CLIMAVER, 3.3), incluso cinta CLIMAVER y sellado.|', '~C|RA2.006|ml|Conducto flexible aislado Ø125|0|191226|0|', '~T|RA2.006|Conducto flexible aislado térmicamente Ø125 según UNE-EN 13180, para conexión de la red con el difusor, instalado totalmente desplegado, con curvas de radio igual o mayor que su diámetro y longitud no mayor de 1,5 m por conexión (RITE IT 1.3.4.2.10.3), incluso abrazaderas, cinta y pequeño material.|', '~T|RA2.007|Manguito corona de chapa galvanizada Ø125 con garras dobladas hacia el interior, en la tapa del zapato del conducto CLIMAVER, para la conexión del flexible del difusor (manual de montaje CLIMAVER, 3.3), incluso cinta CLIMAVER y sellado.|']
+OK BC3: partida de conducto flexible
+  IFC: 12 tramos, 4 flexibles, curvas de flexible 2, 4 difusores; piezas ['Codo N5 Ø100', 'Curva de flexible N11 Ø125', 'Curva de flexible N13 Ø100', 'Derivación N2 300x200', 'Derivación N3 300x150', 'Derivación N4 250x150', 'Reducción N2 300x200', 'Reducción N3 300x150', 'Reducción N4 250x150', 'Registro RG1 400x200 en T1']
+OK IFC: tramos flexibles (FLEXIBLESEGMENT)
+OK IFC: los 4 difusores
+FALLO CLIMAVER: cada salida circular al difusor es un zapato
+RESULTADO: FALLOS 1
