@@ -1,0 +1,94 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Equilibrado</title><style>
+body{font-family:Segoe UI,Arial,sans-serif;font-size:12px;color:#1d2733;margin:24px}
+h1{font-size:20px;margin:0 0 4px} h2{font-size:16px;margin:28px 0 6px;border-bottom:2px solid #2c5f8a}
+h3{font-size:13px;margin:16px 0 4px;color:#2c5f8a} h4{font-size:12px;margin:10px 0 2px} .meta{color:#5a6b7b;margin-bottom:16px}
+table{border-collapse:collapse;margin:4px 0 8px;width:100%} th,td{border:1px solid #c9d3dc;padding:2px 5px;text-align:left}
+th{background:#eef3f7} td.n{text-align:right} tr.crit td{background:#fff4e0}
+.ok{color:#1b7a3a;font-weight:600} .bad{color:#b3261e;font-weight:600} .avisos li{margin:2px 0}
+@media print{h2{page-break-before:always} h2.first{page-break-before:avoid}}
+</style></head><body><h1>Equilibrado — cálculo de redes de conductos</h1><div class="meta">RedAire 0.179.0 · 19/12/2026 · 1 red(es). Pérdidas de piezas: SMACNA HVAC Systems Duct Design (1990); medición: UNE 100716 / UNE 100717.</div><h2 class="first">Extracción · Red Extracción</h2>
+<p>Estado: <span class="ok">CÁLCULO VALIDADO</span></p>
+<h3>Resumen</h3>
+<table><tr><th>Concepto</th><th>Valor</th></tr>
+<tr><td>Estado</td><td>CÁLCULO VALIDADO</td></tr>
+<tr><td>Circuito (desglose de mediciones)</td><td>Extracción · Red Extracción</td></tr>
+<tr><td>Tipo de red / clase de presión</td><td>Extracción / -500 Pa (fijada en la red (sin curva del ventilador))</td></tr>
+<tr><td>Clase de sellado (SMACNA C-1)</td><td>C</td></tr>
+<tr><td>Librería de accesorios</td><td>SMACNA Duct Design 1990</td></tr>
+<tr><td>Caudal total (m3/h)</td><td class="n">300</td></tr>
+<tr><td>ΔP camino crítico (Pa)</td><td class="n">151.5</td></tr>
+<tr><td>Terminal crítico</td><td>B-01</td></tr>
+<tr><td>ΔP requerida ventilador (Pa)</td><td class="n">151.5</td></tr>
+<tr><td>Circular/oval UNE 100717 (ml)</td><td class="n">3.89</td></tr>
+<tr><td>Tipo de conducto</td><td>Chapa sin aislar</td></tr>
+<tr><td>Superficie conducto perímetro × eje (m2)</td><td class="n">12.29</td></tr>
+<tr><td>Peso chapa (kg)</td><td class="n">7.4</td></tr>
+<tr><td>Clase de estanquidad</td><td>B (UNE-EN 1507 tabla 1 / UNE-EN 12237 tabla 2)</td></tr>
+<tr><td>Clase UNE-EN 16798-3 (tabla 23, pág. 55)</td><td>ATC 4; por defecto mínima ATC 4 y recomendada ATC 3 (anexo B.4.5, pág. 66, informativo)</td></tr>
+<tr><td>Presión de diseño circular (UNE-EN 12237)</td><td>-500 Pa ≤ -750 Pa (clase B)</td></tr>
+<tr><td>Fuga máx. admisible de la red</td><td>22.6 m3/h (7.5 % del caudal) en 12.3 m2 a 500 Pa</td></tr>
+<tr><td>Ensayo de estanquidad circular (UNE-EN 12237, 7.1.1 y 7.2.1)</td><td>al menos 1.2 m2 (10 % de 12.3 m2) y, si es posible, 10 m2; a ±500 Pa o más, 5 min dentro de ±5 %</td></tr>
+</table>
+<h3>Avisos</h3>
+<ul class="avisos"><li>B-02: conexión flexible de 25,00 m &gt; 1,50 m (RITE IT 1.3.4.2.10.3); acerca la derivación al difusor</li><li>B-01: con la apertura 10 mm el LwA (39 dB(A)) supera 35 dB(A)</li><li>AVISO T4: más de 6 m de flexible sin acceso rígido (UNE-EN 12097:2007 4.4)</li><li>B-01: el flexible llega en horizontal y la boca del KOOLAIR KVE mira hacia arriba; necesita una curva de radio ≥ Ø (RITE IT 1.3.4.2.10.3). Baja la cara del difusor por debajo del conducto para que le llegue una bajada</li><li>B-02: el flexible llega en horizontal y la boca del KOOLAIR KVE mira hacia arriba; necesita una curva de radio ≥ Ø (RITE IT 1.3.4.2.10.3). Baja la cara del difusor por debajo del conducto para que le llegue una bajada</li></ul>
+<h3>Listado por recorridos (del ventilador a cada terminal, el crítico primero)</h3>
+<h4>B-01 — camino crítico</h4>
+<table><tr><th>Ref.</th><th>Tipo</th><th>Q (m3/h)</th><th>De (mm)</th><th>Ancho/Ø (mm)</th><th>Alto (mm)</th><th>v (m/s)</th><th>L (m)</th><th>R (Pa/m)</th><th>ΔP (Pa)</th><th>ΔP acumulada hasta el final (Pa)</th></tr>
+<tr><td>T1</td><td>Tramo recto</td><td class="n">300</td><td class="n">200</td><td class="n">200</td><td>-</td><td class="n">2.65</td><td class="n">3.00</td><td class="n">0.51</td><td class="n">1.5</td><td class="n">151.5</td></tr>
+<tr><td>A1</td><td>Te, ramal (SMACNA 14-13B)</td><td class="n">150</td><td>-</td><td>-</td><td>-</td><td class="n">3.40</td><td>-</td><td>-</td><td class="n">5.5</td><td class="n">150.0</td></tr>
+<tr><td>T2</td><td>Tramo recto</td><td class="n">150</td><td class="n">125</td><td class="n">125</td><td>-</td><td class="n">3.40</td><td class="n">0.50</td><td class="n">4.57</td><td class="n">2.3</td><td class="n">144.5</td></tr>
+<tr><td>A3</td><td>Pérdida localizada: Regulación B-01</td><td class="n">150</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td class="n">56.9</td><td class="n">142.2</td></tr>
+<tr><td>T3</td><td>Tramo recto</td><td class="n">150</td><td class="n">125</td><td class="n">125</td><td>-</td><td class="n">3.40</td><td class="n">1.00</td><td class="n">4.57</td><td class="n">4.6</td><td class="n">85.3</td></tr>
+<tr><td>B-01</td><td>Terminal KOOLAIR KVE KVE-125</td><td class="n">150</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td class="n">80.7</td><td class="n">80.7</td></tr>
+</table>
+<h4>B-02 (desde el nudo N2)</h4>
+<table><tr><th>Ref.</th><th>Tipo</th><th>Q (m3/h)</th><th>De (mm)</th><th>Ancho/Ø (mm)</th><th>Alto (mm)</th><th>v (m/s)</th><th>L (m)</th><th>R (Pa/m)</th><th>ΔP (Pa)</th><th>ΔP acumulada hasta el final (Pa)</th></tr>
+<tr><td>A2</td><td>Te, paso recto (SMACNA 14-13B)</td><td class="n">150</td><td>-</td><td>-</td><td>-</td><td class="n">3.40</td><td>-</td><td>-</td><td class="n">2.2</td><td class="n">144.9</td></tr>
+<tr><td>T4</td><td>Tramo recto</td><td class="n">150</td><td class="n">125</td><td class="n">125</td><td>-</td><td class="n">3.40</td><td class="n">25.00</td><td class="n">4.57</td><td class="n">114.2</td><td class="n">142.7</td></tr>
+<tr><td>B-02</td><td>Terminal KOOLAIR KVE KVE-125</td><td class="n">150</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td class="n">28.5</td><td class="n">28.5</td></tr>
+</table>
+<h3>Tramos (camino crítico primero: 3 tramos sombreados)</h3>
+<table><tr><th>Tramo</th><th>Desde</th><th>Hasta</th><th>Q (m3/h)</th><th>Nº term.</th><th>L (m)</th><th>Sección</th><th>v (m/s)</th><th>R (Pa/m)</th><th>ΔP fricción</th><th>ΔP accesorios</th><th>ΔP tramo</th><th>ΔP acumulada</th><th>Material</th><th>Chapa (m2)</th><th>Esp. SMACNA</th><th>Esp. adoptado</th><th>kg</th><th>Cumple</th><th>Tubos</th><th>Cuelgues</th><th>Fuente espesor</th><th>Medida fija</th><th>v máx (m/s)</th><th>Límite de velocidad</th></tr>
+<tr class="crit"><td>T1</td><td>N1</td><td>N2</td><td class="n">300</td><td class="n">2</td><td class="n">3.00</td><td>Ø200</td><td class="n">2.65</td><td class="n">0.51</td><td class="n">1.5</td><td class="n">0.0</td><td class="n">1.5</td><td class="n">1.5</td><td>galvanizado</td><td class="n">1.88</td><td class="n">0.48</td><td class="n">0.5</td><td class="n">7.4</td><td>sí</td><td class="n">1</td><td>1 (varilla 6.4 mm)</td><td>SMACNA DCS 2005 Tabla 3-10M (-500 Pa, sin rigidizadores)</td><td>-</td><td class="n">6.0</td><td>velocidad máxima de la red (tronco)</td></tr>
+<tr class="crit"><td>T2</td><td>N2</td><td>N3</td><td class="n">150</td><td class="n">1</td><td class="n">0.50</td><td>Ø125</td><td class="n">3.40</td><td class="n">4.57</td><td class="n">2.3</td><td class="n">62.4</td><td class="n">64.7</td><td class="n">66.2</td><td>flexible</td><td class="n">0.20</td><td>-</td><td>-</td><td class="n">0.0</td><td>sí</td><td>-</td><td>-</td><td>-</td><td>boca plenum</td><td class="n">4.0</td><td>velocidad máxima de la red (ramal)</td></tr>
+<tr class="crit"><td>T3</td><td>N3</td><td>N4</td><td class="n">150</td><td class="n">1</td><td class="n">1.00</td><td>Ø125</td><td class="n">3.40</td><td class="n">4.57</td><td class="n">4.6</td><td class="n">0.0</td><td class="n">4.6</td><td class="n">70.8</td><td>flexible</td><td class="n">0.39</td><td>-</td><td>-</td><td class="n">0.0</td><td>sí</td><td>-</td><td>-</td><td>-</td><td>boca plenum</td><td class="n">4.0</td><td>velocidad máxima de la red (ramal)</td></tr>
+<tr><td>T4</td><td>N2</td><td>N5</td><td class="n">150</td><td class="n">1</td><td class="n">25.00</td><td>Ø125</td><td class="n">3.40</td><td class="n">4.57</td><td class="n">114.2</td><td class="n">2.2</td><td class="n">116.4</td><td class="n">117.9</td><td>flexible</td><td class="n">9.82</td><td>-</td><td>-</td><td class="n">0.0</td><td>sí</td><td>-</td><td>-</td><td>-</td><td>boca plenum</td><td class="n">4.0</td><td>velocidad máxima de la red (ramal)</td></tr>
+</table>
+<h3>Piezas especiales</h3>
+<table><tr><th>Pieza</th><th>Tipo</th><th>Nudo</th><th>Tramo salida</th><th>Paso</th><th>Ángulo</th><th>Entrada</th><th>Salida</th><th>v salida</th><th>K</th><th>ΔP (Pa)</th><th>Fuente</th><th>Fabricación</th></tr>
+<tr><td>A1</td><td>derivacion</td><td>N2</td><td>T2</td><td>ramal</td><td class="n">90.0</td><td>Ø200</td><td>Ø125</td><td class="n">3.40</td><td class="n">0.792</td><td class="n">5.5</td><td>SMACNA Duct Design 1990 Tabla 14-13B (ramal, convergente)</td><td>-</td></tr>
+<tr><td>A2</td><td>derivacion</td><td>N2</td><td>T4</td><td>recto</td><td class="n">0.0</td><td>Ø200</td><td>Ø125</td><td class="n">3.40</td><td class="n">0.323</td><td class="n">2.2</td><td>SMACNA Duct Design 1990 Tabla 14-13B (paso recto, convergente) — HIPÓTESIS: la tabla es para As = Ac (aquí As/Ac 0,39)</td><td>-</td></tr>
+<tr><td>A3</td><td>adicional</td><td>N3</td><td>T2</td><td>-</td><td class="n">0.0</td><td>Ø125</td><td>Ø125</td><td class="n">3.40</td><td class="n">8.205</td><td class="n">56.9</td><td>SMACNA Duct Design 1990 Tabla 14-18 A (mariposa circular, 35.7°)</td><td>Regulación B-01</td></tr>
+</table>
+<h3>Terminales</h3>
+<table><tr><th>Terminal</th><th>Nombre</th><th>Nudo</th><th>Q (m3/h)</th><th>Modelo</th><th>Medida</th><th>ΔP propio</th><th>LwA dB(A)</th><th>Alcance X (m)</th><th>Vk (m/s)</th><th>ΔP total</th><th>Exceso a regular</th><th>Crítico</th><th>Fuente ΔP</th><th>Colocación</th></tr>
+<tr><td>R1</td><td>B-01</td><td>N4</td><td class="n">150</td><td>KOOLAIR KVE</td><td>KVE-125</td><td class="n">80.7</td><td class="n">39</td><td>-</td><td>-</td><td class="n">151.5</td><td class="n">0.0</td><td>← CRÍTICO</td><td>KOOLAIR, catálogo KVE (bocas de extracción e impulsión), gráficos de selección técnica, datos de retorno (p. 71) y dimensiones (p. 70); placa 175x175; conexión plénum Ø123; apertura 10 mm (curva de regulación del catálogo)</td><td>-</td></tr>
+<tr><td>R2</td><td>B-02</td><td>N5</td><td class="n">150</td><td>KOOLAIR KVE</td><td>KVE-125</td><td class="n">28.5</td><td class="n">32</td><td>-</td><td>-</td><td class="n">146.5</td><td class="n">5.1</td><td></td><td>KOOLAIR, catálogo KVE (bocas de extracción e impulsión), gráficos de selección técnica, datos de retorno (p. 71) y dimensiones (p. 70); placa 175x175; conexión plénum Ø123</td><td>-</td></tr>
+</table>
+<h3>Equilibrado (aperturas de catálogo y compuertas de mariposa, SMACNA 1990 tabla 14-18)</h3>
+<p>Tolerancia 7.6 Pa (5 % del ΔP crítico, mínimo 2 Pa; criterio RedAire). Equilibrados sin regular: B-02.</p>
+<p>Todos los ramales dentro de tolerancia.</p>
+<h3>Mediciones</h3>
+<table><tr><th>Capítulo</th><th>Descripción</th><th>Cantidad</th><th>m2</th><th>kg</th></tr>
+<tr><td>Conducto</td><td>flexible circular Ø125 e=PENDIENTE</td><td>26.50 m</td><td>10.41 m2</td><td>0.0 kg</td></tr>
+<tr><td>Conducto</td><td>galvanizado circular Ø200 e=0.5 mm</td><td>3.00 m</td><td>1.88 m2</td><td>7.4 kg</td></tr>
+<tr><td>Soportación</td><td>cuelgues Ø200 (SMACNA C-10)</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>UNE 100717:2013</td><td>te Ø200 ramal Ø125</td><td>1 ud</td><td>1.00 ml</td><td></td></tr>
+<tr><td>UNE 100717:2013</td><td>tubo Ø200</td><td>1 ud</td><td>2.89 ml</td><td></td></tr>
+<tr><td>Pieza especial</td><td>derivacion ramal Ø200→Ø125</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Pieza especial</td><td>derivacion recto Ø200→Ø125</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Terminal</td><td>KOOLAIR KVE KVE-125</td><td>2 ud</td><td></td><td></td></tr>
+</table>
+<h3>Soportes (SMACNA DCS 2005 / IG C-10; comprobaciones UNE-EN 12236)</h3>
+<table><tr><th>Tramo</th><th>Sección</th><th>L (m)</th><th>Soportes</th><th>Separación (m)</th><th>Varilla Ø (mm)</th><th>Fleje (mm)</th><th>Trapecio (SMACNA 5-3M)</th><th>Carril equivalente</th><th>Carga vano (kg)</th><th>Anclaje ×3 (kg)</th><th>UNE-EN 12236</th><th>Fuente</th></tr>
+<tr><td>T1</td><td>Ø200</td><td class="n">3.00</td><td>1 ud</td><td class="n">3.7</td><td class="n">6.4</td><td>-</td><td>-</td><td>-</td><td class="n">9.1</td><td class="n">27.4</td><td>CUMPLE (14 kg (×1,5) ≤ 122 kg admisibles SMACNA 5-1M)</td><td>SMACNA IG 2000 Tabla C-10</td></tr>
+</table>
+<h3>Piezas UNE 100716 / 100717</h3>
+<table><tr><th>Norma</th><th>Pieza</th><th>Ref.</th><th>Medida</th><th>L (m)</th><th>Fórmula</th><th>Medido</th><th>Ud</th><th>Nota</th></tr>
+<tr><td>UNE 100717:2013</td><td>te</td><td>A1</td><td>Ø200 ramal Ø125</td><td class="n">0.43</td><td class="n">0.43</td><td class="n">1.00</td><td>ml</td><td>mínimo 1 ml. L = L1 + L2 + Ø/2 (4.5); L1 = Ø ramal + 0.1 m, L2 = 0.1 m (criterio de fabricación)</td></tr>
+<tr><td>UNE 100717:2013</td><td>tubo</td><td>T1</td><td>Ø200</td><td class="n">2.89</td><td class="n">2.89</td><td class="n">2.89</td><td>ml</td><td>resto de tramo</td></tr>
+</table>
+<h3>Registros de inspección y limpieza (UNE-EN 12097:2007)</h3>
+<table><tr><th>Registro</th><th>Tramo</th><th>Posición (m)</th><th>Conducto</th><th>Abertura A x B (mm)</th><th>Cara</th><th>Aislado</th><th>Motivo</th><th>Fuente</th></tr>
+<tr><td>RG1</td><td>T1</td><td class="n">0.30</td><td>Ø200</td><td>200x100</td><td>circular</td><td>no</td><td>salida del equipo (4.3)</td><td>UNE-EN 12097:2007 tabla 1 (pág. 8)</td></tr>
+</table></body></html>
