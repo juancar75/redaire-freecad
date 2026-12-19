@@ -878,14 +878,13 @@ def flexible_difusor():
                 FAIL.append(f"IFC del flexible: {e}")
             shutil.copy(path, os.path.join(ROOT, "artefactos", "flexible_difusor.ifc"))
     v = Gui.ActiveDocument.ActiveView
-    for o in doc.Objects:                             # el plano y las plantas fuera: solo la red y sus equipos
-        if objects.proxy_type(o) not in ("RedAire_Network", "RedAire_Terminal", "RedAire_Source"):
-            try:
-                o.Visibility = False
-            except Exception:
-                pass
     v.viewIsometric()
-    Gui.SendMsgToActiveView("ViewFit")
+    Gui.Selection.clearSelection()                    # encuadre: la red, sus difusores y el equipo
+    for o in doc.Objects:
+        if objects.proxy_type(o) in ("RedAire_Network", "RedAire_Terminal", "RedAire_Source"):
+            Gui.Selection.addSelection(o)
+    Gui.SendMsgToActiveView("ViewSelection")
+    Gui.Selection.clearSelection()
     pump(300)
     v.saveImage(os.path.join(ROOT, "artefactos", "flexible_difusor_3d.png"), 1800, 1100, "White")
     for tid, tt in net.terminals.items():             # detalle de cada difusor con su flexible
