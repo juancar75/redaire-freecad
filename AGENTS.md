@@ -30,6 +30,7 @@ Pendiente: [`docs/backlog.md`](docs/backlog.md).
 - Antes de cambiar: `python -m pytest -q` (debe estar en verde) y lee el docstring del módulo.
 - Cada función con docstring; comentarios donde la lógica no sea evidente; cabecera SPDX.
 - Tras cambiar: pruebas nuevas, `python -m pyflakes redaire installer`, `CHANGELOG.md`.
+- FreeCAD 1.0 trae Python 3.11: nada de sintaxis de 3.12+ (p. ej. f-strings con las mismas comillas dentro). Antes de publicar, `python3.11 -m compileall -q redaire installer tests tools` (lo hace también `tests/test_sintaxis_python311.py`).
 - La interfaz se prueba con un FreeCAD simulado (`tests/fake_freecad/`): si tocas la GUI,
   di en la PR que falta probarlo en FreeCAD real.
 - Publicar = subir la versión en `package.xml` y `redaire/__init__.py` + push a `main`.
