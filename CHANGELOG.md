@@ -11,7 +11,8 @@
 - **Ventiladores iguales en paralelo** (propiedad EnParalelo del ventilador, 1 por defecto), como las salas-plenum
   con dos cajas «E-1 (x2)»: cada caja se selecciona a Q/n a la misma presión, la sala-plenum comprueba cada boca con
   Q/n, el BC3 cuenta n ud (ventilador, montaje y accesorios), el cuadro de mando n ventiladores, Comprobar CTE n
-  extractores (la salida del aire, una vez) y el IFC lo anota. Se dibuja una sola caja.
+  extractores (la salida del aire, una vez). En 3D se dibujan las n cajas una al lado de otra (500 mm libres,
+  criterio RedAire; lado con LadoParalelo) y el IFC lleva un IfcFan por caja con Q/n.
 
 ## 0.174.0 — 2026-12-19
 

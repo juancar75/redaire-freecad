@@ -1728,6 +1728,11 @@ def _accessory_solids(box, chosen, positive):
     return out
 
 
+#: separación libre entre cajas iguales en paralelo (mm): criterio RedAire (Twin City FE-3500 pide ½ D del
+#: rodete a la pared; entre dos cajas, para montaje y mantenimiento)
+PARALLEL_GAP_MM = 500.0
+
+
 def fan_body(src):
     """Caja del ventilador de catálogo (core/fan_geom.py) en su sitio, con la boca en el punto de arranque
     de la red; sin caja de catálogo, la genérica de 600x600x400."""
@@ -1746,6 +1751,21 @@ def fan_body(src):
         extra = _accessory_solids(box, chosen, positive)
         if extra:
             s = Part.makeCompound([s] + extra)
+        k = parallel(src)
+        if k > 1:                                    # n cajas iguales en paralelo, una al lado de otra
+            if not hasattr(src, "LadoParalelo"):
+                src.addProperty("App::PropertyEnumeration", "LadoParalelo", GROUP,
+                                "Hacia qué lado (mirando en el sentido del aire) se ponen las otras cajas en "
+                                "paralelo")
+                src.LadoParalelo = ["izquierda", "derecha"]
+            sign = 1.0 if getattr(src, "LadoParalelo", "izquierda") == "izquierda" else -1.0
+            step = box.W + PARALLEL_GAP_MM
+            units = []
+            for i in range(k):
+                u = s.copy()
+                u.translate(App.Vector(0, sign * i * step, 0))
+                units.append(u)
+            s = Part.makeCompound(units)             # una sub-forma por caja (el IFC las separa)
         if not hasattr(src, "AccesoriosMontaje"):
             src.addProperty("App::PropertyStringList", "AccesoriosMontaje", ACC_GROUP,
                             "Accesorios marcados (código del catálogo); se miden en el BC3 sin precio")

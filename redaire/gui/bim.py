@@ -216,9 +216,27 @@ def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
             acc = list(getattr(src, "AccesoriosMontaje", []) or [])
             if acc:                                     # accesorios de montaje (van en la forma del ventilador)
                 fel.props["Accesorios"] = ("IfcText", " | ".join(acc))
-            fel.props["GuidRedAire"] = ("IfcText", stable(uid, "equipo", src.Name))
-            _component(doc, src.Shape, fel, g)
-            summary["elementos"] += 1
+            k = parallel(src)
+            units = list(src.Shape.childShapes()) if k > 1 and not src.Shape.isNull() else []
+            if k > 1 and len(units) == k:              # n cajas en paralelo: un IfcFan por caja, cada uno con Q/n
+                import copy
+                for i, sh in enumerate(units):
+                    el_ = copy.deepcopy(fel)
+                    el_.name = f"{fel.name} ({i + 1}/{k})"
+                    el_.props = dict(fel.props)
+                    if res.q_total:
+                        el_.props["Caudal_m3h"] = ("IfcReal", res.q_total / k)
+                    if i:                                # las conexiones a la red, solo en la primera
+                        for key_ in ("Puertos", "Conexiones", "IdRedAire"):
+                            el_.props.pop(key_, None)
+                    el_.props["GuidRedAire"] = ("IfcText", stable(uid, "equipo", src.Name) if i == 0 else
+                                                stable(uid, "equipo", f"{src.Name}#{i + 1}"))
+                    _component(doc, sh, el_, g)
+                    summary["elementos"] += 1
+            else:
+                fel.props["GuidRedAire"] = ("IfcText", stable(uid, "equipo", src.Name))
+                _component(doc, src.Shape, fel, g)
+                summary["elementos"] += 1
         summary["redes"] += 1
     recs = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Recovery" and o.Name in objects.EQUIP_RESULTS]
     if recs:
