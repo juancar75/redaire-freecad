@@ -1248,16 +1248,13 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             zd = cv.zapato_dims(si, sb, u_in, dv)
             if zd is None:
                 continue
-            ht = si.a if abs(dv[2]) > 0.98 * (sum(x * x for x in dv) ** 0.5 or 1.0) else si.b
-            if sb.shape == "circular" and zd[1] > ht + 1.0:
-                warnings.append(f"Nudo {n}: el zapato {zd[0]:.0f}x{zd[1]:.0f} del manguito corona Ø{sb.a:.0f} es más "
-                                f"alto que el conducto {si.label()} y sobresale; si no quieres que sobresalga, sube "
-                                "el alto del principal o baja el Ø del difusor")
             c, note = cv.zapato_c(f.v_out / f.v_in if f.v_in else 1.0)
             f.k = c * max(1.0, (f.v_in / f.v_out) ** 2 if f.v_out > 0 else 1.0)
             f.source, f.subtype = note, "zapato"
-            f.detail = ("zapato con tapa y manguito corona (manual de montaje CLIMAVER 3.3)" if sb.shape == "circular"
-                        else "zapato MTR (manual de montaje CLIMAVER 2.4.4)")
+            f.detail = ("zapato MTR (manual de montaje CLIMAVER 2.4.4)" if sb.shape != "circular" else
+                        f"zapato {zd[0]:.0f}x{zd[1]:.0f} y transformación excéntrica a Ø{sb.a:.0f} (el Ø no cabe en el "
+                        "alto del principal)" if cv.zapato_transforma(sb, zd) else
+                        "zapato con tapa y manguito corona (manual de montaje CLIMAVER 3.3)")
             f.dp = f.k * dynamic_pressure(f.v_out, st.air_temp)
 
     for n in order:

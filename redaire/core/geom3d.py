@@ -144,6 +144,7 @@ def plan(net, res, cfg: dict) -> Plan3D:
     for sid, s in segs.items():
         children.setdefault(s.n_from, []).append(sid)
     l_red = cfg.get("une100716", {}).get("reduction_length", 0.30) * 1000.0
+    start_dz: Dict[str, float] = {}      # ramal que arranca más bajo (zapato + transformación excéntrica)
     tee_extra = cfg.get("une100717", {}).get("tee_body_extra", 0.10) * 1000.0
     rw = cfg.get("fittings", {}).get("rect_elbow_rw", 1.0)
     min_ang = cfg.get("fittings", {}).get("min_angle_deg", 10.0)
@@ -429,10 +430,29 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     else:
                         zsec = s_out.section
                         note = "zapato MTR: ramal más bajo que el principal, cara de aguas arriba a 45° (manual CLIMAVER 2.4.4)"
+                    trans = round_ and s_out.section.a > hz + 1.0     # el Ø no cabe: transformación excéntrica
+                    if trans:
+                        note = (f"zapato de CLIMAVER {wb:.0f}x{hz:.0f} y transformación excéntrica a "
+                                f"Ø{s_out.section.a:.0f} con la cara de arriba recta")
                     zf = FitGeo("zapato", node, base, frames[so], zsec, s_out.section, center=base, axis=u_in,
                                 end=_add(base, d, lz), frame_out=frames[so], radius=lz, seg_out=so, climaver=True,
-                                note=note, subtype="corona" if round_ else "")
+                                note=note, subtype="corona" if round_ and not trans else "")
                     body.branch_elbows.append(zf)
+                    if trans:
+                        # Juancar: «reducir de cuadrado a circular excéntrica»: tras el zapato, del zapato al Ø con la
+                        # cara de arriba recta (en un ramal vertical, centrada)
+                        t0 = _add(base, d, lz)
+                        L = min(red_len(zsec, s_out.section), 0.9 * (length[so] - (o + lz)))
+                        dzt = -(s_out.section.a - hz) / 2 if abs(d[2]) < 0.98 else 0.0
+                        t1 = _add(_add(t0, d, L), (0.0, 0.0, 1.0), dzt)
+                        out.fittings.append(FitGeo("reduccion", node, t0, frames[so], zsec, s_out.section, end=t1,
+                                                   frame_out=frames[so], seg_out=so, climaver=True,
+                                                   subtype="excéntrica, cara de arriba recta" if dzt else "",
+                                                   note=note))
+                        trim_s[so] += o + lz + L
+                        start_dz[so] = dzt
+                        body.branch_starts.append((so, _add(_add(p, d, trim_s[so]), (0.0, 0.0, 1.0), dzt)))
+                        continue
                     trim_s[so] += o + lz + (CORONA_LARGO_MM if round_ else 0.0)
                     body.branch_starts.append((so, _add(p, d, trim_s[so])))
                 elif so in elbows:
@@ -476,8 +496,8 @@ def plan(net, res, cfg: dict) -> Plan3D:
     for sid, s in segs.items():
         a, b = pos[s.n_from], pos[s.n_to]
         u = unit[sid]
-        out.segments[sid] = SegGeo(sid, _add(a, u, trim_s[sid]), _add(b, u, -trim_e[sid]), frames[sid],
-                                   s.section, trim_s[sid], trim_e[sid])
+        out.segments[sid] = SegGeo(sid, _add(_add(a, u, trim_s[sid]), (0.0, 0.0, 1.0), start_dz.get(sid, 0.0)),
+                                   _add(b, u, -trim_e[sid]), frames[sid], s.section, trim_s[sid], trim_e[sid])
         if trim_s[sid] + trim_e[sid] > length[sid] + 1e-6:
             out.notes.append(f"Tramo {sid} más corto que sus piezas: revisar trazado")
     if guide in ("arriba", "abajo"):
@@ -495,7 +515,7 @@ def _eccentric_round(out: "Plan3D", segs, frames, children, net) -> None:
     up = lambda p, d: (p[0], p[1], p[2] + d)                       # noqa: E731
     term_nodes = {t.node for t in net.terminals.values()}
     for f in list(out.fittings):
-        if f.kind != "reduccion" or f.section_out is None or f.seg_out not in segs or \
+        if f.kind != "reduccion" or f.subtype or f.section_out is None or f.seg_out not in segs or \
                 f.section_in.shape != "rectangular" or f.section_out.shape != "circular" or \
                 abs(f.frame_in[2][2]) > 0.99:
             continue
