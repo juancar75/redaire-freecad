@@ -243,10 +243,11 @@ def check(poly, z0: float, h: float, entry: Entry, mouth: Mouth, boxes: Sequence
                               f"{f(c.dp_exit)} Pa, sumados al ventilador ({SRC_EXIT})"))
     # velocidades (criterio)
     lim_e = c.v_mouth / entry_n
+    n_txt = f"{entry_n:g}".replace(".", ",")
     c.n = c.v_mouth / c.v_entry if c.v_entry > 0 else 99.0
     c.rows.append(Row("aviso" if c.v_entry > lim_e + 1e-9 else "ok",
                       f"Conducto de entrada {f(c.v_entry)} m/s: {f(c.n)} veces menos que los {f(c.v_mouth)} m/s de "
-                      f"la boca Ø{mouth.d:.0f}{f' (cada una de las {mouths} en paralelo)' if mouths > 1 else ''}; con n ≥ {str(round(entry_n, 2)).rstrip("0").rstrip(".").replace(".", ",")}, ≤ {f(lim_e)} m/s; la descarga pierde el "
+                      f"la boca Ø{mouth.d:.0f}{f' (cada una de las {mouths} en paralelo)' if mouths > 1 else ''}; con n ≥ {n_txt}, ≤ {f(lim_e)} m/s; la descarga pierde el "
                       f"{100.0 / max(c.n, 1e-9) ** 2:.0f} % de la presión dinámica de la boca ({SRC_N})"))
     lim_r = room_pct / 100.0 * c.v_mouth
     c.rows.append(Row("aviso" if c.v_room > lim_r + 1e-9 else "ok",

@@ -1,5 +1,10 @@
 # Cambios de RedAire
 
+## 0.177.1 — 2026-12-19
+
+- Arreglo: un texto de la sala-plenum usaba comillas anidadas en un f-string, que Python 3.11 no admite (RedAire no
+  cargaba con Python 3.11). Comprobado compilando con 3.11.
+
 ## 0.177.0 — 2026-12-19
 
 - **Vertical del extractor hasta cubierta en el garaje** (Juancar: «¿tenemos resueltas las verticales?»): el botón
