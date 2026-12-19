@@ -87,6 +87,22 @@ def fitting_lines(res, duct_type: str, cfg: dict, net=None) -> List[Line]:
     c = lambda x: f"{x:.2f}".replace(".", ",")
     for f in res.fittings.values():
         so, si = segs.get(f.seg_out), segs.get(f.seg_in)
+        if m == "aislante" and f.kind == "derivacion" and f.path == "ramal" and so is not None and \
+                so.section is not None and so.section.shape == "circular" and si is not None and si.section is not None:
+            # salida circular a un difusor (manual CLIMAVER 3.3): zapato cuadrado de CLIMAVER con tapa y manguito
+            # corona; el ramal circular no es CLIMAVER, así que el zapato se mide entero aquí
+            zd = _zapato(net, res, f, si, so)
+            if zd is not None:
+                from .climaver import CORONA_SRC, ZAPATO_MM
+                e = si.insulation_mm or 25.0
+                lz = ZAPATO_MM / 1000
+                side = (zd[0] + 2 * e) / 1000
+                m2 = 4 * side * lz + lz * lz + (math.sqrt(2) - 1) * side * lz + side * side
+                out.append(Line(f.id, so.id, "zapato", m2,
+                                f"{UNE} 3.4 por la cara exterior: zapato {zd[0]:.0f}x{zd[1]:.0f} con tapa para el "
+                                f"manguito corona Ø{so.section.a:.0f} ({CORONA_SRC}): 4·{c(side)}·{c(lz)} + cara a 45° "
+                                f"+ tapa {c(side)}² = {c(m2)} m² (medida del zapato: criterio RedAire, VERIFICAR)"))
+            continue
         if so is None or so.section is None or not so.insulation_mm:
             continue
         e = so.insulation_mm

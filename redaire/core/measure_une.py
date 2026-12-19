@@ -426,6 +426,8 @@ def measure_round(net, res, cfg: dict, out: UneMeasurement) -> None:
         if branches and segs[branches[0].seg_in].section.shape == "rectangular":
             # ramal circular que sale de un conducto rectangular: injerto (collarín)
             for b in branches:
+                if b.subtype == "zapato":        # CLIMAVER: zapato con manguito corona (UNE 92315, partida aparte)
+                    continue
                 cut[b.seg_out] += l_inj
                 out.pieces.append(_ml("injerto plano", b.id, segs[b.seg_out].section.label(), 1.0,
                                       f"UNE 100717 4.13 injerto plano sobre {segs[b.seg_in].section.label()}: "

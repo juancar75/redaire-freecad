@@ -140,16 +140,33 @@ def reduction_length_mm(d_mm: float, minimum: float = 0.0) -> float:
 ROUGHNESS_SRC = f"{CONDUCTOS_SRC} 6.2.1.1"
 
 
+#: 3.3 «Conexión a difusor» (pp. 81-83): salida circular con «zapato» (salida a 45°), tapa en su extremo y manguito
+#: corona de chapa con garras dobladas hacia dentro; manguitos y flexibles Isover de Ø102 a Ø406
+CORONA_SRC = f"{SRC}, 3.3 «Conexión a difusor» (pp. 81-83)"
+CORONA_D = (102.0, 406.0)
+CORONA_HOLGURA_MM = 50.0     # zapato para un manguito Ø D: interior (D + esto) × (D + esto) (criterio RedAire: VERIFICAR)
+CORONA_LARGO_MM = 50.0       # largo dibujado del manguito corona fuera de la tapa (representativo)
+
+
+def corona_zapato_mm(d_mm: float) -> float:
+    """Lado interior del zapato cuadrado que lleva en su tapa el manguito corona de Ø d (criterio RedAire)."""
+    return float(d_mm) + CORONA_HOLGURA_MM
+
+
 def zapato_dims(trunk, branch, u_in, d) -> Optional[Tuple[float, float]]:
-    """Ramificación lateral «zapato» (manual CLIMAVER 2026, 2.4.4, pp. 60-62): la derivación de una cara del
+    """Ramificación lateral «zapato» (manual CLIMAVER 2026, 2.4.4, pp. 60-62; con ramal circular a un difusor, 3.3:
+    zapato cuadrado de ``corona_zapato_mm`` con tapa y manguito corona): la derivación de una cara del
     ramal principal cuando el ramal es más bajo que el principal (medido perpendicular al plano del giro). El ramal
     sale a 90° y su cara de aguas arriba se une al principal a 45°. Solo con el principal horizontal (cara lateral
     o de abajo/arriba) y el ramal a 90°. Devuelve (ancho del ramal a lo largo del principal, alto del ramal) en mm,
     o None si no es zapato. Convención de RedAire: tramo horizontal con «a» en horizontal y «b» en vertical; el
     ramal vertical hereda los ejes del principal (su «a» queda perpendicular al plano del giro)."""
-    if trunk is None or branch is None or trunk.shape != "rectangular" or branch.shape != "rectangular" \
-            or getattr(trunk, "n", 1) > 1 or getattr(branch, "n", 1) > 1:
+    if trunk is None or branch is None or trunk.shape != "rectangular" or getattr(trunk, "n", 1) > 1 \
+            or getattr(branch, "n", 1) > 1 or branch.shape not in ("rectangular", "circular"):
         return None
+    if branch.shape == "circular":            # salida a un difusor: zapato con tapa y manguito corona (3.3)
+        from .section import Section
+        branch = Section("rectangular", *([corona_zapato_mm(branch.a)] * 2))
     nu = sum(x * x for x in u_in) ** 0.5 or 1.0
     nd = sum(x * x for x in d) ** 0.5 or 1.0
     u_in, d = [x / nu for x in u_in], [x / nd for x in d]

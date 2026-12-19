@@ -445,9 +445,15 @@ def _add_network(res, settings, chapters, index, tarifa=None, recursos=None) -> 
                     "radio igual o mayor que su diámetro y longitud no mayor de 1,5 m por conexión (RITE "
                     "IT 1.3.4.2.10.3), incluso abrazaderas, cinta y pequeño material.")
         p.lines.append((circ, f"{fx['terminal']} {dl} L={fx['m']:.2f} m".replace(".", ","), round(fx["m"], 2)))
-        pm = partida("RA2", ("MFLEX", d), "ud", f"Manguito para flexible {dl}",
-                     f"Manguito de unión de conducto flexible {dl} con la derivación de chapa, incluso "
-                     "abrazadera y sellado.")
+        if dtype == "climaver":          # manual CLIMAVER 3.3: zapato con tapa y manguito corona de chapa
+            pm = partida("RA2", ("MCOR", d), "ud", f"Manguito corona {dl}",
+                         f"Manguito corona de chapa galvanizada {dl} con garras dobladas hacia el interior, en la "
+                         "tapa del zapato del conducto CLIMAVER, para la conexión del flexible del difusor (manual "
+                         "de montaje CLIMAVER, 3.3), incluso cinta CLIMAVER y sellado.")
+        else:
+            pm = partida("RA2", ("MFLEX", d), "ud", f"Manguito para flexible {dl}",
+                         f"Manguito de unión de conducto flexible {dl} con la derivación de chapa, incluso "
+                         "abrazadera y sellado.")
         if tarifa:
             _price(pm, tarifa, recursos, f"{pre}MF{d:.0f}", "ud", f"Manguito fibra/biflex Ø{d:.0f}",
                    tarifa.piece("manguito_flexible", d))

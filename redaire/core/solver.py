@@ -1247,7 +1247,8 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             c, note = cv.zapato_c(f.v_out / f.v_in if f.v_in else 1.0)
             f.k = c * max(1.0, (f.v_in / f.v_out) ** 2 if f.v_out > 0 else 1.0)
             f.source, f.subtype = note, "zapato"
-            f.detail = "zapato MTR (manual de montaje CLIMAVER 2.4.4)"
+            f.detail = ("zapato con tapa y manguito corona (manual de montaje CLIMAVER 3.3)" if sb.shape == "circular"
+                        else "zapato MTR (manual de montaje CLIMAVER 2.4.4)")
             f.dp = f.k * dynamic_pressure(f.v_out, st.air_temp)
 
     for n in order:

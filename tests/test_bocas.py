@@ -187,3 +187,34 @@ def test_climaver_tramo_circular_es_de_chapa():
     write_bc3(res, path, settings=res.settings)
     txt = open(path, encoding="cp1252", errors="replace").read()
     assert "helicoidal panel_lana_vidrio" not in txt and "helicoidal flexible" not in txt
+
+
+def test_climaver_salida_circular_a_difusor_con_zapato_y_manguito_corona():
+    """Juancar: «tienes que sacar un zapato». Manual de montaje CLIMAVER 3.3: del conducto CLIMAVER el ramal
+    circular al difusor sale con un zapato (salida a 45°), tapa y manguito corona; no con un injerto de chapa."""
+    import tempfile
+    from redaire.core import Network, Settings, connect, geom3d, solve, termgeo
+    from redaire.core.bc3 import write_bc3
+    from redaire.core.climaver import corona_zapato_mm
+    st = Settings(shape="rectangular", fixed_height=300, system="impulsion", flex_terminals=True,
+                  duct_type="climaver", ins_measure="une92315")
+    main = [((0, 0, 2450), (8000, 0, 2450))]
+    br = connect.connect((4000, 1500, 2300), main, drop_above=termgeo.face_drop("KOOLAIR DF-RA"))
+    n = Network.from_lines(main + br.lines, st)
+    n.add_terminal(br.end, 300, kind="difusor", model="KOOLAIR DF-RA")
+    n.add_terminal((8000, 0, 2450), 300, kind="difusor", model="KOOLAIR DF-RA")
+    n.set_source((0, 0, 2450))
+    res = solve(n)
+    ramal = [f for f in res.fittings.values() if f.kind == "derivacion" and f.path == "ramal"]
+    assert ramal and ramal[0].subtype == "zapato" and "manguito corona" in ramal[0].detail
+    from redaire.core.data import load_config
+    pl = geom3d.plan(n, res, load_config())
+    shoes = [e for g in pl.fittings for e in g.branch_elbows if e.kind == "zapato"]
+    assert shoes and shoes[0].subtype == "corona"
+    side = corona_zapato_mm(shoes[0].section_out.a)
+    assert shoes[0].section_in.a == side and side < 300                     # cabe en el alto del principal
+    assert any(ln.kind == "zapato" and ln.m2 > 0 for ln in res.ins_lines)  # se mide (UNE 92315)
+    assert not any(p.kind == "injerto plano" for p in res.une.pieces)       # sin injerto de chapa
+    path = os.path.join(tempfile.mkdtemp(), "z.bc3")
+    write_bc3(res, path, settings=res.settings)
+    assert "Manguito corona" in open(path, encoding="cp1252", errors="replace").read()

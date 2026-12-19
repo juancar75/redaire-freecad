@@ -1281,7 +1281,19 @@ def zapato_solid(f):
            base - u * (wb / 2 + lz), base - d * 2 - u * (wb / 2 + lz)]
     pts = [p - n * (hb / 2) for p in pts]
     face = Part.Face(Part.makePolygon(pts + [pts[0]]))
-    return face.extrude(n * hb)
+    shoe = face.extrude(n * hb)
+    if f.subtype == "corona" and f.section_out is not None:      # tapa del zapato con el manguito corona Ø (3.3)
+        from ..core.climaver import CORONA_LARGO_MM
+        r = f.section_out.a / 2
+        collar = Part.makeCylinder(r, CORONA_LARGO_MM + 2.0, base + d * (lz - 2.0), d)
+        try:
+            sol = shoe.fuse(collar).removeSplitter()
+            if sol.isValid():
+                return sol
+        except Exception:
+            pass
+        return Part.makeCompound([shoe, collar])
+    return shoe
 
 
 def fitting_insulation(pl, res, st):

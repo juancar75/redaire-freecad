@@ -819,6 +819,10 @@ def flexible_difusor():
     if res is None:
         return
     LOG.append(f"  flexibles: {res.flex}")
+    ders = [(f.node, f.subtype, f.detail) for f in res.fittings.values() if f.kind == "derivacion" and f.path == "ramal"]
+    LOG.append(f"  derivaciones a los difusores: {ders}")
+    if getattr(nets[0], "TipoConducto", "") == "climaver":   # manual CLIMAVER 3.3: zapato y manguito corona
+        check(all(sub == "zapato" for _, sub, _ in ders), "CLIMAVER: cada salida circular al difusor es un zapato")
     LOG.append(f"  avisos: {res.warnings}")
     from redaire.core.data import load_config
     pl = geom3d.plan(net, res, load_config())

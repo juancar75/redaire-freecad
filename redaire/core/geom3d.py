@@ -346,13 +346,14 @@ def plan(net, res, cfg: dict) -> Plan3D:
             # cara de aguas arriba a 45° (core/climaver.zapato_dims)
             shoes = {}
             if is_cv and straight:
-                from .climaver import ZAPATO_MM, zapato_dims
+                from .climaver import CORONA_LARGO_MM, ZAPATO_MM, corona_zapato_mm, zapato_dims
                 for b in branches:
                     if b in face_necks:
                         continue
                     zd = zapato_dims(s_in.section, segs[b].section, u_in, unit[b])
                     o = _extent(f_in, s_in.section, unit[b])
-                    if zd and o + ZAPATO_MM < 0.9 * length[b]:
+                    corona = CORONA_LARGO_MM if segs[b].section.shape == "circular" else 0.0
+                    if zd and o + ZAPATO_MM + corona < 0.9 * length[b]:
                         shoes[b] = (zd[0], o, ZAPATO_MM)
             if s_in.section.shape == "rectangular":
                 for b in branches:
@@ -419,12 +420,21 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     wb, o, lz = shoes[so]
                     d = unit[so]
                     base = _add(p, d, o)                     # boca en la pared del principal, en el eje del ramal
-                    body.branch_elbows.append(FitGeo(
-                        "zapato", node, base, frames[so], s_out.section, s_out.section, center=base, axis=u_in,
-                        end=_add(base, d, lz), frame_out=frames[so], radius=lz, seg_out=so, climaver=True,
-                        note="zapato MTR: ramal más bajo que el principal, cara de aguas arriba a 45° "
-                             "(manual CLIMAVER 2.4.4)"))
-                    trim_s[so] += o + lz
+                    round_ = s_out.section.shape == "circular"
+                    if round_:                               # a un difusor: zapato cuadrado, tapa y manguito corona
+                        from .section import Section
+                        side = corona_zapato_mm(s_out.section.a)
+                        zsec = Section("rectangular", side, side)
+                        note = (f"zapato de CLIMAVER {side:.0f}x{side:.0f} con tapa y manguito corona "
+                                f"Ø{s_out.section.a:.0f} (manual CLIMAVER 3.3)")
+                    else:
+                        zsec = s_out.section
+                        note = "zapato MTR: ramal más bajo que el principal, cara de aguas arriba a 45° (manual CLIMAVER 2.4.4)"
+                    zf = FitGeo("zapato", node, base, frames[so], zsec, s_out.section, center=base, axis=u_in,
+                                end=_add(base, d, lz), frame_out=frames[so], radius=lz, seg_out=so, climaver=True,
+                                note=note, subtype="corona" if round_ else "")
+                    body.branch_elbows.append(zf)
+                    trim_s[so] += o + lz + (CORONA_LARGO_MM if round_ else 0.0)
                     body.branch_starts.append((so, _add(p, d, trim_s[so])))
                 elif so in elbows:
                     wb, rc, o = elbows[so]
