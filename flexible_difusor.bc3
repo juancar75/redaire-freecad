@@ -1,0 +1,104 @@
+~V|RedAire|FIEBDC-3/2002|RedAire 0.178.0|Climatización de oficinas|ANSI|
+~K|\2\2\3\2\2\2\2\EUR\|0|
+~C|RAIZ##||Climatización de oficinas|0|191226|0|
+~D|RAIZ##|RA1#\1\1\RA2#\1\1\RA3#\1\1\RA8#\1\1\RA4#\1\1\|
+~T|RAIZ##|Mediciones generadas por RedAire (FreeCAD).|
+~C|RA1#||Conductos rectangulares|0|191226|0|
+~D|RA1#|RA1.001\1\5.91\|
+~C|RA1.001|m2|Conducto CLIMAVER Neto 25 mm||191226|0|
+~D|RA1.001|ISOCVNETO\1\1.101\ISOCINTA360\1\0.03\|
+~T|RA1.001|Conducto rectangular autoportante de panel de lana de vidrio CLIMAVER Neto de 25 mm, reacción al fuego B-s1,d0, construido en obra, medido por la cara exterior según UNE 92315:2022, incluso piezas especiales, cinta y cola {pr['label'].split()[0]}, refuerzos y pequeño material. Clase de presión 500 Pa, estanquidad clase B (UNE-EN 1507/12237).|
+~M|RA1#\RA1.001||5.91|\Impulsión · Planta baja · Red Impulsión\\\\\\T1 300x200 L=2,52 m\1\3.02\\\\T2 300x150 L=1,49 m\1\1.64\\\\T3 250x150 L=1,53 m\1\1.53\\\\A2 derivacion (UNE 92315)\1\-0.15\\\\A6 derivacion (UNE 92315)\1\-0.13\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA2#||Conductos circulares y ovales (UNE 100717)|0|191226|0|
+~D|RA2#|RA2.001\1\4.18\RA2.002\1\1\RA2.003\1\2.5\RA2.004\1\2\RA2.005\1\1.68\RA2.006\1\1\RA2.007\1\0.8\RA2.008\1\2\RA2.009\1\1.68\RA2.010\1\1\|
+~C|RA2.001|ml|Conducto circular helicoidal galvanizado Ø200 e=0,60 mm||191226|0|
+~D|RA2.001|METT200E06\1\1\|
+~T|RA2.001|Conducto circular helicoidal de chapa galvanizado, Ø200, medido por piezas según UNE 100717:2013 (metros lineales; codos por generatriz exterior, te L1+L2+Ø/2, mínimo 1 ml por pieza), e=0,60 mm, incluso uniones y sellado. Clase de presión 500 Pa, estanquidad clase B (UNE-EN 1507/12237).|
+~M|RA2#\RA2.001||4.18|\Impulsión · Planta baja · Red Impulsión\\\\\\A2 injerto plano Ø200 L=1,00 m\1\1\\\\A6 injerto plano Ø200 L=1,00 m\1\1\\\\T6 tubo Ø200 L=1,09 m\1\1.09\\\\T8 tubo Ø200 L=1,09 m\1\1.09\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA2.002|ml|Conducto circular helicoidal galvanizado Ø125 e=0,50 mm||191226|0|
+~D|RA2.002|METT125E05\1\1\|
+~T|RA2.002|Conducto circular helicoidal de chapa galvanizado, Ø125, medido por piezas según UNE 100717:2013 (metros lineales; codos por generatriz exterior, te L1+L2+Ø/2, mínimo 1 ml por pieza), e=0,50 mm, incluso uniones y sellado. Clase de presión 500 Pa, estanquidad clase B (UNE-EN 1507/12237).|
+~M|RA2#\RA2.002||1|\Impulsión · Planta baja · Red Impulsión\\\\\\A4 injerto plano Ø125 L=1,00 m\1\1\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA2.003|ml|Conducto circular helicoidal panel_lana_vidrio Ø100 e=0,60 mm|0|191226|0|
+~T|RA2.003|Conducto circular helicoidal de chapa panel_lana_vidrio, Ø100, medido por piezas según UNE 100717:2013 (metros lineales; codos por generatriz exterior, te L1+L2+Ø/2, mínimo 1 ml por pieza), e=0,60 mm, incluso uniones y sellado. Clase de presión 500 Pa, estanquidad clase B (UNE-EN 1507/12237).|
+~M|RA2#\RA2.003||2.5|\Impulsión · Planta baja · Red Impulsión\\\\\\T5 tapa Ø100 L=1,00 m\1\1\\\\T5 tubo Ø100 L=1,50 m\1\1.5\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA2.004|ml|Conducto circular helicoidal galvanizado Ø100 e=0,60 mm||191226|0|
+~D|RA2.004|METT100E06\1\1\|
+~T|RA2.004|Conducto circular helicoidal de chapa galvanizado, Ø100, medido por piezas según UNE 100717:2013 (metros lineales; codos por generatriz exterior, te L1+L2+Ø/2, mínimo 1 ml por pieza), e=0,60 mm, incluso uniones y sellado. Clase de presión 500 Pa, estanquidad clase B (UNE-EN 1507/12237).|
+~M|RA2#\RA2.004||2|\Impulsión · Planta baja · Red Impulsión\\\\\\T4 tubo Ø100 L=2,00 m\1\2\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA2.005|ml|Conducto flexible aislado Ø125|0|191226|0|
+~T|RA2.005|Conducto flexible aislado térmicamente Ø125 según UNE-EN 13180, para conexión de la red con el difusor, instalado totalmente desplegado, con curvas de radio igual o mayor que su diámetro y longitud no mayor de 1,5 m por conexión (RITE IT 1.3.4.2.10.3), incluso abrazaderas, cinta y pequeño material.|
+~M|RA2#\RA2.005||1.68|\Impulsión · Planta baja · Red Impulsión\\\\\\Terminal002 Ø125 L=1,68 m\1\1.68\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA2.006|ud|Manguito para flexible Ø125||191226|0|
+~D|RA2.006|METMF125\1\1\|
+~T|RA2.006|Manguito de unión de conducto flexible Ø125 con la derivación de chapa, incluso abrazadera y sellado.|
+~M|RA2#\RA2.006||1|\Impulsión · Planta baja · Red Impulsión\\\\\\Terminal002\1\1\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA2.007|ml|Conducto flexible aislado Ø200|0|191226|0|
+~T|RA2.007|Conducto flexible aislado térmicamente Ø200 según UNE-EN 13180, para conexión de la red con el difusor, instalado totalmente desplegado, con curvas de radio igual o mayor que su diámetro y longitud no mayor de 1,5 m por conexión (RITE IT 1.3.4.2.10.3), incluso abrazaderas, cinta y pequeño material.|
+~M|RA2#\RA2.007||0.8|\Impulsión · Planta baja · Red Impulsión\\\\\\Terminal Ø200 L=0,40 m\1\0.4\\\\Terminal001 Ø200 L=0,40 m\1\0.4\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA2.008|ud|Manguito para flexible Ø200||191226|0|
+~D|RA2.008|METMF200\1\1\|
+~T|RA2.008|Manguito de unión de conducto flexible Ø200 con la derivación de chapa, incluso abrazadera y sellado.|
+~M|RA2#\RA2.008||2|\Impulsión · Planta baja · Red Impulsión\\\\\\Terminal\1\1\\\\Terminal001\1\1\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA2.009|ml|Conducto flexible aislado Ø100|0|191226|0|
+~T|RA2.009|Conducto flexible aislado térmicamente Ø100 según UNE-EN 13180, para conexión de la red con el difusor, instalado totalmente desplegado, con curvas de radio igual o mayor que su diámetro y longitud no mayor de 1,5 m por conexión (RITE IT 1.3.4.2.10.3), incluso abrazaderas, cinta y pequeño material.|
+~M|RA2#\RA2.009||1.68|\Impulsión · Planta baja · Red Impulsión\\\\\\Terminal003 Ø100 L=1,68 m\1\1.68\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA2.010|ud|Manguito para flexible Ø100||191226|0|
+~D|RA2.010|METMF100\1\1\|
+~T|RA2.010|Manguito de unión de conducto flexible Ø100 con la derivación de chapa, incluso abrazadera y sellado.|
+~M|RA2#\RA2.010||1|\Impulsión · Planta baja · Red Impulsión\\\\\\Terminal003\1\1\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA3#||Rejillas y difusores|0|191226|0|
+~D|RA3#|RA3.001\1\2\RA3.002\1\1\RA3.003\1\1\|
+~C|RA3.001|ud|KOOLAIR DF-RA 16|0|191226|0|
+~T|RA3.001|Terminal KOOLAIR DF-RA medida 16, según catálogo del fabricante, incluso conexión a conducto y regulación.|
+~M|RA3#\RA3.001||2|\Impulsión · Planta baja · Red Impulsión\\\\\\Terminal Q=300 m3/h\1\1\\\\Terminal001 Q=300 m3/h\1\1\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA3.002|ud|KOOLAIR DF-LIT-E-4.0 LIT-15-1500|0|191226|0|
+~T|RA3.002|Terminal KOOLAIR DF-LIT-E-4.0 medida LIT-15-1500, según catálogo del fabricante, incluso conexión a conducto y regulación.|
+~M|RA3#\RA3.002||1|\Impulsión · Planta baja · Red Impulsión\\\\\\Terminal002 Q=200 m3/h\1\1\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA3.003|ud|KOOLAIR KVE (impulsión) KVE-100|0|191226|0|
+~T|RA3.003|Terminal KOOLAIR KVE (impulsión) medida KVE-100, según catálogo del fabricante, incluso conexión a conducto y regulación.|
+~M|RA3#\RA3.003||1|\Impulsión · Planta baja · Red Impulsión\\\\\\Terminal003 Q=100 m3/h\1\1\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA8#||Registros de inspección y limpieza|0|191226|0|
+~D|RA8#|RA8.001\1\1\|
+~C|RA8.001|ud|Puerta de acceso en conducto de lana mineral 400x200 mm|0|191226|0|
+~T|RA8.001|Puerta de acceso de inspección y limpieza en conducto de panel de lana mineral, con abertura de 400x200 mm como mínimo según UNE-EN 12097, ventana cortada en el panel con perfil en H en el canto y tapa del mismo panel sellada con cinta de aluminio, de apertura fácil y cierre estanco, según el manual de montaje del fabricante, apta para limpieza con cepillos no metálicos (UNE-EN 13403), incluso pequeño material.|
+~M|RA8#\RA8.001||1|\Impulsión · Planta baja · Red Impulsión\\\\\\RG1 T1 300x200\1\1\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA4#||Soportación|0|191226|0|
+~D|RA4#|RA4.001\1\2\RA4.002\1\1\RA4.003\1\1\RA4.004\1\1\RA4.005\1\2\|
+~C|RA4.001|ud|Soporte CLIMAVER conducto 300x200|0|191226|0|
+~T|RA4.001|Soporte CLIMAVER para 300x200: perfil en U 15x25 mm de chapa galvanizada 0,8 mm y 2 varillas roscadas M4 mínimo, cada 2,40 m como máximo (manual de montaje CLIMAVER), incluso anclaje.|
+~M|RA4#\RA4.001||2|\Impulsión · Planta baja · Red Impulsión\\\\\\T1 L=2,52 m\1\2\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA4.002|ud|Soporte CLIMAVER conducto 300x150|0|191226|0|
+~T|RA4.002|Soporte CLIMAVER para 300x150: perfil en U 15x25 mm de chapa galvanizada 0,8 mm y 2 varillas roscadas M4 mínimo, cada 2,40 m como máximo (manual de montaje CLIMAVER), incluso anclaje.|
+~M|RA4#\RA4.002||1|\Impulsión · Planta baja · Red Impulsión\\\\\\T2 L=1,49 m\1\1\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA4.003|ud|Soporte CLIMAVER conducto 250x150|0|191226|0|
+~T|RA4.003|Soporte CLIMAVER para 250x150: perfil en U 15x25 mm de chapa galvanizada 0,8 mm y 2 varillas roscadas M4 mínimo, cada 2,40 m como máximo (manual de montaje CLIMAVER), incluso anclaje.|
+~M|RA4#\RA4.003||1|\Impulsión · Planta baja · Red Impulsión\\\\\\T3 L=1,53 m\1\1\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA4.004|ud|Cuelgue conducto Ø100 varilla 3.4 mm||191226|0|
+~D|RA4.004|METAB100\1\1\|
+~T|RA4.004|Cuelgue para conducto Ø100 con varilla roscada de 3.4 mm, separación según SMACNA Inspection Guide Tabla C-10; anclaje según UNE-EN 12236.|
+~M|RA4#\RA4.004||1|\Impulsión · Planta baja · Red Impulsión\\\\\\T4 L=2,00 m\1\1\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|RA4.005|ud|Cuelgue conducto Ø200 varilla 3.4 mm||191226|0|
+~D|RA4.005|METAB200\1\1\|
+~T|RA4.005|Cuelgue para conducto Ø200 con varilla roscada de 3.4 mm, separación según SMACNA Inspection Guide Tabla C-10; anclaje según UNE-EN 12236.|
+~M|RA4#\RA4.005||2|\Impulsión · Planta baja · Red Impulsión\\\\\\T6 L=1,19 m\1\1\\\\T8 L=1,19 m\1\1\\\1\Subtotal Impulsión · Planta baja · Red Impulsión\\\\\|
+~C|METT200E06|ml|Tubo helicoidal galvanizado Ø200 e=0,6 mm METALAIR|29.11|191226|3|
+~T|METT200E06|Tubo helicoidal galvanizado Ø200 e=0,6 mm. PVP Tarifa de precios 2026 metalAir, pág. 4 del PDF; el descuento va como factor (1 - dto) en la descomposición de la partida. Codos, tes y reducciones incluidos por la longitud equivalente UNE 100717 (criterio RedAire).|
+~C|METT125E05|ml|Tubo helicoidal galvanizado Ø125 e=0,5 mm METALAIR|16.01|191226|3|
+~T|METT125E05|Tubo helicoidal galvanizado Ø125 e=0,5 mm. PVP Tarifa de precios 2026 metalAir, pág. 4 del PDF; el descuento va como factor (1 - dto) en la descomposición de la partida. Codos, tes y reducciones incluidos por la longitud equivalente UNE 100717 (criterio RedAire).|
+~C|METT100E06|ml|Tubo helicoidal galvanizado Ø100 e=0,6 mm METALAIR|15.11|191226|3|
+~T|METT100E06|Tubo helicoidal galvanizado Ø100 e=0,6 mm. PVP Tarifa de precios 2026 metalAir, pág. 4 del PDF; el descuento va como factor (1 - dto) en la descomposición de la partida. Codos, tes y reducciones incluidos por la longitud equivalente UNE 100717 (criterio RedAire).|
+~C|METMF125|ud|Manguito fibra/biflex Ø125 METALAIR|9.3|191226|3|
+~T|METMF125|Manguito fibra/biflex Ø125. PVP Tarifa de precios 2026 metalAir, pág. 7 del PDF; el descuento va como factor (1 - dto) en la descomposición de la partida.|
+~C|METMF200|ud|Manguito fibra/biflex Ø200 METALAIR|13.76|191226|3|
+~T|METMF200|Manguito fibra/biflex Ø200. PVP Tarifa de precios 2026 metalAir, pág. 7 del PDF; el descuento va como factor (1 - dto) en la descomposición de la partida.|
+~C|METMF100|ud|Manguito fibra/biflex Ø100 METALAIR|8.67|191226|3|
+~T|METMF100|Manguito fibra/biflex Ø100. PVP Tarifa de precios 2026 metalAir, pág. 7 del PDF; el descuento va como factor (1 - dto) en la descomposición de la partida.|
+~C|ISOCVNETO|m2|Panel CLIMAVER Neto 25 mm ISOVER|29.1|191226|3|
+~T|ISOCVNETO|Panel CLIMAVER Neto 25 mm (código KD10843). PVP Lista de precios Isover Soluciones Técnicas febrero 2026, pág. 8 del PDF; el descuento va como factor (1 - dto) en la descomposición. Rendimiento = m² de panel (perímetro interior + 20 cm de pliegues y solapa, manual CLIMAVER) por m² medido por la cara exterior con piezas (UNE 92315:2022), más 10 % de merma (criterio; el manual recomienda 10-15 % en piezas irregulares). Cola y soportes sin valorar en esta partida.|
+~C|ISOCINTA360|ud|Cinta CLIMAVER 360 aluminio 63 mm ISOVER|29.25|191226|3|
+~T|ISOCINTA360|Cinta CLIMAVER 360 aluminio 63 mm, rollo de 50 m, código KD10821. PVP Lista de precios Isover Soluciones Técnicas febrero 2026, pág. 10 del PDF; descuento como factor. Rendimiento: 1,5 m de cinta por m² de conducto (criterio tomado de la partida de CYPE «Conducto de lana mineral») entre los m del rollo.|
+~C|METAB100|ud|Abrazadera simple Ø100 METALAIR|4.31|191226|3|
+~T|METAB100|Abrazadera simple Ø100. PVP Tarifa de precios 2026 metalAir, pág. 8 del PDF; el descuento va como factor (1 - dto) en la descomposición de la partida. Varilla roscada y anclaje: sin precio en la tarifa, valorar aparte.|
+~C|METAB200|ud|Abrazadera simple Ø200 METALAIR|8.39|191226|3|
+~T|METAB200|Abrazadera simple Ø200. PVP Tarifa de precios 2026 metalAir, pág. 8 del PDF; el descuento va como factor (1 - dto) en la descomposición de la partida. Varilla roscada y anclaje: sin precio en la tarifa, valorar aparte.|
