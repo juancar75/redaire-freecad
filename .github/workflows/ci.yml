@@ -76,6 +76,13 @@ jobs:
           cat clics_real_result.txt          # si el recorrido no llegó a ejecutarse, este paso falla
           if [ -f artefactos/tiempos_garaje.md ]; then cat artefactos/tiempos_garaje.md >> "$GITHUB_STEP_SUMMARY"; fi
           grep -q "RESULTADO: TODO OK" clics_real_result.txt
+      - name: Flexible a la boca de los difusores con clics de verdad (oficina)
+        run: |
+          REDAIRE_CLICS=flexible_difusor LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 1200 \
+            xvfb-run -a -s "-screen 0 3400x1600x24" freecad tests/freecad_real/clics_real.py || true
+          cat clics_real_result.txt
+          cp clics_real_result.txt artefactos/flexible_difusor_result.txt
+          grep -q "RESULTADO: TODO OK" clics_real_result.txt
       - name: Guardar STEP e imagen de comprobación
         if: always()
         uses: actions/upload-artifact@v4

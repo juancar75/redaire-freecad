@@ -544,12 +544,21 @@ def solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         net2 = net
     # codos de radio que no caben entre los nudos: de tacón (con su K de inglete, SMACNA 14-10D)
     from .geom3d import plan as _plan
-    tac = set(_plan(net2, res, cfg or load_config()).tacon)
+    pl3 = _plan(net2, res, cfg or load_config())
+    tac = set(pl3.tacon)
     if tac - set(getattr(net2, "_tacon", ()) or ()):
         net3 = copy.deepcopy(net2)
         net3._tacon = tac
         res = _solve(net3, cfg, library)
         res.warnings.append(f"Codos de tacón en {', '.join(sorted(tac))}: no cabe el codo de radio entre los nudos")
+    # curvas del propio flexible: el RITE pide radio ≥ diámetro nominal (core/flexible.py)
+    from . import flexible as _flx
+    for f in pl3.fittings:
+        if f.kind == "codo" and f.subtype == "flexible" and f.section_in is not None and \
+                f.section_in.shape == "circular" and 0 < f.radius < f.section_in.a - 0.5:
+            res.warnings.append(f"Curva del flexible en {f.node}: radio {f.radius:.0f} mm < Ø{f.section_in.a:.0f} "
+                                f"({_flx.RITE}: radio ≥ diámetro). No cabe entre los nudos: separa la bajada de la "
+                                "boca o baja el difusor")
     for tid, (sz, note, face) in fit.items():
         tr = res.terminals[tid]
         tr.fit_note = note

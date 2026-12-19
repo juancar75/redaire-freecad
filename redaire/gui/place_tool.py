@@ -21,7 +21,6 @@ import Part
 
 from ..core import guide
 from ..core.connect import _plan_dist_to_segment, connect, end_hit, free_ends, nearest_line
-from ..core.termgeo import REPR_PLACA, REPR_PLENUM
 from . import objects
 from .qt import QtWidgets
 from .route_tool import (PARAMS, adopt_lines, circuit_combo, existing_lines, keys_label, last_circuit,
@@ -30,15 +29,12 @@ from .route_tool import (PARAMS, adopt_lines, circuit_combo, existing_lines, key
 KINDS = ("difusor", "rejilla", "boca")
 
 
-def drop_for(kind: str, model: str) -> float:
-    """mm entre la cara del terminal y el final de la bajada.
-
-    Difusores de catálogo: cuello + placa, que es lo que dibuja ``termgeo`` debajo del final del
-    conducto (la cara queda en el punto pinchado). Resto: 0 (la cara está en el final).
-    """
-    from ..core.terminals import catalogs
-    ctype = catalogs().get(model, {}).get("type", "") if model and model != "manual" else ""
-    return REPR_PLENUM + REPR_PLACA if ctype == "difusor rotacional" else 0.0
+def drop_for(kind: str, model: str, size: str = "") -> float:
+    """mm entre la cara del terminal y el final de la bajada (``termgeo.face_drop``): lo que dibuja ``termgeo``
+    debajo del final del conducto, para que la cara quede en el punto pinchado. Difusores rotacionales y bocas:
+    cuello + placa; difusores lineales: su plenum y su boca. Resto: 0 (la cara está en el final)."""
+    from ..core.termgeo import face_drop
+    return face_drop(model, size)
 
 
 def lateral_for(model: str, q: float, size: str = "", lwa_max: float = 35.0):
@@ -130,7 +126,7 @@ def connect_terminal_obj(doc, term, lines_objs, drop: float = None):
     lateral = lateral_for(model, term.Caudal, (getattr(term, "Medida", "") or "").strip(),
                           getattr(term, "LwAMax", 35.0) or 35.0)
     if drop is None:
-        drop = drop_for(term.Tipo, model)
+        drop = drop_for(term.Tipo, model, (getattr(term, "Medida", "") or "").strip())
     br = connect(t, lines, drop_above=drop, lateral=lateral, ends=open_ends(doc, [ln for ln, _ in existing_lines(doc)], skip=term))
     if not br.lines:
         if br.at_end and br.end is not None:         # a la cota del conducto, en su punta

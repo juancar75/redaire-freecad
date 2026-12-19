@@ -572,6 +572,24 @@ def _boca(tid, P, u, D, neck, sec) -> TermGeo:
     return TermGeo(tid, "techo", boca_prims(face, fr, D, neck), "cuello dibujado con altura representativa")
 
 
+def face_drop(model: str, size: str = "") -> float:
+    """mm entre la cara vista del terminal y el final de la bajada que le llega desde arriba (lo que se dibuja
+    entre ambos). Así la cara queda en la «Altura de la cara» del técnico.
+
+    Difusor rotacional sin plenum y boca: cuello + placa (``_diffuser`` y ``_boca``); difusor lineal: plenum F +
+    cuello de la boca (``_linear``, con la F del catálogo para esa medida); resto: 0 (la cara está en el final).
+    """
+    cat = _catalog(model) if model and model != "manual" else {}
+    ctype = cat.get("type", "")
+    if ctype in ("difusor rotacional", "boca"):
+        return REPR_PLENUM + REPR_PLACA
+    if ctype == "difusor lineal":
+        g = _group(cat, size) if size else {}
+        plen = g.get("plenum") or next((x.get("plenum") for x in cat.get("groups", []) if x.get("plenum")), {}) or {}
+        return float(plen.get("F", 200.0)) + 80.0
+    return 0.0
+
+
 def plenum_lateral(plen: dict) -> dict:
     """Datos de conexión lateral de un plenum de catálogo (para core/connect.py).
 

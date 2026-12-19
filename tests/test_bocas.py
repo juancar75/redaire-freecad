@@ -112,3 +112,36 @@ def test_linear_branch_flexible_with_plenum_diameter():
     res = solve(net)
     flex = [s for s in res.segments.values() if s.material == "flexible"]
     assert len(flex) == 1 and abs(flex[0].section.a - 160.0) < 1e-6      # Ø de la boca del plenum (p. 4)
+
+
+def test_flexible_a_la_boca_del_difusor_cara_en_su_altura_y_curva_rite():
+    """Flexible que baja a la boca de un difusor (Juancar: «flexible conectando con la boca de un difusor»):
+    la cara queda a la altura pinchada (bajada = lo que se dibuja entre ambas) y una curva del flexible de radio
+    menor que su Ø da aviso del RITE IT 1.3.4.2.10.3 (radio ≥ diámetro)."""
+    from redaire.core import Network, Settings, connect, solve, termgeo
+    from redaire.core import flexible as flx
+    assert termgeo.face_drop("KOOLAIR BEAK") == termgeo.REPR_PLENUM + termgeo.REPR_PLACA
+    assert termgeo.face_drop("KOOLAIR DF-LIT-E-4.0", "LIT-15-1500") == 200 + 80          # plenum F 200 + boca
+    assert termgeo.face_drop("KOOLAIR 22-5") == 0.0 and termgeo.face_drop("manual") == 0.0
+
+    def run(model, kind, q, z_duct):
+        main = [((0, 0, z_duct), (8000, 0, z_duct))]
+        br = connect.connect((4000, 1500, 2600), main, drop_above=termgeo.face_drop(model))
+        st = Settings(shape="rectangular", fixed_height=300, vmax_main=5.0, vmax_branch=3.0, target_friction=0.8,
+                      system="impulsion", flex_terminals=True)
+        n = Network.from_lines(main + br.lines, st)
+        n.add_terminal(br.end, q, kind=kind, model=model)
+        n.add_terminal((8000, 0, z_duct), q, kind="difusor", model="KOOLAIR DF-RA")
+        n.set_source((0, 0, z_duct))
+        res = solve(n)
+        tid = next(k for k, v in n.terminals.items() if v.model == model)
+        geo = next(g for g in termgeo.plan_terminals(n, res) if g.tid == tid)
+        face_z = min(p.origin[2] for p in geo.prims)
+        return res, face_z, [w for w in res.warnings if "Curva del flexible" in w]
+
+    for model, kind, q in (("KOOLAIR BEAK", "boca", 100), ("KOOLAIR DF-LIT-E-4.0", "difusor", 200)):
+        res, face_z, curva = run(model, kind, q, 3400)          # hay sitio: curva de radio ≥ Ø, sin aviso
+        assert abs(face_z - 2600) < 1, (model, face_z)
+        assert any(s.material == "flexible" for s in res.segments.values()) and not curva
+    _res, _z, curva = run("KOOLAIR DF-LIT-E-4.0", "difusor", 200, 3000)   # 120 mm de bajada para un Ø125
+    assert curva and flx.RITE in curva[0]

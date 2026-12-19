@@ -750,6 +750,159 @@ def oficina():
     App.closeDocument(doc.Name)
 
 
+def flexible_difusor():
+    """Oficina: conducto, difusores DF-RA (plenum con boca lateral), un lineal DF-LIT y una boca BEAK, colocados
+    con clics; «Flexible a difusores», cálculo, documentación (BC3, IFC) y el flexible llegando a cada boca."""
+    import math
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    from redaire.core import geom3d, plantas, termgeo
+    from redaire.gui import commands, floor_wizard, floors, objects, place_tool, route_tool, start
+    LOG.append("== Oficina: flexible a la boca de los difusores")
+    doc = start.start(None, "clima_oficinas")
+    App.setActiveDocument(doc.Name)
+    floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=2700.0))
+    f = floors.floors(doc)[0]
+    floors.activate(f)
+    z = float(f.Cota)
+    frame(doc, -1000, -1000, 11000, 7000, z)
+    m = Mouse()
+    press("RedAire_Source")
+    m.click(500, 3000, z)
+    press("RedAire_Route")
+    t = route_tool.ACTIVE[-1]
+    m.move(500, 3000, z)
+    m.click(500, 3000, z)
+    m.click(9500, 3000, z)
+    m.key("Key_Escape")
+    if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
+        t.finish()
+    lines = [o for o in doc.Objects if o.TypeId == "Part::Feature" and hasattr(o.Shape, "Edges") and
+             len(o.Shape.Edges) == 1 and not objects.proxy_type(o)]
+    zd = [round(o.Shape.Edges[0].Vertexes[0].Point.z) for o in lines]
+    LOG.append(f"  conducto a la cota {zd}")
+    press("RedAire_Place")
+    pt = place_tool.ACTIVE[-1]
+    pn = pt.panel
+    puestos = (("difusor", "KOOLAIR DF-RA", 300, [(3000, 4800), (6000, 4800)]),
+               ("difusor", "KOOLAIR DF-LIT-E-4.0", 200, [(4500, 1300)]),
+               ("boca", "KOOLAIR BEAK", 100, [(8000, 1300)]))
+    for kind, model, q, pts in puestos:
+        pn.kind.setCurrentIndex(max(pn.kind.findText(kind), 0))
+        i = pn.model.findText(model)
+        check(i >= 0, f"modelo {model} en la lista de impulsión")
+        pn.model.setCurrentIndex(max(i, 0))
+        pn.flow.setValue(q)
+        pn.height.setValue(2600)
+        for x, y in pts:
+            m.move(x, y, z)
+            m.click(x, y, z)
+    LOG.append(f"    colocar: {pn.step.text()[-200:]} | {pn.status.text()[:300]}")
+    pt.finish()
+    pump(200)
+    terms = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]
+    check(len(terms) == 4, f"terminales colocados: {[(o.Label, o.Modelo) for o in terms]}")
+    nets = commands._networks(doc)
+    check(len(nets) == 1, f"una red: {[n.Label for n in nets]}")
+    if not nets:
+        return
+    Gui.Selection.clearSelection()
+    press("RedAire_Flex")
+    check(bool(getattr(nets[0], "FlexibleDifusores", False)), "Flexible a difusores activado en la red")
+    press("RedAire_Calculate")
+    net, res = objects.RESULTS.get(nets[0].Name, (None, None))
+    check(res is not None, f"red calculada: {nets[0].Estado[:80]}")
+    if res is None:
+        return
+    LOG.append(f"  flexibles: {res.flex}")
+    LOG.append(f"  avisos: {res.warnings}")
+    from redaire.core.data import load_config
+    pl = geom3d.plan(net, res, load_config())
+    tgs = {g.tid: g for g in termgeo.plan_terminals(net, res, pl)}
+    for tid, tt in net.terminals.items():
+        tr = res.terminals[tid]
+        flex = [sid for sid in tr.route if res.segments[sid].material == "flexible"]
+        last = tr.route[-1] if tr.route else None
+        sg = pl.segments.get(last)
+        g = tgs.get(tid)
+        face = min(p.origin[2] for p in g.prims) if g and g.prims else None
+        # dónde acaba el flexible y dónde está la boca del terminal (cuello más alto o boca lateral)
+        end = sg.end if sg else None
+        boca = max((p for p in g.prims if p.kind == "cyl"), key=lambda p: p.origin[2] + p.params[1] + p.params[2],
+                   default=None) if g else None
+        LOG.append(f"  {tr.name} {tr.model} {tr.size}: flexible {[(s, res.segments[s].section.label(), round(res.segments[s].length, 2)) for s in flex]}; "
+                   f"fin del flexible {tuple(round(c) for c in end) if end else '-'}; cara a {face and round(face - z)} mm; "
+                   f"{g.note[:120] if g else ''}")
+        check(bool(flex), f"{tr.name}: le llega flexible")
+        check(face is not None and abs(face - z - 2600) < 2, f"{tr.name}: cara a 2600 mm (pinchada)")
+        if end and boca is not None:
+            top = boca.origin[2] + boca.params[1] + boca.params[2] if abs(boca.frame[2][2]) > 0.9 else boca.origin[2]
+            gap = math.dist(end, (boca.origin[0], boca.origin[1], top)) if abs(boca.frame[2][2]) > 0.9 else \
+                math.dist(end, boca.origin)
+            LOG.append(f"    flexible → boca: {gap:.0f} mm; Ø flexible {res.segments[last].section.a:.0f}, "
+                       f"Ø boca {2 * boca.params[0]:.0f}")
+            check(gap < 5, f"{tr.name}: el flexible llega a la boca ({gap:.0f} mm)")
+    import tempfile
+    docs_dir = tempfile.mkdtemp(prefix="redaire_docs_")
+    HOOKS["Toda la documentación"] = lambda dlg: _set_folder(dlg, docs_dir)
+    press("RedAire_AllDocs")
+    got = sorted(os.listdir(docs_dir)) if os.path.isdir(docs_dir) else []
+    LOG.append(f"  documentación: {got}")
+    import shutil
+    for fn in got:
+        path = os.path.join(docs_dir, fn)
+        if fn.endswith(".bc3"):
+            txt = open(path, encoding="cp1252", errors="replace").read()
+            lin = [x for x in txt.splitlines() if "lexible" in x]
+            LOG.append(f"  BC3 flexible: {lin[:6]}")
+            check(any("Conducto flexible" in x for x in lin), "BC3: partida de conducto flexible")
+            shutil.copy(path, os.path.join(ROOT, "artefactos", "flexible_difusor.bc3"))
+        if fn.endswith(".ifc"):
+            try:
+                import ifcopenshell
+                ifc = ifcopenshell.open(path)
+                segs = ifc.by_type("IfcDuctSegment")
+                flx = [s for s in segs if str(getattr(s, "PredefinedType", "")) == "FLEXIBLESEGMENT"]
+                fits = [s for s in ifc.by_type("IfcDuctFitting") if "lexible" in (s.Name or "") + (s.Description or "")]
+                ats = ifc.by_type("IfcAirTerminal")
+                LOG.append(f"  IFC: {len(segs)} tramos, {len(flx)} flexibles, curvas de flexible {len(fits)}, "
+                           f"{len(ats)} difusores")
+                check(len(flx) >= 4, "IFC: tramos flexibles (FLEXIBLESEGMENT)")
+                check(len(ats) == 4, "IFC: los 4 difusores")
+            except Exception as e:   # noqa: BLE001
+                FAIL.append(f"IFC del flexible: {e}")
+            shutil.copy(path, os.path.join(ROOT, "artefactos", "flexible_difusor.ifc"))
+    v = Gui.ActiveDocument.ActiveView
+    for o in doc.Objects:                             # el plano fuera: solo la red
+        if o.TypeId == "Part::Feature" and not objects.proxy_type(o):
+            try:
+                o.Visibility = False
+            except Exception:
+                pass
+    v.viewIsometric()
+    Gui.SendMsgToActiveView("ViewFit")
+    pump(300)
+    v.saveImage(os.path.join(ROOT, "artefactos", "flexible_difusor_3d.png"), 1800, 1100, "White")
+    for tid, tt in net.terminals.items():             # detalle de cada difusor con su flexible
+        p = net.nodes[tt.node].xyz
+        b = doc.addObject("Part::Feature", "Zoom")
+        import Part
+        b.Shape = Part.makeBox(1400, 1400, 900, App.Vector(p[0] - 700, p[1] - 700, z + 2400))
+        doc.recompute()
+        b.Visibility = True
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(b)
+        Gui.SendMsgToActiveView("ViewSelection")
+        Gui.Selection.clearSelection()
+        doc.removeObject(b.Name)
+        doc.recompute()
+        v.viewAxonometric() if hasattr(v, "viewAxonometric") else None
+        pump(300)
+        v.saveImage(os.path.join(ROOT, "artefactos", f"flexible_{res.terminals[tid].name}.png"), 1200, 900, "White")
+    doc.saveAs(os.path.join(ROOT, "artefactos", "flexible_difusor.FCStd"))
+    App.closeDocument(doc.Name)
+
+
 def vivienda():
     """Ventilación de viviendas (VMC individual): locales por clics, datos, extractor, conducto, bocas y HS 3."""
     import FreeCAD as App
@@ -919,7 +1072,7 @@ def run():
     mw.showMaximized()
     pump(400)
     os.makedirs(os.path.join(ROOT, "artefactos"), exist_ok=True)
-    todos = (oficina, sala, basuras, garaje, garaje_completo, vivienda, plano)
+    todos = (oficina, sala, basuras, garaje, garaje_completo, flexible_difusor, vivienda, plano)
     pedidos = [x for x in os.environ.get("REDAIRE_CLICS", "").split(",") if x]
     for f in [f for f in todos if not pedidos or f.__name__ in pedidos]:
         try:
