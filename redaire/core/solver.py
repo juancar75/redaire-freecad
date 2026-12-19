@@ -1361,6 +1361,9 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
     if getattr(net, "plenum", None):                    # sala-plenum: el aire va por la sala (core/plenum.py)
         from . import plenum as _plenum
         _plenum.apply(net.plenum, segs, fits, children, warnings, st.air_temp)
+    if getattr(net, "fan_body", None):                  # descarga: el tramo que cruza la caja del ventilador
+        from . import plenum as _plenum
+        _plenum.apply_body(net.fan_body, segs, fits)
 
     for sr in segs.values():
         dps = [fits[f].dp for f in sr.fittings]
@@ -1492,7 +1495,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         from . import registros as rg
         res.registros, w = rg.place(net, res, rg.components_of(net))
         res.warnings.extend(w)
-    if getattr(net, "plenum", None):                # lo de dentro de la sala-plenum no es conducto: fuera del BC3
+    if getattr(net, "plenum", None) or getattr(net, "fan_body", None):   # sala-plenum, caja: no es conducto (BC3)
         from . import plenum as _plenum
         _plenum.strip_measure(res)
     return res

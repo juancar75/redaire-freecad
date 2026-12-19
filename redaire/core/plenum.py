@@ -246,7 +246,7 @@ def check(poly, z0: float, h: float, entry: Entry, mouth: Mouth, boxes: Sequence
     c.n = c.v_mouth / c.v_entry if c.v_entry > 0 else 99.0
     c.rows.append(Row("aviso" if c.v_entry > lim_e + 1e-9 else "ok",
                       f"Conducto de entrada {f(c.v_entry)} m/s: {f(c.n)} veces menos que los {f(c.v_mouth)} m/s de "
-                      f"la boca Ø{mouth.d:.0f}{f' (cada una de las {mouths} en paralelo)' if mouths > 1 else ''}; con n ≥ {entry_n:g}, ≤ {f(lim_e)} m/s; la descarga pierde el "
+                      f"la boca Ø{mouth.d:.0f}{f' (cada una de las {mouths} en paralelo)' if mouths > 1 else ''}; con n ≥ {str(round(entry_n, 2)).rstrip("0").rstrip(".").replace(".", ",")}, ≤ {f(lim_e)} m/s; la descarga pierde el "
                       f"{100.0 / max(c.n, 1e-9) ** 2:.0f} % de la presión dinámica de la boca ({SRC_N})"))
     lim_r = room_pct / 100.0 * c.v_mouth
     c.rows.append(Row("aviso" if c.v_room > lim_r + 1e-9 else "ok",
@@ -325,6 +325,24 @@ def apply(plen: dict, segs: dict, fits: dict, children: dict, warnings: List[str
             n_exit += 1
     if not n_exit:
         warnings.append(f"{label} (plenum): ningún conducto descarga en la sala; ¿está bien dibujado el muro?")
+
+
+def apply_body(body: dict, segs: dict, fits: dict) -> None:
+    """Tramos que cruzan la caja del ventilador (de la aspiración a la descarga, donde arranca la vertical): el
+    aire va por el ventilador, sin rozamiento ni piezas, ni dibujo ni medición. La pieza a la salida (el codo que
+    sube) sí cuenta."""
+    inside = set(body.get("segs") or ())
+    label = body.get("label", "caja del ventilador")
+    for sid in inside:
+        sr = segs.get(sid)
+        if sr is not None:
+            sr.dp_friction = 0.0
+            sr.plenum = label
+    for f in fits.values():
+        if f.seg_out in inside:
+            f.k, f.dp = 0.0, 0.0
+            f.detail = f"dentro de la {label}: el aire va por el ventilador, sin pieza"
+            f.source = "caja del ventilador (gui/objects.fan_discharge)"
 
 
 def strip_measure(res) -> None:

@@ -44,7 +44,7 @@ BY_AMBIENTE = {
     # garaje: su propia barra de dibujo (extractor e impulsor en vez de ventilador/UTA, y rejillas de
     # admisión natural) y la de reparto y comprobación CTE
     "garaje": [("RedAire · Trazado garaje", ["RedAire_Guide", "RedAire_GarageExtractor", "RedAire_GarageImpulsor",
-                                            "RedAire_Route", "RedAire_Branch", "RedAire_Riser", "RedAire_Place",
+                                            "RedAire_Route", "RedAire_Branch", "RedAire_Riser", "RedAire_RoofRiser", "RedAire_Place",
                                             "RedAire_GrilleLayout", "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_Silencer", "RedAire_FireDuct",
                                             "RedAire_FanAccessories", "RedAire_FittingChoice", "RedAire_FanRoom"]),
                ("RedAire · Garaje", ["RedAire_GarageSetup", "RedAire_ReadPlan", "RedAire_CountParking", "RedAire_GarageArea", "RedAire_FloorSlope", "RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_GarageOutlet", "RedAire_GarageDistribute", "RedAire_GarageZones", "RedAire_GarageCFD", "RedAire_GarageCheck"])],

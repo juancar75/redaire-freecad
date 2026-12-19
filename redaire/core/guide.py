@@ -159,6 +159,11 @@ STEPS_GARAJE: List[Step] = [
          "Clic donde va el cuadro de mando y protección de los ventiladores; te pregunta el arranque.", "RedAire_FanPanel"),
     Step("bomberos", "Cuadro de bomberos",
          "Con control de humo: clic junto al acceso de bomberos.", "RedAire_FirePanel", optional=True),
+    Step("vertical", "Vertical del extractor hasta cubierta (opcional)",
+         "Eliges la planta y la cubierta (con su plano: Plantas → «Cubierta del edificio»; sin plano, cota estimada "
+         "y avisada) y haces clic en el extractor: la vertical sale de su descarga (con varias cajas en paralelo, "
+         "del colector que las junta), cuenta los forjados que cruza y su pérdida se suma al extractor. Luego "
+         "«Conducto EI» para el foseado o el conducto EI.", "RedAire_RoofRiser", optional=True),
     Step("salida", "Salida del aire de cada extractor",
          "Eliges el extractor y por dónde sale su aire: cubierta, zona pisable o calzada por rejilla (en Madrid, "
          "OCAS art. 20). Te pide solo los datos de ese caso y te dice en vivo si cumple.", "RedAire_GarageOutlet"),

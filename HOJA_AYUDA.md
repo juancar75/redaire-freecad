@@ -781,6 +781,12 @@ no cabe entera). Pincha una fila para verla, «Pieza especial aquí» para cambi
 mirar. «Detalle DXF de la sala»: planta con el contorno de la sala, cortes A-A (por el ventilador) y B-B con suelo,
 techo y muros, y una marca por pieza con su leyenda.
 
+**Vertical del extractor hasta cubierta** (barra Trazado garaje, Pasos): eliges la planta y la cubierta y haces clic
+en el extractor. La vertical sale de la boca de descarga de la caja; con varias cajas en paralelo (EnParalelo), de
+un colector que junta sus bocas (400 mm de fondo, criterio RedAire). El tramo que cruza la caja no es conducto: ni
+roza, ni se dibuja, ni se mide. La vertical y la salida a la atmósfera se suman a la presión del extractor y cuenta
+los forjados que cruza; el foseado o el conducto EI, con «Conducto EI».
+
 **Cuarto de ventiladores reconocido**: al colocar un extractor o un impulsor dentro de un cuarto cerrado del plano
 (hasta 200 m²), RedAire saca su contorno de los muros y te pregunta si es la sala de ventiladores. Si el plano tiene
 rótulos como «a plenum», «extracción forzada» o «cuarto de ventilación» dentro o junto al cuarto, te lo dice y

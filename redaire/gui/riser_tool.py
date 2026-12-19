@@ -313,7 +313,16 @@ def make_roof(doc, floor, h: float, xy, walkable: bool = False, circuit: str = "
     x, y = (s0.point[0], s0.point[1]) if s0.kind != "libre" else xy
     z0 = s0.point[2] if s0.kind != "libre" else p.z0
     p = rcore.roof_plan(rows, z0, FORJADO, walkable, zr, hybrid, obstacles, up_mm)
-    pts = rcore.roof_route((x, y), tuple(xy_top[:2]) if xy_top else (x, y), z0, p)
+    disc = None
+    fan0 = fan_of(doc, origin or floor.Label, z0)
+    if fan0 is not None and math.dist((fan0.Placement.Base.x, fan0.Placement.Base.y), (x, y)) < 5.0:
+        disc = objects.fan_discharge(fan0)           # extractor al pie: la vertical sale de su descarga (o colector)
+    if disc is not None:
+        dx, dy, dz_ = disc["point"]
+        route = rcore.roof_route((dx, dy), tuple(xy_top[:2]) if xy_top else (dx, dy), dz_, p)
+        pts = [(x, y, z0)] + route
+    else:
+        route = pts = rcore.roof_route((x, y), tuple(xy_top[:2]) if xy_top else (x, y), z0, p)
     o = doc.addObject("Part::Feature", "VerticalCubierta")
     o.Shape = (Part.LineSegment(App.Vector(*pts[0]), App.Vector(*pts[1])).toShape() if len(pts) == 2
                else Part.makePolygon([App.Vector(*q) for q in pts]))
@@ -344,8 +353,10 @@ def make_roof(doc, floor, h: float, xy, walkable: bool = False, circuit: str = "
     near = rcore.expulsion_clearance((bx, by), _openings_xy(doc, p.z_roof - 500.0))
     txt = (f"Vertical de {o.Origen} a cubierta: {p.z_top - z0:.0f} mm, "
            + ("enganchada al conducto" if s0.kind != "libre" else "sin conducto al pie: llévalo hasta ella")
-           + (f", sale por encima de la cubierta y corre {math.hypot(bx - x, by - y) / 1000:.1f} m hasta la boca"
-              if len(pts) > 2 else "")
+           + (f", sale de la descarga de {fan0.Label}" + (" (colector de sus cajas en paralelo)"
+                                                           if disc.get("collector") else "") if disc is not None else "")
+           + (f", sale por encima de la cubierta y corre {math.hypot(bx - route[0][0], by - route[0][1]) / 1000:.1f} m "
+              "hasta la boca" if len(route) > 2 else "")
            + f"; {('⚠ ' if p.ok is False else '')}{p.notes[0]}. Cruza {len(p.slabs)} forjado(s) "
            f"({o.Forjados}): patinillo EI, conducto EI o compuerta en cada forjado (DB-SI SI 1, 3).")
     if dest == "estimated":

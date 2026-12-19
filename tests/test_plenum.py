@@ -123,3 +123,14 @@ def test_extractores_gemelos_comparten_salida():
                 gar.Fan("E-1 (2/2)", "Red 1", "extraccion", 11282.0, twin=twin)]
         return [c for c in gar.check_floor(fd, [], fans, 1).checks if "E-1 (2/2)" in f"{c.item} {c.actual} {c.note}"]
     assert len(checks(True)) < len(checks(False))
+
+
+def test_tramo_por_la_caja_del_ventilador():
+    """La vertical sale de la descarga: el tramo que cruza la caja no roza ni lleva pieza; el codo que sube, sí."""
+    from types import SimpleNamespace as NS
+    segs = {"T9": NS(dp_friction=12.0, plenum=""), "T10": NS(dp_friction=30.0, plenum="")}
+    fits = {"F1": NS(seg_out="T9", k=0.5, dp=4.0, detail="", source=""),
+            "F2": NS(seg_out="T10", k=1.2, dp=9.0, detail="codo", source="UNE")}
+    pl.apply_body({"segs": {"T9"}, "label": "caja del ventilador"}, segs, fits)
+    assert segs["T9"].dp_friction == 0 and segs["T9"].plenum == "caja del ventilador"
+    assert fits["F1"].dp == 0 and fits["F2"].dp == 9.0 and segs["T10"].dp_friction == 30.0

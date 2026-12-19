@@ -1,5 +1,15 @@
 # Cambios de RedAire
 
+## 0.177.0 — 2026-12-19
+
+- **Vertical del extractor hasta cubierta en el garaje** (Juancar: «¿tenemos resueltas las verticales?»): el botón
+  «Vertical hasta cubierta» ya está en la barra Trazado garaje y en Pasos. Con clic en el extractor, la vertical
+  sale de la boca de descarga de su caja (antes salía de la boca de aspiración, atravesando la caja); con cajas en
+  paralelo, de un colector que junta sus bocas (dibujado, y en el IFC como pieza de unión). El tramo que cruza la
+  caja no roza, no lleva pieza, no se dibuja ni se mide; el codo que sube, sí. Probado con una sala-plenum con dos
+  cajas: la red se corta en el muro y la vertical sale del colector.
+- Sala-plenum: «n ≥ 1,5» con coma.
+
 ## 0.176.0 — 2026-12-19
 
 - **Reconocer el cuarto de extracción** (Juancar: «hay que reconocer el cuarto de extracción», «acompaña al técnico

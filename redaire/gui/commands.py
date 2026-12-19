@@ -3324,7 +3324,8 @@ class CmdRoofRiser(_CmdZonas):
     def IsActive(self):
         from . import ambientes
         doc = App.ActiveDocument
-        return doc is not None and ambientes.current(doc) in ("zonas_comunes", "ventilacion_viviendas")
+        return doc is not None and (ambientes.current(doc) in ("zonas_comunes", "ventilacion_viviendas")
+                                    or ambientes.is_garage(doc))
 
     def Activated(self):
         from . import riser_tool

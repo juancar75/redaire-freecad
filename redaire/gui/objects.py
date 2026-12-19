@@ -805,6 +805,12 @@ class DuctNetwork(_Proxy):
             try:                                     # ventilador en una sala-plenum (core/plenum.py)
                 from .fan_room_tool import plenum_of
                 net.plenum = plenum_of(doc, net, (p.x, p.y, p.z))
+                disc = fan_discharge(s)
+                body = fan_body_segs(net, disc) if disc else set()
+                if body:                             # la vertical sale de la descarga: el tramo por la caja no es conducto
+                    net.fan_body = {"segs": body, "label": "caja del ventilador"}
+                    if net.plenum:
+                        net.plenum["segs"] = set(net.plenum["segs"]) - body
             except Exception as e:
                 warnings.append(f"Sala-plenum: no se pudo comprobar ({e})")
         elif net.terminals:
@@ -1733,6 +1739,64 @@ def _accessory_solids(box, chosen, positive):
 PARALLEL_GAP_MM = 500.0
 
 
+#: fondo del colector de descarga que junta las bocas de impulsión de las cajas en paralelo (mm): criterio RedAire
+COLLECTOR_MM = 400.0
+
+
+def fan_discharge(src):
+    """Boca de descarga del ventilador de catálogo (o del colector de sus cajas en paralelo), en extracción: lo que
+    hay detrás de la caja, por donde sale el aire hacia la vertical. {"point": (x, y, z), "poly": huella de las
+    cajas y el colector [(x, y)], "z0", "z1", "collector": bool} o None sin caja de catálogo."""
+    try:
+        from .commands import fan_frame
+        fr_ = fan_frame(src)
+    except Exception:
+        fr_ = None
+    if fr_ is None:
+        return None
+    box, c, air, positive = fr_
+    if positive:                                  # impulsión: la red ya sale de la boca de impulsión
+        return None
+    k = parallel(src)
+    sign = 1.0 if getattr(src, "LadoParalelo", "izquierda") == "izquierda" else -1.0
+    step = box.W + PARALLEL_GAP_MM
+    col = COLLECTOR_MM if k > 1 else 0.0
+    left = (-air[1], air[0])
+    lat = sign * (k - 1) * step / 2.0
+    dz = float(box.outlet[2]) if len(box.outlet) > 2 else 0.0
+    pt = (c[0] + air[0] * (box.L / 2 + col) + left[0] * lat, c[1] + air[1] * (box.L / 2 + col) + left[1] * lat,
+          c[2] + dz)
+    lo, hi = min(0.0, sign * (k - 1) * step) - box.W / 2, max(0.0, sign * (k - 1) * step) + box.W / 2
+    poly = [(c[0] + air[0] * a + left[0] * b, c[1] + air[1] * a + left[1] * b)
+            for a, b in ((-box.L / 2, lo), (box.L / 2 + col + 1.0, lo), (box.L / 2 + col + 1.0, hi), (-box.L / 2, hi))]
+    return {"point": pt, "poly": poly, "z0": c[2] - box.H / 2 - 1.0, "z1": c[2] + box.H / 2 + 1.0,
+            "collector": k > 1, "span": hi - lo, "lat": lat, "box": box, "air": air, "center": c}
+
+
+def fan_body_segs(net, disc) -> set:
+    """Tramos de la red dentro de la caja del ventilador (y su colector): el aire va por el ventilador."""
+    from ..core.clash import point_in_poly
+    out = set()
+    if not disc:
+        return out
+    for sid, sg in net.segments.items():
+        a, b = net.nodes[sg.n1].xyz, net.nodes[sg.n2].xyz
+        m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
+        if point_in_poly(m[:2], disc["poly"]) and disc["z0"] <= m[2] <= disc["z1"]:
+            out.add(sid)
+    return out
+
+
+def _has_discharge(src) -> bool:
+    """¿Sale una vertical (descarga) de este ventilador? (alguna red calculada con tramos dentro de su caja)."""
+    b = src.Placement.Base
+    for net, _res in RESULTS.values():
+        if net.source is not None and getattr(net, "fan_body", None) and \
+                math.dist(net.nodes[net.source.node].xyz, (b.x, b.y, b.z)) < 5.0:
+            return True
+    return False
+
+
 def fan_body(src):
     """Caja del ventilador de catálogo (core/fan_geom.py) en su sitio, con la boca en el punto de arranque
     de la red; sin caja de catálogo, la genérica de 600x600x400."""
@@ -1765,7 +1829,11 @@ def fan_body(src):
                 u = s.copy()
                 u.translate(App.Vector(0, sign * i * step, 0))
                 units.append(u)
-            s = Part.makeCompound(units)             # una sub-forma por caja (el IFC las separa)
+            if _has_discharge(src):                  # colector de descarga que junta las bocas hacia la vertical
+                span = (k - 1) * step + box.W
+                y0 = min(0.0, sign * (k - 1) * step) - box.W / 2
+                units.append(Part.makeBox(COLLECTOR_MM, span, box.H, App.Vector(box.L / 2, y0, -box.H / 2)))
+            s = Part.makeCompound(units)             # una sub-forma por caja (el IFC las separa; el colector, aparte)
         if not hasattr(src, "AccesoriosMontaje"):
             src.addProperty("App::PropertyStringList", "AccesoriosMontaje", ACC_GROUP,
                             "Accesorios marcados (código del catálogo); se miden en el BC3 sin precio")

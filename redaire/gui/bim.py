@@ -218,6 +218,14 @@ def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
                 fel.props["Accesorios"] = ("IfcText", " | ".join(acc))
             k = parallel(src)
             units = list(src.Shape.childShapes()) if k > 1 and not src.Shape.isNull() else []
+            if k > 1 and len(units) == k + 1:          # + colector de descarga hacia la vertical
+                from ..core.bim import BimElement
+                col = BimElement(("fancol",), "Duct Fitting", f"Colector de descarga {src.Label}", "JUNCTION",
+                                 list(fel.circuits), {"Descripcion": ("IfcLabel", f"Colector que junta las bocas de "
+                                                                      f"descarga de las {k} cajas hacia la vertical"),
+                                                      "GuidRedAire": ("IfcText", stable(uid, "equipo", f"{src.Name}#col"))})
+                _component(doc, units.pop(), col, g)
+                summary["elementos"] += 1
             if k > 1 and len(units) == k:              # n cajas en paralelo: un IfcFan por caja, cada uno con Q/n
                 import copy
                 for i, sh in enumerate(units):
