@@ -148,6 +148,11 @@ CORONA_HOLGURA_MM = 50.0     # zapato para un manguito Ø D: interior (D + esto)
 CORONA_LARGO_MM = 50.0       # largo dibujado del manguito corona fuera de la tapa (representativo)
 
 
+def zapato_transforma(branch, zd) -> bool:
+    """El zapato del ramal circular es más bajo que su Ø: lleva detrás una transformación excéntrica a Ø."""
+    return branch is not None and branch.shape == "circular" and zd is not None and branch.a > zd[1] + 1.0
+
+
 def corona_zapato_mm(d_mm: float) -> float:
     """Lado interior del zapato cuadrado que lleva en su tapa el manguito corona de Ø d (criterio RedAire)."""
     return float(d_mm) + CORONA_HOLGURA_MM
@@ -174,11 +179,13 @@ def zapato_dims(trunk, branch, u_in, d) -> Optional[Tuple[float, float]]:
     if dc is not None:
         # el manual recomienda siempre el zapato para el flexible (3.3): de lado D + holgura y, como mucho, del alto
         # del principal; sin zapato solo si el manguito no cabe en el alto del principal
-        # si el Ø no cabe en el alto del principal (Juancar: «hacer un zapato» igualmente), el zapato es más alto que
-        # el principal y sobresale por arriba y por abajo (centrado en su eje)
+        # si el Ø no cabe en el alto del principal (Juancar: «zapato y reducir de cuadrado a circular excéntrica»):
+        # zapato de Ø × alto del principal y, tras él, transformación excéntrica a Ø (``zapato_transforma``)
         ht = trunk.a if vertical else trunk.b
+        if dc > ht + 1.0:
+            return dc, ht
         side = corona_zapato_mm(dc)
-        return side, (min(side, ht) if dc <= ht + 1.0 else side)
+        return side, min(side, ht)
     hb, wb = (branch.a, branch.b) if vertical else (branch.b, branch.a)
     ht = trunk.a if vertical else trunk.b                 # lado del principal perpendicular al plano del giro
     if hb >= ht - 1.0:

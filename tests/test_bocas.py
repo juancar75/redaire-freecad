@@ -217,8 +217,8 @@ def test_climaver_salida_circular_a_difusor_con_zapato_y_manguito_corona():
     from redaire.core.climaver import zapato_dims
     from redaire.core.section import Section
     assert zapato_dims(Section("rectangular", 300, 200), Section("circular", 200), (1, 0, 0), (0, 1, 0)) == (250, 200)
-    # el Ø no cabe en el alto: zapato igualmente (Juancar), más alto que el principal
-    assert zapato_dims(Section("rectangular", 300, 150), Section("circular", 200), (1, 0, 0), (0, 1, 0)) == (250, 250)
+    # el Ø no cabe en el alto: zapato Ø × alto del principal y transformación excéntrica a Ø (Juancar)
+    assert zapato_dims(Section("rectangular", 300, 150), Section("circular", 200), (1, 0, 0), (0, 1, 0)) == (200, 150)
     assert any(ln.kind == "zapato" and ln.m2 > 0 for ln in res.ins_lines)  # se mide (UNE 92315)
     assert not any(p.kind == "injerto plano" for p in res.une.pieces)       # sin injerto de chapa
     path = os.path.join(tempfile.mkdtemp(), "z.bc3")
@@ -250,3 +250,30 @@ def test_climaver_sigue_en_circular_con_transformacion_excentrica():
     top_out = g.end[2] + g.section_out.a / 2
     assert abs(top_in - top_out) < 1.0                           # cara de arriba recta
     assert not any("manguito corona" in w and "no cabe" in w for w in res.warnings)
+
+
+def test_climaver_zapato_y_transformacion_excentrica_si_el_diametro_no_cabe():
+    """Juancar sobre T8 (Ø200 de un 250x150): «no has hecho la excéntrica». Zapato del alto del principal y,
+    tras él, transformación excéntrica de cuadrado a Ø con la cara de arriba recta; no sobresale."""
+    from redaire.core import Network, Settings, connect, geom3d, solve, termgeo
+    from redaire.core.data import load_config
+    st = Settings(shape="rectangular", fixed_height=150, system="impulsion", flex_terminals=True,
+                  duct_type="climaver", ins_measure="une92315")
+    main = [((0, 0, 2450), (8000, 0, 2450))]
+    br = connect.connect((4000, 1500, 2300), main, drop_above=termgeo.face_drop("KOOLAIR DF-RA"))
+    n = Network.from_lines(main + br.lines, st)
+    n.add_terminal(br.end, 300, kind="difusor", model="KOOLAIR DF-RA")
+    n.add_terminal((8000, 0, 2450), 300, kind="difusor", model="KOOLAIR DF-RA")
+    n.set_source((0, 0, 2450))
+    res = solve(n)
+    ramal = [f for f in res.fittings.values() if f.kind == "derivacion" and f.path == "ramal"]
+    sb = res.segments[ramal[0].seg_out].section
+    assert sb.shape == "circular" and sb.a > 150
+    assert ramal[0].subtype == "zapato" and "transformación excéntrica" in ramal[0].detail
+    pl = geom3d.plan(n, res, load_config())
+    shoes = [e for g in pl.fittings for e in g.branch_elbows if e.kind == "zapato"]
+    assert shoes and shoes[0].section_in.b == 150                         # del alto del principal: no sobresale
+    tr = [g for g in pl.fittings if g.kind == "reduccion" and g.seg_out == ramal[0].seg_out]
+    assert tr and tr[0].subtype.startswith("excéntrica")
+    assert abs((tr[0].start[2] + 75) - (tr[0].end[2] + sb.a / 2)) < 1.0      # cara de arriba recta
+    assert abs(pl.segments[ramal[0].seg_out].start[2] - tr[0].end[2]) < 1.0   # el ramal sale de la transformación

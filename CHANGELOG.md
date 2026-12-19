@@ -24,8 +24,9 @@
     excéntrica y hacer un zapato»): donde el CLIMAVER sigue en circular, con eje centrado, la transformación queda
     con la cara de arriba recta (criterio RedAire: conducto colgado del forjado) y el circular rígido que sigue sube
     (alto − Ø)/2 hasta los flexibles. Con eje guía arriba o abajo, como siempre.
-  - Zapato también cuando el Ø del difusor es mayor que el alto del principal: el zapato es más alto que el
-    principal y sobresale (aviso, para que se pueda subir el alto o bajar el Ø).
+  - Zapato también cuando el Ø del difusor es mayor que el alto del principal (Juancar: «no has hecho la
+    excéntrica»): zapato de Ø × alto del principal (no sobresale) y, tras él, transformación excéntrica de cuadrado
+    a Ø con la cara de arriba recta; el flexible sale de ella.
 
 ## 0.178.0 — 2026-12-19
 
