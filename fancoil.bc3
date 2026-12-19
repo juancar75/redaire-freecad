@@ -1,0 +1,36 @@
+~V|RedAire|FIEBDC-3/2002|RedAire 0.178.0|Ejemplo|ANSI|
+~K|\2\2\3\2\2\2\2\EUR\|0|
+~C|RAIZ##||Ejemplo|0|191226|0|
+~D|RAIZ##|RA2#\1\1\RA3#\1\1\RA8#\1\1\RA4#\1\1\RA5#\1\1\|
+~T|RAIZ##|Mediciones generadas por RedAire (FreeCAD).|
+~C|RA2#||Conductos circulares y ovales (UNE 100717)|0|191226|0|
+~D|RA2#|RA2.001\1\2.88\RA2.002\1\3.98\|
+~C|RA2.001|ml|Conducto circular helicoidal galvanizado Ø300 e=0,50 mm|0|191226|0|
+~T|RA2.001|Conducto circular helicoidal de chapa galvanizado, Ø300, medido por piezas según UNE 100717:2013 (metros lineales; codos por generatriz exterior, te L1+L2+Ø/2, mínimo 1 ml por pieza), e=0,50 mm, incluso uniones y sellado. Clase de presión 500 Pa, estanquidad clase B (UNE-EN 1507/12237).|
+~M|RA2#\RA2.001||2.88|\Impulsión\\\\\\A1 reduccion Ø300>Ø200 L=0,24 m (mínimo 1 ml UNE)\1\1\\\\T1 tubo Ø300 L=1,88 m\1\1.88\\\1\Subtotal Impulsión\\\\\|
+~C|RA2.002|ml|Conducto circular helicoidal galvanizado Ø200 e=0,50 mm|0|191226|0|
+~T|RA2.002|Conducto circular helicoidal de chapa galvanizado, Ø200, medido por piezas según UNE 100717:2013 (metros lineales; codos por generatriz exterior, te L1+L2+Ø/2, mínimo 1 ml por pieza), e=0,50 mm, incluso uniones y sellado. Clase de presión 500 Pa, estanquidad clase B (UNE-EN 1507/12237).|
+~M|RA2#\RA2.002||3.98|\Impulsión\\\\\\A2 codo Ø200 L=0,47 m (mínimo 1 ml UNE)\1\1\\\\T2 tubo Ø200 L=1,68 m\1\1.68\\\\T3 tubo Ø200 L=1,30 m\1\1.3\\\1\Subtotal Impulsión\\\\\|
+~C|RA3#||Rejillas y difusores|0|191226|0|
+~D|RA3#|RA3.001\1\2\|
+~C|RA3.001|ud|Rejilla/difusor (modelo a definir)|0|191226|0|
+~T|RA3.001|Terminal de impulsión/retorno sin modelo de catálogo asignado en RedAire: definir modelo y medida antes de valorar.|
+~M|RA3#\RA3.001||2|\Impulsión\\\\\\D-01 Q=400 m3/h\1\1\\\\D-02 Q=400 m3/h\1\1\\\1\Subtotal Impulsión\\\\\|
+~C|RA8#||Registros de inspección y limpieza|0|191226|0|
+~D|RA8#|RA8.001\1\1\|
+~C|RA8.001|ud|Registro de inspección y limpieza 200x100 mm|0|191226|0|
+~T|RA8.001|Registro de inspección y limpieza de conducto con abertura oval o rectangular de 200x100 mm como mínimo según UNE-EN 12097, de apertura fácil y cierre estanco con la misma clase de estanquidad y resistencia que la red, con tornillería o remaches que no dificulten la limpieza (sin elementos puntiagudos a menos de 1 m del registro), incluso refuerzo del conducto, junta y pequeño material.|
+~M|RA8#\RA8.001||1|\Impulsión\\\\\\RG1 T1 Ø300\1\1\\\1\Subtotal Impulsión\\\\\|
+~C|RA4#||Soportación|0|191226|0|
+~D|RA4#|RA4.001\1\1\RA4.002\1\2\|
+~C|RA4.001|ud|Cuelgue conducto Ø300 varilla 6.4 mm|0|191226|0|
+~T|RA4.001|Cuelgue para conducto Ø300 con varilla roscada de 6.4 mm, separación según SMACNA Inspection Guide Tabla C-10; anclaje según UNE-EN 12236.|
+~M|RA4#\RA4.001||1|\Impulsión\\\\\\T1 L=2,00 m\1\1\\\1\Subtotal Impulsión\\\\\|
+~C|RA4.002|ud|Cuelgue conducto Ø200 varilla 6.4 mm|0|191226|0|
+~T|RA4.002|Cuelgue para conducto Ø200 con varilla roscada de 6.4 mm, separación según SMACNA Inspection Guide Tabla C-10; anclaje según UNE-EN 12236.|
+~M|RA4#\RA4.002||2|\Impulsión\\\\\\T2 L=2,00 m\1\1\\\\T3 L=1,50 m\1\1\\\1\Subtotal Impulsión\\\\\|
+~C|RA5#||Equipos|0|191226|0|
+~D|RA5#|RA5.001\1\1\|
+~C|RA5.001|ud|Fancoil Daikin FWD08AAT (variante AA, horizontal)|0|191226|0|
+~T|RA5.001|Fancoil de conductos Daikin FWD08AAT (variante AA, horizontal), según catálogo del fabricante; velocidad baja, caudal de la red 800 m3/h, presión disponible 27 Pa; frío a 800 m3/h (aire 27/19 °C, agua 7/12 °C): 6,31 kW total, 5,11 kW sensible, 1084 l/h, 17,0 kPa (Daikin 4TW60222-1_C (Hoja 3/7)); caudal fuera de la tabla (1200-1600 m3/h): valores a 1200 m3/h, sin extrapolar; calor a 800 m3/h (aire 22 °C, agua 50/45 °C): 7,31 kW, 1274 l/h, 18,0 kPa (Daikin 4TW60222-1_B (Hoja 5/7)); caudal fuera de la tabla (1200-1600 m3/h): valores a 1200 m3/h, sin extrapolar; incluso conexión a conductos, hidráulica, de condensados y eléctrica. Comprobación RedAire: cumple.|
+~M|RA5#\RA5.001||1|\FC-01\1\1\\\|
