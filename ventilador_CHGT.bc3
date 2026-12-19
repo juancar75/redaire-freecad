@@ -1,0 +1,50 @@
+~V|RedAire|FIEBDC-3/2002|RedAire 0.179.0|Ejemplo|ANSI|
+~K|\2\2\3\2\2\2\2\EUR\|0|
+~C|RAIZ##||Ejemplo|0|191226|0|
+~D|RAIZ##|RA1#\1\1\RA2#\1\1\RA3#\1\1\RA8#\1\1\RA4#\1\1\RA5#\1\1\|
+~T|RAIZ##|Mediciones generadas por RedAire (FreeCAD).|
+~C|RA1#||Conductos rectangulares|0|191226|0|
+~D|RA1#|RA1.001\1\2.16\|
+~C|RA1.001|m2|Conducto rectangular chapa galvanizado e=0,50 mm|0|191226|0|
+~T|RA1.001|Conducto rectangular de chapa galvanizado, e=0,50 mm, medido por piezas según UNE 100716:2012 (S = 2(A+B)·(L+UT), mínimo 1 m² por pieza), incluso uniones, piezas especiales, sellado y pequeño material. Clase de presión 250 Pa, estanquidad clase B (UNE-EN 1507/12237).|
+~M|RA1#\RA1.001||2.16|\Extracción\\\\\\T4 reduccion Ø250>600x200 (embocadura de rejilla) L=0,65 m\1\1.08\\\\T3 reduccion Ø250>600x200 (embocadura de rejilla) L=0,65 m\1\1.08\\\1\Subtotal Extracción\\\\\|
+~C|RA2#||Conductos circulares y ovales (UNE 100717)|0|191226|0|
+~D|RA2#|RA2.001\1\3.83\RA2.002\1\5.77\|
+~C|RA2.001|ml|Conducto circular helicoidal galvanizado Ø300 e=0,50 mm|0|191226|0|
+~T|RA2.001|Conducto circular helicoidal de chapa galvanizado, Ø300, medido por piezas según UNE 100717:2013 (metros lineales; codos por generatriz exterior, te L1+L2+Ø/2, mínimo 1 ml por pieza), e=0,50 mm, incluso uniones y sellado. Clase de presión 250 Pa, estanquidad clase B (UNE-EN 1507/12237).|
+~M|RA2#\RA2.001||3.83|\Extracción\\\\\\A2 te conica Ø300 ramal Ø250 salida Ø250 L=0,90 m (mínimo 1 ml UNE)\1\1\\\\T1 tubo Ø300 L=2,83 m\1\2.83\\\1\Subtotal Extracción\\\\\|
+~C|RA2.002|ml|Conducto circular helicoidal galvanizado Ø250 e=0,50 mm|0|191226|0|
+~T|RA2.002|Conducto circular helicoidal de chapa galvanizado, Ø250, medido por piezas según UNE 100717:2013 (metros lineales; codos por generatriz exterior, te L1+L2+Ø/2, mínimo 1 ml por pieza), e=0,50 mm, incluso uniones y sellado. Clase de presión 250 Pa, estanquidad clase B (UNE-EN 1507/12237).|
+~M|RA2#\RA2.002||5.77|\Extracción\\\\\\A3 codo Ø250 L=0,59 m (mínimo 1 ml UNE)\1\1\\\\T2 tubo Ø250 L=2,27 m\1\2.27\\\\T3 tubo Ø250 L=1,25 m\1\1.25\\\\T4 tubo Ø250 L=1,25 m\1\1.25\\\1\Subtotal Extracción\\\\\|
+~C|RA3#||Rejillas y difusores|0|191226|0|
+~D|RA3#|RA3.001\1\2\|
+~C|RA3.001|ud|KOOLAIR 20-45-H 600x200|0|191226|0|
+~T|RA3.001|Terminal KOOLAIR 20-45-H medida 600x200, según catálogo del fabricante, incluso conexión a conducto y regulación.|
+~M|RA3#\RA3.001||2|\Extracción\\\\\\R-01 Q=600 m3/h\1\1\\\\R-02 Q=600 m3/h\1\1\\\1\Subtotal Extracción\\\\\|
+~C|RA8#||Registros de inspección y limpieza|0|191226|0|
+~D|RA8#|RA8.001\1\1\|
+~C|RA8.001|ud|Registro de inspección y limpieza 200x100 mm|0|191226|0|
+~T|RA8.001|Registro de inspección y limpieza de conducto con abertura oval o rectangular de 200x100 mm como mínimo según UNE-EN 12097, de apertura fácil y cierre estanco con la misma clase de estanquidad y resistencia que la red, con tornillería o remaches que no dificulten la limpieza (sin elementos puntiagudos a menos de 1 m del registro), incluso refuerzo del conducto, junta y pequeño material.|
+~M|RA8#\RA8.001||1|\Extracción\\\\\\RG1 T1 Ø300\1\1\\\1\Subtotal Extracción\\\\\|
+~C|RA4#||Soportación|0|191226|0|
+~D|RA4#|RA4.001\1\1\RA4.002\1\3\|
+~C|RA4.001|ud|Cuelgue conducto Ø300 varilla 6.4 mm|0|191226|0|
+~T|RA4.001|Cuelgue para conducto Ø300 con varilla roscada de 6.4 mm, separación según SMACNA Inspection Guide Tabla C-10; anclaje según UNE-EN 12236.|
+~M|RA4#\RA4.001||1|\Extracción\\\\\\T1 L=3,00 m\1\1\\\1\Subtotal Extracción\\\\\|
+~C|RA4.002|ud|Cuelgue conducto Ø250 varilla 6.4 mm|0|191226|0|
+~T|RA4.002|Cuelgue para conducto Ø250 con varilla roscada de 6.4 mm, separación según SMACNA Inspection Guide Tabla C-10; anclaje según UNE-EN 12236.|
+~M|RA4#\RA4.002||3|\Extracción\\\\\\T2 L=3,00 m\1\1\\\\T3 L=1,50 m\1\1\\\\T4 L=1,50 m\1\1\\\1\Subtotal Extracción\\\\\|
+~C|RA5#||Equipos|0|191226|0|
+~D|RA5#|RA5.001\1\1\RA5.002\1\1\RA5.003\1\1\RA5.004\1\1\|
+~C|RA5.001|ud|Ventilador S&P CHGT CHGT/4-400-6 (300ºC/2h - 400ºC/2h) 16°|0|191226|0|
+~T|RA5.001|Ventilador S&P CHGT CHGT/4-400-6 (300ºC/2h - 400ºC/2h), ajuste 16°, motor 0.25 kW, según catálogo del fabricante. Comprobación RedAire: CUMPLE.|
+~M|RA5#\RA5.001||1|\Extracción\1\1\\\|
+~C|RA5.002|ud|Kit de suspensión S&P CHGT CHGT/4-400-6 (300ºC/2h - 400ºC/2h|0|191226|0|
+~T|RA5.002|Kit de suspensión a forjado del ventilador S&P CHGT CHGT/4-400-6 (300ºC/2h - 400ºC/2h): 4 varillas roscadas de acero galvanizado con anclajes metálicos al forjado, 4 amortiguadores de muelle a tracción elegidos por el peso del equipo (VERIFICAR con el peso real), tuercas y arandelas. Varillas, anclajes y amortiguadores aptos para la clasificación de temperatura del ventilador de humos (anclaje metálico, sin tacos plásticos). Incluso montaje y nivelación.|
+~M|RA5#\RA5.002||1|\V-01\1\1\\\|
+~C|RA5.003|ud|ACOP RECT CHGT/CGT-400 F400 Acoplamiento elástico rectangula|0|191226|0|
+~T|RA5.003|Acoplamiento elástico rectangular ACOP RECT CHGT/CGT-400 F400, accesorio de montaje para ventilador S&P CHGT CHGT/4-400-6 (300ºC/2h - 400ºC/2h), según S&P CHGT, accesorios de montaje, pág. 330, incluso montaje.|
+~M|RA5#\RA5.003||1|\V-01\1\1\\\|
+~C|RA5.004|ud|PER-CR CHGT/CGT-400 Persiana de sobrepresión (instalación en|0|191226|0|
+~T|RA5.004|Persiana de sobrepresión (instalación en paralelo) PER-CR CHGT/CGT-400, accesorio de montaje para ventilador S&P CHGT CHGT/4-400-6 (300ºC/2h - 400ºC/2h), según S&P CHGT, accesorios de montaje, pág. 330, incluso montaje. Fondo no dado en el catálogo: se dibuja de 50 mm, representativo.|
+~M|RA5#\RA5.004||1|\V-01\1\1\\\|
