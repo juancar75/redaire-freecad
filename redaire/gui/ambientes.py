@@ -363,9 +363,12 @@ def _per_floor(doc):
             model = (getattr(fs, "model", "") if fs is not None else "") or getattr(src, "ModeloVentilador", "")
             ub = str(getattr(src, "Ubicacion", "") or "")
             from . import garage_outlet as gout
-            fans.append(gar.Fan(src.Label, n.Label, sysk, res.q_total or 0.0, model, src.ClasificacionHumos,
-                                inmerso=None if not ub else ub.startswith("inmerso"),
-                                outlet=gout.outlet(src, res.q_total or 0.0)))
+            k = objects.parallel(src)                 # n ventiladores iguales en paralelo: n extractores de Q/n
+            for i in range(k):
+                fans.append(gar.Fan(src.Label if k == 1 else f"{src.Label} ({i + 1}/{k})", n.Label, sysk,
+                                    (res.q_total or 0.0) / k, model, src.ClasificacionHumos,
+                                    inmerso=None if not ub else ub.startswith("inmerso"),
+                                    outlet=gout.outlet(src, res.q_total or 0.0) if i == 0 else None, twin=i > 0))
         for t in res.terminals.values():
             nt = net.terminals.get(t.id) if hasattr(net, "terminals") and hasattr(t, "id") else None
             if getattr(nt, "kind", "") == "salida exterior":

@@ -259,7 +259,7 @@ def plenum_checks(doc, room):
         mine = [x for x in (_behind(b, mouth) for b in boxes) if x is not None]
         for e in entries:
             c = pl.check(poly, z0, h, e, mouth, mine, float(getattr(room, "NEntrada", 2.0)), float(room.PctSala),
-                         getattr(room, "Sector", ""))
+                         getattr(room, "Sector", ""), mouths=objects.parallel(src) if src is not None else 1)
             out.append((f"{n.Label}: {e.size} → boca Ø{mouth.d:.0f}", c, extra))
     return out
 

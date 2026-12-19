@@ -787,7 +787,9 @@ Las filas ◆ comprueban la sala en ámbar (avisos, no norma): velocidad del con
 la boca (n = 2: la descarga pierde como mucho el 25 % de la presión dinámica de la boca) y aire en la sala ≤ 25 % de
 la velocidad en la boca (editables: NEntrada y PctSala), 1 diámetro libre delante de la boca (AMCA) y chorro que no
 apunte a la boca. Si apunta, dice a qué velocidad le llega (chorro libre, ASHRAE) y qué n haría falta: casi siempre
-más de 10, así que lo que funciona es desviar el hueco o poner un deflector. El ventilador va inmerso F300 60 y la sala es E300 60, o EI 60 si es sector (DB-SI SI 3-8).
+más de 10, así que lo que funciona es desviar el hueco o poner un deflector. Si en la sala aspiran dos o más cajas
+iguales (p. ej. «E-1 (x2)»), pon su número en la propiedad **EnParalelo** del ventilador: cada caja se selecciona a
+Q/n, cada boca lleva Q/n, el BC3 cuenta n ud y Comprobar CTE cuenta n extractores (UNE 100166 5.3-9). El ventilador va inmerso F300 60 y la sala es E300 60, o EI 60 si es sector (DB-SI SI 3-8).
 «🌀 CFD de la sala» calcula el aire de la sala con OpenFOAM y abre una imagen con plantas y corte.
 
 **Comprobar CTE del garaje**: informe por planta (HS 3 3.1.4.2 y SI 3-8: caudal, aberturas, separación < 10 m,

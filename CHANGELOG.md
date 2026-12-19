@@ -8,6 +8,10 @@
   la descarga en % de la presión dinámica de la boca (1/n²). Ninguna norma ni guía fija n: es criterio RedAire.
 - Si el chorro de entrada apunta a la boca, el aviso dice a qué velocidad le llega (chorro libre, ASHRAE
   Fundamentals cap. 20, K = 6) y qué n haría falta para que llegue con ≤ 25 % de la velocidad de la boca.
+- **Ventiladores iguales en paralelo** (propiedad EnParalelo del ventilador, 1 por defecto), como las salas-plenum
+  con dos cajas «E-1 (x2)»: cada caja se selecciona a Q/n a la misma presión, la sala-plenum comprueba cada boca con
+  Q/n, el BC3 cuenta n ud (ventilador, montaje y accesorios), el cuadro de mando n ventiladores, Comprobar CTE n
+  extractores (la salida del aire, una vez) y el IFC lo anota. Se dibuja una sola caja.
 
 ## 0.174.0 — 2026-12-19
 

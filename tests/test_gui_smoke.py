@@ -2360,3 +2360,31 @@ def test_climatizacion_fibra_por_defecto():
         net = objects.make_network([o], doc)
         assert net.TipoConducto == want
         assert net.Forma == "rectangular"           # Juancar: en garaje (y en fibra) los conductos son rectangulares
+
+
+def test_ventiladores_en_paralelo(tmp_path):
+    """Dos cajas iguales en paralelo (EnParalelo = 2, como las salas-plenum con «E-1 (x2)»): cada una se
+    selecciona a Q/2 y el BC3 cuenta 2 ud."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects, panels
+    doc = App.newDocument("paralelo")
+    o = doc.addObject("Part::Feature", "L")
+    o.Shape = Part.LineSegment(Vector(0, 0, 2500), Vector(20000, 0, 2500)).toShape()
+    t = objects.make_terminal(Vector(20000, 0, 2500), 20000, doc)
+    t.PerdidaPropia = 30.0
+    src = objects.make_source(Vector(0, 0, 2500), doc)
+    src.Catalogo = "S&P CHGT"
+    src.TemperaturaHumos = "400ºC/2h"
+    net = objects.make_network([o], doc)
+    net.TipoRed = "extraccion"
+    commands.auto_calculate(doc, show=False)
+    uno = objects.RESULTS[net.Name][1].fan_selection
+    src.EnParalelo = 2
+    commands.auto_calculate(doc, show=False)
+    fs = objects.RESULTS[net.Name][1].fan_selection
+    assert fs is not None and fs.q == pytest.approx(uno.q / 2, rel=1e-6) and fs.qty == 2.0
+    path = panels.export_bc3_dialog([net], path=str(tmp_path / "p.bc3"))
+    text = open(path, encoding="cp1252").read()
+    assert "Ventilador S&P CHGT" in text and "RA5.001\\1\\2\\" in text      # 2 ud del ventilador

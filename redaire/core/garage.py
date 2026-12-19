@@ -255,6 +255,7 @@ class Fan:
     fire: str = ""                             # clasificación de humos de la ficha («F400 120», «300ºC/2h»...)
     inmerso: Optional[bool] = None             # dentro de la zona de riesgo (le alcanzan los humos); None = sin dato
     outlet: object = None                      # core.garage_outlet.Outlet: salida del aire (OCAS art. 20)
+    twin: bool = False                         # 2.º, 3.º… ventilador igual en paralelo: comparte la salida del 1.º
 
 
 @dataclass
@@ -489,7 +490,7 @@ def _outlet_checks(fd: FloorData, fans: Sequence[Fan], C) -> None:
     from . import garage_outlet as go
     madrid = _municipio(fd) == "Madrid"
     for f in fans:
-        if f.system != "extraccion":
+        if f.system != "extraccion" or f.twin:
             continue
         o = f.outlet if f.outlet is not None else go.Outlet(f.name)
         o.q_m3h = o.q_m3h or f.q

@@ -99,3 +99,25 @@ def test_n_veces_y_chorro_enfrentado():
     assert c.facing and c.v_jet == pytest.approx(min(7.94, 6.0 * 7.94 * math.sqrt(0.7) / x), rel=0.01)
     assert c.n_jet == pytest.approx(36 * 20000 / 3600 / (0.0625 * x * x * c.v_mouth), rel=1e-6) and c.n_jet > 10
     assert pl.check(poly, 0, 3000, e, m, [], entry_pct=100).n == c.n                 # forma antigua: n = 1
+
+
+def test_dos_bocas_en_paralelo():
+    """Dos cajas iguales aspirando de la sala: cada boca lleva Q/2 (su velocidad, la mitad)."""
+    poly = [(0, 0), (6000, 0), (6000, 4500), (0, 4500)]
+    m = pl.Mouth("VE", (3600, 2250, 1500), (-1, 0, 0), 710)
+    e = pl.Entry("Entrada", (0, 3400, 2500), (1, 0, 0), 0.7, 20000, "1000x700")
+    uno, dos = pl.check(poly, 0, 3000, e, m, []), pl.check(poly, 0, 3000, e, m, [], mouths=2)
+    assert dos.v_mouth == pytest.approx(uno.v_mouth / 2) and dos.n == pytest.approx(uno.n / 2)
+    assert any("cada una de las 2 en paralelo" in r.text for r in dos.rows)
+
+
+def test_extractores_gemelos_comparten_salida():
+    """El 2.º ventilador en paralelo cuenta como extractor (UNE 100166 5.3-9) pero no repite la salida del aire."""
+    from redaire.core import garage as gar
+    fd = gar.FloorData("S-1", plazas=60, area_m2=1500.0)
+
+    def checks(twin):
+        fans = [gar.Fan("E-1 (1/2)", "Red 1", "extraccion", 11282.0),
+                gar.Fan("E-1 (2/2)", "Red 1", "extraccion", 11282.0, twin=twin)]
+        return [c for c in gar.check_floor(fd, [], fans, 1).checks if "E-1 (2/2)" in f"{c.item} {c.actual} {c.note}"]
+    assert len(checks(True)) < len(checks(False))

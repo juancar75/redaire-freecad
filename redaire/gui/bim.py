@@ -210,6 +210,9 @@ def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
                 v = getattr(src, prop, "")
                 if v:                                   # garaje: F300 60, colgado/suelo, inmerso o no en humos
                     fel.props[key] = ("IfcLabel", str(v))
+            from .objects import parallel
+            if parallel(src) > 1:                       # n cajas iguales en paralelo (un solo IfcFan dibujado)
+                fel.props["EnParalelo"] = ("IfcLabel", f"{parallel(src)} ventiladores iguales en paralelo")
             acc = list(getattr(src, "AccesoriosMontaje", []) or [])
             if acc:                                     # accesorios de montaje (van en la forma del ventilador)
                 fel.props["Accesorios"] = ("IfcText", " | ".join(acc))

@@ -239,6 +239,14 @@ class _Proxy:
         self.loads(state)
 
 
+def parallel(src) -> int:
+    """Ventiladores iguales en paralelo de un RedAire_Source (propiedad EnParalelo; 1 si no la tiene)."""
+    try:
+        return max(1, int(getattr(src, "EnParalelo", 1) or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
 def proxy_type(obj) -> str:
     """Tipo RedAire de un objeto ('RedAire_Terminal', ...) o '' si no es nuestro."""
     return getattr(getattr(obj, "Proxy", None), "Type", "")
@@ -295,6 +303,11 @@ class Source(_Proxy):
                             "(sala de ventiladores sectorizada, cubierta)? Fija la clase de humos exigida: UNE "
                             "100166 6.8-6.9 (la aportación fuera de la zona de riesgo no la necesita)")
             obj.Ubicacion = list(LOCATIONS)
+        if not hasattr(obj, "EnParalelo"):
+            obj.addProperty("App::PropertyInteger", "EnParalelo", GROUP,
+                            "Ventiladores iguales en paralelo en este punto (p. ej. 2 cajas aspirando de la misma "
+                            "sala-plenum, UNE 100166 5.3-9): cada uno mueve Q/n a la misma presión; el BC3 cuenta n")
+            obj.EnParalelo = 1
         if not hasattr(obj, "EspectroLwA"):
             obj.addProperty("App::PropertyFloatList", "EspectroLwA", GROUP,
                             "Potencia sonora LwA de la ficha por banda de octava, 63-8000 Hz (8 valores). Vacío = "
@@ -878,8 +891,8 @@ class DuctNetwork(_Proxy):
         src = getattr(self, "_source_obj", None)
         if src is not None and getattr(src, "Catalogo", "ninguno") != "ninguno":
             from ..core import equipment as eq
-            res.fan_selection = eq.check_fan(src.Catalogo, src.ModeloVentilador, src.Ajuste, res.q_total,
-                                             res.fan_dp_required, src.TemperaturaHumos)
+            res.fan_selection = eq.check_fan(src.Catalogo, src.ModeloVentilador, src.Ajuste,
+                                             res.q_total / parallel(src), res.fan_dp_required, src.TemperaturaHumos)
         res = self._auto_pressure_class(obj, net, cfg, res, src, warnings)
         res.fan_sound = fan_sound_of(src, res)
         fs_ = getattr(res, "fan_selection", None)
@@ -899,17 +912,19 @@ class DuctNetwork(_Proxy):
                 _, chosen = fa.fan_set(src.Catalogo, fs_.model, data, positive, flags, box_,
                                        sg0.section if sg0 is not None else None, getattr(src, "BocaLibre", "libre"))
                 res.warnings += [f"{src.Nombre or src.Label}: {w}" for w in fa.problems(chosen, positive)]
-                extra = fa.accessory_dp(chosen, positive, res.q_total)
+                extra = fa.accessory_dp(chosen, positive, res.q_total / parallel(src))
                 if extra and res.fan_dp_required is not None:   # persiana PER-CR: su ΔP de catálogo se suma a la que pide la red
                     add = sum(dp for _c, dp, _n in extra)
                     res.fan_dp_required += add
-                    res.fan_selection = eq.check_fan(src.Catalogo, src.ModeloVentilador, src.Ajuste, res.q_total,
-                                                     res.fan_dp_required, src.TemperaturaHumos)
+                    res.fan_selection = eq.check_fan(src.Catalogo, src.ModeloVentilador, src.Ajuste,
+                                                     res.q_total / parallel(src), res.fan_dp_required, src.TemperaturaHumos)
                     res.fan_sound = fan_sound_of(src, res)
                     res.warnings += [f"{src.Nombre or src.Label}: {c}: ΔP {dp:.0f} Pa sumada a la presión del "
                                      f"ventilador ({n})" for c, dp, n in extra]
             except Exception:
                 pass
+        if src is not None and getattr(res, "fan_selection", None) is not None and parallel(src) > 1:
+            res.fan_selection.qty = float(parallel(src))     # n ventiladores iguales en paralelo (BC3: n ud)
         if src is not None and float(getattr(src, "PotenciaAbsorbida", 0) or 0) > 0:
             res.fan_power_w = float(src.PotenciaAbsorbida)
         if src is not None and getattr(src, "TipoEquipo", "") == "fancoil":

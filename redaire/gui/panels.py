@@ -488,13 +488,17 @@ def bc3_equipment(done):
         from ..core.bc3 import fan_mount_item
         mit = fan_mount_item(f"{fs.family} {fs.model}", getattr(src, "Montaje", ""),
                              "ºC" in str(getattr(src, "TemperaturaHumos", "-")) or "CHGT" in fs.family)
+        from .objects import parallel
         if mit is not None:
+            mit.qty = float(parallel(src))
             equip.append((mit, src.Nombre or src.Label))
         side = fa.connected_side(positive)
         for a in chosen:
             if a.role in fa.FREE_ONLY and a.side == side:
                 continue
-            equip.append((accessory_item(a, f"{fs.family} {fs.model}"), src.Nombre or src.Label))
+            it_ = accessory_item(a, f"{fs.family} {fs.model}")
+            it_.qty = float(parallel(src))
+            equip.append((it_, src.Nombre or src.Label))
     for n in done:                                   # fancoils de catálogo: ud, sin precio
         res, src = RESULTS[n.Name][1], getattr(n.Proxy, "_source_obj", None)
         if src is None or getattr(src, "TipoEquipo", "") != "fancoil":
@@ -536,7 +540,8 @@ def garage_equipment(doc):
     gfans = [o for o in doc.Objects if proxy_type(o) == "RedAire_Source" and getattr(o, "FuncionGaraje", "")]
     for o in doc.Objects:                            # garaje: cuadro de mando de ventiladores (RA5, ud, sin precio)
         if proxy_type(o) == "RedAire_FanPanel":
-            n = int(getattr(o, "Ventiladores", 0) or 0) or len(gfans)
+            from .objects import parallel
+            n = int(getattr(o, "Ventiladores", 0) or 0) or sum(parallel(f) for f in gfans)
             if getattr(o, "TipoCuadro", "mando") == "bomberos":
                 equip.append((fire_panel_item(n, getattr(o, "Modelo", "")), "Cuadro de bomberos"))
                 continue

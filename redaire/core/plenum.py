@@ -200,7 +200,7 @@ def _angle(u: V3, v: V3) -> float:
 
 def check(poly, z0: float, h: float, entry: Entry, mouth: Mouth, boxes: Sequence[Box] = (),
           entry_n: float = ENTRY_N, room_pct: float = ROOM_PCT, sector: str = "",
-          entry_pct: Optional[float] = None) -> PlenumCheck:
+          entry_pct: Optional[float] = None, mouths: int = 1) -> PlenumCheck:
     """Comprobaciones de la sala-plenum (ver el docstring del módulo)."""
     c = PlenumCheck()
     if entry_pct:                                   # forma antigua (PctEntrada): n = 100 / %
@@ -208,7 +208,8 @@ def check(poly, z0: float, h: float, entry: Entry, mouth: Mouth, boxes: Sequence
     entry_n = max(1.0, float(entry_n or ENTRY_N))
     q = entry.q / 3600.0
     a_m = math.pi * (mouth.d / 2000.0) ** 2
-    c.v_mouth = q / a_m if a_m > 0 else 0.0
+    mouths = max(1, int(mouths or 1))             # n ventiladores iguales en paralelo: cada boca aspira Q/n
+    c.v_mouth = q / mouths / a_m if a_m > 0 else 0.0
     c.v_entry = q / entry.area_m2 if entry.area_m2 > 0 else 0.0
     c.dp_exit = dyn(c.v_entry)
     # cortes entre el hueco y la boca
@@ -245,7 +246,7 @@ def check(poly, z0: float, h: float, entry: Entry, mouth: Mouth, boxes: Sequence
     c.n = c.v_mouth / c.v_entry if c.v_entry > 0 else 99.0
     c.rows.append(Row("aviso" if c.v_entry > lim_e + 1e-9 else "ok",
                       f"Conducto de entrada {f(c.v_entry)} m/s: {f(c.n)} veces menos que los {f(c.v_mouth)} m/s de "
-                      f"la boca Ø{mouth.d:.0f}; con n ≥ {entry_n:g}, ≤ {f(lim_e)} m/s; la descarga pierde el "
+                      f"la boca Ø{mouth.d:.0f}{f' (cada una de las {mouths} en paralelo)' if mouths > 1 else ''}; con n ≥ {entry_n:g}, ≤ {f(lim_e)} m/s; la descarga pierde el "
                       f"{100.0 / max(c.n, 1e-9) ** 2:.0f} % de la presión dinámica de la boca ({SRC_N})"))
     lim_r = room_pct / 100.0 * c.v_mouth
     c.rows.append(Row("aviso" if c.v_room > lim_r + 1e-9 else "ok",
@@ -275,7 +276,7 @@ def check(poly, z0: float, h: float, entry: Entry, mouth: Mouth, boxes: Sequence
         if x > 1e-6 and entry.area_m2 > 0 and c.v_mouth > 0:
             c.v_jet = min(c.v_entry, JET_K * c.v_entry * math.sqrt(entry.area_m2) / x)
             fr = room_pct / 100.0
-            c.n_jet = JET_K ** 2 * q / (fr * fr * x * x * c.v_mouth)
+            c.n_jet = JET_K ** 2 * q / (fr * fr * x * x * c.v_mouth)   # chorro de toda la entrada
             jet = (f" A {f(x)} m el chorro aún llega a {f(c.v_jet)} m/s; para que llegue con ≤ {room_pct:g} % de la "
                    f"velocidad de la boca haría falta n ≥ {c.n_jet:.0f} ({SRC_JET})")
         c.rows.append(Row("aviso", "El chorro del conducto de entrada apunta a la boca del ventilador: el aire le "
