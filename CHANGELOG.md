@@ -1,5 +1,21 @@
 # Cambios de RedAire
 
+## 0.179.0 — 2026-12-19
+
+- **Flexible a la boca del difusor, probado con clics reales** (Juancar: «¿hacemos pruebas con el conducto
+  flexible conectando con la boca de un difusor?»). Recorrido nuevo en FreeCAD real (oficina con DF-RA, lineal
+  DF-LIT y boca KVE; tests/freecad_real/clics_real.py, REDAIRE_CLICS=flexible_difusor, también en la CI): el
+  flexible llega a la boca de cada difusor sin hueco, cálculo, BC3 e IFC. Arreglado lo que salió:
+  - La cara de las **bocas** y de los **difusores lineales** quedaba 165-280 mm por debajo de la altura pinchada:
+    la bajada ya descuenta su cuello o su plenum (termgeo.face_drop).
+  - Aviso del **RITE IT 1.3.4.2.10.3** cuando una curva del flexible tiene radio menor que su Ø (no cabe entre
+    los nudos) y cuando el flexible llega **en horizontal** a una boca que mira hacia arriba (lineal, boca,
+    difusor sin plenum lateral): falta la curva; baja la cara bajo el conducto.
+  - Red **CLIMAVER**: el tramo circular hasta la boca Ø del plenum salía como «helicoidal panel_lana_vidrio» sin
+    espesor; ahora es helicoidal de chapa galvanizada, con su espesor y su rozamiento. El injerto de la
+    derivación al flexible, en el BC3, es de chapa (antes «helicoidal flexible»).
+  - IFC: la curva del flexible sale como «Curva de flexible» (material flexible, radio mínimo del RITE).
+
 ## 0.178.0 — 2026-12-19
 
 - **RedAire Conductos y elegir el uso al entrar** (Juancar: «que aparezca RedAire Conductos y luego elegir el
