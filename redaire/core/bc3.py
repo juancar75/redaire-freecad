@@ -365,8 +365,16 @@ def _add_network(res, settings, chapters, index, tarifa=None, recursos=None) -> 
     for pc in (une.pieces if une else []):
         seg = _seg_of(res, pc.ref)
         mat = seg.material if seg else "?"
-        t = seg.thickness if seg else None
-        e_ins = seg.insulation_mm if seg else 0.0
+        t_flex = None
+        if mat == "flexible":            # injerto de la derivación al flexible: la boca es de chapa, no flexible
+            mat = "galvanizado"
+            from . import fabrication as fab
+            from .data import load_config
+            d = seg.section.a if seg.section is not None else 0.0
+            t_nom, _src = fab.round_thickness(d, getattr(settings, "signed_pressure", 0.0), spiral=True)
+            t_flex = fab.commercial(t_nom, load_config()["sheet"]["commercial_thickness"]) if t_nom else None
+        t = t_flex if t_flex is not None else (seg.thickness if seg else None)
+        e_ins = 0.0 if t_flex is not None else (seg.insulation_mm if seg else 0.0)
         esp = f"e={t:.2f} mm".replace(".", ",") if t is not None else "espesor PENDIENTE"
         rc = getattr(seg, "reinforcement_code", "") if seg else ""
         if rc and t is not None:

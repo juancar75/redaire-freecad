@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Bocas de extracción e impulsión Koolair KVE, GPD, GPDI y BEAK."""
 import math
+import os
 
 from redaire.core import magnet as mg
 from redaire.core import terminals as tc
@@ -145,3 +146,44 @@ def test_flexible_a_la_boca_del_difusor_cara_en_su_altura_y_curva_rite():
         assert any(s.material == "flexible" for s in res.segments.values()) and not curva
     _res, _z, curva = run("KOOLAIR DF-LIT-E-4.0", "difusor", 200, 3000)   # 120 mm de bajada para un Ø125
     assert curva and flx.RITE in curva[0]
+
+
+def test_flexible_horizontal_a_boca_hacia_arriba_avisa():
+    """Cara del difusor por encima del conducto (sin bajada): el flexible llega en horizontal a una boca que
+    mira hacia arriba (lineal): aviso del RITE (curva de radio ≥ Ø). Con plenum de boca lateral (DF-RA), no."""
+    from redaire.core import Network, Settings, connect, solve, termgeo
+    assert termgeo.boca_arriba("KOOLAIR DF-LIT-E-4.0") and termgeo.boca_arriba("KOOLAIR KVE (impulsión)")
+    assert not termgeo.boca_arriba("KOOLAIR 22-5")
+    main = [((0, 0, 2450), (8000, 0, 2450))]
+    br = connect.connect((4000, 1500, 2600), main, drop_above=termgeo.face_drop("KOOLAIR DF-LIT-E-4.0"))
+    st = Settings(shape="rectangular", fixed_height=300, system="impulsion", flex_terminals=True)
+    n = Network.from_lines(main + br.lines, st)
+    n.add_terminal(br.end, 200, kind="difusor", model="KOOLAIR DF-LIT-E-4.0")
+    n.add_terminal((8000, 0, 2450), 300, kind="difusor", model="KOOLAIR DF-RA")
+    n.set_source((0, 0, 2450))
+    res = solve(n)
+    w = [x for x in res.warnings if "llega en horizontal" in x]
+    assert len(w) == 1 and "DF-LIT" in w[0]
+
+
+def test_climaver_tramo_circular_es_de_chapa():
+    """Red CLIMAVER: el tramo que sale circular a la boca Ø del plenum es helicoidal de chapa galvanizada (con
+    espesor), no «panel de lana de vidrio»; el injerto al flexible, de chapa en el BC3."""
+    import tempfile
+    from redaire.core import Network, Settings, connect, solve, termgeo
+    from redaire.core.bc3 import write_bc3
+    st = Settings(shape="rectangular", fixed_height=300, system="impulsion", flex_terminals=True, duct_type="climaver")
+    main = [((0, 0, 3000), (8000, 0, 3000))]
+    br = connect.connect((4000, 1500, 2400), main, drop_above=termgeo.face_drop("KOOLAIR DF-LIT-E-4.0"))
+    n = Network.from_lines(main + br.lines, st)
+    n.add_terminal(br.end, 200, kind="difusor", model="KOOLAIR DF-LIT-E-4.0")
+    n.add_terminal((8000, 0, 3000), 300, kind="difusor", model="KOOLAIR DF-RA")
+    n.set_source((0, 0, 3000))
+    res = solve(n)
+    circ = [s for s in res.segments.values() if s.section.shape == "circular" and s.material != "flexible"]
+    assert circ and all(s.material == "galvanizado" and s.thickness for s in circ)
+    assert all(s.material == "panel_lana_vidrio" for s in res.segments.values() if s.section.shape == "rectangular")
+    path = os.path.join(tempfile.mkdtemp(), "cv.bc3")
+    write_bc3(res, path, settings=res.settings)
+    txt = open(path, encoding="cp1252", errors="replace").read()
+    assert "helicoidal panel_lana_vidrio" not in txt and "helicoidal flexible" not in txt

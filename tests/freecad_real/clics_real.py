@@ -759,9 +759,10 @@ def flexible_difusor():
     from redaire.core import geom3d, plantas, termgeo
     from redaire.gui import commands, floor_wizard, floors, objects, place_tool, route_tool, start
     LOG.append("== Oficina: flexible a la boca de los difusores")
+    CARA = 2700.0                                     # altura de la cara (falso techo), bajo el conducto
     doc = start.start(None, "clima_oficinas")
     App.setActiveDocument(doc.Name)
-    floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=2700.0))
+    floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=3500.0))   # forjado alto: conducto sobre el techo
     f = floors.floors(doc)[0]
     floors.activate(f)
     z = float(f.Cota)
@@ -786,14 +787,14 @@ def flexible_difusor():
     pn = pt.panel
     puestos = (("difusor", "KOOLAIR DF-RA", 300, [(3000, 4800), (6000, 4800)]),
                ("difusor", "KOOLAIR DF-LIT-E-4.0", 200, [(4500, 1300)]),
-               ("boca", "KOOLAIR BEAK", 100, [(8000, 1300)]))
+               ("boca", "KOOLAIR KVE (impulsión)", 100, [(8000, 1300)]))
     for kind, model, q, pts in puestos:
         pn.kind.setCurrentIndex(max(pn.kind.findText(kind), 0))
         i = pn.model.findText(model)
         check(i >= 0, f"modelo {model} en la lista de impulsión")
         pn.model.setCurrentIndex(max(i, 0))
         pn.flow.setValue(q)
-        pn.height.setValue(2600)
+        pn.height.setValue(CARA)
         for x, y in pts:
             m.move(x, y, z)
             m.click(x, y, z)
@@ -834,7 +835,7 @@ def flexible_difusor():
                    f"fin del flexible {tuple(round(c) for c in end) if end else '-'}; cara a {face and round(face - z)} mm; "
                    f"{g.note[:120] if g else ''}")
         check(bool(flex), f"{tr.name}: le llega flexible")
-        check(face is not None and abs(face - z - 2600) < 2, f"{tr.name}: cara a 2600 mm (pinchada)")
+        check(face is not None and abs(face - z - CARA) < 2, f"{tr.name}: cara a {CARA:.0f} mm (pinchada)")
         if end and boca is not None:
             top = boca.origin[2] + boca.params[1] + boca.params[2] if abs(boca.frame[2][2]) > 0.9 else boca.origin[2]
             gap = math.dist(end, (boca.origin[0], boca.origin[1], top)) if abs(boca.frame[2][2]) > 0.9 else \
@@ -866,7 +867,7 @@ def flexible_difusor():
                 fits = [s for s in ifc.by_type("IfcDuctFitting") if "lexible" in (s.Name or "") + (s.Description or "")]
                 ats = ifc.by_type("IfcAirTerminal")
                 LOG.append(f"  IFC: {len(segs)} tramos, {len(flx)} flexibles, curvas de flexible {len(fits)}, "
-                           f"{len(ats)} difusores")
+                           f"{len(ats)} difusores; piezas {sorted({(x.Name or '')[:40] for x in ifc.by_type('IfcDuctFitting')})[:12]}")
                 check(len(flx) >= 4, "IFC: tramos flexibles (FLEXIBLESEGMENT)")
                 check(len(ats) == 4, "IFC: los 4 difusores")
             except Exception as e:   # noqa: BLE001

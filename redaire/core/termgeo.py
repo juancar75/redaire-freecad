@@ -572,6 +572,19 @@ def _boca(tid, P, u, D, neck, sec) -> TermGeo:
     return TermGeo(tid, "techo", boca_prims(face, fr, D, neck), "cuello dibujado con altura representativa")
 
 
+def boca_arriba(model: str, size: str = "") -> bool:
+    """¿La boca de conexión del terminal mira hacia arriba (le entra el conducto desde encima)? Difusor lineal
+    (boca en lo alto del plenum, como se dibuja), boca y difusor rotacional sin plenum de conexión lateral."""
+    cat = _catalog(model) if model and model != "manual" else {}
+    ctype = cat.get("type", "")
+    if ctype in ("difusor lineal", "boca"):
+        return True
+    if ctype == "difusor rotacional":
+        g = _group(cat, size) if size else {}
+        return not g.get("plenum")
+    return False
+
+
 def face_drop(model: str, size: str = "") -> float:
     """mm entre la cara vista del terminal y el final de la bajada que le llega desde arriba (lo que se dibuja
     entre ambos). Así la cara queda en la «Altura de la cara» del técnico.

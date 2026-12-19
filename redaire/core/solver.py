@@ -559,6 +559,23 @@ def solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             res.warnings.append(f"Curva del flexible en {f.node}: radio {f.radius:.0f} mm < Ø{f.section_in.a:.0f} "
                                 f"({_flx.RITE}: radio ≥ diámetro). No cabe entre los nudos: separa la bajada de la "
                                 "boca o baja el difusor")
+    # flexible que llega en horizontal a un terminal con la boca hacia arriba (lineal, boca, difusor sin plenum
+    # lateral): le falta la curva de radio ≥ Ø que pide el RITE para entrar en la boca
+    from . import termgeo as _tg
+    for tid, tr in res.terminals.items():
+        t = net2.terminals.get(tid)
+        last = tr.route[-1] if getattr(tr, "route", None) else None
+        if t is None or last not in res.segments or res.segments[last].material != "flexible":
+            continue
+        if not _tg.boca_arriba(tr.model or t.model, tr.size or t.size or ""):
+            continue
+        sg = net2.segments[last]
+        other = sg.n1 if sg.n2 == t.node else sg.n2
+        p0, p1 = net2.nodes[other].xyz, net2.nodes[t.node].xyz
+        if abs(p1[2] - p0[2]) < 0.5 * math.dist(p0, p1):
+            res.warnings.append(f"{tr.name}: el flexible llega en horizontal y la boca del {tr.model} mira hacia "
+                                f"arriba; necesita una curva de radio ≥ Ø ({_flx.RITE}). Baja la cara del difusor "
+                                "por debajo del conducto para que le llegue una bajada")
     for tid, (sz, note, face) in fit.items():
         tr = res.terminals[tid]
         tr.fit_note = note
@@ -958,6 +975,11 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                              f"{(floor_z - fl_[0]) / 1000:+.2f} m de la cota de la planta)") if slope else ""
                     warnings.append(f"Tramo {sid}: bajo el conducto quedan {free / 1000:.2f} m libres{where}; mínimo "
                                     f"{fl_[1] / 1000:.2f} m (CTE DB-SUA 2, 1.1)")
+        if st.duct_type == "climaver" and mat == "panel_lana_vidrio" and sec.shape != "rectangular":
+            # CLIMAVER solo es rectangular: un tramo que sale circular (p. ej. a la boca Ø de un plenum) es
+            # helicoidal de chapa galvanizada, con su espesor y su rozamiento
+            mat = sr.material = "galvanizado"
+            rough = mats[mat]["roughness_mm"]
         fs = sr.flow_section
         sr.v = fs.velocity(sr.q)
         sr.r, sr.v_eq, _, _ = pressure_gradient(fs.q_one(sr.q), fs.de_mm, rough, st.air_temp)
