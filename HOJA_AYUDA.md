@@ -783,9 +783,11 @@ techo y muros, y una marca por pieza con su leyenda.
 
 **Sala-plenum** (casilla en la revisión de la sala, o «Sí» al crearla): el ventilador aspira de la sala y el
 conducto descarga en ella. El cálculo corta la red en el muro (descarga ζ = 1) y saca de la medición lo de dentro.
-Las filas ◆ comprueban la sala en ámbar (avisos, no norma): conducto de entrada ≤ 100 % y aire en la sala ≤ 25 % de
-la velocidad en la boca (editables: PctEntrada y PctSala), 1 diámetro libre delante de la boca (AMCA) y chorro que
-no apunte a la boca. El ventilador va inmerso F300 60 y la sala es E300 60, o EI 60 si es sector (DB-SI SI 3-8).
+Las filas ◆ comprueban la sala en ámbar (avisos, no norma): velocidad del conducto de entrada n veces menor que la de
+la boca (n = 2: la descarga pierde como mucho el 25 % de la presión dinámica de la boca) y aire en la sala ≤ 25 % de
+la velocidad en la boca (editables: NEntrada y PctSala), 1 diámetro libre delante de la boca (AMCA) y chorro que no
+apunte a la boca. Si apunta, dice a qué velocidad le llega (chorro libre, ASHRAE) y qué n haría falta: casi siempre
+más de 10, así que lo que funciona es desviar el hueco o poner un deflector. El ventilador va inmerso F300 60 y la sala es E300 60, o EI 60 si es sector (DB-SI SI 3-8).
 «🌀 CFD de la sala» calcula el aire de la sala con OpenFOAM y abre una imagen con plantas y corte.
 
 **Comprobar CTE del garaje**: informe por planta (HS 3 3.1.4.2 y SI 3-8: caudal, aberturas, separación < 10 m,

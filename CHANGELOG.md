@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.175.0 — 2026-12-19
+
+- **Sala-plenum, criterio de diseño n** (Juancar: «la velocidad de entrada tiene que ser n veces menor que la
+  salida»): la sala tiene la propiedad NEntrada (n = 2 por defecto; sustituye a PctEntrada, que valía 100 % = n 1).
+  Aviso si el conducto que descarga en la sala no va n veces más lento que la boca del ventilador, con la pérdida de
+  la descarga en % de la presión dinámica de la boca (1/n²). Ninguna norma ni guía fija n: es criterio RedAire.
+- Si el chorro de entrada apunta a la boca, el aviso dice a qué velocidad le llega (chorro libre, ASHRAE
+  Fundamentals cap. 20, K = 6) y qué n haría falta para que llegue con ≤ 25 % de la velocidad de la boca.
+
 ## 0.174.0 — 2026-12-19
 
 - **Suelo en pendiente** (barra Garaje y Pasos, opcional): marcas una zona donde el suelo no está a la cota de la

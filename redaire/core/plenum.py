@@ -33,7 +33,8 @@ Pt = Tuple[float, float]
 V3 = Tuple[float, float, float]
 
 RHO = 1.2
-ENTRY_PCT = 100.0             # criterio RedAire (Juancar): conducto de entrada ≤ 100 % de la velocidad en la boca
+ENTRY_N = 2.0                 # criterio de diseño RedAire (Juancar, 2026-12-19): v entrada ≤ v boca / n (ver SRC_N)
+JET_K = 6.0                   # constante de la zona 3 de un chorro libre (ASHRAE, ver SRC_JET)
 ROOM_PCT = 25.0               # criterio RedAire (Juancar): aire en la sala ≤ 25 % de la velocidad en la boca
 CLEAR_D = 1.0                 # diámetros libres delante de la boca (AMCA, Aerovent)
 FACING_DEG = 45.0             # Aerovent: aire hacia la boca con ≤ 45°
@@ -48,6 +49,12 @@ SRC_AMCA = ("AMCA, «Don't ignore system effect» (ACHR News): con ≥ 1 diámet
 SRC_AEROVENT = ("Aerovent, «Plenum Fan Application Guidelines» FE-3500: 1 diámetro libre delante de la boca y aire "
                 "que llega con un ángulo de 45° como mucho")
 SRC_ASHRAE = "ASHRAE Handbook HVAC Systems and Equipment (2020), cap. 21 «Fans», apartado 9 (menos de 0,5 D: sustancial)"
+SRC_JET = ("ASHRAE Handbook Fundamentals (2017), cap. 20 «Space Air Diffusion», ec. 4 y tabla 1: velocidad en el eje "
+           "del chorro en la zona 3, Vx/V0 = K·√A0/x, K = 6,0 para chorro libre (la boca de un conducto que descarga "
+           "en una sala se toma como chorro libre: HIPÓTESIS)")
+SRC_N = ("criterio de diseño RedAire (Juancar, 2026-12-19, «n que sirva de criterio de diseño»): ningún documento "
+         "fija n. Con n = 2 la descarga a la sala pierde 1/n² = 25 % de la presión dinámica de la boca; el chorro "
+         "solo decae con √n, así que n no basta si apunta a la boca (ver la fila del chorro)")
 SRC_CRIT = "criterio RedAire (Juancar, 2026-12-08), editable en la sala: no es norma"
 
 
@@ -101,6 +108,9 @@ class PlenumCheck:
     clear_mm: Optional[float] = None
     curve: str = ""
     facing: bool = False
+    n: float = 0.0                 # v boca / v entrada
+    v_jet: Optional[float] = None  # m/s del chorro al llegar a la boca (si apunta a ella)
+    n_jet: Optional[float] = None  # n que haría falta para que llegue con ≤ room_pct de la v de la boca
 
     @property
     def status(self) -> str:
@@ -189,9 +199,13 @@ def _angle(u: V3, v: V3) -> float:
 
 
 def check(poly, z0: float, h: float, entry: Entry, mouth: Mouth, boxes: Sequence[Box] = (),
-          entry_pct: float = ENTRY_PCT, room_pct: float = ROOM_PCT, sector: str = "") -> PlenumCheck:
+          entry_n: float = ENTRY_N, room_pct: float = ROOM_PCT, sector: str = "",
+          entry_pct: Optional[float] = None) -> PlenumCheck:
     """Comprobaciones de la sala-plenum (ver el docstring del módulo)."""
     c = PlenumCheck()
+    if entry_pct:                                   # forma antigua (PctEntrada): n = 100 / %
+        entry_n = 100.0 / entry_pct
+    entry_n = max(1.0, float(entry_n or ENTRY_N))
     q = entry.q / 3600.0
     a_m = math.pi * (mouth.d / 2000.0) ** 2
     c.v_mouth = q / a_m if a_m > 0 else 0.0
@@ -227,10 +241,12 @@ def check(poly, z0: float, h: float, entry: Entry, mouth: Mouth, boxes: Sequence
     c.rows.append(Row("dato", f"Descarga a la sala: {f(c.v_entry)} m/s en {entry.size or 'el conducto'}, ζ = 1 → "
                               f"{f(c.dp_exit)} Pa, sumados al ventilador ({SRC_EXIT})"))
     # velocidades (criterio)
-    lim_e = entry_pct / 100.0 * c.v_mouth
+    lim_e = c.v_mouth / entry_n
+    c.n = c.v_mouth / c.v_entry if c.v_entry > 0 else 99.0
     c.rows.append(Row("aviso" if c.v_entry > lim_e + 1e-9 else "ok",
-                      f"Conducto de entrada {f(c.v_entry)} m/s frente a {f(lim_e)} m/s ({entry_pct:g} % de los "
-                      f"{f(c.v_mouth)} m/s de la boca Ø{mouth.d:.0f}; {SRC_CRIT})"))
+                      f"Conducto de entrada {f(c.v_entry)} m/s: {f(c.n)} veces menos que los {f(c.v_mouth)} m/s de "
+                      f"la boca Ø{mouth.d:.0f}; con n ≥ {entry_n:g}, ≤ {f(lim_e)} m/s; la descarga pierde el "
+                      f"{100.0 / max(c.n, 1e-9) ** 2:.0f} % de la presión dinámica de la boca ({SRC_N})"))
     lim_r = room_pct / 100.0 * c.v_mouth
     c.rows.append(Row("aviso" if c.v_room > lim_r + 1e-9 else "ok",
                       f"Aire en la sala {f(c.v_room)} m/s (Q / sección libre mínima {c.s_min_m2:.2f} m²) frente a "
@@ -254,9 +270,17 @@ def check(poly, z0: float, h: float, entry: Entry, mouth: Mouth, boxes: Sequence
     c.facing = _angle(entry.normal, to_mouth) <= FACING_DEG and \
         _angle(mouth.normal, tuple(-x for x in to_mouth)) <= 90.0
     if c.facing:
+        x = math.dist(entry.center, mouth.center) / 1000.0
+        jet = ""
+        if x > 1e-6 and entry.area_m2 > 0 and c.v_mouth > 0:
+            c.v_jet = min(c.v_entry, JET_K * c.v_entry * math.sqrt(entry.area_m2) / x)
+            fr = room_pct / 100.0
+            c.n_jet = JET_K ** 2 * q / (fr * fr * x * x * c.v_mouth)
+            jet = (f" A {f(x)} m el chorro aún llega a {f(c.v_jet)} m/s; para que llegue con ≤ {room_pct:g} % de la "
+                   f"velocidad de la boca haría falta n ≥ {c.n_jet:.0f} ({SRC_JET})")
         c.rows.append(Row("aviso", "El chorro del conducto de entrada apunta a la boca del ventilador: el aire le "
                                    "llega desigual (efecto de sistema). Desvía el hueco o pon un deflector "
-                                   f"({SRC_AEROVENT})"))
+                                   f"({SRC_AEROVENT}).{jet}"))
     return c
 
 

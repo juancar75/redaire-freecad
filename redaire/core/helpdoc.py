@@ -50,11 +50,12 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                  ["Rejillas a partes iguales de superficie a lo largo del conducto; caudal del "
                                   "conducto por su superficie (criterios RedAire)."]),
         "RedAire_FanRoom": (_src("fan_room", "SRC") + _src("plenum", "SRC_NORMA", "SRC_EXIT", "SRC_AMCA",
-                                                          "SRC_AEROVENT", "SRC_ASHRAE"),
+                                                          "SRC_AEROVENT", "SRC_ASHRAE", "SRC_N", "SRC_JET"),
                             ["Rojo = choque físico (no cabe), no norma; ámbar = pieza achicada por RedAire al "
                              "dibujarla; el recto libre entre piezas, solo dato.",
-                             "Sala-plenum: conducto de entrada ≤ 100 % y aire en la sala ≤ 25 % de la velocidad en "
-                             "la boca (criterios RedAire, editables en la sala: PctEntrada y PctSala), solo aviso. "
+                             "Sala-plenum: conducto de entrada n veces más lento que la boca (n = 2) y aire en la sala "
+                             "≤ 25 % de la velocidad en la boca (criterios RedAire, editables en la sala: NEntrada y "
+                             "PctSala), solo aviso. "
                              "v en la sala = Q / sección libre mínima entre el hueco y la boca. Ningún documento "
                              "fija los m³ de la sala."]),
         "RedAire_FireDuct": (_src("fire_duct", "SRC_HUMOS", "SRC_PASO", "SRC_FACHADA"),

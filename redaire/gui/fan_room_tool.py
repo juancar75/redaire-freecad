@@ -68,10 +68,18 @@ def plenum_props(obj) -> None:
         obj.addProperty("App::PropertyBool", "Plenum", g,
                         "El ventilador aspira de la sala (aspiración no conectada): la red se corta en el muro "
                         "(descarga ζ = 1) y la sala hace de conducto de humos (DB-SI SI 3-8)")
-    if not hasattr(obj, "PctEntrada"):
-        obj.addProperty("App::PropertyFloat", "PctEntrada", g,
-                        "Criterio RedAire: velocidad del conducto de entrada ≤ este % de la de la boca (aviso)")
-        obj.PctEntrada = 100.0
+    if not hasattr(obj, "NEntrada"):
+        obj.addProperty("App::PropertyFloat", "NEntrada", g,
+                        "Criterio de diseño RedAire: velocidad del conducto de entrada n veces menor que la de la "
+                        "boca del ventilador (aviso). Con n = 2 la descarga pierde el 25 % de la presión dinámica "
+                        "de la boca")
+        old = float(getattr(obj, "PctEntrada", 100.0) or 100.0)
+        obj.NEntrada = 100.0 / old if old not in (0.0, 100.0) else 2.0
+        if hasattr(obj, "PctEntrada"):
+            try:
+                obj.removeProperty("PctEntrada")
+            except Exception:
+                pass
     if not hasattr(obj, "PctSala"):
         obj.addProperty("App::PropertyFloat", "PctSala", g,
                         "Criterio RedAire: velocidad del aire en la sala ≤ este % de la de la boca (aviso)")
@@ -250,7 +258,7 @@ def plenum_checks(doc, room):
             continue
         mine = [x for x in (_behind(b, mouth) for b in boxes) if x is not None]
         for e in entries:
-            c = pl.check(poly, z0, h, e, mouth, mine, float(room.PctEntrada), float(room.PctSala),
+            c = pl.check(poly, z0, h, e, mouth, mine, float(getattr(room, "NEntrada", 2.0)), float(room.PctSala),
                          getattr(room, "Sector", ""))
             out.append((f"{n.Label}: {e.size} → boca Ø{mouth.d:.0f}", c, extra))
     return out
