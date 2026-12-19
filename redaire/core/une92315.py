@@ -96,12 +96,12 @@ def fitting_lines(res, duct_type: str, cfg: dict, net=None) -> List[Line]:
                 from .climaver import CORONA_SRC, ZAPATO_MM
                 e = si.insulation_mm or 25.0
                 lz = ZAPATO_MM / 1000
-                side = (zd[0] + 2 * e) / 1000
-                m2 = 4 * side * lz + lz * lz + (math.sqrt(2) - 1) * side * lz + side * side
+                w, h = (zd[0] + 2 * e) / 1000, (zd[1] + 2 * e) / 1000
+                m2 = 2 * (w + h) * lz + lz * lz + (math.sqrt(2) - 1) * h * lz + w * h
                 out.append(Line(f.id, so.id, "zapato", m2,
                                 f"{UNE} 3.4 por la cara exterior: zapato {zd[0]:.0f}x{zd[1]:.0f} con tapa para el "
-                                f"manguito corona Ø{so.section.a:.0f} ({CORONA_SRC}): 4·{c(side)}·{c(lz)} + cara a 45° "
-                                f"+ tapa {c(side)}² = {c(m2)} m² (medida del zapato: criterio RedAire, VERIFICAR)"))
+                                f"manguito corona Ø{so.section.a:.0f} ({CORONA_SRC}): 2·({c(w)}+{c(h)})·{c(lz)} + cara a 45° "
+                                f"+ tapa {c(w)}·{c(h)} = {c(m2)} m² (medida del zapato: criterio RedAire, VERIFICAR)"))
             continue
         if so is None or so.section is None or not so.insulation_mm:
             continue

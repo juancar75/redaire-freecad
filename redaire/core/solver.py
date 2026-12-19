@@ -1242,7 +1242,12 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         for b in branches:
             f = next((x for x in fits.values() if x.node == n and x.seg_out == b and x.kind == "derivacion"), None)
             sb, si = segs[b].section, segs[f.seg_in].section if f is not None else None
-            if f is None or cv.zapato_dims(si, sb, u_in, _vec(net, segs[b].n_from, segs[b].n_to)) is None:
+            if f is None:
+                continue
+            if cv.zapato_dims(si, sb, u_in, _vec(net, segs[b].n_from, segs[b].n_to)) is None:
+                if sb.shape == "circular" and si is not None and si.shape == "rectangular":
+                    warnings.append(f"Nudo {n}: el manguito corona Ø{sb.a:.0f} no cabe en un zapato del conducto "
+                                    f"{si.label()} (manual CLIMAVER 3.3); se mide como injerto: revisa la medida")
                 continue
             c, note = cv.zapato_c(f.v_out / f.v_in if f.v_in else 1.0)
             f.k = c * max(1.0, (f.v_in / f.v_out) ** 2 if f.v_out > 0 else 1.0)
