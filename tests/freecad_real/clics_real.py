@@ -759,7 +759,6 @@ def flexible_difusor():
     from redaire.core import geom3d, plantas, termgeo
     from redaire.gui import commands, floor_wizard, floors, objects, place_tool, route_tool, start
     LOG.append("== Oficina: flexible a la boca de los difusores")
-    CARA = 2300.0                                     # altura de la cara (falso techo), 500 mm bajo el eje
     doc = start.start(None, "clima_oficinas")
     App.setActiveDocument(doc.Name)
     floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=2700.0))
@@ -785,16 +784,20 @@ def flexible_difusor():
     press("RedAire_Place")
     pt = place_tool.ACTIVE[-1]
     pn = pt.panel
-    puestos = (("difusor", "KOOLAIR DF-RA", 300, [(3000, 4800), (6000, 4800)]),
-               ("difusor", "KOOLAIR DF-LIT-E-4.0", 200, [(4500, 1300)]),
-               ("boca", "KOOLAIR KVE (impulsión)", 100, [(8000, 1300)]))
-    for kind, model, q, pts in puestos:
+    zc = (max(zd) if zd else z + 2450.0) - z            # eje del conducto sobre el suelo
+    # cara del DF-RA a la cota de su boca lateral (llega en horizontal); lineal y boca, 450 mm bajo el eje (bajada)
+    puestos = (("difusor", "KOOLAIR DF-RA", 300, [(3000, 4800), (6000, 4800)], zc - 150.0),
+               ("difusor", "KOOLAIR DF-LIT-E-4.0", 200, [(4500, 1300)], zc - 450.0),
+               ("boca", "KOOLAIR KVE (impulsión)", 100, [(8000, 1300)], zc - 450.0))
+    CARAS = {}
+    for kind, model, q, pts, cara in puestos:
+        CARAS[model] = cara
         pn.kind.setCurrentIndex(max(pn.kind.findText(kind), 0))
         i = pn.model.findText(model)
         check(i >= 0, f"modelo {model} en la lista de impulsión")
         pn.model.setCurrentIndex(max(i, 0))
         pn.flow.setValue(q)
-        pn.height.setValue(CARA)
+        pn.height.setValue(cara)
         for x, y in pts:
             m.move(x, y, z)
             m.click(x, y, z)
@@ -835,7 +838,8 @@ def flexible_difusor():
                    f"fin del flexible {tuple(round(c) for c in end) if end else '-'}; cara a {face and round(face - z)} mm; "
                    f"{g.note[:120] if g else ''}")
         check(bool(flex), f"{tr.name}: le llega flexible")
-        check(face is not None and abs(face - z - CARA) < 2, f"{tr.name}: cara a {CARA:.0f} mm (pinchada)")
+        cara = CARAS.get(tr.model, 0.0)
+        check(face is not None and abs(face - z - cara) < 2, f"{tr.name}: cara a {cara:.0f} mm (pinchada)")
         if end and boca is not None:
             top = boca.origin[2] + boca.params[1] + boca.params[2] if abs(boca.frame[2][2]) > 0.9 else boca.origin[2]
             gap = math.dist(end, (boca.origin[0], boca.origin[1], top)) if abs(boca.frame[2][2]) > 0.9 else \
@@ -874,8 +878,8 @@ def flexible_difusor():
                 FAIL.append(f"IFC del flexible: {e}")
             shutil.copy(path, os.path.join(ROOT, "artefactos", "flexible_difusor.ifc"))
     v = Gui.ActiveDocument.ActiveView
-    for o in doc.Objects:                             # el plano fuera: solo la red
-        if o.TypeId == "Part::Feature" and not objects.proxy_type(o):
+    for o in doc.Objects:                             # el plano y las plantas fuera: solo la red y sus equipos
+        if objects.proxy_type(o) not in ("RedAire_Network", "RedAire_Terminal", "RedAire_Source"):
             try:
                 o.Visibility = False
             except Exception:
