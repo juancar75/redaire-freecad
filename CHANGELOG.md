@@ -1,5 +1,16 @@
 # Cambios de RedAire
 
+## 0.174.0 — 2026-12-19
+
+- **Suelo en pendiente** (barra Garaje y Pasos, opcional): marcas una zona donde el suelo no está a la cota de la
+  planta (rampa, zona inclinada), su punto más bajo y el más alto con su altura. Al calcular, RedAire mira el suelo
+  bajo cada tramo (cada 25 cm y en el borde de la zona) y **avisa** del tramo bajo el que no queda la altura libre de
+  paso de la planta (CTE DB-SUA 2, 1.1), con la zona y su pendiente. Solo avisa: no cambia el conducto (Juancar:
+  «lo que quiero es que avises»).
+- Ficha KOOLAIR 20-45-H: marco L + 28 × H + 28 comprobado. La serie 20 no da largo máximo (fabrican medidas
+  especiales bajo demanda y refuerzan la aleta pasados 490 mm): la medida especial lo dice; el tope de 2 m sigue
+  siendo hipótesis de RedAire.
+
 ## 0.173.3 — 2026-12-19
 
 - El conducto sigue hasta su tapa pasada la última rejilla (regla de Juancar): la punta sin caudal de hasta 1,5 m

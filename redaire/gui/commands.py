@@ -1570,6 +1570,20 @@ class CmdGarageArea(_CmdGarage):
         zone_tool.start(App.ActiveDocument)
 
 
+class CmdFloorSlope(_CmdGarage):
+    """Garaje: zona de suelo en pendiente (rampa…): el cálculo avisa si bajo un conducto no queda la altura libre."""
+    ICON = "RedAire_FloorSlope.svg"
+    MENU = "Suelo en pendiente"
+    TIP = ("Marca una zona donde el suelo no está a la cota de la planta (rampa, zona inclinada): sus esquinas, el "
+           "punto más bajo y el más alto con su altura. Al calcular, RedAire AVISA en cada tramo bajo el que no quede "
+           "la altura libre de paso de la planta (CTE DB-SUA 2: 2,20 m; Madrid 2,10 m puntual bajo conductos). No "
+           "cambia el conducto.")
+
+    def Activated(self):
+        from . import slope_tool
+        slope_tool.start(App.ActiveDocument)
+
+
 class CmdReadPlan(_Cmd):
     """Reconocer el plano de arquitectura de la planta activa: qué es cada capa (gui/arq_tool.py)."""
     ICON = "RedAire_ReadPlan.svg"
@@ -3452,6 +3466,7 @@ COMMANDS = {
     "RedAire_GarageZones": CmdGarageZones(),
     "RedAire_GarageCFD": CmdGarageCFD(),
     "RedAire_GarageArea": CmdGarageArea(),
+    "RedAire_FloorSlope": CmdFloorSlope(),
     "RedAire_ReadPlan": CmdReadPlan(),
     "RedAire_CountParking": CmdCountParking(),
     "RedAire_Structure": CmdStructure(),

@@ -737,6 +737,11 @@ class DuctNetwork(_Proxy):
             net.floors_clear = clear_table(doc)
         except Exception:
             net.floors_clear = []
+        try:                                         # suelo en pendiente: solo aviso de altura libre
+            from .slope_tool import slopes as _slopes
+            net.slopes = _slopes(doc)
+        except Exception:
+            net.slopes = []
         if size_rules:                               # forma y cotas fijadas al dibujar (o en la línea)
             net.apply_line_sizes(size_rules)
         user_locks = get_locks(obj)                  # «Fijar medidas» del panel de resultados: manda

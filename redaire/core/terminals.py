@@ -201,7 +201,9 @@ def exterior_note(model: str) -> str:
     return fr["source"] if fr else f"{model}: la ficha no da el marco; se cuenta la medida nominal (VERIFICAR)"
 
 
-#: largo máximo de una rejilla lineal de medida especial (HIPÓTESIS de RedAire: VERIFICAR con el fabricante)
+#: largo máximo de una rejilla lineal de medida especial (HIPÓTESIS de RedAire: VERIFICAR con el fabricante).
+#: La ficha de la serie 20 de KOOLAIR no da largo máximo: «bajo demanda pueden fabricarse dimensiones
+#: especiales» y, si la aleta pasa de 490 mm, se le añaden refuerzos.
 LONG_MAX_MM = 2000.0
 LONG_STEP_MM = 50.0
 
@@ -234,7 +236,7 @@ def special_group(cat: dict, size: str) -> Optional[dict]:
     k = (L * H) / (Lr * Hr)
     out = {"q": [q * k for q in g["q"]], "dp": list(g["dp"]), "sizes": [size],
            "special": f"MEDIDA ESPECIAL {size} (HIPÓTESIS: datos de {ref} de la ficha escalados por área × {k:.2f}, a igual "
-                      "velocidad; VERIFICAR con el fabricante)"}
+                      "velocidad; la ficha KOOLAIR admite otras medidas bajo demanda: VERIFICAR con el fabricante)"}
     if g.get("lwa"):
         out["lwa"] = [v + 10.0 * math.log10(k) for v in g["lwa"]]
     if g.get("vk"):

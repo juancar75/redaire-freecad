@@ -162,6 +162,10 @@ STEPS_GARAJE: List[Step] = [
     Step("salida", "Salida del aire de cada extractor",
          "Eliges el extractor y por dónde sale su aire: cubierta, zona pisable o calzada por rejilla (en Madrid, "
          "OCAS art. 20). Te pide solo los datos de ese caso y te dice en vivo si cumple.", "RedAire_GarageOutlet"),
+    Step("pendiente", "Suelo en pendiente",
+         "Si el suelo no está todo a la cota de la planta (rampa, zona inclinada): marca la zona, su punto más bajo y "
+         "el más alto. Al calcular, RedAire avisa donde bajo un conducto no quede la altura libre de paso.",
+         "RedAire_FloorSlope", optional=True),
     Step("calcular", "Reparte el caudal y calcula",
          "Reparte el caudal exigido de cada planta en sus rejillas y en la admisión natural: calcula solo.",
          "RedAire_GarageDistribute"),
@@ -476,6 +480,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "mando": n("cuadro_mando"), "bomberos": n("cuadro_bomberos"),
             "informe": bool(state.get("informe")), "bc3": bool(state.get("bc3")),
             "zonas": bool(state.get("zonas")), "cfd": bool(state.get("cfd")), "zona": n("zonas_garaje"),
+            "pendiente": n("pendientes"),
             "estructura": n("estructura"), "montante": n("montantes"), "plantas": n("plantas"),
             "equilibrar": bool(state.get("equilibrar")), "sectorizacion": bool(state.get("sectorizacion")),
             "compuerta_iman": n("cf_mano"), "sala": n("salas_ventiladores"), "conducto_ei": n("conductos_ei"),

@@ -463,6 +463,8 @@ superficie útil. También puedes pinchar las esquinas sobre el DXF (Retroceso d
 termina) o seleccionar antes una polilínea cerrada. Su área pasa a la superficie útil de la planta (suma de sus
 zonas) y su contorno recorta las zonas de extracción.
 
+**Suelo en pendiente** (barra Garaje, Pasos): si una parte del suelo no está a la cota de la planta (rampa, zona inclinada), pincha las esquinas de esa zona (Enter o clic en la primera termina), luego el punto más bajo y su altura sobre la cota de la planta en m, y por último el punto más alto y la suya. Al calcular, RedAire mira el suelo bajo cada tramo cada 25 cm y AVISA en el tramo bajo el que no quede la altura libre de paso de la planta (CTE DB-SUA 2: 2,20 m; Madrid 2,10 m puntual bajo conductos), con la zona y su pendiente. Solo avisa: no cambia el conducto; tú decides si lo subes, lo aplanas o lo desvías.
+
 **Separación entre rejillas de extracción**: al colocarlas (imán o colocar y conectar) el recuadro amarillo dice
 la distancia a la más cercana de la planta (< 10 m, HS 3 3.1.4.2-3 b; la UNE 100166 dice lo mismo). Botón
 **Zonas de extracción (Voronoi)** (barra Garaje): dibuja la zona más cercana a cada rejilla; verde si ≤ 100 m²

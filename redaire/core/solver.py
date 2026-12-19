@@ -938,10 +938,16 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             fl_ = stc.floor_for(fclear, min(pa[2], pb[2]))
             vert = sec.a if sec.shape == "circular" else sec.b
             if fl_ is not None and abs(pa[2] - pb[2]) <= 1.0:
-                free = pa[2] - vert / 2 - fl_[0]
+                floor_z, slope = fl_[0], None
+                if getattr(net, "slopes", None):          # suelo en pendiente (core/slope.py): solo aviso
+                    from .slope import floor_under
+                    floor_z, slope = floor_under(pa, pb, fl_[0], net.slopes)
+                free = pa[2] - vert / 2 - floor_z
                 sr.clear_height = free
                 if free + 1e-6 < fl_[1]:
-                    warnings.append(f"Tramo {sid}: bajo el conducto quedan {free / 1000:.2f} m libres; mínimo "
+                    where = (f" sobre «{slope.name}» (pendiente {slope.percent:.1f} %, suelo a "
+                             f"{(floor_z - fl_[0]) / 1000:+.2f} m de la cota de la planta)") if slope else ""
+                    warnings.append(f"Tramo {sid}: bajo el conducto quedan {free / 1000:.2f} m libres{where}; mínimo "
                                     f"{fl_[1] / 1000:.2f} m (CTE DB-SUA 2, 1.1)")
         fs = sr.flow_section
         sr.v = fs.velocity(sr.q)
