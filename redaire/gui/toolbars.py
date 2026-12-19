@@ -72,7 +72,9 @@ _CLIMA = [("RedAire · Trazado climatización", ["RedAire_Guide", "RedAire_Sourc
                                                 "RedAire_Noise"]),
           ("RedAire · Documentos climatización", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet",
                                                   "RedAire_ExportBC3"])]
-for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas"):
+#: ambientes de climatización (comparten barras, pasos y menú)
+CLIMAS = ("clima_oficinas", "clima_residencias", "clima_viviendas", "clima_gimnasio", "clima_colegio")
+for _k in CLIMAS:
     BY_AMBIENTE[_k] = _CLIMA
 BY_AMBIENTE["ventilacion_viviendas"] = [
     ("RedAire · Viviendas", ["RedAire_ReadPlan", "RedAire_DwFromPlan", "RedAire_DwRoom", "RedAire_DwSetup", "RedAire_DwDistribute", "RedAire_DwCheck"]),
@@ -97,7 +99,7 @@ HIDE_IN_AMBIENTE = {
     "zonas_comunes": ["RedAire · Trazado", "RedAire · Climatización", "RedAire · Editar red", "RedAire · Cálculo",
                       "RedAire · Documentos"],
 }
-for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas", "ventilacion_viviendas", "asbuilt_garaje"):
+for _k in CLIMAS + ("ventilacion_viviendas", "asbuilt_garaje"):
     HIDE_IN_AMBIENTE[_k] = ["RedAire · Trazado", "RedAire · Climatización", "RedAire · Editar red",
                             "RedAire · Cálculo", "RedAire · Documentos"]
 #: botones de las barras ocultas que siguen en el menú RedAire en ese ambiente (poco usados, pero aplican)
@@ -115,7 +117,7 @@ _MENU_RED = ["RedAire_Terminal", "RedAire_Network", "RedAire_Series", "RedAire_C
              "RedAire_FireDuct", "RedAire_CopyArea",
              "RedAire_LockSize", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Query", "RedAire_Text",
              "RedAire_Dimension", "RedAire_CutLine", "RedAire_ExportView", "RedAire_Workshop"]
-for _k in ("clima_oficinas", "clima_residencias", "clima_viviendas"):
+for _k in CLIMAS:
     MENU_IN_AMBIENTE[_k] = ["RedAire_Diffuser", "RedAire_Flex"] + _MENU_RED
 MENU_IN_AMBIENTE["asbuilt_garaje"] = ["RedAire_Riser", "RedAire_Silencer", "RedAire_GarageNatural",
                                       "RedAire_ReadPlan", "RedAire_Balance", "RedAire_Clash"] + _MENU_RED
