@@ -289,6 +289,9 @@ def _grille_necks(net, st, cfg, term_at, parent_seg, oriented, node_nt, warnings
     return out
 
 
+#: largo máximo (m) de la punta tras la última rejilla que sigue con la medida del conducto (criterio RedAire)
+TAIL_MAX_M = 1.5
+
 #: holgura (mm) entre el alto de una rejilla lateral y el alto del conducto (criterio RedAire)
 GRILLE_SIDE_MARGIN_MM = 50.0
 
@@ -1430,6 +1433,24 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
     res = Result(segs, fits, terms, q_total=node_q[root] - sum(t.flow for t in dis), warnings=warnings, library=lib.name,
                  system=st.system, pressure=st.signed_pressure, seal_class=fab.seal_class(st.pressure_class),
                  settings=st)
+    # tapa tras la última rejilla (regla de Juancar, 2026-12-09: el conducto sigue ~0,7 m pasada la última
+    # rejilla y acaba en tapa): la punta sin caudal de hasta TAIL_MAX_M que sale de un nudo con rejilla lleva la
+    # medida del tramo que llega, para que la rejilla quede entera sobre la chapa (criterio RedAire). Al final, para que no
+    # cambie el cálculo: solo dibujo, medición y BIM
+    for sid, sr in segs.items():
+        if sr.section is not None or sr.q > 0 or sr.length > TAIL_MAX_M + 1e-6:
+            continue
+        a = sr.n_from
+        par = segs.get(parent_seg.get(a))
+        if par is None or par.section is None or children.get(sr.n_to):
+            continue
+        if a not in term_at and not any(n in term_at for c in children.get(a, [])
+                                        for n in [oriented[c][1]] if c != sid):
+            continue
+        sr.section, sr.size_src = par.section, "tapa tras la última rejilla: medida del tramo que llega (criterio RedAire)"
+        sr.thickness, sr.thickness_src = par.thickness, par.thickness_src      # misma chapa
+        warnings[:] = [w for w in warnings if w != f"Tramo {sid} sin caudal" and w != f"Extremo {sr.n_to} sin terminal (fondo de saco)"]
+
     out_ids = {t.id for t in dis}
     suct = [t for t in terms.values() if t.id not in out_ids]
     if all(t.dp_total is not None for t in terms.values()):

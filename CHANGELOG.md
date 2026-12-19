@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.173.3 — 2026-12-19
+
+- El conducto sigue hasta su tapa pasada la última rejilla (regla de Juancar): la punta sin caudal de hasta 1,5 m
+  que sale de un nudo con rejilla lleva la medida del tramo que llega, se dibuja, se mide y va al IFC (sin cambiar
+  el cálculo). Así una rejilla cerca del final queda entera sobre la chapa, sin codo ni transformación colgando.
+
 ## 0.173.2 — 2026-12-19
 
 - Regla de Juancar: una rejilla de alto H no va en un conducto más bajo (con marco y 50 mm de holgura). Si no cabe,

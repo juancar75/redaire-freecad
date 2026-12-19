@@ -75,6 +75,9 @@ def test_rejilla_abajo_colgada_sobre_la_chapa():
     seg = [s for s in res.segments.values() if s.section and s.section.shape == "rectangular"][0]
     assert abs(hi[2] - (z - seg.section.b / 2)) < 1.0
     assert not [f for f in g.fittings if f.kind == "embocadura"]
+    # el conducto sigue hasta su tapa pasada la rejilla, con la medida del que llega (sin codo hacia el cuello)
+    tail = [s for s in res.segments.values() if s.q <= 0 and net.nodes[s.n_to].xyz[0] == 6000][0]
+    assert tail.section == seg.section and not [f for f in g.fittings if f.kind == "codo"]
 
 
 def test_rejilla_que_no_cabe_se_alarga():
