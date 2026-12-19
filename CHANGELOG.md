@@ -20,11 +20,12 @@
     montaje CLIMAVER 3.3, pp. 81-83), no con un injerto de chapa. Se dibuja (zapato de lado Ø + 50 mm, criterio
     RedAire a VERIFICAR, y como mucho del alto del principal; con el manguito), calcula con la K del zapato, se mide por la UNE 92315 y va al BC3 como
     «Manguito corona». En chapa sigue el injerto.
-  - **Sin cuadrado a redondo en CLIMAVER** (Juancar: «¿y la reducción cuadrada circular?»): donde el conducto
-    CLIMAVER sigue en circular, se cierra con una tapa de panel y el circular sale de un manguito corona en ella
-    (manual 3.3; el manual no tiene esa pieza en panel). Se dibuja, calcula como cambio brusco (SMACNA 14-12A,
-    θ 180°), se mide la tapa (UNE 92315), sale «Manguito corona … en tapa» en el BC3 y «Tapa con manguito corona»
-    en el IFC. Si el manguito no cabe en la tapa, aviso.
+  - **Transformación excéntrica de cuadrado a redondo** (Juancar: «tiene que reducir de cuadrado a circular
+    excéntrica y hacer un zapato»): donde el CLIMAVER sigue en circular, con eje centrado, la transformación queda
+    con la cara de arriba recta (criterio RedAire: conducto colgado del forjado) y el circular rígido que sigue sube
+    (alto − Ø)/2 hasta los flexibles. Con eje guía arriba o abajo, como siempre.
+  - Zapato también cuando el Ø del difusor es mayor que el alto del principal: el zapato es más alto que el
+    principal y sobresale (aviso, para que se pueda subir el alto o bajar el Ø).
 
 ## 0.178.0 — 2026-12-19
 

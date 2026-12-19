@@ -1180,17 +1180,6 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         if f.kind == "codo" and f.node in tacon and f.shape == "rectangular":
             f.subtype = "tacón"                                # no cabe el codo de radio (core/geom3d.py)
             f.detail = "codo de tacón: garganta en escuadra y talón achaflanado (no cabe el de radio)"
-        if (f.kind == "reduccion" or (f.kind == "derivacion" and f.path == "recto")) and st.duct_type == "climaver":
-            from .climaver import CORONA_SRC, tapa_corona
-            si_, so_ = segs[f.seg_in].section, segs[f.seg_out].section
-            if tapa_corona(si_, so_):                          # sin pieza de cuadrado a redondo en panel (3.3)
-                if f.kind == "reduccion":
-                    f.subtype = "tapa"
-                f.detail = f"tapa del conducto CLIMAVER con manguito corona Ø{so_.a:.0f} ({CORONA_SRC})"
-            elif si_ is not None and so_ is not None and si_.shape == "rectangular" and so_.shape == "circular" \
-                    and f.kind == "reduccion":
-                warnings.append(f"Nudo {f.node}: el manguito corona Ø{so_.a:.0f} no cabe en la tapa del conducto "
-                                f"{si_.label()} (manual CLIMAVER 3.3); se dibuja una transformación: revisa la medida")
         k, src = lib.k(f)
         ch = chosen.get(f.node)
         if ch is not None and f.kind in ("codo", "reduccion"):
@@ -1255,11 +1244,15 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             sb, si = segs[b].section, segs[f.seg_in].section if f is not None else None
             if f is None:
                 continue
-            if cv.zapato_dims(si, sb, u_in, _vec(net, segs[b].n_from, segs[b].n_to)) is None:
-                if sb.shape == "circular" and si is not None and si.shape == "rectangular":
-                    warnings.append(f"Nudo {n}: el manguito corona Ø{sb.a:.0f} no cabe en un zapato del conducto "
-                                    f"{si.label()} (manual CLIMAVER 3.3); se mide como injerto: revisa la medida")
+            dv = _vec(net, segs[b].n_from, segs[b].n_to)
+            zd = cv.zapato_dims(si, sb, u_in, dv)
+            if zd is None:
                 continue
+            ht = si.a if abs(dv[2]) > 0.98 * (sum(x * x for x in dv) ** 0.5 or 1.0) else si.b
+            if sb.shape == "circular" and zd[1] > ht + 1.0:
+                warnings.append(f"Nudo {n}: el zapato {zd[0]:.0f}x{zd[1]:.0f} del manguito corona Ø{sb.a:.0f} es más "
+                                f"alto que el conducto {si.label()} y sobresale; si no quieres que sobresalga, sube "
+                                "el alto del principal o baja el Ø del difusor")
             c, note = cv.zapato_c(f.v_out / f.v_in if f.v_in else 1.0)
             f.k = c * max(1.0, (f.v_in / f.v_out) ** 2 if f.v_out > 0 else 1.0)
             f.source, f.subtype = note, "zapato"

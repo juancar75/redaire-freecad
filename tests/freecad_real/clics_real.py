@@ -821,21 +821,17 @@ def flexible_difusor():
     LOG.append(f"  flexibles: {res.flex}")
     ders = [(f.node, f.subtype, f.detail) for f in res.fittings.values() if f.kind == "derivacion" and f.path == "ramal"]
     LOG.append(f"  derivaciones a los difusores: {ders}")
-    if getattr(nets[0], "TipoConducto", "") == "climaver":   # manual CLIMAVER 3.3: zapato y manguito corona
-        # zapato en cada salida, o aviso si el manguito corona no cabe en el alto del principal
-        sin_zapato = [nd for nd, sub, _ in ders if sub != "zapato"
-                      and not any(w.startswith(f"Nudo {nd}: el manguito corona") for w in res.warnings)]
-        check(not sin_zapato, f"CLIMAVER: cada salida circular al difusor es un zapato o avisa ({sin_zapato})")
     LOG.append(f"  avisos: {res.warnings}")
     from redaire.core.data import load_config
     pl = geom3d.plan(net, res, load_config())
-    if getattr(nets[0], "TipoConducto", "") == "climaver":   # manual 3.3: sin cuadrado a redondo, tapa y manguito
+    rc = []
+    if getattr(nets[0], "TipoConducto", "") == "climaver":   # Juancar: cuadrado a redondo excéntrica, cara recta
         rc = [(g.node, g.subtype) for g in pl.fittings if g.kind == "reduccion" and g.section_out is not None
               and g.section_in.shape == "rectangular" and g.section_out.shape == "circular"]
         LOG.append(f"  paso de rectangular a circular: {rc}")
-        mal = [nd for nd, sub in rc if sub != "tapa"
-               and not any(w.startswith(f"Nudo {nd}: el manguito corona") for w in res.warnings)]
-        check(not mal, f"CLIMAVER: el paso a circular es tapa con manguito corona o avisa ({mal})")
+        mal = [nd for nd, sub in rc if not sub.startswith("excéntrica")]
+        check(not mal, f"CLIMAVER: el paso a circular es una transformación excéntrica ({mal})")
+        check(all(sub == "zapato" for _, sub, _ in ders), "CLIMAVER: cada salida circular al difusor es un zapato")
     tgs = {g.tid: g for g in termgeo.plan_terminals(net, res, pl)}
     for tid, tt in net.terminals.items():
         tr = res.terminals[tid]
@@ -920,10 +916,10 @@ def flexible_difusor():
     import Part
     cerca = [(nd, "zapato") for nd, sub, _ in ders if sub == "zapato"]
     if getattr(nets[0], "TipoConducto", "") == "climaver":
-        cerca += [(nd, "tapa") for nd, sub in rc if sub == "tapa"]
+        cerca += [(nd, "transformacion") for nd, _ in rc]
     for nd, que in cerca:                             # vista de cerca de cada pieza (zapato, tapa con manguito)
         p = net.nodes[nd].xyz
-        for vista, nombre in (("viewIsometric", "iso"), ("viewRear", "lado")):
+        for vista, nombre in (("viewIsometric", "iso"), ("viewTop", "planta"), ("viewFront", "alzado")):
             b = doc.addObject("Part::Feature", "Zoom")
             b.Shape = Part.makeBox(900, 900, 600, App.Vector(p[0] - 450, p[1] - 450, p[2] - 300))
             doc.recompute()

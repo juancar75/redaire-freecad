@@ -448,8 +448,8 @@ def _add_network(res, settings, chapters, index, tarifa=None, recursos=None) -> 
         if dtype == "climaver":          # manual CLIMAVER 3.3: zapato con tapa y manguito corona de chapa
             pm = partida("RA2", ("MCOR", d), "ud", f"Manguito corona {dl}",
                          f"Manguito corona de chapa galvanizada {dl} con garras dobladas hacia el interior, en la "
-                         "tapa del zapato (o del extremo) del conducto CLIMAVER, para la conexión del flexible del "
-                         "difusor (manual de montaje CLIMAVER, 3.3), incluso cinta CLIMAVER y sellado.")
+                         "tapa del zapato del conducto CLIMAVER, para la conexión del flexible del difusor (manual "
+                         "de montaje CLIMAVER, 3.3), incluso cinta CLIMAVER y sellado.")
         else:
             pm = partida("RA2", ("MFLEX", d), "ud", f"Manguito para flexible {dl}",
                          f"Manguito de unión de conducto flexible {dl} con la derivación de chapa, incluso "
@@ -458,22 +458,6 @@ def _add_network(res, settings, chapters, index, tarifa=None, recursos=None) -> 
             _price(pm, tarifa, recursos, f"{pre}MF{d:.0f}", "ud", f"Manguito fibra/biflex Ø{d:.0f}",
                    tarifa.piece("manguito_flexible", d))
         pm.lines.append((circ, f"{fx['terminal']}", 1.0))
-
-    # --- CLIMAVER que sigue en circular: tapa con manguito corona (manual de montaje CLIMAVER 3.3)
-    if dtype == "climaver":
-        from .climaver import tapas
-        for f, d in tapas(res):
-            if getattr(res.segments.get(f.seg_out), "material", "") == "flexible":
-                continue                 # el manguito ya va con su conexión flexible (arriba)
-            dl = f"Ø{d:.0f}"
-            pm = partida("RA2", ("MCORT", d), "ud", f"Manguito corona {dl} en tapa",
-                         f"Manguito corona de chapa galvanizada {dl} con garras dobladas hacia el interior, en la "
-                         "tapa del extremo del conducto CLIMAVER donde sigue el conducto circular (manual de "
-                         "montaje CLIMAVER, 3.3), incluso tapa de panel, cinta CLIMAVER y sellado.")
-            if tarifa:
-                _price(pm, tarifa, recursos, f"{pre}MF{d:.0f}", "ud", f"Manguito fibra/biflex Ø{d:.0f}",
-                       tarifa.piece("manguito_flexible", d))
-            pm.lines.append((circ, f"{f.node}", 1.0))
 
     # --- registros de inspección y limpieza (core/registros.py, UNE-EN 12097): ud por medida y aislamiento
     for rg in getattr(res, "registros", []) or []:

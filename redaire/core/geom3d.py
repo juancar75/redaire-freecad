@@ -155,15 +155,6 @@ def plan(net, res, cfg: dict) -> Plan3D:
     guide = getattr(st, "guide", "centro") or "centro"
     cv_elbow = getattr(st, "climaver_elbow", "tres piezas") if is_cv else ""
 
-    def tapa(a, b, L):
-        """CLIMAVER que sigue en circular: tapa con manguito corona (manual 3.3), no transformación."""
-        if is_cv:
-            from .climaver import CORONA_LARGO_MM, TAPA_MM, tapa_corona
-            if tapa_corona(a, b):
-                return (TAPA_MM + CORONA_LARGO_MM, "tapa",
-                        f"tapa CLIMAVER con manguito corona Ø{b.a:.0f} (manual CLIMAVER 3.3)")
-        return L, "", ""
-
     def red_len(a, b):
         """Largo de la reducción (mm): UNE-EN 1506 entre circulares; CLIMAVER con la relación 7 a 1 del
         manual (p. 64); si no, el de la configuración."""
@@ -316,10 +307,8 @@ def plan(net, res, cfg: dict) -> Plan3D:
             if s_out.section != s_in.section and not done_red:
                 p0 = _add(p, u_out, trim_s[so])
                 L = min(red_len(s_in.section, s_out.section), 0.9 * (length[so] - trim_s[so]))
-                L, sub, note = tapa(s_in.section, s_out.section, L)
                 out.fittings.append(FitGeo("reduccion", node, p0, frames[so], s_in.section, s_out.section,
-                                           end=_add(p0, u_out, L), frame_out=frames[so], seg_out=so,
-                                           subtype=sub, note=note))
+                                           end=_add(p0, u_out, L), frame_out=frames[so], seg_out=so))
                 trim_s[so] += L
             dampers = [f for f in fits.get(node, []) if f.kind == "adicional" and f.subtype in DAMPER_TYPES]
             if dampers:
@@ -423,10 +412,9 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     if s_out.section != s_in.section:
                         p0 = _add(p, unit[so], trim_s[so])
                         L = min(red_len(s_in.section, s_out.section), 0.9 * (length[so] - trim_s[so]))
-                        L, sub, note = tapa(s_in.section, s_out.section, L)
                         out.fittings.append(FitGeo("reduccion", node, p0, frames[straight], s_in.section,
                                                    s_out.section, end=_add(p0, unit[so], L), frame_out=frames[so],
-                                                   seg_out=so, subtype=sub, note=note))
+                                                   seg_out=so))
                         trim_s[so] += L
                 elif so in shoes:
                     wb, o, lz, hz = shoes[so]
@@ -494,7 +482,64 @@ def plan(net, res, cfg: dict) -> Plan3D:
             out.notes.append(f"Tramo {sid} más corto que sus piezas: revisar trazado")
     if guide in ("arriba", "abajo"):
         _apply_guide(out, segs, frames, into, children, guide)
+    elif is_cv:
+        _eccentric_round(out, segs, frames, children, net)
     return out
+
+
+def _eccentric_round(out: "Plan3D", segs, frames, children, net) -> None:
+    """CLIMAVER con eje centrado que sigue en circular (Juancar: «reducir de cuadrado a circular excéntrica»): la
+    transformación de cuadrado a redondo es excéntrica con la cara de ARRIBA recta (criterio RedAire: el conducto
+    va colgado del forjado), así que el circular que sigue sube (alto − Ø)/2. Sube todo lo rígido aguas abajo hasta
+    los flexibles (que se tienden desde la boca subida hasta el difusor, sin moverlo) y los terminales."""
+    up = lambda p, d: (p[0], p[1], p[2] + d)                       # noqa: E731
+    term_nodes = {t.node for t in net.terminals.values()}
+    for f in list(out.fittings):
+        if f.kind != "reduccion" or f.section_out is None or f.seg_out not in segs or \
+                f.section_in.shape != "rectangular" or f.section_out.shape != "circular" or \
+                abs(f.frame_in[2][2]) > 0.99:
+            continue
+        dz = (2 * _extent(f.frame_in, f.section_in, (0.0, 0.0, 1.0)) - f.section_out.a) / 2
+        if dz <= 0.5:
+            continue
+        f.end = up(f.end, dz)
+        f.subtype = "excéntrica, cara de arriba recta"
+        f.note = (f"transformación de cuadrado a redondo excéntrica, cara de arriba recta (el circular sube "
+                  f"{dz:.0f} mm)")
+        sub, stack = set(), [f.seg_out]                           # tramos rígidos aguas abajo
+        while stack:
+            sid = stack.pop()
+            sub.add(sid)
+            if getattr(segs[sid], "material", "") == "flexible" or segs[sid].n_to in term_nodes:
+                continue
+            stack.extend(children.get(segs[sid].n_to, []))
+        nodes = {segs[sid].n_to for sid in sub if getattr(segs[sid], "material", "") != "flexible"
+                 and segs[sid].n_to not in term_nodes}
+        for sid in sub:
+            sg = out.segments.get(sid)
+            if sg is None:
+                continue
+            sg.start = up(sg.start, dz)
+            if getattr(segs[sid], "material", "") != "flexible" and segs[sid].n_to not in term_nodes:
+                sg.end = up(sg.end, dz)
+                out.seg_dz[sid] = dz
+        for g in out.fittings:
+            if g.node not in nodes:
+                continue
+            g.start = up(g.start, dz)
+            if g.center is not None:
+                g.center = up(g.center, dz)
+            if g.end is not None:
+                g.end = up(g.end, dz)
+            for e in g.branch_elbows:
+                e.start = up(e.start, dz)
+                if e.center is not None:
+                    e.center = up(e.center, dz)
+                if e.end is not None:
+                    e.end = up(e.end, dz)
+            g.branch_starts = [(so, up(pt, dz)) for so, pt in g.branch_starts]
+        for nd in nodes:
+            out.node_dz[nd] = dz
 
 
 def _guide_dz(section, frame, guide: str) -> float:
@@ -535,7 +580,7 @@ def _apply_guide(out: "Plan3D", segs, frames, into, children, guide: str) -> Non
         if f.end is not None:
             d_out = _guide_dz(f.section_out or f.section_in, f.frame_out or f.frame_in, guide)
             f.end = up(f.end, d_out if f.kind in ("reduccion", "embocadura") else d_in)
-        if f.kind == "reduccion" and f.subtype != "tapa" and f.section_out is not None and abs(d_out - d_in) > 0.5:
+        if f.kind == "reduccion" and f.section_out is not None and abs(d_out - d_in) > 0.5:
             f.subtype = f"excéntrica, cara de {guide} recta"
         for e in f.branch_elbows:
             d_b = _guide_dz(e.section_in, e.frame_in, guide)
