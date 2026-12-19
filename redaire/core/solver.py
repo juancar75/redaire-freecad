@@ -320,7 +320,8 @@ def _grille_fit(net, res) -> Dict[str, tuple]:
             # nudo de paso: rejilla sobre el lateral del conducto que sigue (garajes): H ≤ alto − holgura
             hmax = feed.section.b - GRILLE_SIDE_MARGIN_MM
             lmax = _inline_room(net, res, t.node)
-            sel = tcat.fit_size(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax)
+            sel = tcat.fit_size(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax) or \
+                tcat.longer(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax)          # Juancar: alargarla
             room = f" y L ≤ {lmax:.0f} mm de cara recta" if lmax is not None else ""
             if sel is None:
                 out[t.id] = (None, f"AVISO: ninguna medida de {t.model} con marco H ≤ {hmax:.0f} mm (alto del conducto "
@@ -344,7 +345,8 @@ def _grille_fit(net, res) -> Dict[str, tuple]:
             hmax = side - GRILLE_SIDE_MARGIN_MM
             lmax = _inline_room(net, res, feed.n_from)
             room = f" y L ≤ {lmax:.0f} mm de cara recta" if lmax is not None else ""
-            sel = tcat.fit_size(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax)
+            sel = tcat.fit_size(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax) or \
+                tcat.longer(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax)          # Juancar: alargarla
             if sel is None:
                 out[t.id] = (None, f"AVISO: ninguna medida de {t.model} con marco H ≤ {hmax:.0f} mm ({what} del conducto "
                                    f"{main.section.label()} − {GRILLE_SIDE_MARGIN_MM:.0f}){room} da {t.flow:.0f} m3/h. "
@@ -460,8 +462,13 @@ def _fixed_grille_check(net, res) -> Dict[str, str]:
             bad.append(f"se sale del tramo recto: L con marco {L:.0f} > {lmax:.0f} mm de cara libre hasta el "
                        "extremo, codo, te o rejilla de al lado")
         if bad:
-            out[t.id] = (f"rejilla {t.size} " + "; ".join(bad) + f" (marco: {tcat.exterior_note(t.model)}). "
-                         "Quita la medida fija, muévela o cambia el conducto")
+            tip = "Quita la medida fija, muévela o cambia el conducto"
+            if H > hmax + 1e-6:                      # Juancar: no una más pequeña (barrido): alargarla
+                ak = tcat.effective_area_cm2(t.model, t.size)
+                lg = tcat.longer(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax, min_ak=ak)
+                if lg is not None:
+                    tip = f"Alárgala con la misma área efectiva: {lg.size} (cabe con marco). " + tip
+            out[t.id] = (f"rejilla {t.size} " + "; ".join(bad) + f" (marco: {tcat.exterior_note(t.model)}). " + tip)
     return out
 
 

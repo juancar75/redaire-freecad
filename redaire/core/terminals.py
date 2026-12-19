@@ -167,6 +167,12 @@ def select(model: str, q: float, size: Optional[str] = None, lwa_max: float = 35
                 if sel is not None and not ok:
                     sel.source += f" — AVISO: {why}"
                 return sel
+        g = special_group(cat, size)
+        if g is not None:
+            sel = evaluate(g, q, cat, size)
+            if sel is not None:
+                sel.source += "; " + g["special"]
+            return sel
         raise ValueError(f"{size} no está en la tabla de {model}")
     for g in sorted(cat["groups"], key=lambda g: g["q"][-1]):   # de menor a mayor capacidad
         fits = [s for s in g["sizes"] if duct_ok(cat, s, duct_d)[0]]
@@ -193,6 +199,97 @@ def exterior(model: str, size: str):
 def exterior_note(model: str) -> str:
     fr = (catalogs().get(model) or {}).get("marco")
     return fr["source"] if fr else f"{model}: la ficha no da el marco; se cuenta la medida nominal (VERIFICAR)"
+
+
+#: largo máximo de una rejilla lineal de medida especial (HIPÓTESIS de RedAire: VERIFICAR con el fabricante)
+LONG_MAX_MM = 2000.0
+LONG_STEP_MM = 50.0
+
+
+def special_group(cat: dict, size: str) -> Optional[dict]:
+    """Datos de una medida especial «más alargada» L×H que no está en la tabla de selección: la de la tabla con el
+    MISMO alto H y el mayor largo ≤ L, escalada por el área (a igual velocidad en el área efectiva: mismo vk y ΔP,
+    caudal × A/Aref, LwA + 10·log(A/Aref), alcance × √(A/Aref)). HIPÓTESIS de RedAire (la ficha no la da): se marca
+    para verificar con el fabricante. None si no hay medida de referencia o pasa de ``LONG_MAX_MM``."""
+    try:
+        L, H = parse_size(size)
+    except ValueError:
+        return None
+    if L > LONG_MAX_MM + 1e-6 or cat.get("kind") == "louver":
+        return None
+    best = None
+    for g in cat.get("groups", []):
+        for sz in g.get("sizes", []):
+            if "x" not in sz.lower():
+                continue
+            try:
+                Lr, Hr = parse_size(sz)
+            except ValueError:
+                continue
+            if abs(Hr - H) < 1e-6 and Lr <= L + 1e-6 and (best is None or Lr > best[0]):
+                best = (Lr, Hr, sz, g)
+    if best is None:
+        return None
+    Lr, Hr, ref, g = best
+    k = (L * H) / (Lr * Hr)
+    out = {"q": [q * k for q in g["q"]], "dp": list(g["dp"]), "sizes": [size],
+           "special": f"MEDIDA ESPECIAL {size} (HIPÓTESIS: datos de {ref} de la ficha escalados por área × {k:.2f}, a igual "
+                      "velocidad; VERIFICAR con el fabricante)"}
+    if g.get("lwa"):
+        out["lwa"] = [v + 10.0 * math.log10(k) for v in g["lwa"]]
+    if g.get("vk"):
+        out["vk"] = list(g["vk"])
+    if g.get("x"):
+        out["x"] = [v * math.sqrt(k) for v in g["x"]]
+    return out
+
+
+def longer(model: str, q: float, lwa_max: float = 35.0, max_h: Optional[float] = None,
+           max_l: Optional[float] = None, vk_max: Optional[float] = None,
+           min_ak: Optional[float] = None) -> Optional[Selection]:
+    """Regla de Juancar (2026-12-19): si la rejilla no cabe en el alto del conducto, NO se baja a una más pequeña
+    (no cumpliría el barrido): se alarga. Parte de la medida de la tabla que cumple caudal, LwA, vk y el área
+    efectiva ``min_ak`` (cm²), y toma el mayor alto H de la ficha que cabe con marco en ``max_h``, con el largo
+    que da al menos la misma área (en pasos de ``LONG_STEP_MM``), sin pasar de ``max_l`` (con marco) ni de
+    ``LONG_MAX_MM``. Medida especial: ver ``special_group``. None si no hay ninguna."""
+    cat = catalogs()[model]
+    if cat.get("kind") == "louver":
+        return None
+    heights = sorted({parse_size(sz)[1] for g in cat["groups"] for sz in g["sizes"] if "x" in sz.lower()},
+                     reverse=True)
+    fr = cat.get("marco") or {}
+    dL, dH = float(fr.get("dL", 0.0)), float(fr.get("dH", 0.0))
+    for g in sorted(cat["groups"], key=lambda g: g["q"][-1]):
+        for sz in g["sizes"]:
+            if "x" not in sz.lower():
+                continue
+            L0, H0 = parse_size(sz)
+            sel = evaluate(g, q, cat, sz)
+            if sel is None or sel.extrapolated or (sel.lwa is not None and sel.lwa > lwa_max) or \
+                    (vk_max and sel.vk is not None and sel.vk > vk_max):
+                continue
+            ak = effective_area_cm2(model, sz)
+            if min_ak and ak is not None and ak < min_ak - 1e-6:
+                continue
+            for H in heights:
+                if max_h is not None and H + dH > max_h + 1e-6:
+                    continue
+                L = math.ceil(L0 * H0 / H / LONG_STEP_MM) * LONG_STEP_MM
+                need = min_ak if min_ak else ak                  # el área efectiva no baja (barrido)
+                while need and L <= LONG_MAX_MM + 1e-6 and \
+                        (effective_area_cm2(model, f"{L:.0f}x{H:.0f}") or need) < need - 1e-6:
+                    L += LONG_STEP_MM
+                if L > LONG_MAX_MM + 1e-6 or (max_l is not None and L + dL > max_l + 1e-6):
+                    continue
+                new = f"{L:.0f}x{H:.0f}"
+                try:
+                    s2 = select(model, q, new, lwa_max)
+                except ValueError:
+                    continue
+                if s2 is None or (s2.lwa is not None and s2.lwa > lwa_max):
+                    continue
+                return s2
+    return None
 
 
 def lowest(model: str, size: str, max_h: Optional[float] = None) -> Optional[str]:
@@ -265,7 +362,11 @@ def effective_area_cm2(model: str, size: str) -> Optional[float]:
         except (ValueError, IndexError):
             return None
     key = size.replace(" ", "").lower()
-    for g in cat.get("groups", []):
+    groups = list(cat.get("groups", []))
+    if not any(key in [x.lower() for x in g["sizes"]] for g in groups):
+        sg = special_group(cat, size)
+        groups = [sg] if sg is not None else []
+    for g in groups:
         if key in [x.lower() for x in g["sizes"]] and g.get("vk"):
             # q (m³/h) / 3,6 = l/s; l/s ÷ m/s = 10⁻³ m² = 10 cm²
             vals = [q / 3.6 / v * 10.0 for q, v in zip(g["q"], g["vk"]) if v]

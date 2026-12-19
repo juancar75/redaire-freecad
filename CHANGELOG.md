@@ -1,5 +1,13 @@
 # Cambios de RedAire
 
+## 0.173.2 — 2026-12-19
+
+- Regla de Juancar: una rejilla de alto H no va en un conducto más bajo (con marco y 50 mm de holgura). Si no cabe,
+  **se alarga** con la misma área efectiva, nunca una más pequeña (no cumpliría el barrido): en «Repartir caudal», en
+  el cálculo y en el aviso de una rejilla con medida fija (que propone la medida alargada). Si la ficha no tiene esa
+  medida, sale como **medida especial** con los datos de la del mismo alto escalados por área, marcada para verificar
+  con el fabricante (largo máximo 2 m, hipótesis).
+
 ## 0.173.1 — 2026-12-18
 
 - **Rejillas laterales y de abajo puestas con cuello** (imán y «Rejillas a lo largo del conducto») en conducto

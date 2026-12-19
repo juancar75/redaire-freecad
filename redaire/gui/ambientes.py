@@ -651,7 +651,8 @@ def _same_size(terms, q, k41: float = 1.0) -> None:
     (Ak ≥ 4·qve cm², qve = q/3,6 × ``k41``, que equivale a vk ≤ 2,5 / k41 m/s) y, de esa fila, **la medida
     más baja y alargada** (pedido de Juancar, 2026-12-08). Si las redes ya están calculadas, además cabe con
     su marco en el conducto: alto exterior ≤ alto del conducto − holgura (criterio RedAire); si en esa fila
-    no cabe ninguna, sube de fila. Solo en las que no tienen medida puesta por el usuario."""
+    no cabe ninguna, se ALARGA con la misma área efectiva (Juancar, 2026-12-19: «no cumpliría el barrido,
+    aumenta el largo»; ``terminals.longer``). Solo en las que no tienen medida puesta por el usuario."""
     from ..core import terminals as tcat
     from ..core.solver import GRILLE_SIDE_MARGIN_MM
     need = 4.0 * q / 3.6 * k41                       # cm²
@@ -679,6 +680,12 @@ def _same_size(terms, q, k41: float = 1.0) -> None:
                 continue
             low = tcat.lowest(model, sel.size, max_h)
             if low is None and max_h is not None:
+                # Juancar (2026-12-19): no cabe en el alto → se ALARGA, con la misma área efectiva (barrido); nunca
+                # una más pequeña. Medida especial marcada para verificar con el fabricante.
+                lg = tcat.longer(model, q, lwa, max_h, min_ak=max(need, ak or 0.0))
+                if lg is not None:
+                    size = lg.size
+                    break
                 vmax = (sel.vk or vmax) * 0.97 if sel.vk else vmax * 0.97   # fila más grande
                 continue
             size = low or sel.size

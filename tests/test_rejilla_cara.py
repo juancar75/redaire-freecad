@@ -75,3 +75,16 @@ def test_rejilla_abajo_colgada_sobre_la_chapa():
     seg = [s for s in res.segments.values() if s.section and s.section.shape == "rectangular"][0]
     assert abs(hi[2] - (z - seg.section.b / 2)) < 1.0
     assert not [f for f in g.fittings if f.kind == "embocadura"]
+
+
+def test_rejilla_que_no_cabe_se_alarga():
+    """Juancar (2026-12-19): una rejilla de alto H no cabe en un conducto más bajo; no se baja a una más pequeña
+    (no cumpliría el barrido): se alarga con la misma área efectiva (medida especial, a verificar)."""
+    from redaire.core import terminals as tcat
+    m = "KOOLAIR 20-45-H"
+    ak = tcat.effective_area_cm2(m, "800x300")
+    sel = tcat.longer(m, 900, 35, max_h=300 - 50, min_ak=ak)
+    L, H = tcat.parse_size(sel.size)
+    assert H + 28 <= 250 and L > 800
+    assert tcat.effective_area_cm2(m, sel.size) >= ak
+    assert "VERIFICAR" in sel.source and sel.lwa <= 35
