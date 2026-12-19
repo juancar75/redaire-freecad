@@ -447,7 +447,8 @@ def plan(net, res, cfg: dict) -> Plan3D:
                         t1 = _add(_add(t0, d, L), (0.0, 0.0, 1.0), dzt)
                         out.fittings.append(FitGeo("reduccion", node, t0, frames[so], zsec, s_out.section, end=t1,
                                                    frame_out=frames[so], seg_out=so, climaver=True,
-                                                   subtype="excéntrica, cara de arriba recta" if dzt else "",
+                                                   subtype="excéntrica, cara de arriba recta"
+                                                   if abs(d[2]) < 0.98 else "concéntrica",
                                                    note=note))
                         trim_s[so] += o + lz + L
                         start_dz[so] = dzt
