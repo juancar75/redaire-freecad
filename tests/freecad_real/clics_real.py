@@ -759,10 +759,10 @@ def flexible_difusor():
     from redaire.core import geom3d, plantas, termgeo
     from redaire.gui import commands, floor_wizard, floors, objects, place_tool, route_tool, start
     LOG.append("== Oficina: flexible a la boca de los difusores")
-    CARA = 2700.0                                     # altura de la cara (falso techo), bajo el conducto
+    CARA = 2300.0                                     # altura de la cara (falso techo), 500 mm bajo el eje
     doc = start.start(None, "clima_oficinas")
     App.setActiveDocument(doc.Name)
-    floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=3500.0))   # forjado alto: conducto sobre el techo
+    floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=2700.0))
     f = floors.floors(doc)[0]
     floors.activate(f)
     z = float(f.Cota)
@@ -864,7 +864,7 @@ def flexible_difusor():
                 ifc = ifcopenshell.open(path)
                 segs = ifc.by_type("IfcDuctSegment")
                 flx = [s for s in segs if str(getattr(s, "PredefinedType", "")) == "FLEXIBLESEGMENT"]
-                fits = [s for s in ifc.by_type("IfcDuctFitting") if "lexible" in (s.Name or "") + (s.Description or "")]
+                fits = [s for s in ifc.by_type("IfcDuctFitting") if "flexible" in (s.Name or "")]
                 ats = ifc.by_type("IfcAirTerminal")
                 LOG.append(f"  IFC: {len(segs)} tramos, {len(flx)} flexibles, curvas de flexible {len(fits)}, "
                            f"{len(ats)} difusores; piezas {sorted({(x.Name or '')[:40] for x in ifc.by_type('IfcDuctFitting')})[:12]}")

@@ -237,6 +237,8 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
             match = [f for f in calc if f.node == g.node and f.kind == "pantalon"]
         f = match[0] if match else None
         label, predefined = ("Pantalón", "JUNCTION") if pant else names[kind]
+        if kind == "codo" and g.subtype == "flexible":    # curva hecha con el propio conducto flexible
+            label = "Curva de flexible"
         props = _common(settings, label)
         props.update({"Nudo": ("IfcLabel", g.node),
                       "Entrada": ("IfcLabel", g.section_in.label()),
@@ -269,6 +271,9 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
             s_in = next((x for x in res.segments.values() if x.n_to == g.node), None)
         if s_in is not None and s_in.material:
             props["Material"] = ("IfcLabel", s_in.material)
+        if kind == "codo" and g.subtype == "flexible":
+            props["Material"] = ("IfcLabel", "flexible")
+            props["Radio_minimo_RITE_mm"] = _num(round(g.section_in.a))   # RITE IT 1.3.4.2.10.3: radio ≥ Ø
         node_ids = {x.id for x in calc if x.node == g.node}
         mine = [p for p in fit_pieces if p.ref in node_ids and id(p) not in used and _une_cat(p.kind) == predefined]
         used.update(id(p) for p in mine)
