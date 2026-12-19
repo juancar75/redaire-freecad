@@ -829,6 +829,13 @@ def flexible_difusor():
     LOG.append(f"  avisos: {res.warnings}")
     from redaire.core.data import load_config
     pl = geom3d.plan(net, res, load_config())
+    if getattr(nets[0], "TipoConducto", "") == "climaver":   # manual 3.3: sin cuadrado a redondo, tapa y manguito
+        rc = [(g.node, g.subtype) for g in pl.fittings if g.kind == "reduccion" and g.section_out is not None
+              and g.section_in.shape == "rectangular" and g.section_out.shape == "circular"]
+        LOG.append(f"  paso de rectangular a circular: {rc}")
+        mal = [nd for nd, sub in rc if sub != "tapa"
+               and not any(w.startswith(f"Nudo {nd}: el manguito corona") for w in res.warnings)]
+        check(not mal, f"CLIMAVER: el paso a circular es tapa con manguito corona o avisa ({mal})")
     tgs = {g.tid: g for g in termgeo.plan_terminals(net, res, pl)}
     for tid, tt in net.terminals.items():
         tr = res.terminals[tid]

@@ -1180,6 +1180,17 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         if f.kind == "codo" and f.node in tacon and f.shape == "rectangular":
             f.subtype = "tacón"                                # no cabe el codo de radio (core/geom3d.py)
             f.detail = "codo de tacón: garganta en escuadra y talón achaflanado (no cabe el de radio)"
+        if (f.kind == "reduccion" or (f.kind == "derivacion" and f.path == "recto")) and st.duct_type == "climaver":
+            from .climaver import CORONA_SRC, tapa_corona
+            si_, so_ = segs[f.seg_in].section, segs[f.seg_out].section
+            if tapa_corona(si_, so_):                          # sin pieza de cuadrado a redondo en panel (3.3)
+                if f.kind == "reduccion":
+                    f.subtype = "tapa"
+                f.detail = f"tapa del conducto CLIMAVER con manguito corona Ø{so_.a:.0f} ({CORONA_SRC})"
+            elif si_ is not None and so_ is not None and si_.shape == "rectangular" and so_.shape == "circular" \
+                    and f.kind == "reduccion":
+                warnings.append(f"Nudo {f.node}: el manguito corona Ø{so_.a:.0f} no cabe en la tapa del conducto "
+                                f"{si_.label()} (manual CLIMAVER 3.3); se dibuja una transformación: revisa la medida")
         k, src = lib.k(f)
         ch = chosen.get(f.node)
         if ch is not None and f.kind in ("codo", "reduccion"):

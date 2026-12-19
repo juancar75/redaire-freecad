@@ -483,12 +483,16 @@ class SmacnaLibrary:
         return c * ratio, _src(f"{table} (ramal, convergente)", clamped, hyp)
 
     # ---------------------------------------------------------- retorno: transiciones
+    def _theta(self, f):
+        """Ángulo de la reducción: 180° (cambio brusco) en la tapa con manguito corona de CLIMAVER."""
+        return 180.0 if getattr(f, "subtype", "") == "tapa" else self.contraction_angle
+
     def _reduction_conv(self, f):
         """En retorno la «reducción» del solver es una ampliación en el sentido del aire (de la
         sección pequeña del lado del terminal a la grande del lado del ventilador): 14-11, sobre
         la Pv de la sección pequeña, que es la de salida del solver. Si el solver ve una ampliación,
         en el sentido del aire es una contracción: 14-12A sobre la Pv del lado del ventilador."""
-        theta = self.contraction_angle
+        theta = self._theta(f)
         if f.a_in < f.a_out:                     # contracción en el sentido del aire
             a1_a = f.a_out / f.a_in
             c, clamped = interp2(CONTR_THETA, CONTR_A1A, CONTR_C, theta, max(a1_a, 2.0))
@@ -515,7 +519,7 @@ class SmacnaLibrary:
         """Ampliación en impulsión (p. ej. de la boca Ø de un equipo a un conducto mayor): 14-11A
         (cónica, circular) o 14-11B (piramidal, rectangular o transformación), C sobre la Pv de la
         sección pequeña, que aquí es la de entrada: K (sobre la salida) = C·(Vin/Vout)²."""
-        theta = self.contraction_angle
+        theta = self._theta(f)
         a1_a = f.a_out / f.a_in
         safe = a1_a < 2
         if f.shape == "rectangular" or f.shape_in == "rectangular":
@@ -542,6 +546,7 @@ class SmacnaLibrary:
         if a1_a < 1:
             return self._expansion(f)
         safe = a1_a < 2
-        c, clamped = interp2(CONTR_THETA, CONTR_A1A, CONTR_C, self.contraction_angle, max(a1_a, 2.0))
-        extra = f" (θ supuesto {self.contraction_angle:.0f}°" + (", A1/A<2: se toma 2, del lado seguro)" if safe else ")")
+        theta = self._theta(f)
+        c, clamped = interp2(CONTR_THETA, CONTR_A1A, CONTR_C, theta, max(a1_a, 2.0))
+        extra = (" (θ 180°: tapa CLIMAVER con manguito corona" if theta >= 180 else f" (θ supuesto {theta:.0f}°") + (", A1/A<2: se toma 2, del lado seguro)" if safe else ")")
         return c, _src("14-12A", clamped, extra)

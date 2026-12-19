@@ -87,6 +87,17 @@ def fitting_lines(res, duct_type: str, cfg: dict, net=None) -> List[Line]:
     c = lambda x: f"{x:.2f}".replace(".", ",")
     for f in res.fittings.values():
         so, si = segs.get(f.seg_out), segs.get(f.seg_in)
+        if m == "aislante" and so is not None and si is not None and so.section is not None and \
+                si.section is not None and (f.kind == "reduccion" or (f.kind == "derivacion" and f.path == "recto")):
+            from .climaver import CORONA_SRC, tapa_corona
+            if tapa_corona(si.section, so.section):
+                # el CLIMAVER sigue en circular: tapa del rectangular con el manguito corona (manual 3.3)
+                e = si.insulation_mm or 25.0
+                w, h = (si.section.a + 2 * e) / 1000, (si.section.b + 2 * e) / 1000
+                out.append(Line(f.id, so.id, "tapa", w * h,
+                                f"{UNE} 3.4 por la cara exterior: tapa {c(w)}·{c(h)} = {c(w * h)} m² con el manguito "
+                                f"corona Ø{so.section.a:.0f} ({CORONA_SRC})"))
+                continue
         if m == "aislante" and f.kind == "derivacion" and f.path == "ramal" and so is not None and \
                 so.section is not None and so.section.shape == "circular" and si is not None and si.section is not None:
             # salida circular a un difusor (manual CLIMAVER 3.3): zapato cuadrado de CLIMAVER con tapa y manguito
