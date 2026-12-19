@@ -3,7 +3,9 @@
 defecto, sección, datos que pide la normativa en cada planta) y añaden sus comprobaciones.
 
 Ambientes: ventilación de garajes, de zonas comunes y de viviendas (VMC individual, gui/viviendas.py), y
-climatización de oficinas, residencias y viviendas.
+climatización de oficinas, gimnasios, colegios, residencias y viviendas. Al entrar se elige primero el uso del
+edificio y luego el ambiente (core/usos.py, gui/start.py); cada climatización carga sus reglas de aire exterior
+(IDA del RITE y ocupación del DB-SI, core/usos.py).
 
 Climatización (RITE): circuito de trazado «impulsión» y la barra «RedAire · Climatización» con difusores,
 fancoils, recuperadores, «Simular con el ventilador real» y «Pérdidas térmicas del conducto».
@@ -42,9 +44,11 @@ AMBIENTES = {
     "garaje": ("Ventilación de garajes", "CTE DB-HS HS 3 (3.1.4.2) y DB-SI SI 3 apdo. 8", True),
     "ventilacion_viviendas": ("Ventilación de viviendas (VMC)", "CTE DB-HS 3", True),
     "zonas_comunes": ("Ventilación de zonas comunes", "CTE DB-HS 3, DB-SI, DB-HR y RITE", True),
-    "clima_oficinas": ("Climatización de oficinas", "RITE", True),
-    "clima_residencias": ("Climatización de residencias", "RITE", True),
+    "clima_oficinas": ("Climatización de oficinas", "RITE (IDA 2)", True),
+    "clima_residencias": ("Climatización de residencias", "RITE (IDA 2)", True),
     "clima_viviendas": ("Climatización de viviendas", "RITE", True),
+    "clima_gimnasio": ("Climatización de gimnasios", "RITE (IDA 3)", True),
+    "clima_colegio": ("Climatización de colegios", "RITE (IDA 2)", True),
     "asbuilt_garaje": ("As-built de garaje (desde el DWG)", "medición UNE 100716/100717, CTE DB-HS 3 y DB-SI", True),
 }
 #: ambientes que son un garaje (sus plantas llevan los datos del garaje y valen sus botones)
@@ -1238,8 +1242,12 @@ def applied_message(doc, key: str) -> str:
     elif key.startswith("clima_"):
         msg += ("\n\n· Circuito de trazado: impulsión."
                 "\n· Barra «RedAire · Climatización»: difusores, flexibles, fancoils, recuperadores, «Simular con el "
-                "ventilador real» (R, 7) y «Pérdidas térmicas del conducto» (R, 8)."
-                "\n\nSiguiente: dibuja la red con su ventilador o UTA (panel «Pasos») y pulsa «Calcular».")
+                "ventilador real» (R, 7) y «Pérdidas térmicas del conducto» (R, 8).")
+        from ..core import usos
+        reglas = usos.reglas_texto(key)
+        if reglas:
+            msg += "\n\nReglas de este uso:" + "".join("\n· " + r for r in reglas)
+        msg += "\n\nSiguiente: dibuja la red con su ventilador o UTA (panel «Pasos») y pulsa «Calcular»."
     return msg
 
 

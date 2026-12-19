@@ -207,11 +207,16 @@ fuera de gama, conducto rectangular para Jeremias), **rojo** no llega a los minu
 
 ## Empezar
 
-Al activar RedAire pregunta **¿Qué vas a hacer?**: elige el tipo de proyecto y lo prepara. Otra vez: botón *Nuevo proyecto* (barra Perfil).
+En el selector de bancos de FreeCAD sale **RedAire Conductos**. Al activarlo pregunta **¿Qué vas a hacer?**: primero el
+uso (garaje, oficinas, gimnasio, colegio, viviendas, residencias) y, si ese uso tiene varios proyectos, cuál
+(garaje: nuevo o as-built; viviendas: ventilación, climatización o zonas comunes). Se cargan sus normas, sus barras,
+sus Pasos y la forma de hacer las redes. Otra vez: botón *Nuevo proyecto* (barra Perfil).
 
 ## Ambiente climatización (barra Edificio → Ambiente del proyecto)
 
-**Climatización de oficinas, residencias o viviendas** (RITE): deja el circuito de trazado en impulsión y enseña
+**Climatización de oficinas, gimnasios, colegios, residencias o viviendas** (RITE): carga la categoría IDA del uso
+(IT 1.1.4.2.2: oficinas, colegios y residencias IDA 2, 12,5 l/s·persona; gimnasios IDA 3, 8 l/s·persona) y la
+ocupación de partida del DB-SI (SI 3, tabla 2.1) si el proyecto no la da; deja el circuito de trazado en impulsión y enseña
 solo lo que sigue Pasos: **Trazado climatización** (ventilador / UTA, recuperador, fancoil, conducto, ramal,
 montante, colocar y conectar), **Calcular climatización** (con «Simular con el ventilador real», R, 7, y «Pérdidas
 térmicas del conducto», R, 8) y **Documentos climatización**. Difusores, flexibles y lo poco usado de «Editar red»

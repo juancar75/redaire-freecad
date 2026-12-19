@@ -1,5 +1,19 @@
 # Cambios de RedAire
 
+## 0.178.0 — 2026-12-19
+
+- **RedAire Conductos y elegir el uso al entrar** (Juancar: «que aparezca RedAire Conductos y luego elegir el
+  ambiente: garaje, oficinas, gimnasio, colegio, viviendas»): el banco se llama **RedAire Conductos** en el selector
+  de FreeCAD. «¿Qué vas a hacer?» pregunta primero el uso (Garaje, Oficinas, Gimnasio, Colegio, Viviendas,
+  Residencias) y, si tiene varios proyectos, cuál (garaje nuevo o as-built; viviendas: ventilación HS 3,
+  climatización o zonas comunes), con «← Volver». Lista en core/usos.py.
+- Ambientes nuevos **Climatización de gimnasios** (IDA 3, 8 l/s·persona) y **Climatización de colegios** (IDA 2,
+  12,5 l/s·persona), con las barras y los Pasos de climatización. Cada climatización carga sus reglas: categoría IDA
+  (RITE IT 1.1.4.2.2), aire exterior por persona (tabla 1.4.2.1, método A) y ocupación de partida del DB-SI (SI 3,
+  tabla 2.1: aulas 1,5 m²/persona, gimnasio con aparatos 5, oficinas 10, alojamiento 20), avisada como estimada.
+  Se ven en el aviso al empezar; core/usos.aire_exterior las calcula (aún no hay comprobación por local en
+  climatización).
+
 ## 0.177.1 — 2026-12-19
 
 - Arreglo: un texto de la sala-plenum usaba comillas anidadas en un f-string, que Python 3.11 no admite (RedAire no

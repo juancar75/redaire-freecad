@@ -1179,9 +1179,20 @@ def test_inicio_que_vas_a_hacer(monkeypatch):
     assert start.needs_ask(d2)
     start.start(d2, start.LIBRE)
     assert ambientes.current(d2) == "libre" and not start.needs_ask(d2)
-    dlg = start.StartDialog()
-    names = [b.text() for b in dlg.findChildren(QtWidgets.QPushButton)]
-    assert any(n.startswith("Ventilación de garajes") for n in names)
+    dlg = start.StartDialog()                      # 1.ª pregunta: el uso; 2.ª, el proyecto de ese uso
+    names = [b.text() for b in dlg.box.findChildren(QtWidgets.QPushButton)]
+    for uso in ("Garaje", "Oficinas", "Gimnasio", "Colegio", "Viviendas", "Residencias"):
+        assert uso in names
+    from redaire.core import usos
+    dlg._pick_uso(next(u for u in usos.USOS if u.key == "viviendas"))
+    assert dlg.choice is None
+    names = [b.text() for b in dlg.box.findChildren(QtWidgets.QPushButton) if b.parent() is not None]
+    assert any(n.startswith("Ventilación de cada vivienda") for n in names) and "← Volver" in names
+    dlg._pick_uso(next(u for u in usos.USOS if u.key == "gimnasio"))
+    assert dlg.choice == "clima_gimnasio"
+    doc = start.start(None, "clima_colegio")
+    assert ambientes.current(doc) == "clima_colegio"
+    assert "IDA 2" in ambientes.applied_message(doc, "clima_colegio")
 
 
 def test_route_tool_guided_branch_and_steps_panel():
