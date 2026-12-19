@@ -17,8 +17,8 @@
   - IFC: la curva del flexible sale como «Curva de flexible» (material flexible, radio mínimo del RITE).
   - **Zapato en CLIMAVER** (Juancar: «la derivación no se hace así, tienes que sacar un zapato»): del conducto
     CLIMAVER, el ramal circular al difusor sale con un zapato (salida a 45°), tapa y manguito corona (manual de
-    montaje CLIMAVER 3.3, pp. 81-83), no con un injerto de chapa. Se dibuja (zapato cuadrado de Ø + 50 mm, criterio
-    RedAire a VERIFICAR, y el manguito), calcula con la K del zapato, se mide por la UNE 92315 y va al BC3 como
+    montaje CLIMAVER 3.3, pp. 81-83), no con un injerto de chapa. Se dibuja (zapato de lado Ø + 50 mm, criterio
+    RedAire a VERIFICAR, y como mucho del alto del principal; con el manguito), calcula con la K del zapato, se mide por la UNE 92315 y va al BC3 como
     «Manguito corona». En chapa sigue el injerto.
 
 ## 0.178.0 — 2026-12-19

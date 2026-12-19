@@ -346,7 +346,7 @@ def plan(net, res, cfg: dict) -> Plan3D:
             # cara de aguas arriba a 45° (core/climaver.zapato_dims)
             shoes = {}
             if is_cv and straight:
-                from .climaver import CORONA_LARGO_MM, ZAPATO_MM, corona_zapato_mm, zapato_dims
+                from .climaver import CORONA_LARGO_MM, ZAPATO_MM, zapato_dims
                 for b in branches:
                     if b in face_necks:
                         continue
@@ -354,7 +354,7 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     o = _extent(f_in, s_in.section, unit[b])
                     corona = CORONA_LARGO_MM if segs[b].section.shape == "circular" else 0.0
                     if zd and o + ZAPATO_MM + corona < 0.9 * length[b]:
-                        shoes[b] = (zd[0], o, ZAPATO_MM)
+                        shoes[b] = (zd[0], o, ZAPATO_MM, zd[1])
             if s_in.section.shape == "rectangular":
                 for b in branches:
                     if b in shoes or b in face_necks:
@@ -394,9 +394,9 @@ def plan(net, res, cfg: dict) -> Plan3D:
                 half_in = max(half_in, min(room, 0.9 * (length[sin] - trim_s[sin])))
                 half_out = max(half_out, min(room, 0.9 * length[straight]))
             if shoes:                                    # el cuerpo abarca la base del zapato (ancho + 45°)
-                half_in = max(half_in, min(max(wb / 2 + lz for wb, _, lz in shoes.values()) + tee_extra / 2,
+                half_in = max(half_in, min(max(wb / 2 + lz for wb, _, lz, _ in shoes.values()) + tee_extra / 2,
                                            0.9 * (length[sin] - trim_s[sin])))
-                half_out = max(half_out, min(max(wb / 2 for wb, _, _ in shoes.values()) + tee_extra / 2,
+                half_out = max(half_out, min(max(wb / 2 for wb, *_ in shoes.values()) + tee_extra / 2,
                                              0.9 * length[straight]))
             body = FitGeo("derivacion", node, _add(p, u_in, -half_in), f_in, s_in.section, s_in.section,
                           end=_add(p, u_in, half_out), frame_out=f_in)
@@ -417,15 +417,14 @@ def plan(net, res, cfg: dict) -> Plan3D:
                                                    seg_out=so))
                         trim_s[so] += L
                 elif so in shoes:
-                    wb, o, lz = shoes[so]
+                    wb, o, lz, hz = shoes[so]
                     d = unit[so]
                     base = _add(p, d, o)                     # boca en la pared del principal, en el eje del ramal
                     round_ = s_out.section.shape == "circular"
                     if round_:                               # a un difusor: zapato cuadrado, tapa y manguito corona
                         from .section import Section
-                        side = corona_zapato_mm(s_out.section.a)
-                        zsec = Section("rectangular", side, side)
-                        note = (f"zapato de CLIMAVER {side:.0f}x{side:.0f} con tapa y manguito corona "
+                        zsec = Section("rectangular", *((hz, wb) if abs(d[2]) > 0.98 else (wb, hz)))
+                        note = (f"zapato de CLIMAVER {wb:.0f}x{hz:.0f} con tapa y manguito corona "
                                 f"Ø{s_out.section.a:.0f} (manual CLIMAVER 3.3)")
                     else:
                         zsec = s_out.section

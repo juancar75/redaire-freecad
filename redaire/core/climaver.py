@@ -164,15 +164,20 @@ def zapato_dims(trunk, branch, u_in, d) -> Optional[Tuple[float, float]]:
     if trunk is None or branch is None or trunk.shape != "rectangular" or getattr(trunk, "n", 1) > 1 \
             or getattr(branch, "n", 1) > 1 or branch.shape not in ("rectangular", "circular"):
         return None
-    if branch.shape == "circular":            # salida a un difusor: zapato con tapa y manguito corona (3.3)
-        from .section import Section
-        branch = Section("rectangular", *([corona_zapato_mm(branch.a)] * 2))
+    dc = branch.a if branch.shape == "circular" else None   # salida a un difusor: tapa y manguito corona (3.3)
     nu = sum(x * x for x in u_in) ** 0.5 or 1.0
     nd = sum(x * x for x in d) ** 0.5 or 1.0
     u_in, d = [x / nu for x in u_in], [x / nd for x in d]
     if abs(u_in[2]) > 0.17 or abs(sum(u_in[i] * d[i] for i in range(3))) > 0.17:
         return None
     vertical = abs(d[2]) > 0.98
+    if dc is not None:
+        # el manual recomienda siempre el zapato para el flexible (3.3): de lado D + holgura y, como mucho, del alto
+        # del principal; sin zapato solo si el manguito no cabe en el alto del principal
+        ht = trunk.a if vertical else trunk.b
+        if dc > ht + 1.0:
+            return None
+        return corona_zapato_mm(dc), min(corona_zapato_mm(dc), ht)
     hb, wb = (branch.a, branch.b) if vertical else (branch.b, branch.a)
     ht = trunk.a if vertical else trunk.b                 # lado del principal perpendicular al plano del giro
     if hb >= ht - 1.0:
