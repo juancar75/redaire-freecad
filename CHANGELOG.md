@@ -3,7 +3,7 @@
 ## 0.175.0 — 2026-12-19
 
 - **Sala-plenum, criterio de diseño n** (Juancar: «la velocidad de entrada tiene que ser n veces menor que la
-  salida»): la sala tiene la propiedad NEntrada (n = 2 por defecto; sustituye a PctEntrada, que valía 100 % = n 1).
+  salida»): la sala tiene la propiedad NEntrada (n = 1,5 por defecto, elegido por Juancar; sustituye a PctEntrada, que valía 100 % = n 1).
   Aviso si el conducto que descarga en la sala no va n veces más lento que la boca del ventilador, con la pérdida de
   la descarga en % de la presión dinámica de la boca (1/n²). Ninguna norma ni guía fija n: es criterio RedAire.
 - Si el chorro de entrada apunta a la boca, el aviso dice a qué velocidad le llega (chorro libre, ASHRAE

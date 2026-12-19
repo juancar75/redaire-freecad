@@ -53,7 +53,7 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                                           "SRC_AEROVENT", "SRC_ASHRAE", "SRC_N", "SRC_JET"),
                             ["Rojo = choque físico (no cabe), no norma; ámbar = pieza achicada por RedAire al "
                              "dibujarla; el recto libre entre piezas, solo dato.",
-                             "Sala-plenum: conducto de entrada n veces más lento que la boca (n = 2) y aire en la sala "
+                             "Sala-plenum: conducto de entrada n veces más lento que la boca (n = 1,5) y aire en la sala "
                              "≤ 25 % de la velocidad en la boca (criterios RedAire, editables en la sala: NEntrada y "
                              "PctSala), solo aviso. "
                              "v en la sala = Q / sección libre mínima entre el hueco y la boca. Ningún documento "

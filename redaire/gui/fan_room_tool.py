@@ -71,10 +71,10 @@ def plenum_props(obj) -> None:
     if not hasattr(obj, "NEntrada"):
         obj.addProperty("App::PropertyFloat", "NEntrada", g,
                         "Criterio de diseño RedAire: velocidad del conducto de entrada n veces menor que la de la "
-                        "boca del ventilador (aviso). Con n = 2 la descarga pierde el 25 % de la presión dinámica "
+                        "boca del ventilador (aviso). Con n = 1,5 la descarga pierde el 44 % de la presión dinámica "
                         "de la boca")
         old = float(getattr(obj, "PctEntrada", 100.0) or 100.0)
-        obj.NEntrada = 100.0 / old if old not in (0.0, 100.0) else 2.0
+        obj.NEntrada = 100.0 / old if old not in (0.0, 100.0) else 1.5
         if hasattr(obj, "PctEntrada"):
             try:
                 obj.removeProperty("PctEntrada")
@@ -258,7 +258,7 @@ def plenum_checks(doc, room):
             continue
         mine = [x for x in (_behind(b, mouth) for b in boxes) if x is not None]
         for e in entries:
-            c = pl.check(poly, z0, h, e, mouth, mine, float(getattr(room, "NEntrada", 2.0)), float(room.PctSala),
+            c = pl.check(poly, z0, h, e, mouth, mine, float(getattr(room, "NEntrada", 1.5)), float(room.PctSala),
                          getattr(room, "Sector", ""), mouths=objects.parallel(src) if src is not None else 1)
             out.append((f"{n.Label}: {e.size} → boca Ø{mouth.d:.0f}", c, extra))
     return out

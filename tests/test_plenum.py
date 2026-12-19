@@ -85,14 +85,16 @@ def test_comprobacion_ejemplo_de_la_imagen():
 
 
 def test_n_veces_y_chorro_enfrentado():
-    """Criterio de diseño (Juancar, 2026-12-19): v entrada ≤ v boca / n, n = 2; el chorro que apunta a la boca
+    """Criterio de diseño (Juancar, 2026-12-19): v entrada ≤ v boca / n, n = 1,5; el chorro que apunta a la boca
     decae como chorro libre (ASHRAE K = 6) y dice qué n haría falta."""
     poly = [(0, 0), (6000, 0), (6000, 4500), (0, 4500)]
     m = pl.Mouth("VE", (3600, 2250, 1500), (-1, 0, 0), 710)
     e = pl.Entry("Entrada", (0, 3400, 2500), (1, 0, 0), 0.7, 20000, "1000x700")    # 7,9 m/s frente a 14,0
     c = pl.check(poly, 0, 3000, e, m, [])
     assert c.n == pytest.approx(14.03 / 7.94, rel=0.01)
-    assert any(r.status == "aviso" and "n ≥ 2" in r.text for r in c.rows)          # 1,8 < 2
+    assert not any(r.status == "aviso" and "Conducto de entrada" in r.text for r in c.rows)   # 1,8 ≥ 1,5
+    assert any(r.status == "aviso" and "n ≥ 2" in r.text
+               for r in pl.check(poly, 0, 3000, e, m, [], entry_n=2).rows)
     assert not any(r.status == "aviso" and "Conducto de entrada" in r.text
                    for r in pl.check(poly, 0, 3000, e, m, [], entry_n=1.5).rows)
     x = math.dist(e.center, m.center) / 1000.0

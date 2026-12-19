@@ -33,7 +33,7 @@ Pt = Tuple[float, float]
 V3 = Tuple[float, float, float]
 
 RHO = 1.2
-ENTRY_N = 2.0                 # criterio de diseño RedAire (Juancar, 2026-12-19): v entrada ≤ v boca / n (ver SRC_N)
+ENTRY_N = 1.5                 # criterio de diseño elegido por Juancar (2026-12-19): v entrada ≤ v boca / n (ver SRC_N)
 JET_K = 6.0                   # constante de la zona 3 de un chorro libre (ASHRAE, ver SRC_JET)
 ROOM_PCT = 25.0               # criterio RedAire (Juancar): aire en la sala ≤ 25 % de la velocidad en la boca
 CLEAR_D = 1.0                 # diámetros libres delante de la boca (AMCA, Aerovent)
@@ -53,7 +53,7 @@ SRC_JET = ("ASHRAE Handbook Fundamentals (2017), cap. 20 «Space Air Diffusion»
            "del chorro en la zona 3, Vx/V0 = K·√A0/x, K = 6,0 para chorro libre (la boca de un conducto que descarga "
            "en una sala se toma como chorro libre: HIPÓTESIS)")
 SRC_N = ("criterio de diseño RedAire (Juancar, 2026-12-19, «n que sirva de criterio de diseño»): ningún documento "
-         "fija n. Con n = 2 la descarga a la sala pierde 1/n² = 25 % de la presión dinámica de la boca; el chorro "
+         "fija n; Juancar eligió n = 1,5: la descarga a la sala pierde 1/n² = 44 % de la presión dinámica de la boca; el chorro "
          "solo decae con √n, así que n no basta si apunta a la boca (ver la fila del chorro)")
 SRC_CRIT = "criterio RedAire (Juancar, 2026-12-08), editable en la sala: no es norma"
 
