@@ -781,6 +781,12 @@ no cabe entera). Pincha una fila para verla, «Pieza especial aquí» para cambi
 mirar. «Detalle DXF de la sala»: planta con el contorno de la sala, cortes A-A (por el ventilador) y B-B con suelo,
 techo y muros, y una marca por pieza con su leyenda.
 
+**Cuarto de ventiladores reconocido**: al colocar un extractor o un impulsor dentro de un cuarto cerrado del plano
+(hasta 200 m²), RedAire saca su contorno de los muros y te pregunta si es la sala de ventiladores. Si el plano tiene
+rótulos como «a plenum», «extracción forzada» o «cuarto de ventilación» dentro o junto al cuarto, te lo dice y
+propone «Sí» en la pregunta de sala-plenum. Luego te pide la altura libre y si es sector. Nunca la marca sin
+preguntar. En as-built, la reconstrucción avisa de los tramos que acaban en «a plenum».
+
 **Sala-plenum** (casilla en la revisión de la sala, o «Sí» al crearla): el ventilador aspira de la sala y el
 conducto descarga en ella. El cálculo corta la red en el muro (descarga ζ = 1) y saca de la medición lo de dentro.
 Las filas ◆ comprueban la sala en ámbar (avisos, no norma): velocidad del conducto de entrada n veces menor que la de

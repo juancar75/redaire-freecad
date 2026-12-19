@@ -499,6 +499,21 @@ def pieces_text(ab) -> list:
     return out
 
 
+def plenum_text(floor, ab) -> list:
+    """Puntas de conducto rotuladas «a plenum» (descargan en el cuarto de ventiladores): se le dice al técnico
+    que, al colocar el extractor dentro del cuarto, RedAire le propone la sala-plenum."""
+    from ..core import fan_room as fr
+    try:
+        to = placer(floor, ab)
+        d = arq_tool.drawing(floor)
+        ends = [(t.id, to(*p)) for t in ab.tramos if len(t.eje) >= 2 for p in (t.eje[0], t.eje[-1])]
+        texts = [(t.text, to(*t.pos)) for t in d.texts if fr.PLENUM_WORDS.search(t.text or "")]
+    except Exception:
+        return []
+    return [f"el tramo {i} acaba en «{txt}»: descarga en el cuarto de ventiladores. Coloca el extractor dentro "
+            "del cuarto y te propongo marcarlo como sala-plenum" for i, txt in fr.plenum_ends(texts, ends)]
+
+
 def build(doc):
     """Botón «Reconstruir conductos y rejillas»: todas las plantas con capas confirmadas."""
     import FreeCADGui as Gui
@@ -532,6 +547,7 @@ def build(doc):
             nt, nr, av = build_floor(doc, f, ab)
             lines.append(f"{f.Label}: {nt} tramo(s) y {nr} rejilla(s)")
             lines += [f"{f.Label}: ⚠ {a}" for a in pieces_text(ab)]
+            lines += [f"{f.Label}: {a}" for a in plenum_text(f, ab)]
             avisos += [f"{f.Label}: {a}" for a in av]
     finally:
         objects.end(doc)

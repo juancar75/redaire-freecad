@@ -322,7 +322,10 @@ def make_room(points, floor=None, height: float = 0.0, doc=None, sector: str = "
             obj.ViewObject.DrawStyle = "Dashed"
         except Exception:
             pass
-    obj.recompute()
+    try:
+        obj.recompute()
+    except AttributeError:                       # FreeCAD simulado de las pruebas
+        pass
     return obj
 
 
@@ -968,8 +971,8 @@ def ask_sector():
     return v if ok else None
 
 
-def ask_plenum():
-    """¿Aspira el ventilador de la sala (sala-plenum)? Sí / No; Cancelar sale."""
+def ask_plenum(default_yes: bool = False):
+    """¿Aspira el ventilador de la sala (sala-plenum)? Sí / No; Cancelar sale. ``default_yes``: el plano lo dice."""
     mb = QtWidgets.QMessageBox
     try:
         ans = mb.question(Gui.getMainWindow(), "RedAire · sala de ventiladores",
@@ -978,7 +981,7 @@ def ask_plenum():
                           "ventilador va inmerso F300 60 y la sala hace de conducto de humos: E300 60, o EI 60 si es "
                           "sector (DB-SI SI 3-8). RedAire comprueba las velocidades y lo que queda libre delante de "
                           "la boca, y puede sacar el CFD de la sala.\nNo: la aspiración va conectada con conducto.",
-                          mb.Yes | mb.No | mb.Cancel, mb.No)
+                          mb.Yes | mb.No | mb.Cancel, mb.Yes if default_yes else mb.No)
     except Exception:
         return False
     if ans == mb.Cancel:
@@ -1096,3 +1099,78 @@ def start(doc=None, view=None):
         return created(doc, pts, floor)
     Gui.Selection.clearSelection()
     return _tool_class()(doc, floor, view)
+
+
+# ------------------------------------------------------------------ reconocer el cuarto al colocar el extractor
+def room_around(doc, x: float, y: float, z: float):
+    """(Region, frase, rótulos [(texto, tipo)]) del cuarto cerrado del plano donde cae (x, y), o None: sin plano,
+    fuera de un recinto cerrado, más grande que un cuarto de ventiladores o ya dentro de una sala marcada."""
+    from . import arq_tool
+    from . import floors as fl
+    from ..core.clash import point_in_poly
+    floor = fl.floor_for_z(doc, z)
+    if floor is None or not getattr(floor, "ArchivoDXF", ""):
+        return None
+    for r in rooms(doc):
+        if len(r.Puntos) >= 3 and point_in_poly((x, y), [(p.x, p.y) for p in r.Puntos]):
+            return None
+    try:
+        reg, how = arq_tool.region_at(floor, x, y)
+    except Exception as e:
+        App.Console.PrintLog(f"RedAire: cuarto del extractor: {e}\n")
+        return None
+    if reg is None or reg.area_m2 > fr.ROOM_MAX_M2:
+        return None
+    try:
+        d = arq_tool.drawing(floor)
+        pos = arq_tool.to_model(floor, [t.pos for t in d.texts]) if d.texts else []
+        hits = fr.room_texts([(t.text, p) for t, p in zip(d.texts, pos)], reg.outline)
+    except Exception:
+        hits = []
+    return floor, reg, how, hits
+
+
+def offer_from_fan(src, force: bool = False):
+    """Al colocar un extractor o impulsor: si cae en un cuarto cerrado del plano, pregunta si es la sala de
+    ventiladores (y si aspira de ella) y la marca con el contorno del plano. Nada en silencio («acompaña al
+    técnico»). Devuelve la sala creada o None. ``force``: también sin interfaz (pruebas)."""
+    if not (App.GuiUp or force):
+        return None
+    doc, b = src.Document, src.Placement.Base
+    found = room_around(doc, b.x, b.y, b.z)
+    if found is None:
+        return None
+    floor, reg, how, hits = found
+    from . import arq_tool
+    mb = QtWidgets.QMessageBox
+    ans = mb.question(Gui.getMainWindow(), "RedAire · sala de ventiladores",
+                      fr.offer_text(src.Label.lower(), reg.area_m2, how, hits) + "\n\n" + arq_tool.region_text(reg),
+                      mb.Yes | mb.No, mb.Yes)
+    if ans != mb.Yes:
+        return None
+    h = ask_height(floor)
+    if h is None:
+        return None
+    sector = ask_sector()
+    if sector is None:
+        return None
+    plenum = ask_plenum(default_yes=any(k == "plenum" for _, k in hits))
+    if plenum is None:
+        return None
+    objects.begin(doc, "Sala de ventiladores")
+    room = make_room([(p[0], p[1]) for p in reg.outline], floor, h, doc, sector)
+    room.Plenum = plenum
+    if plenum and hasattr(src, "Ubicacion"):
+        inm = [u for u in (src.getEnumerationsOfProperty("Ubicacion") or []) if u.startswith("inmerso")]
+        if inm:
+            src.Ubicacion = inm[0]                       # aspira de la sala: dentro de los humos (F300 60)
+    objects.end(doc)
+    doc.recompute()
+    txt = (f"{room.Label} marcada ({reg.area_m2:.1f} m²{', sala-plenum' if plenum else ''}). Cuando dibujes la red, "
+           "«Sala de ventiladores» revisa las piezas" + (" y la sala-plenum." if plenum else "."))
+    App.Console.PrintMessage("RedAire: " + txt + "\n")
+    try:
+        Gui.getMainWindow().statusBar().showMessage("RedAire: " + txt, 20000)
+    except Exception:
+        pass
+    return room

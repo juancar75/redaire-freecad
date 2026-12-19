@@ -2307,6 +2307,11 @@ def _pick_source_point(role: str = ""):
         doc.recompute()
         if role:
             fan_setup(s)                             # el del anterior si se pidió «igual para los siguientes»
+            try:                                     # ¿ha caído en el cuarto de ventiladores del plano?
+                from .fan_room_tool import offer_from_fan
+                offer_from_fan(s)
+            except Exception as e:
+                App.Console.PrintWarning(f"RedAire: sala de ventiladores: {e}\n")
         else:
             source_setup_dialog(s)                   # qué equipo, fabricante, montaje y pérdidas: se pregunta
         App.Console.PrintMessage(f"RedAire: {s.Label} en ({x:.0f}, {y:.0f}, {z:.0f}). Ahora traza el conducto "

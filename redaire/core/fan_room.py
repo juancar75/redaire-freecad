@@ -332,3 +332,74 @@ def passes(poly: Sequence[Tuple[float, float]], z0: float, h: float, net, res, t
 def needs_fire(text: str) -> bool:
     """¿El paso pide protección que aún no tiene? (compuerta en otras redes, conducto EI en las de humos)."""
     return "compuerta cortafuegos EI" in (text or "") or "sin compuerta: conducto EI" in (text or "")
+
+
+# ------------------------------------------------------------------ reconocer el cuarto de extracción en el plano
+import re as _re  # noqa: E402
+
+#: rótulos que dicen que el cuarto es la sala de ventiladores o que el conducto descarga en ella (plenum)
+PLENUM_WORDS = _re.compile(r"plenum|pleno\b|c[aá]mara de aspiraci[oó]n", _re.I)
+ROOM_WORDS = _re.compile(r"extracci[oó]n\s+forzada|ext\.?\s*forzada|(cuarto|sala|recinto)\s+(de\s+)?"
+                         r"(ventilaci[oó]n|ventiladores|extracci[oó]n|extractores)|ventiladores", _re.I)
+#: un cuarto de ventiladores es pequeño frente al garaje: más grande, el clic ha caído en el garaje (criterio RedAire)
+ROOM_MAX_M2 = 200.0
+TEXT_MARGIN_MM = 1500.0       # rótulos dentro del cuarto o a menos de esto de su contorno (criterio RedAire)
+
+
+def _dist_poly(p, poly) -> float:
+    best = float("inf")
+    n = len(poly)
+    for i in range(n):
+        (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % n]
+        dx, dy = x2 - x1, y2 - y1
+        L2 = dx * dx + dy * dy
+        t = 0.0 if L2 < 1e-9 else max(0.0, min(1.0, ((p[0] - x1) * dx + (p[1] - y1) * dy) / L2))
+        best = min(best, math.hypot(p[0] - x1 - t * dx, p[1] - y1 - t * dy))
+    return best
+
+
+def _inside(poly, p) -> bool:
+    ins = False
+    n = len(poly)
+    for i in range(n):
+        (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % n]
+        if (y1 > p[1]) != (y2 > p[1]) and p[0] < x1 + (p[1] - y1) * (x2 - x1) / (y2 - y1):
+            ins = not ins
+    return ins
+
+
+def room_texts(texts, outline, margin: float = TEXT_MARGIN_MM):
+    """Rótulos del plano que señalan el cuarto: [(texto, «plenum» o «sala»)], los de dentro del contorno o a menos
+    de ``margin`` de él. ``texts``: [(texto, (x, y))] en coordenadas del contorno."""
+    out = []
+    for txt, pos in texts:
+        kind = "plenum" if PLENUM_WORDS.search(txt or "") else "sala" if ROOM_WORDS.search(txt or "") else ""
+        if kind and (_inside(outline, pos) or _dist_poly(pos, outline) <= margin):
+            out.append((" ".join(str(txt).split()), kind))
+    return out
+
+
+def offer_text(fan: str, area_m2: float, how: str, hits) -> str:
+    """Pregunta al técnico, con lo que ha visto RedAire (acompañar al técnico: no se marca nada en silencio)."""
+    t = (f"El {fan} ha caído dentro de un cuarto cerrado de {area_m2:.1f} m² ({how}).\n\n")
+    if hits:
+        t += "El plano dice " + ", ".join(f"«{h}»" for h, _ in hits[:4]) + " en el cuarto o junto a él"
+        t += (": parece la sala de ventiladores y que el conducto descarga en ella (plenum).\n\n"
+              if any(k == "plenum" for _, k in hits) else ": parece la sala de ventiladores.\n\n")
+    return t + ("¿Es la sala de ventiladores?\nSí: la marco con ese contorno y te pregunto su altura libre, si es "
+                "sector y si el ventilador aspira de ella. Cuando dibujes la red, «Sala de ventiladores» revisa las "
+                "piezas y la sala-plenum.\nNo: sigo sin sala.")
+
+
+def plenum_ends(texts, ends, tol: float = 3000.0):
+    """As-built: puntas de conducto con un rótulo de plenum cerca (el conducto descarga en el cuarto).
+    ``texts``: [(texto, (x, y))]; ``ends``: [(id del tramo, (x, y))]. Devuelve [(id, texto)] sin repetir tramo."""
+    out, seen = [], set()
+    for txt, pos in texts:
+        if not PLENUM_WORDS.search(txt or ""):
+            continue
+        best = min(((math.hypot(pos[0] - p[0], pos[1] - p[1]), i) for i, p in ends), default=None)
+        if best is not None and best[0] <= tol and best[1] not in seen:
+            seen.add(best[1])
+            out.append((best[1], " ".join(str(txt).split())))
+    return out

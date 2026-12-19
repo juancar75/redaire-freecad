@@ -1,5 +1,14 @@
 # Cambios de RedAire
 
+## 0.176.0 — 2026-12-19
+
+- **Reconocer el cuarto de extracción** (Juancar: «hay que reconocer el cuarto de extracción», «acompaña al técnico
+  en el proceso»): al colocar un extractor o impulsor dentro de un recinto cerrado del plano (hasta 200 m²,
+  criterio RedAire), RedAire saca el contorno de los muros y pregunta si es la sala de ventiladores; con rótulos
+  del plano como «a plenum» o «extracción forzada» dentro o junto al cuarto, lo dice y propone sala-plenum (y el
+  ventilador inmerso). Pide la altura libre y si es sector, como «Sala de ventiladores». As-built: la
+  reconstrucción dice qué tramo acaba en «a plenum».
+
 ## 0.175.0 — 2026-12-19
 
 - **Sala-plenum, criterio de diseño n** (Juancar: «la velocidad de entrada tiene que ser n veces menor que la

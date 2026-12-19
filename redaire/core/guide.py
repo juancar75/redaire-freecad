@@ -170,7 +170,9 @@ STEPS_GARAJE: List[Step] = [
          "Reparte el caudal exigido de cada planta en sus rejillas y en la admisión natural: calcula solo.",
          "RedAire_GarageDistribute"),
     Step("sala", "Sala de ventiladores: ¿caben las piezas? (opcional)",
-         "Pincha las esquinas de la sala (o dentro, con el plano) y su altura libre: cada pieza sale a su medida; "
+         "Si colocaste el extractor dentro de un cuarto cerrado del plano, RedAire ya te propuso marcarlo (y si el "
+         "plano dice «a plenum», como sala-plenum). Si no, pincha las esquinas de la sala (o dentro, con el plano) "
+         "y su altura libre: cada pieza sale a su medida; "
          "rojo si se mete en el muro o el techo o choca, ámbar si RedAire la achicó. Cámbiala con «Pieza "
          "especial», «Repasar» y saca el detalle DXF de la sala. Si el ventilador aspira de la sala (sala-plenum), "
          "marca la casilla: la red se corta en el muro, RedAire comprueba la sala y «CFD de la sala» calcula su "
