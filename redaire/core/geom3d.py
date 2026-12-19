@@ -347,7 +347,7 @@ def plan(net, res, cfg: dict) -> Plan3D:
             # cara de aguas arriba a 45° (core/climaver.zapato_dims)
             shoes = {}
             if is_cv and straight:
-                from .climaver import CORONA_LARGO_MM, ZAPATO_MM, zapato_dims
+                from .climaver import CORONA_LARGO_MM, ZAPATO_MM, zapato_dims, zapato_transforma
                 for b in branches:
                     if b in face_necks:
                         continue
@@ -430,7 +430,7 @@ def plan(net, res, cfg: dict) -> Plan3D:
                     else:
                         zsec = s_out.section
                         note = "zapato MTR: ramal más bajo que el principal, cara de aguas arriba a 45° (manual CLIMAVER 2.4.4)"
-                    trans = round_ and s_out.section.a > hz + 1.0     # el Ø no cabe: transformación excéntrica
+                    trans = round_ and zapato_transforma(s_out.section, (wb, hz))   # transformación excéntrica
                     if trans:
                         note = (f"zapato de CLIMAVER {wb:.0f}x{hz:.0f} y transformación excéntrica a "
                                 f"Ø{s_out.section.a:.0f} con la cara de arriba recta")

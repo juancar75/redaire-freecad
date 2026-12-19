@@ -445,7 +445,8 @@ def _add_network(res, settings, chapters, index, tarifa=None, recursos=None) -> 
                     "radio igual o mayor que su diámetro y longitud no mayor de 1,5 m por conexión (RITE "
                     "IT 1.3.4.2.10.3), incluso abrazaderas, cinta y pequeño material.")
         p.lines.append((circ, f"{fx['terminal']} {dl} L={fx['m']:.2f} m".replace(".", ","), round(fx["m"], 2)))
-        if dtype == "climaver":          # manual CLIMAVER 3.3: zapato con tapa y manguito corona de chapa
+        trans = _ramal_transforma(res, (fx.get("tramos") or [None])[0])
+        if dtype == "climaver" and not trans:   # manual CLIMAVER 3.3: zapato con tapa y manguito corona de chapa
             pm = partida("RA2", ("MCOR", d), "ud", f"Manguito corona {dl}",
                          f"Manguito corona de chapa galvanizada {dl} con garras dobladas hacia el interior, en la "
                          "tapa del zapato del conducto CLIMAVER, para la conexión del flexible del difusor (manual "
@@ -694,3 +695,17 @@ def write_bc3(res, path: str, title: str = "Red de conductos", settings=None, eq
     with open(path, "w", encoding="cp1252", errors="replace", newline="") as f:
         f.write(text)
     return sum(len(v) for v in build_partidas(res, settings, equipment).values())
+
+
+def _ramal_transforma(res, sid) -> bool:
+    """CLIMAVER: el ramal de ese flexible sale con zapato y transformación excéntrica (sin manguito corona)."""
+    into = {x.n_to: k for k, x in res.segments.items()}
+    seen = set()
+    while sid and sid not in seen:
+        seen.add(sid)
+        f = next((f for f in res.fittings.values() if f.kind == "derivacion" and f.seg_out == sid), None)
+        if f is not None:
+            return f.subtype == "zapato" and "transformación" in (f.detail or "")
+        s = res.segments.get(sid)
+        sid = into.get(s.n_from) if s is not None else None
+    return False

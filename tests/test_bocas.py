@@ -213,10 +213,10 @@ def test_climaver_salida_circular_a_difusor_con_zapato_y_manguito_corona():
     assert shoes and shoes[0].subtype == "corona"
     side = corona_zapato_mm(shoes[0].section_out.a)
     assert shoes[0].section_in.a == side and side < 300                     # cabe en el alto del principal
-    # principal más bajo que el zapato cuadrado: el zapato toma el alto del principal (el manguito sí cabe)
+    # principal más bajo que el zapato cuadrado: zapato Ø × alto y transformación excéntrica (Juancar)
     from redaire.core.climaver import zapato_dims
     from redaire.core.section import Section
-    assert zapato_dims(Section("rectangular", 300, 200), Section("circular", 200), (1, 0, 0), (0, 1, 0)) == (250, 200)
+    assert zapato_dims(Section("rectangular", 300, 200), Section("circular", 200), (1, 0, 0), (0, 1, 0)) == (200, 200)
     # el Ø no cabe en el alto: zapato Ø × alto del principal y transformación excéntrica a Ø (Juancar)
     assert zapato_dims(Section("rectangular", 300, 150), Section("circular", 200), (1, 0, 0), (0, 1, 0)) == (200, 150)
     assert any(ln.kind == "zapato" and ln.m2 > 0 for ln in res.ins_lines)  # se mide (UNE 92315)

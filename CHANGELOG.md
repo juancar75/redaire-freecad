@@ -26,7 +26,8 @@
     (alto − Ø)/2 hasta los flexibles. Con eje guía arriba o abajo, como siempre.
   - Zapato también cuando el Ø del difusor es mayor que el alto del principal (Juancar: «no has hecho la
     excéntrica»): zapato de Ø × alto del principal (no sobresale) y, tras él, transformación excéntrica de cuadrado
-    a Ø con la cara de arriba recta; el flexible sale de ella.
+    a Ø con la cara de arriba recta; el flexible sale de ella. Igual en toda derivación donde el zapato cuadrado
+    con manguito corona (Ø + 50) no cabe en el alto del principal; en el BC3 va «Manguito para flexible».
 
 ## 0.178.0 — 2026-12-19
 

@@ -150,7 +150,8 @@ CORONA_LARGO_MM = 50.0       # largo dibujado del manguito corona fuera de la ta
 
 def zapato_transforma(branch, zd) -> bool:
     """El zapato del ramal circular es más bajo que su Ø: lleva detrás una transformación excéntrica a Ø."""
-    return branch is not None and branch.shape == "circular" and zd is not None and branch.a > zd[1] + 1.0
+    return branch is not None and branch.shape == "circular" and zd is not None and \
+        corona_zapato_mm(branch.a) > zd[1] + 1.0
 
 
 def corona_zapato_mm(d_mm: float) -> float:
@@ -181,11 +182,12 @@ def zapato_dims(trunk, branch, u_in, d) -> Optional[Tuple[float, float]]:
         # del principal; sin zapato solo si el manguito no cabe en el alto del principal
         # si el Ø no cabe en el alto del principal (Juancar: «zapato y reducir de cuadrado a circular excéntrica»):
         # zapato de Ø × alto del principal y, tras él, transformación excéntrica a Ø (``zapato_transforma``)
+        # (Juancar: en todas las derivaciones donde el zapato cuadrado con manguito no cabe en el alto)
         ht = trunk.a if vertical else trunk.b
-        if dc > ht + 1.0:
-            return dc, ht
         side = corona_zapato_mm(dc)
-        return side, min(side, ht)
+        if side > ht + 1.0:
+            return dc, ht
+        return side, side
     hb, wb = (branch.a, branch.b) if vertical else (branch.b, branch.a)
     ht = trunk.a if vertical else trunk.b                 # lado del principal perpendicular al plano del giro
     if hb >= ht - 1.0:
