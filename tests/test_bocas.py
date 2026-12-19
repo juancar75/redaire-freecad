@@ -217,7 +217,8 @@ def test_climaver_salida_circular_a_difusor_con_zapato_y_manguito_corona():
     from redaire.core.climaver import zapato_dims
     from redaire.core.section import Section
     assert zapato_dims(Section("rectangular", 300, 200), Section("circular", 200), (1, 0, 0), (0, 1, 0)) == (250, 200)
-    assert zapato_dims(Section("rectangular", 300, 150), Section("circular", 200), (1, 0, 0), (0, 1, 0)) is None
+    # el Ø no cabe en el alto: zapato igualmente (Juancar), más alto que el principal
+    assert zapato_dims(Section("rectangular", 300, 150), Section("circular", 200), (1, 0, 0), (0, 1, 0)) == (250, 250)
     assert any(ln.kind == "zapato" and ln.m2 > 0 for ln in res.ins_lines)  # se mide (UNE 92315)
     assert not any(p.kind == "injerto plano" for p in res.une.pieces)       # sin injerto de chapa
     path = os.path.join(tempfile.mkdtemp(), "z.bc3")
@@ -225,47 +226,27 @@ def test_climaver_salida_circular_a_difusor_con_zapato_y_manguito_corona():
     assert "Manguito corona" in open(path, encoding="cp1252", errors="replace").read()
 
 
-def test_climaver_que_sigue_en_circular_lleva_tapa_y_manguito_corona():
-    """Juancar: «¿y la reducción cuadrada circular?». El manual CLIMAVER no tiene pieza de cuadrado a redondo en
-    panel: el conducto se cierra con una tapa y el circular sale de un manguito corona en ella (3.3)."""
-    import tempfile
+def test_climaver_sigue_en_circular_con_transformacion_excentrica():
+    """Juancar: «tiene que reducir de cuadrado a circular excéntrica y hacer un zapato». Con eje centrado, la
+    transformación queda con la cara de arriba recta y el circular rígido que sigue sube (alto − Ø)/2."""
     from redaire.core import Network, Settings, connect, geom3d, solve, termgeo
-    from redaire.core.bc3 import write_bc3
-    from redaire.core.climaver import tapa_corona
     from redaire.core.data import load_config
-    from redaire.core.section import Section
-    assert tapa_corona(Section("rectangular", 300, 200), Section("circular", 200))
-    assert not tapa_corona(Section("rectangular", 300, 150), Section("circular", 200))   # no cabe en la tapa
     st = Settings(shape="rectangular", fixed_height=300, system="impulsion", flex_terminals=True,
                   duct_type="climaver", ins_measure="une92315")
-    main = [((0, 0, 2450), (8000, 0, 2450))]
+    main = [((0, 0, 2450), (8000, 0, 2450)), ((8000, 0, 2450), (10000, 0, 2450))]
     br = connect.connect((4000, 1500, 2300), main, drop_above=termgeo.face_drop("KOOLAIR DF-RA"))
     n = Network.from_lines(main + br.lines, st)
     n.add_terminal(br.end, 300, kind="difusor", model="KOOLAIR DF-RA")
-    n.add_terminal((8000, 0, 2450), 40, kind="difusor", model="KOOLAIR KVE (impulsión)")
+    n.add_terminal((10000, 0, 2450), 40, kind="difusor", model="KOOLAIR KVE (impulsión)")
     n.set_source((0, 0, 2450))
     res = solve(n)
-    recto = [f for f in res.fittings.values() if f.kind == "derivacion" and f.path == "recto"]
-    assert recto and "manguito corona" in recto[0].detail
     pl = geom3d.plan(n, res, load_config())
-    tapas = [g for g in pl.fittings if g.kind == "reduccion" and g.subtype == "tapa"]
-    assert tapas and "manguito corona" in tapas[0].note
-    assert any(ln.kind == "tapa" and ln.m2 > 0 for ln in res.ins_lines)           # se mide (UNE 92315)
-    assert not any(p.kind.startswith("transformacion") for p in res.une.pieces)  # sin cuadrado a redondo
-    path = os.path.join(tempfile.mkdtemp(), "t.bc3")
-    write_bc3(res, path, settings=res.settings)
-    txt = open(path, encoding="cp1252", errors="replace").read()
-    assert txt.count("|Manguito corona Ø100") == 1                               # uno solo por conexión
-
-
-def test_tapa_climaver_k_de_cambio_brusco():
-    """La tapa con manguito es un cambio brusco: SMACNA 14-12A con θ = 180°."""
-    from redaire.core.data import load_config
-    from redaire.core.fittings import Fitting
-    from redaire.core.smacna_fittings import SmacnaLibrary
-    lib = SmacnaLibrary(load_config())
-    kw = dict(kind="reduccion", node="N1", seg_in="T1", seg_out="T2", shape="circular", shape_in="rectangular",
-              q_in=0.05, q_out=0.05, v_in=1.0, v_out=6.0, a_in=0.06, a_out=0.0079)
-    k_tapa, src = lib.k(Fitting("A1", subtype="tapa", **kw))
-    k_red, _ = lib.k(Fitting("A2", **kw))
-    assert k_tapa > k_red and "180" in src
+    tr = [g for g in pl.fittings if g.kind == "reduccion" and g.section_in.shape == "rectangular"
+          and g.section_out.shape == "circular"]
+    assert tr and tr[0].subtype.startswith("excéntrica")
+    g = tr[0]
+    h = g.section_in.b
+    top_in = g.start[2] + h / 2
+    top_out = g.end[2] + g.section_out.a / 2
+    assert abs(top_in - top_out) < 1.0                           # cara de arriba recta
+    assert not any("manguito corona" in w and "no cabe" in w for w in res.warnings)

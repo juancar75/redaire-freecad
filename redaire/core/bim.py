@@ -239,8 +239,6 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
         label, predefined = ("Pantalón", "JUNCTION") if pant else names[kind]
         if kind == "codo" and g.subtype == "flexible":    # curva hecha con el propio conducto flexible
             label = "Curva de flexible"
-        if kind == "reduccion" and g.subtype == "tapa":   # CLIMAVER que sigue en circular (manual 3.3)
-            label = "Tapa con manguito corona"
         props = _common(settings, label)
         props.update({"Nudo": ("IfcLabel", g.node),
                       "Entrada": ("IfcLabel", g.section_in.label()),
@@ -251,10 +249,7 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
                 props["Nota"] = ("IfcLabel", g.note)
         if kind == "reduccion" and not pant:          # concéntrica o excéntrica (eje guía en una cara)
             exc = (g.subtype or "").startswith("excéntrica")
-            props["Forma_reduccion"] = ("IfcLabel", "tapa con manguito corona" if g.subtype == "tapa"
-                                        else "excéntrica" if exc else "concéntrica")
-            if g.note:
-                props["Nota"] = ("IfcLabel", g.note)
+            props["Forma_reduccion"] = ("IfcLabel", "excéntrica" if exc else "concéntrica")
             if exc:
                 props["Cara_recta"] = ("IfcLabel", g.subtype.split("cara de ", 1)[-1].replace(" recta", ""))
         if kind == "derivacion":

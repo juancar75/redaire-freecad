@@ -217,8 +217,6 @@ def measure(net, res, cfg: dict) -> UneMeasurement:
         so = segs[f.seg_out]
         si = segs.get(f.seg_in)
         if f.kind == "reduccion" and si is not None and is_transformation(si.section, so.section):
-            if f.subtype == "tapa":              # CLIMAVER: tapa y manguito corona (UNE 92315 y partida aparte)
-                continue
             if f.seg_out in rect or si.id in rect:
                 cut[f.seg_out] += l_red / 2
                 cut[si.id] += l_red / 2
