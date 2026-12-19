@@ -917,6 +917,25 @@ def flexible_difusor():
         v.viewAxonometric() if hasattr(v, "viewAxonometric") else None
         pump(300)
         v.saveImage(os.path.join(ROOT, "artefactos", f"flexible_{res.terminals[tid].name}.png"), 1200, 900, "White")
+    import Part
+    cerca = [(nd, "zapato") for nd, sub, _ in ders if sub == "zapato"]
+    if getattr(nets[0], "TipoConducto", "") == "climaver":
+        cerca += [(nd, "tapa") for nd, sub in rc if sub == "tapa"]
+    for nd, que in cerca:                             # vista de cerca de cada pieza (zapato, tapa con manguito)
+        p = net.nodes[nd].xyz
+        for vista, nombre in (("viewIsometric", "iso"), ("viewRear", "lado")):
+            b = doc.addObject("Part::Feature", "Zoom")
+            b.Shape = Part.makeBox(900, 900, 600, App.Vector(p[0] - 450, p[1] - 450, p[2] - 300))
+            doc.recompute()
+            getattr(v, vista)()
+            Gui.Selection.clearSelection()
+            Gui.Selection.addSelection(b)
+            Gui.SendMsgToActiveView("ViewSelection")
+            Gui.Selection.clearSelection()
+            doc.removeObject(b.Name)
+            doc.recompute()
+            pump(300)
+            v.saveImage(os.path.join(ROOT, "artefactos", f"cerca_{que}_{nd}_{nombre}.png"), 1600, 1200, "White")
     doc.saveAs(os.path.join(ROOT, "artefactos", "flexible_difusor.FCStd"))
     App.closeDocument(doc.Name)
 
