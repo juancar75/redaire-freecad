@@ -107,6 +107,15 @@ class Mouse:
         mw = Gui.getMainWindow()
         gls = [g for g in mw.findChildren(QtOpenGLWidgets.QOpenGLWidget) if g.isVisible()]
         self.gl = max(gls, key=lambda g: g.width() * g.height())
+        if self.gl.width() < 900:
+            # paneles anchos (Pasos, tareas…): la vista se queda en ~550 px y cada píxel son 40 cm, y los clics se
+            # enganchan a lo que no toca (fallo intermitente del garaje en la CI). Se estrechan los paneles.
+            from PySide6 import QtCore, QtWidgets
+            docks = [d for d in mw.findChildren(QtWidgets.QDockWidget) if d.isVisible() and not d.isFloating()
+                     and mw.dockWidgetArea(d) in (QtCore.Qt.LeftDockWidgetArea, QtCore.Qt.RightDockWidgetArea)]
+            if docks:
+                mw.resizeDocks(docks, [320] * len(docks), QtCore.Qt.Horizontal)
+                pump(200)
         a, b = self.view.getPoint(0, 0), self.view.getPoint(100, 0)
         LOG.append(f"  vista 3D: {self.gl.width()}×{self.gl.height()} px, {(b - a).Length / 100:.0f} mm/px")
 
