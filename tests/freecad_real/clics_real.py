@@ -1136,6 +1136,142 @@ def plano():
     App.closeDocument(doc.Name)
 
 
+def oficina_fancoil():
+    """Juancar (2026-12-20): local de oficina de 20 m² con un fancoil, conducto de fibra (CLIMAVER), una te y dos
+    difusores rotacionales de 16 ranuras (KOOLAIR DF-RA 16) con flexible. Planta, 3D, detalles, BC3 e IFC."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    from redaire.core import geom3d, plantas
+    from redaire.core.data import load_config
+    from redaire.gui import clima_local, commands, floor_wizard, floors, objects, place_tool, route_tool, start
+    LOG.append("== Oficina de 20 m² con fancoil, CLIMAVER, te y dos DF-RA 16")
+    doc = start.start(None, "clima_oficinas")
+    App.setActiveDocument(doc.Name)
+    floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=2700.0))
+    f = floors.floors(doc)[0]
+    floors.activate(f)
+    z = float(f.Cota)
+    frame(doc, -1000, -1000, 6000, 5000, z)
+    m = Mouse()
+    QFC = 534.0                    # Daikin FWD04AT a velocidad baja (catálogo): caudal que mueve el fancoil
+    HOOKS["Local 1"] = lambda dlg: [w.setValue(QFC) for w in dlg.findChildren(__import__("PySide6").QtWidgets.QDoubleSpinBox)]
+    press("RedAire_ClimaLocal")
+    for x, y in [(0, 0), (5000, 0), (5000, 4000), (0, 4000)]:
+        m.click(x, y, z)
+    m.key("Key_Return")
+    pump(200)
+    lcs = clima_local.locales(doc)
+    check(len(lcs) == 1, f"local de 20 m²: {[(o.Label, round(o.Area, 1), o.CaudalLocal) for o in lcs]}")
+    press("RedAire_Route")
+    t = route_tool.ACTIVE[-1]
+    for x, y in [(600, 2000), (2500, 2000)]:
+        m.move(x, y, z)
+        m.click(x, y, z)
+    m.key("Key_Escape")
+    if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
+        t.finish()
+    for yb in (900, 3100):                         # la te: dos ramales opuestos desde el final del principal
+        press("RedAire_Route")
+        t = route_tool.ACTIVE[-1]
+        for x, y in [(2500, 2000), (2500, yb)]:
+            m.move(x, y, z)
+            m.click(x, y, z)
+        m.key("Key_Escape")
+        if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
+            t.finish()
+    press("RedAire_Fancoil")
+    m.click(600, 2000, z)
+    pump(200)
+    fcs = [o for o in doc.Objects if getattr(o, "TipoEquipo", "") == "fancoil"]
+    check(len(fcs) == 1, f"fancoil colocado: {[o.Label for o in fcs]}")
+    if fcs:
+        fcs[0].CatalogoFancoil = "FWD04AT"
+    lines = [o for o in doc.Objects if o.TypeId == "Part::Feature" and hasattr(o.Shape, "Edges") and
+             len(o.Shape.Edges) == 1 and not objects.proxy_type(o)]
+    zc = max(round(o.Shape.Edges[0].Vertexes[0].Point.z) for o in lines) - z if lines else 2450.0
+    press("RedAire_Place")
+    pt = place_tool.ACTIVE[-1]
+    pn = pt.panel
+    pn.kind.setCurrentIndex(max(pn.kind.findText("difusor"), 0))
+    pn.model.setCurrentIndex(max(pn.model.findText("KOOLAIR DF-RA"), 0))
+    pn.flow.setValue(QFC / 2)
+    pn.height.setValue(zc - 150.0)
+    for x, y in [(2500, 900), (2500, 3100)]:
+        m.move(x, y, z)
+        m.click(x, y, z)
+    pt.finish()
+    pump(200)
+    terms = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]
+    for o in terms:
+        o.Medida = "16"                            # 16 ranuras, como pide Juancar
+    check(len(terms) == 2, f"dos difusores: {[(o.Label, o.Modelo, o.Medida) for o in terms]}")
+    press("RedAire_ClimaReparto")
+    nets = commands._networks(doc)
+    check(len(nets) == 1, f"una red: {[n.Label for n in nets]}")
+    if not nets:
+        return
+    LOG.append(f"  red: TipoConducto {getattr(nets[0], 'TipoConducto', '?')}, flexible {nets[0].FlexibleDifusores}")
+    press("RedAire_Calculate")
+    net, res = objects.RESULTS.get(nets[0].Name, (None, None))
+    check(res is not None, f"red calculada: {nets[0].Estado[:80]}")
+    if res is None:
+        return
+    LOG.append(f"  fancoil: {getattr(res.fancoil, 'text', '-')}")
+    for sid, sg in res.segments.items():
+        LOG.append(f"  {sid}: {sg.section.label()} {sg.q:.0f} m³/h {sg.length:.2f} m {getattr(sg, "material", "")}")
+    for k, fi in res.fittings.items():
+        LOG.append(f"  pieza {k}: {fi.kind} {getattr(fi, "subtype", "")} {getattr(fi, "path", "")} {str(getattr(fi, "detail", ""))[:120]}")
+    pl = geom3d.plan(net, res, load_config())
+    for g in pl.fittings:
+        LOG.append(f"  3D {g.node}: {g.kind} {g.subtype} {getattr(g, 'note', '')[:120]}")
+    LOG.append(f"  avisos: {res.warnings}")
+    LOG.append(f"  medición: {[(p.ref, p.kind, p.size, round(p.s, 2), p.unit, p.note[:60]) for p in res.une.pieces][:30]}")
+    for o in terms:
+        LOG.append(f"  {o.Label}: {o.Modelo} {o.Medida} {o.Caudal:.0f} m³/h")
+    import shutil
+    import tempfile
+    docs_dir = tempfile.mkdtemp(prefix="redaire_docs_")
+    HOOKS["Toda la documentación"] = lambda dlg: _set_folder(dlg, docs_dir)
+    press("RedAire_AllDocs")
+    for fn in sorted(os.listdir(docs_dir)):
+        shutil.copy(os.path.join(docs_dir, fn), os.path.join(ROOT, "artefactos", "oficina_fancoil_" + fn))
+        if fn.endswith(".bc3"):
+            txt = open(os.path.join(docs_dir, fn), encoding="cp1252", errors="replace").read()
+            LOG.append("  BC3: " + " | ".join(x[:110] for x in txt.splitlines() if x.startswith("~C"))[:3000])
+    v = Gui.ActiveDocument.ActiveView
+    Gui.Selection.clearSelection()
+    for o in doc.Objects:
+        if objects.proxy_type(o) in ("RedAire_Network", "RedAire_Terminal", "RedAire_Source", "RedAire_ClimaLocal"):
+            Gui.Selection.addSelection(o)
+    for vista, nombre in (("viewIsometric", "3d"), ("viewTop", "planta")):
+        getattr(v, vista)()
+        Gui.SendMsgToActiveView("ViewSelection")
+        pump(300)
+        if nombre == "3d":
+            Gui.Selection.clearSelection()
+            pump(100)
+        v.saveImage(os.path.join(ROOT, "artefactos", f"oficina_fancoil_{nombre}.png"), 1800, 1200, "White")
+    Gui.Selection.clearSelection()
+    import Part
+    for que, (x0, y0) in (("fancoil", (600, 2000)), ("te", (2500, 2000))):
+        b = doc.addObject("Part::Feature", "Zoom")
+        b.Shape = Part.makeBox(1600, 1600, 900, App.Vector(x0 - 800, y0 - 800, z + 1900))
+        doc.recompute()
+        Gui.Selection.addSelection(b)
+        for vista, nombre in (("viewIsometric", "iso"), ("viewTop", "planta"), ("viewFront", "alzado")):
+            getattr(v, vista)()
+            Gui.SendMsgToActiveView("ViewSelection")
+            b.ViewObject.Visibility = False
+            pump(200)
+            v.saveImage(os.path.join(ROOT, "artefactos", f"oficina_fancoil_cerca_{que}_{nombre}.png"), 1600, 1200,
+                        "White")
+            b.ViewObject.Visibility = True
+        Gui.Selection.clearSelection()
+        doc.removeObject(b.Name)
+    doc.recompute()
+    doc.saveAs(os.path.join(ROOT, "artefactos", "oficina_fancoil.FCStd"))
+
+
 def run():
     import tempfile
     import FreeCADGui as Gui
@@ -1148,7 +1284,7 @@ def run():
     mw.showMaximized()
     pump(400)
     os.makedirs(os.path.join(ROOT, "artefactos"), exist_ok=True)
-    todos = (oficina, sala, basuras, garaje, garaje_completo, flexible_difusor, vivienda, plano)
+    todos = (oficina, sala, basuras, garaje, garaje_completo, flexible_difusor, vivienda, plano, oficina_fancoil)
     pedidos = [x for x in os.environ.get("REDAIRE_CLICS", "").split(",") if x]
     for f in [f for f in todos if not pedidos or f.__name__ in pedidos]:
         try:
