@@ -1,0 +1,10 @@
+IDS redaire.ids sobre ejemplo_rect_rejillas.ifc
+CUMPLE · Tramos de conducto
+CUMPLE · Piezas especiales
+CUMPLE · Registros de limpieza
+CUMPLE · Rejillas y difusores
+CUMPLE · Compuertas
+CUMPLE · Ventiladores
+CUMPLE · Circuitos
+CUMPLE · Puertos
+CUMPLE · Aislamiento de conductos

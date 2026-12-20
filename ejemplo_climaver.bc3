@@ -1,0 +1,74 @@
+~V|RedAire|FIEBDC-3/2002|RedAire 0.180.0|Ejemplo ejemplo_climaver|ANSI|
+~K|\2\2\3\2\2\2\2\EUR\|0|
+~C|RAIZ##||Ejemplo ejemplo_climaver|0|201226|0|
+~D|RAIZ##|RA1#\1\1\RA2#\1\1\RA3#\1\1\RA8#\1\1\RA4#\1\1\|
+~T|RAIZ##|Mediciones generadas por RedAire (FreeCAD).|
+~C|RA1#||Conductos rectangulares|0|201226|0|
+~D|RA1#|RA1.001\1\16\RA1.002\1\56.43\|
+~C|RA1.001|m2|Conducto rectangular chapa panel_lana_vidrio espesor PENDIENTE|0|201226|0|
+~T|RA1.001|Conducto rectangular de chapa panel_lana_vidrio, espesor PENDIENTE, medido por piezas según UNE 100716:2012 (S = 2(A+B)·(L+UT), mínimo 1 m² por pieza), incluso uniones, piezas especiales, sellado y pequeño material. Clase de presión 500 Pa, estanquidad clase B (UNE-EN 1507/12237).|
+~M|RA1#\RA1.001||16|\Admisión · Planta 1 · REC-01 admision\\\\\\A1 transformacion Ø315>500x300 L=2,20 m\1\4.4\\\1\Subtotal Admisión · Planta 1 · REC-01 admision\\\\\\Expulsión · Planta 1 · REC-01 expulsion\\\\\\A1 transformacion Ø315>500x300 L=2,20 m\1\4.4\\\1\Subtotal Expulsión · Planta 1 · REC-01 expulsion\\\\\\Impulsión · Planta 1 · REC-01 impulsion\\\\\\A1 transformacion Ø315>400x300 L=2,25 m\1\3.6\\\1\Subtotal Impulsión · Planta 1 · REC-01 impulsion\\\\\\Retorno · Planta 1 · REC-01 retorno\\\\\\A1 transformacion Ø315>400x300 L=2,25 m\1\3.6\\\1\Subtotal Retorno · Planta 1 · REC-01 retorno\\\\\|
+~C|RA1.002|m2|Conducto CLIMAVER Neto 25 mm||201226|0|
+~D|RA1.002|ISOCVNETO\1\1.1\ISOCINTA360\1\0.03\|
+~T|RA1.002|Conducto rectangular autoportante de panel de lana de vidrio CLIMAVER Neto de 25 mm, reacción al fuego B-s1,d0, construido en obra, medido por la cara exterior según UNE 92315:2022, incluso piezas especiales, cinta y cola {pr['label'].split()[0]}, refuerzos y pequeño material. Clase de presión 500 Pa, estanquidad clase B (UNE-EN 1507/12237).|
+~M|RA1#\RA1.002||56.43|\Admisión · Planta 1 · REC-01 admision\\\\\\T2 500x300 L=1,70 m\1\3.06\\\\A1 reduccion (UNE 92315)\1\0.09\\\1\Subtotal Admisión · Planta 1 · REC-01 admision\\\\\\Expulsión · Planta 1 · REC-01 expulsion\\\\\\T2 500x300 L=0,60 m\1\1.08\\\\T3 500x300 L=2,25 m\1\4.05\\\\T4 500x300 L=1,10 m\1\1.98\\\\A1 reduccion (UNE 92315)\1\0.09\\\\A2 codo (UNE 92315)\1\0.99\\\\A3 codo (UNE 92315)\1\0.99\\\1\Subtotal Expulsión · Planta 1 · REC-01 expulsion\\\\\\Impulsión · Planta 1 · REC-01 impulsion\\\\\\T2 400x300 L=0,30 m\1\0.48\\\\T3 400x300 L=2,65 m\1\4.24\\\\T4 400x300 L=1,50 m\1\2.4\\\\T5 400x300 L=2,12 m\1\3.4\\\\T6 300x300 L=2,12 m\1\2.97\\\\T7 200x300 L=2,12 m\1\2.55\\\\T8 150x300 L=2,12 m\1\2.34\\\\T9 300x100 L=0,45 m\1\0.45\\\\T10 300x100 L=0,45 m\1\0.45\\\\T11 300x100 L=0,45 m\1\0.45\\\\T12 300x100 L=0,45 m\1\0.45\\\\T13 150x300 L=0,45 m\1\0.5\\\\A1 reduccion (UNE 92315)\1\0.06\\\\A2 codo (UNE 92315)\1\0.72\\\\A3 codo (UNE 92315)\1\0.31\\\\A5 derivacion (UNE 92315)\1\-0.23\\\\A5 zapato (UNE 92315)\1\0.02\\\\A7 derivacion (UNE 92315)\1\-0.23\\\\A7 zapato (UNE 92315)\1\0.02\\\\A9 derivacion (UNE 92315)\1\-0.17\\\\A9 zapato (UNE 92315)\1\0.02\\\\A11 derivacion (UNE 92315)\1\-0.12\\\\A11 zapato (UNE 92315)\1\0.02\\\\A12 codo (UNE 92315)\1\0.1\\\1\Subtotal Impulsión · Planta 1 · REC-01 impulsion\\\\\\Retorno · Planta 1 · REC-01 retorno\\\\\\T2 400x300 L=0,30 m\1\0.48\\\\T3 400x300 L=2,65 m\1\4.24\\\\T4 400x300 L=1,50 m\1\2.4\\\\T5 400x300 L=2,12 m\1\3.4\\\\T6 300x300 L=2,12 m\1\2.97\\\\T7 200x300 L=2,12 m\1\2.55\\\\T8 150x300 L=2,12 m\1\2.34\\\\T9 400x200 L=0,45 m\1\0.63\\\\T10 400x200 L=0,45 m\1\0.63\\\\T11 400x200 L=0,45 m\1\0.63\\\\T12 400x200 L=0,45 m\1\0.63\\\\T13 400x300 L=0,45 m\1\0.72\\\\A1 reduccion (UNE 92315)\1\0.06\\\\A2 codo (UNE 92315)\1\0.72\\\\A3 codo (UNE 92315)\1\0.31\\\\A5 derivacion (UNE 92315)\1\-0.32\\\\A5 zapato (UNE 92315)\1\0.02\\\\A7 derivacion (UNE 92315)\1\-0.32\\\\A7 zapato (UNE 92315)\1\0.02\\\\A9 derivacion (UNE 92315)\1\-0.24\\\\A9 zapato (UNE 92315)\1\0.02\\\\A11 derivacion (UNE 92315)\1\-0.17\\\\A11 zapato (UNE 92315)\1\0.02\\\\A12 codo (UNE 92315)\1\0.72\\\\A13 reduccion (UNE 92315)\1\0.44\\\1\Subtotal Retorno · Planta 1 · REC-01 retorno\\\\\|
+~C|RA2#||Conductos circulares y ovales (UNE 100717)|0|201226|0|
+~D|RA2#|RA2.001\1\4\|
+~C|RA2.001|ml|Conducto circular helicoidal galvanizado Ø315 e=0,50 mm||201226|0|
+~D|RA2.001|METT315E05\1\1\|
+~T|RA2.001|Conducto circular helicoidal de chapa galvanizado, Ø315, medido por piezas según UNE 100717:2013 (metros lineales; codos por generatriz exterior, te L1+L2+Ø/2, mínimo 1 ml por pieza), e=0,50 mm, incluso uniones y sellado. Clase de presión 500 Pa, estanquidad clase B (UNE-EN 1507/12237).|
+~M|RA2#\RA2.001||4|\Admisión · Planta 1 · REC-01 admision\\\\\\T1 tubo Ø315 L=0,30 m (mínimo 1 ml UNE)\1\1\\\1\Subtotal Admisión · Planta 1 · REC-01 admision\\\\\\Expulsión · Planta 1 · REC-01 expulsion\\\\\\T1 tubo Ø315 L=0,30 m (mínimo 1 ml UNE)\1\1\\\1\Subtotal Expulsión · Planta 1 · REC-01 expulsion\\\\\\Impulsión · Planta 1 · REC-01 impulsion\\\\\\T1 tubo Ø315 L=0,30 m (mínimo 1 ml UNE)\1\1\\\1\Subtotal Impulsión · Planta 1 · REC-01 impulsion\\\\\\Retorno · Planta 1 · REC-01 retorno\\\\\\T1 tubo Ø315 L=0,30 m (mínimo 1 ml UNE)\1\1\\\1\Subtotal Retorno · Planta 1 · REC-01 retorno\\\\\|
+~C|RA3#||Rejillas y difusores|0|201226|0|
+~D|RA3#|RA3.001\1\2\RA3.002\1\4\RA3.003\1\1\RA3.004\1\5\|
+~C|RA3.001|ud|KOOLAIR 210-TA 1000x300|0|201226|0|
+~T|RA3.001|Terminal KOOLAIR 210-TA medida 1000x300, según catálogo del fabricante, incluso conexión a conducto y regulación.|
+~M|RA3#\RA3.001||2|\Admisión · Planta 1 · REC-01 admision\\\\\\TOMA-AE Q=1600 m3/h\1\1\\\1\Subtotal Admisión · Planta 1 · REC-01 admision\\\\\\Expulsión · Planta 1 · REC-01 expulsion\\\\\\TOMA-EXP Q=1600 m3/h\1\1\\\1\Subtotal Expulsión · Planta 1 · REC-01 expulsion\\\\\|
+~C|RA3.002|ud|KOOLAIR 20-DH 300x100|0|201226|0|
+~T|RA3.002|Terminal KOOLAIR 20-DH medida 300x100, según catálogo del fabricante, incluso conexión a conducto y regulación.|
+~M|RA3#\RA3.002||4|\Impulsión · Planta 1 · REC-01 impulsion\\\\\\RI-01 Q=320 m3/h\1\1\\\\RI-02 Q=320 m3/h\1\1\\\\RI-03 Q=320 m3/h\1\1\\\\RI-04 Q=320 m3/h\1\1\\\1\Subtotal Impulsión · Planta 1 · REC-01 impulsion\\\\\|
+~C|RA3.003|ud|KOOLAIR 20-DH 300x150|0|201226|0|
+~T|RA3.003|Terminal KOOLAIR 20-DH medida 300x150, según catálogo del fabricante, incluso conexión a conducto y regulación.|
+~M|RA3#\RA3.003||1|\Impulsión · Planta 1 · REC-01 impulsion\\\\\\RI-05 Q=320 m3/h\1\1\\\1\Subtotal Impulsión · Planta 1 · REC-01 impulsion\\\\\|
+~C|RA3.004|ud|KOOLAIR 20-45-H 400x200|0|201226|0|
+~T|RA3.004|Terminal KOOLAIR 20-45-H medida 400x200, según catálogo del fabricante, incluso conexión a conducto y regulación.|
+~M|RA3#\RA3.004||5|\Retorno · Planta 1 · REC-01 retorno\\\\\\RR-01 Q=320 m3/h\1\1\\\\RR-02 Q=320 m3/h\1\1\\\\RR-03 Q=320 m3/h\1\1\\\\RR-04 Q=320 m3/h\1\1\\\\RR-05 Q=320 m3/h\1\1\\\1\Subtotal Retorno · Planta 1 · REC-01 retorno\\\\\|
+~C|RA8#||Registros de inspección y limpieza|0|201226|0|
+~D|RA8#|RA8.001\1\4\|
+~C|RA8.001|ud|Puerta de acceso en conducto de lana mineral 200x100 mm|0|201226|0|
+~T|RA8.001|Puerta de acceso de inspección y limpieza en conducto de panel de lana mineral, con abertura de 200x100 mm como mínimo según UNE-EN 12097, ventana cortada en el panel con perfil en H en el canto y tapa del mismo panel sellada con cinta de aluminio, de apertura fácil y cierre estanco, según el manual de montaje del fabricante, apta para limpieza con cepillos no metálicos (UNE-EN 13403), incluso pequeño material.|
+~M|RA8#\RA8.001||4|\Admisión · Planta 1 · REC-01 admision\\\\\\RG1 T1 Ø315\1\1\\\1\Subtotal Admisión · Planta 1 · REC-01 admision\\\\\\Expulsión · Planta 1 · REC-01 expulsion\\\\\\RG1 T1 Ø315\1\1\\\1\Subtotal Expulsión · Planta 1 · REC-01 expulsion\\\\\\Impulsión · Planta 1 · REC-01 impulsion\\\\\\RG1 T1 Ø315\1\1\\\1\Subtotal Impulsión · Planta 1 · REC-01 impulsion\\\\\\Retorno · Planta 1 · REC-01 retorno\\\\\\RG1 T1 Ø315\1\1\\\1\Subtotal Retorno · Planta 1 · REC-01 retorno\\\\\|
+~C|RA4#||Soportación|0|201226|0|
+~D|RA4#|RA4.001\1\4\RA4.002\1\4\RA4.003\1\11\RA4.004\1\2\RA4.005\1\2\RA4.006\1\3\RA4.007\1\4\RA4.008\1\4\|
+~C|RA4.001|ud|Cuelgue conducto Ø315 varilla 6.4 mm||201226|0|
+~D|RA4.001|METAB315\1\1\|
+~T|RA4.001|Cuelgue para conducto Ø315 con varilla roscada de 6.4 mm, separación según SMACNA Inspection Guide Tabla C-10; anclaje según UNE-EN 12236.|
+~M|RA4#\RA4.001||4|\Admisión · Planta 1 · REC-01 admision\\\\\\T1 L=0,30 m\1\1\\\1\Subtotal Admisión · Planta 1 · REC-01 admision\\\\\\Expulsión · Planta 1 · REC-01 expulsion\\\\\\T1 L=0,30 m\1\1\\\1\Subtotal Expulsión · Planta 1 · REC-01 expulsion\\\\\\Impulsión · Planta 1 · REC-01 impulsion\\\\\\T1 L=0,30 m\1\1\\\1\Subtotal Impulsión · Planta 1 · REC-01 impulsion\\\\\\Retorno · Planta 1 · REC-01 retorno\\\\\\T1 L=0,30 m\1\1\\\1\Subtotal Retorno · Planta 1 · REC-01 retorno\\\\\|
+~C|RA4.002|ud|Soporte CLIMAVER conducto 500x300|0|201226|0|
+~T|RA4.002|Soporte CLIMAVER para 500x300: perfil en U 15x25 mm de chapa galvanizada 0,8 mm y 2 varillas roscadas M4 mínimo, cada 2,40 m como máximo (manual de montaje CLIMAVER), incluso anclaje.|
+~M|RA4#\RA4.002||4|\Admisión · Planta 1 · REC-01 admision\\\\\\T2 L=1,70 m\1\1\\\1\Subtotal Admisión · Planta 1 · REC-01 admision\\\\\\Expulsión · Planta 1 · REC-01 expulsion\\\\\\T2 L=0,60 m\1\1\\\\T3 L=2,25 m\1\1\\\\T4 L=1,10 m\1\1\\\1\Subtotal Expulsión · Planta 1 · REC-01 expulsion\\\\\|
+~C|RA4.003|ud|Soporte CLIMAVER conducto 400x300|0|201226|0|
+~T|RA4.003|Soporte CLIMAVER para 400x300: perfil en U 15x25 mm de chapa galvanizada 0,8 mm y 2 varillas roscadas M4 mínimo, cada 2,40 m como máximo (manual de montaje CLIMAVER), incluso anclaje.|
+~M|RA4#\RA4.003||11|\Impulsión · Planta 1 · REC-01 impulsion\\\\\\T2 L=0,30 m\1\1\\\\T3 L=2,65 m\1\2\\\\T4 L=1,50 m\1\1\\\\T5 L=2,12 m\1\1\\\1\Subtotal Impulsión · Planta 1 · REC-01 impulsion\\\\\\Retorno · Planta 1 · REC-01 retorno\\\\\\T2 L=0,30 m\1\1\\\\T3 L=2,65 m\1\2\\\\T4 L=1,50 m\1\1\\\\T5 L=2,12 m\1\1\\\\T13 L=0,45 m\1\1\\\1\Subtotal Retorno · Planta 1 · REC-01 retorno\\\\\|
+~C|RA4.004|ud|Soporte CLIMAVER conducto 300x300|0|201226|0|
+~T|RA4.004|Soporte CLIMAVER para 300x300: perfil en U 15x25 mm de chapa galvanizada 0,8 mm y 2 varillas roscadas M4 mínimo, cada 2,40 m como máximo (manual de montaje CLIMAVER), incluso anclaje.|
+~M|RA4#\RA4.004||2|\Impulsión · Planta 1 · REC-01 impulsion\\\\\\T6 L=2,12 m\1\1\\\1\Subtotal Impulsión · Planta 1 · REC-01 impulsion\\\\\\Retorno · Planta 1 · REC-01 retorno\\\\\\T6 L=2,12 m\1\1\\\1\Subtotal Retorno · Planta 1 · REC-01 retorno\\\\\|
+~C|RA4.005|ud|Soporte CLIMAVER conducto 200x300|0|201226|0|
+~T|RA4.005|Soporte CLIMAVER para 200x300: perfil en U 15x25 mm de chapa galvanizada 0,8 mm y 2 varillas roscadas M4 mínimo, cada 2,40 m como máximo (manual de montaje CLIMAVER), incluso anclaje.|
+~M|RA4#\RA4.005||2|\Impulsión · Planta 1 · REC-01 impulsion\\\\\\T7 L=2,12 m\1\1\\\1\Subtotal Impulsión · Planta 1 · REC-01 impulsion\\\\\\Retorno · Planta 1 · REC-01 retorno\\\\\\T7 L=2,12 m\1\1\\\1\Subtotal Retorno · Planta 1 · REC-01 retorno\\\\\|
+~C|RA4.006|ud|Soporte CLIMAVER conducto 150x300|0|201226|0|
+~T|RA4.006|Soporte CLIMAVER para 150x300: perfil en U 15x25 mm de chapa galvanizada 0,8 mm y 2 varillas roscadas M4 mínimo, cada 2,40 m como máximo (manual de montaje CLIMAVER), incluso anclaje.|
+~M|RA4#\RA4.006||3|\Impulsión · Planta 1 · REC-01 impulsion\\\\\\T8 L=2,12 m\1\1\\\\T13 L=0,45 m\1\1\\\1\Subtotal Impulsión · Planta 1 · REC-01 impulsion\\\\\\Retorno · Planta 1 · REC-01 retorno\\\\\\T8 L=2,12 m\1\1\\\1\Subtotal Retorno · Planta 1 · REC-01 retorno\\\\\|
+~C|RA4.007|ud|Soporte CLIMAVER conducto 300x100|0|201226|0|
+~T|RA4.007|Soporte CLIMAVER para 300x100: perfil en U 15x25 mm de chapa galvanizada 0,8 mm y 2 varillas roscadas M4 mínimo, cada 2,40 m como máximo (manual de montaje CLIMAVER), incluso anclaje.|
+~M|RA4#\RA4.007||4|\Impulsión · Planta 1 · REC-01 impulsion\\\\\\T9 L=0,45 m\1\1\\\\T10 L=0,45 m\1\1\\\\T11 L=0,45 m\1\1\\\\T12 L=0,45 m\1\1\\\1\Subtotal Impulsión · Planta 1 · REC-01 impulsion\\\\\|
+~C|RA4.008|ud|Soporte CLIMAVER conducto 400x200|0|201226|0|
+~T|RA4.008|Soporte CLIMAVER para 400x200: perfil en U 15x25 mm de chapa galvanizada 0,8 mm y 2 varillas roscadas M4 mínimo, cada 2,40 m como máximo (manual de montaje CLIMAVER), incluso anclaje.|
+~M|RA4#\RA4.008||4|\Retorno · Planta 1 · REC-01 retorno\\\\\\T9 L=0,45 m\1\1\\\\T10 L=0,45 m\1\1\\\\T11 L=0,45 m\1\1\\\\T12 L=0,45 m\1\1\\\1\Subtotal Retorno · Planta 1 · REC-01 retorno\\\\\|
+~C|METT315E05|ml|Tubo helicoidal galvanizado Ø315 e=0,5 mm METALAIR|40.84|201226|3|
+~T|METT315E05|Tubo helicoidal galvanizado Ø315 e=0,5 mm. PVP Tarifa de precios 2026 metalAir, pág. 4 del PDF; el descuento va como factor (1 - dto) en la descomposición de la partida. Codos, tes y reducciones incluidos por la longitud equivalente UNE 100717 (criterio RedAire).|
+~C|ISOCVNETO|m2|Panel CLIMAVER Neto 25 mm ISOVER|29.1|201226|3|
+~T|ISOCVNETO|Panel CLIMAVER Neto 25 mm (código KD10843). PVP Lista de precios Isover Soluciones Técnicas febrero 2026, pág. 8 del PDF; el descuento va como factor (1 - dto) en la descomposición. Rendimiento = m² de panel (perímetro interior + 20 cm de pliegues y solapa, manual CLIMAVER) por m² medido por la cara exterior con piezas (UNE 92315:2022), más 10 % de merma (criterio; el manual recomienda 10-15 % en piezas irregulares). Cola y soportes sin valorar en esta partida.|
+~C|ISOCINTA360|ud|Cinta CLIMAVER 360 aluminio 63 mm ISOVER|29.25|201226|3|
+~T|ISOCINTA360|Cinta CLIMAVER 360 aluminio 63 mm, rollo de 50 m, código KD10821. PVP Lista de precios Isover Soluciones Técnicas febrero 2026, pág. 10 del PDF; descuento como factor. Rendimiento: 1,5 m de cinta por m² de conducto (criterio tomado de la partida de CYPE «Conducto de lana mineral») entre los m del rollo.|
+~C|METAB315|ud|Abrazadera simple Ø315 METALAIR|17.15|201226|3|
+~T|METAB315|Abrazadera simple Ø315. PVP Tarifa de precios 2026 metalAir, pág. 8 del PDF; el descuento va como factor (1 - dto) en la descomposición de la partida. Varilla roscada y anclaje: sin precio en la tarifa, valorar aparte.|
