@@ -218,10 +218,23 @@ sus Pasos y la forma de hacer las redes. Otra vez: botón *Nuevo proyecto* (barr
 (IT 1.1.4.2.2: oficinas, colegios y residencias IDA 2, 12,5 l/s·persona; gimnasios IDA 3, 8 l/s·persona) y la
 ocupación de partida del DB-SI (SI 3, tabla 2.1) si el proyecto no la da; deja el circuito de trazado en impulsión y enseña
 solo lo que sigue Pasos: **Trazado climatización** (ventilador / UTA, recuperador, fancoil, conducto, ramal,
-montante, colocar y conectar), **Calcular climatización** (con «Simular con el ventilador real», R, 7, y «Pérdidas
-térmicas del conducto», R, 8) y **Documentos climatización**. Difusores, flexibles y lo poco usado de «Editar red»
-siguen en el menú RedAire. **Ventilación de viviendas** (HS 3): lo mismo sin fancoil, difusores, flexible ni
+montante, colocar y conectar, flexible a difusores), **Calcular climatización** (con «Simular con el ventilador real»,
+R, 7, y «Pérdidas térmicas del conducto», R, 8) y **Documentos climatización**. Difusores y lo poco usado de «Editar
+red» siguen en el menú RedAire. En climatización las redes nacen con **flexible a los difusores** puesto (el botón
+lo quita o lo pone en una red). **Ventilación de viviendas** (HS 3): lo mismo sin fancoil, difusores, flexible ni
 pérdidas térmicas. En un garaje estas barras no salen.
+
+**Local climatizado** (barra Trazado climatización; paso de Pasos tras las plantas): pincha las esquinas del local
+(o I y un clic dentro, y el contorno sale del plano) o selecciona su polilínea cerrada. Al cerrarlo eliges la zona
+de ocupación (CTE DB-SI, SI 3, tabla 2.1) y, si las tienes, las **personas** y el **caudal por carga térmica**.
+Sale la ocupación (superficie / m² por persona, redondeada hacia arriba; es la de evacuación, la máxima: si el
+proyecto fija otra, escríbela), el **aire exterior** del RITE (IDA del uso × personas, IT 1.1.4.2.3 método A) y el
+**caudal del local**: el mayor de los dos. En viviendas solo cuenta el de carga (el aire interior lo cumple el HS 3).
+
+**Caudal por local** (barra Trazado climatización; paso de Pasos tras los difusores): pone en cada difusor de
+impulsión que cae dentro de un local el caudal del local a partes iguales (redondeado a 10 m³/h hacia arriba) y
+recalcula. Se hace solo al cerrar un local; púlsalo si mueves o añades difusores. Avisa de los locales sin difusores
+y de los difusores fuera de todo local, que se quedan con su caudal.
 
 ## Ambiente zonas comunes (barra Edificio → Ambiente del proyecto)
 

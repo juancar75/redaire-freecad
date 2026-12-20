@@ -1,5 +1,16 @@
 # Cambios de RedAire
 
+## 0.180.0 — 2026-12-20
+
+- **Climatización más fácil** (Juancar: «¿este ambiente es fácil de usar?», eligió «1 y 2»):
+  - **Flexible a los difusores puesto por defecto** en los ambientes de climatización, con su botón en la barra
+    «Trazado climatización» y su paso (opcional) en Pasos.
+  - **Local climatizado** y **Caudal por local** (core/clima_locales.py, gui/clima_local.py): cada local saca su
+    ocupación del CTE DB-SI (SI 3, tabla 2.1) o la que escribas, el aire exterior del RITE (IDA del uso, IT 1.1.4.2.3
+    método A) y el caudal del local (el mayor entre aire exterior y carga térmica, si la escribes), y lo reparte a
+    partes iguales en los difusores de impulsión que caen dentro. Pasos nuevos «Dibuja los locales climatizados» y
+    «Caudal de cada local en sus difusores». Reparto a partes iguales y redondeo a 10 m³/h: criterio RedAire.
+
 ## 0.179.1 — 2026-12-20
 
 - **Las transformaciones entran en la medición** (Juancar: «hazlas entrar en mediciones, para eso tienes las

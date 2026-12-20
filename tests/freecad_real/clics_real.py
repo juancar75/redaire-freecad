@@ -820,8 +820,30 @@ def flexible_difusor():
     if not nets:
         return
     Gui.Selection.clearSelection()
-    press("RedAire_Flex")
-    check(bool(getattr(nets[0], "FlexibleDifusores", False)), "Flexible a difusores activado en la red")
+    # Juancar (0.180.0): en climatización el flexible viene puesto y el botón está en la barra de trazado
+    from redaire.gui import clima_local, toolbars
+    barra = dict(toolbars._CLIMA).get("RedAire · Trazado climatización", [])
+    check(all(c in barra for c in ("RedAire_Flex", "RedAire_ClimaLocal", "RedAire_ClimaReparto")),
+          f"barra de trazado de climatización con flexible y locales: {barra}")
+    check(bool(getattr(nets[0], "FlexibleDifusores", False)), "Flexible a difusores puesto por defecto en la red")
+    # local climatizado de 60 m² con clics: 6 personas (DB-SI) × 12,5 l/s (IDA 2) = 270 m³/h en sus 4 difusores
+    press("RedAire_ClimaLocal")
+    for x, y in [(0, 0), (10000, 0), (10000, 6000), (0, 6000)]:
+        m.click(x, y, z)
+    m.key("Key_Return")
+    pump(200)
+    lcs = clima_local.locales(doc)
+    check(len(lcs) == 1, f"local climatizado con 4 clics: {[(o.Label, round(o.Area, 1)) for o in lcs]}")
+    if lcs:
+        lc = lcs[0]
+        LOG.append(f"  {lc.Label}: {lc.Area:.1f} m², {lc.PersonasCalculo} personas, aire exterior "
+                   f"{lc.AireExterior:.0f} m³/h, caudal {lc.CaudalLocal:.0f} m³/h; {lc.Criterio[:160]}")
+        check(abs(lc.Area - 60.0) < 0.5 and lc.PersonasCalculo == 6 and abs(lc.CaudalLocal - 270) < 1,
+              "local de 60 m²: 6 personas y 270 m³/h (RITE IDA 2)")
+        qs = sorted(round(float(o.Caudal)) for o in terms)
+        LOG.append(f"  caudal de los difusores tras cerrar el local: {qs}")
+        check(qs == [70, 70, 70, 70], f"270 m³/h repartidos en los 4 difusores a 70 m³/h: {qs}")
+        LOG.append(f"  pasos: {todo(doc, 'clima_oficinas')}")
     press("RedAire_Calculate")
     net, res = objects.RESULTS.get(nets[0].Name, (None, None))
     check(res is not None, f"red calculada: {nets[0].Estado[:80]}")

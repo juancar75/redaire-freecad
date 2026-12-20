@@ -1826,6 +1826,42 @@ class CmdRoom(_CmdZonas):
         zonas.start(App.ActiveDocument)
 
 
+class _CmdClima(_Cmd):
+    """Base de los botones de los locales climatizados: activos en los ambientes de climatización."""
+
+    def IsActive(self):
+        from . import ambientes
+        doc = App.ActiveDocument
+        return doc is not None and str(ambientes.current(doc) or "").startswith("clima_")
+
+
+class CmdClimaLocal(_CmdClima):
+    """Climatización: dibujar un local climatizado; su caudal sale de la ocupación y del IDA del uso."""
+    ICON = "RedAire_Room.svg"
+    MENU = "Local climatizado"
+    TIP = ("Pincha las esquinas del local (o I y un clic dentro: el contorno sale del plano), o selecciona su "
+           "polilínea cerrada. Al cerrarlo eliges la zona de ocupación (CTE DB-SI) y, si las tienes, las personas y "
+           "el caudal por carga térmica: sale el aire exterior del RITE (IDA del uso) y el caudal del local, que se "
+           "reparte solo en sus difusores.")
+
+    def Activated(self):
+        from . import clima_local
+        clima_local.start(App.ActiveDocument)
+
+
+class CmdClimaReparto(_CmdClima):
+    """Climatización: el caudal de cada local, a partes iguales en sus difusores de impulsión."""
+    ICON = "RedAire_RoomDistribute.svg"
+    MENU = "Caudal por local"
+    TIP = ("Pone en cada difusor de impulsión el caudal de su local (ocupación × l/s por persona del IDA, o el de "
+           "carga térmica si es mayor) a partes iguales, y recalcula. Avisa de los locales sin difusores y de los "
+           "difusores fuera de todo local.")
+
+    def Activated(self):
+        from . import clima_local
+        clima_local.reparto(App.ActiveDocument, show=True)
+
+
 class CmdRoomSetup(_CmdZonas):
     """Zonas comunes: cuadro con el tipo y los datos de todos los locales."""
     ICON = "RedAire_RoomSetup.svg"
@@ -3488,6 +3524,8 @@ COMMANDS = {
     "RedAire_RoomSetup": CmdRoomSetup(),
     "RedAire_RoomVent": CmdRoomVent(),
     "RedAire_RoomDistribute": CmdRoomDistribute(),
+    "RedAire_ClimaLocal": CmdClimaLocal(),
+    "RedAire_ClimaReparto": CmdClimaReparto(),
     "RedAire_RoomCheck": CmdRoomCheck(),
     "RedAire_DwRoom": CmdDwRoom(),
     "RedAire_DwFromPlan": CmdDwFromPlan(),

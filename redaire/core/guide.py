@@ -384,6 +384,19 @@ _insert_after(STEPS_GARAJE, "planos", LAMINAS)
 _insert_after(STEPS_ZONAS, "locales_datos", _BY_KEY["estructura"])
 _insert_after(STEPS_ZONAS, "planos", LAMINAS)
 _insert_after(STEPS_CLIMA, "equipo", RECUPERADOR, FANCOIL)
+#: Juancar (oficinas, 2026-12-20): caudal por local según ocupación e IDA, y el flexible a la vista
+_insert_after(STEPS_CLIMA, "plantas", Step(
+    "locales_clima", "Dibuja los locales climatizados",
+    "Pincha las esquinas de cada local (o I y un clic dentro) y elige su zona de ocupación (CTE DB-SI): sale el "
+    "aire exterior del RITE según el IDA del uso. Si tienes las personas o el caudal por carga térmica, "
+    "escríbelos.", "RedAire_ClimaLocal"))
+_insert_after(STEPS_CLIMA, "terminales", Step(
+    "flexible", "Flexible a los difusores",
+    "Viene puesto en climatización: cada difusor se conecta con flexible (máx. 1,5 m, RITE IT 1.3.4.2.10.3) desde "
+    "el zapato del conducto. Pulsa para quitarlo o ponerlo en una red.", "RedAire_Flex", optional=True), Step(
+    "caudal_locales", "Caudal de cada local en sus difusores",
+    "Reparte el caudal de cada local a partes iguales en sus difusores y recalcula. Se hace solo al cerrar un "
+    "local; púlsalo si mueves o añades difusores.", "RedAire_ClimaReparto"))
 _insert_after(STEPS_CLIMA, "planos", LAMINAS)
 _insert_after(STEPS_VENT, "viviendas_datos", _BY_KEY["estructura"])
 _insert_after(STEPS_VENT, "equipo", RECUPERADOR)
@@ -502,7 +515,9 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "salida": state.get("salidas", 0) >= state.get("extractores", 0),
             "asbuilt_capas": bool(state.get("asbuilt_capas")), "asbuilt_red": n("asbuilt_lineas"),
             "asbuilt_medicion": bool(state.get("asbuilt_medicion")),
-            "avisos": bool(state.get("avisos_vistos"))}
+            "avisos": bool(state.get("avisos_vistos")),
+            "locales_clima": n("locales_clima"), "flexible": n("redes") and state.get("redes_flex", 0) >= state.get(
+                "redes", 0), "caudal_locales": bool(state.get("caudal_locales")) or not n("locales_clima")}
     if garaje_nat:                                    # sin extractores: ni CO, ni cuadro de mando, ni salida
         out.update(co=True, mando=True, salida=True)
     return out

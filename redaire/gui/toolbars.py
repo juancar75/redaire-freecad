@@ -63,9 +63,10 @@ BY_AMBIENTE = {
 }
 # climatización (oficinas, residencias, viviendas) y ventilación de viviendas: como zonas comunes, solo lo que
 # sigue Pasos y los equipos que aplican; lo poco usado, en el menú RedAire (MENU_IN_AMBIENTE)
-_CLIMA = [("RedAire · Trazado climatización", ["RedAire_Guide", "RedAire_Source", "RedAire_Recovery",
-                                                "RedAire_Fancoil", "RedAire_Route", "RedAire_Branch", "RedAire_Riser",
-                                                "RedAire_Place"]),
+_CLIMA = [("RedAire · Trazado climatización", ["RedAire_Guide", "RedAire_ClimaLocal", "RedAire_Source",
+                                                "RedAire_Recovery", "RedAire_Fancoil", "RedAire_Route",
+                                                "RedAire_Branch", "RedAire_Riser", "RedAire_Place", "RedAire_Flex",
+                                                "RedAire_ClimaReparto"]),
           ("RedAire · Calcular climatización", ["RedAire_Calculate", "RedAire_Results", "RedAire_Warnings",
                                                 "RedAire_Balance", "RedAire_FireDampers", "RedAire_FireDamper",
                                                 "RedAire_Clash", "RedAire_Simulate", "RedAire_Thermal",
@@ -118,7 +119,7 @@ _MENU_RED = ["RedAire_Terminal", "RedAire_Network", "RedAire_Series", "RedAire_C
              "RedAire_LockSize", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Query", "RedAire_Text",
              "RedAire_Dimension", "RedAire_CutLine", "RedAire_ExportView", "RedAire_Workshop"]
 for _k in CLIMAS:
-    MENU_IN_AMBIENTE[_k] = ["RedAire_Diffuser", "RedAire_Flex"] + _MENU_RED
+    MENU_IN_AMBIENTE[_k] = ["RedAire_Diffuser"] + _MENU_RED
 MENU_IN_AMBIENTE["asbuilt_garaje"] = ["RedAire_Riser", "RedAire_Silencer", "RedAire_GarageNatural",
                                       "RedAire_ReadPlan", "RedAire_Balance", "RedAire_Clash"] + _MENU_RED
 # ventilación de viviendas (HS 3): sin fancoils, difusores de climatización, flexibles ni pérdidas térmicas

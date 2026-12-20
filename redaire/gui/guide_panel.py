@@ -86,6 +86,8 @@ def state(doc) -> dict:
             st["salas_ventiladores"] = st.get("salas_ventiladores", 0) + 1
         elif t == "RedAire_Network" and getattr(o, "ConductosEI", None):
             st["conductos_ei"] = st.get("conductos_ei", 0) + len(o.ConductosEI)
+        elif t == "RedAire_ClimaLocal":
+            st["locales_clima"] = st.get("locales_clima", 0) + 1
         elif t == "RedAire_DwellingRoom":
             st["locales_vivienda"] = st.get("locales_vivienda", 0) + 1
         elif t == "RedAire_Room":
@@ -129,7 +131,10 @@ def state(doc) -> dict:
             st["equipos"] += 1
         elif t == "RedAire_Terminal":
             st["terminales"] += 1
-        elif t == "RedAire_Network" and o.Name in objects.RESULTS:
+        if t == "RedAire_Network":
+            st["redes"] = st.get("redes", 0) + 1
+            st["redes_flex"] = st.get("redes_flex", 0) + (1 if getattr(o, "FlexibleDifusores", False) else 0)
+        if t == "RedAire_Network" and o.Name in objects.RESULTS:
             st["calculada"] = True
             res = objects.RESULTS[o.Name][1]
             st["tes"] += sum(1 for f in getattr(res, "fittings", {}).values()

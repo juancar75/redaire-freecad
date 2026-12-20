@@ -537,6 +537,12 @@ class DuctNetwork(_Proxy):
         add("App::PropertyFloat", "AlturaFija", GROUP, "mm (rect./oval). 0 = libre").AlturaFija = 0.0
         add("App::PropertyFloat", "RelacionMax", GROUP, "Relación de aspecto máxima").RelacionMax = st.max_aspect
         add_flex_props(obj)
+        try:                                         # Juancar (oficinas): en climatización lo normal es el flexible
+            from .ambientes import current
+            if str(current(obj.Document) or "").startswith("clima_"):
+                obj.FlexibleDifusores = True
+        except Exception:
+            pass
         add("App::PropertyEnumeration", "Material", GROUP, "Material del conducto")
         obj.Material = sorted(cfg["materials"])
         obj.Material = st.material
