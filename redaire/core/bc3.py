@@ -445,8 +445,8 @@ def _add_network(res, settings, chapters, index, tarifa=None, recursos=None) -> 
                     "radio igual o mayor que su diámetro y longitud no mayor de 1,5 m por conexión (RITE "
                     "IT 1.3.4.2.10.3), incluso abrazaderas, cinta y pequeño material.")
         p.lines.append((circ, f"{fx['terminal']} {dl} L={fx['m']:.2f} m".replace(".", ","), round(fx["m"], 2)))
-        trans = _ramal_transforma(res, (fx.get("tramos") or [None])[0])
-        if dtype == "climaver" and not trans:   # manual CLIMAVER 3.3: zapato con tapa y manguito corona de chapa
+        corona = _lleva_corona(res, (fx.get("tramos") or [None])[0])
+        if dtype == "climaver" and corona:   # manual CLIMAVER 3.3: zapato con tapa y manguito corona de chapa
             pm = partida("RA2", ("MCOR", d), "ud", f"Manguito corona {dl}",
                          f"Manguito corona de chapa galvanizada {dl} con garras dobladas hacia el interior, en la "
                          "tapa del zapato del conducto CLIMAVER, para la conexión del flexible del difusor (manual "
@@ -697,15 +697,21 @@ def write_bc3(res, path: str, title: str = "Red de conductos", settings=None, eq
     return sum(len(v) for v in build_partidas(res, settings, equipment).values())
 
 
-def _ramal_transforma(res, sid) -> bool:
-    """CLIMAVER: el ramal de ese flexible sale con zapato y transformación excéntrica (sin manguito corona)."""
+def _lleva_corona(res, sid) -> bool:
+    """CLIMAVER: el flexible sale de la tapa de un zapato con manguito corona (manual 3.3); no si sale de una
+    transformación de chapa (zapato que no cabe o final del principal que sigue en circular)."""
     into = {x.n_to: k for k, x in res.segments.items()}
     seen = set()
     while sid and sid not in seen:
         seen.add(sid)
         f = next((f for f in res.fittings.values() if f.kind == "derivacion" and f.seg_out == sid), None)
         if f is not None:
-            return f.subtype == "zapato" and "transformación" in (f.detail or "")
+            return f.subtype == "zapato" and "manguito corona" in (f.detail or "")
         s = res.segments.get(sid)
+        if s is not None and s.section is not None and s.section.shape == "rectangular":
+            return True                         # sale directamente del conducto CLIMAVER: tapa y manguito corona
+        if s is not None and s.section is not None and s.section.shape == "circular" and \
+                getattr(s, "material", "") != "flexible":
+            return False                        # sale de un conducto circular de chapa
         sid = into.get(s.n_from) if s is not None else None
     return False

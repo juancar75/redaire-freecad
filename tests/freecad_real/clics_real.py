@@ -831,6 +831,9 @@ def flexible_difusor():
         LOG.append(f"  paso de rectangular a circular: {rc}")
         mal = [nd for nd, sub in rc if not sub.startswith("excéntrica")]
         check(not mal, f"CLIMAVER: el paso a circular es una transformación excéntrica ({mal})")
+        trm = [p.ref for p in res.une.pieces if p.kind == "transformacion"]
+        LOG.append(f"  transformaciones medidas (UNE 100716 3.13): {trm}")
+        check(len(trm) == len(rc), f"CLIMAVER: cada transformación entra en la medición ({len(trm)} de {len(rc)})")
         check(all(sub == "zapato" for _, sub, _ in ders), "CLIMAVER: cada salida circular al difusor es un zapato")
     tgs = {g.tid: g for g in termgeo.plan_terminals(net, res, pl)}
     for tid, tt in net.terminals.items():

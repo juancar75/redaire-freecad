@@ -277,3 +277,37 @@ def test_climaver_zapato_y_transformacion_excentrica_si_el_diametro_no_cabe():
     assert tr and tr[0].subtype.startswith("excéntrica")
     assert abs((tr[0].start[2] + 75) - (tr[0].end[2] + sb.a / 2)) < 1.0      # cara de arriba recta
     assert abs(pl.segments[ramal[0].seg_out].start[2] - tr[0].end[2]) < 1.0   # el ramal sale de la transformación
+
+
+def test_transformaciones_de_climaver_en_la_medicion_une():
+    """Juancar: «hazlas entrar en mediciones, para eso tienes las UNE». La transformación excéntrica tras el zapato y
+    la del final del principal que sigue en circular se miden por la UNE 100716 3.13 (L = 2,20 excéntrica)."""
+    import tempfile
+    from redaire.core import Network, Settings, connect, solve, termgeo
+    from redaire.core.bc3 import write_bc3
+    st = Settings(shape="rectangular", fixed_height=150, system="impulsion", flex_terminals=True,
+                  duct_type="climaver", ins_measure="une92315")
+    main = [((0, 0, 2450), (8000, 0, 2450)), ((8000, 0, 2450), (10000, 0, 2450))]
+    br = connect.connect((4000, 1500, 2300), main, drop_above=termgeo.face_drop("KOOLAIR DF-RA"))
+    n = Network.from_lines(main + br.lines, st)
+    n.add_terminal(br.end, 300, kind="difusor", model="KOOLAIR DF-RA")
+    n.add_terminal((10000, 0, 2450), 40, kind="difusor", model="KOOLAIR KVE (impulsión)")
+    n.set_source((0, 0, 2450))
+    res = solve(n)
+    tr = [p for p in res.une.pieces if p.kind == "transformacion"]
+    refs = {res.fittings[p.ref].path for p in tr}
+    assert refs == {"recto", "ramal"}                       # final del principal y ramal del zapato
+    assert all("excéntrica" in p.note and p.unit == "m2" and p.s >= 1.0 for p in tr)
+    path = os.path.join(tempfile.mkdtemp(), "t.bc3")
+    write_bc3(res, path, settings=res.settings)
+    txt = open(path, encoding="cp1252", errors="replace").read()
+    assert "transformacion" in txt and "Manguito corona" not in txt   # el flexible sale de chapa: manguito normal
+
+
+def test_transformacion_excentrica_l_220():
+    from redaire.core.measure_une import transformation_piece
+    from redaire.core.section import Section
+    a, b = Section("rectangular", 400, 300), Section("circular", 300)
+    con = transformation_piece("A1", a, b, 0.20)
+    exc = transformation_piece("A1", a, b, 0.20, eccentric=True)
+    assert abs(con.length - 2.00) < 1e-9 and abs(exc.length - 2.20) < 1e-9    # UNE 100716 3.13

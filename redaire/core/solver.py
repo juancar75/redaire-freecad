@@ -1527,7 +1527,8 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
     from .measure_une import measure
     res.une = measure(net, res, cfg)
     if st.duct_type == "climaver":       # la UNE 100716 es de chapa: CLIMAVER se mide por UNE 92315
-        res.une.pieces = [p for p in res.une.pieces if p.unit != "m2"]
+        # salvo las transformaciones de cuadrado a redondo, que son de chapa (UNE 100716 3.13)
+        res.une.pieces = [p for p in res.une.pieces if p.unit != "m2" or p.kind == "transformacion"]
     res.warnings.extend(res.une.warnings)
     if getattr(st, "access_panels", True):          # UNE-EN 12097: registros de inspección y limpieza
         from . import registros as rg

@@ -1,5 +1,15 @@
 # Cambios de RedAire
 
+## 0.179.1 — 2026-12-20
+
+- **Las transformaciones entran en la medición** (Juancar: «hazlas entrar en mediciones, para eso tienes las
+  UNE»): la transformación excéntrica de cuadrado a redondo tras el zapato y la del final del principal que sigue
+  en circular se miden por la UNE 100716 3.13, S = (C + C)·2·L con L = 2,20 (excéntrica; 2,00 concéntrica). En
+  CLIMAVER salen en la medición y en el BC3 como chapa galvanizada aunque el resto se mida por la UNE 92315. H es
+  el largo de reducción de la configuración (0,30 m), como en el resto de transformaciones.
+- BC3: el flexible que sale de chapa (transformación o conducto circular) lleva «Manguito para flexible»; el
+  «Manguito corona» queda para el que sale de la tapa de un zapato o del propio conducto CLIMAVER.
+
 ## 0.179.0 — 2026-12-19
 
 - **Flexible a la boca del difusor, probado con clics reales** (Juancar: «¿hacemos pruebas con el conducto

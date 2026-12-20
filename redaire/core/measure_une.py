@@ -119,13 +119,15 @@ def is_transformation(a, b) -> bool:
     return "rectangular" in shapes and len(shapes) == 2
 
 
-def transformation_piece(ref, s_in, s_out, h_m: float) -> Piece:
-    """Transformación rectangular-circular concéntrica (UNE 100716, 3.13): S = (C+C)·2·L."""
+def transformation_piece(ref, s_in, s_out, h_m: float, eccentric: bool = False) -> Piece:
+    """Transformación rectangular-circular (UNE 100716, 3.13): S = (C+C)·2·L, con L = 2,00 concéntrica o 2,20
+    excéntrica (+ exceso de H si H > C/2 + 50)."""
     dims = [d for sec in (s_in, s_out) for d in ((sec.a, sec.b) if sec.shape == "rectangular" else (sec.a,)) if d]
     c_mm = max(max(dims), 250.0)
     lim = c_mm / 2 + 50.0
     h_mm = h_m * 1000
-    L = 2.00 if h_mm <= lim else 2.00 + (h_mm - lim) / 1000
+    l0 = 2.20 if eccentric else 2.00
+    L = l0 if h_mm <= lim else l0 + (h_mm - lim) / 1000
     rect = s_in if s_in.shape == "rectangular" else s_out
     rnd = s_out if rect is s_in else s_in
     d_mm = rnd.a if rnd.shape == "circular" else rnd.perimeter_m * 1000 / math.pi
@@ -137,8 +139,9 @@ def transformation_piece(ref, s_in, s_out, h_m: float) -> Piece:
         return Piece("transformacion", ref, f"Ø{de * 1000:.0f}", Lg, Lg, Lg,
                      f"UNE 100717 4.18 (Ø > 1250) {s_in.label()}→{s_out.label()}: ØE = (A+B+L+Ø)/3, "
                      f"L = {Lg:.2f} m", "ml", NORM_R)
-    note = f"3.13 concéntrica: C = {c_mm / 1000:.3f} m, H = {h_mm:.0f} mm"
-    note += ", L = 2,00" if h_mm <= lim else ", L = 2,00 + exceso de H (INTERPRETACIÓN, VERIFICAR)"
+    l0s = "2,20" if eccentric else "2,00"
+    note = f"3.13 {'excéntrica' if eccentric else 'concéntrica'}: C = {c_mm / 1000:.3f} m, H = {h_mm:.0f} mm"
+    note += f", L = {l0s}" if h_mm <= lim else f", L = {l0s} + exceso de H (INTERPRETACIÓN, VERIFICAR)"
     sf = (c_mm / 1000) * 2 * 2 * L
     return Piece("transformacion", ref, f"{s_in.label()}→{s_out.label()}", L, sf, max(sf, 1.0), note)
 
@@ -213,15 +216,31 @@ def measure(net, res, cfg: dict) -> UneMeasurement:
     red_at = {(f.node, f.seg_out) for f in res.fittings.values() if f.kind == "reduccion"
               and f.seg_in in segs and not is_transformation(segs[f.seg_in].section, segs[f.seg_out].section)}
     codo_red = elbow_at & red_at
+    st = getattr(res, "settings", None)
+    # transformación de cuadrado a redondo excéntrica: con eje guía en una cara, o en CLIMAVER (core/geom3d la dibuja
+    # con la cara de arriba recta, petición de Juancar)
+    exc = getattr(st, "guide", "centro") in ("arriba", "abajo") or getattr(st, "duct_type", "") == "climaver"
     for f in res.fittings.values():
         so = segs[f.seg_out]
         si = segs.get(f.seg_in)
-        if f.kind == "reduccion" and si is not None and is_transformation(si.section, so.section):
+        if si is not None and is_transformation(si.section, so.section) and \
+                (f.kind == "reduccion" or (f.kind == "derivacion" and f.path == "recto")):
+            # reducción del solver o paso recto de una te que sigue en circular: transformación (3.13)
             if f.seg_out in rect or si.id in rect:
                 cut[f.seg_out] += l_red / 2
                 cut[si.id] += l_red / 2
-                out.pieces.append(transformation_piece(f.id, si.section, so.section, l_red))
-            continue
+                out.pieces.append(transformation_piece(f.id, si.section, so.section, l_red, eccentric=exc))
+            if f.kind == "reduccion":
+                continue
+        if f.kind == "derivacion" and f.path == "ramal" and f.subtype == "zapato" and \
+                "transformación" in (f.detail or "") and si is not None and so.section is not None:
+            # CLIMAVER: zapato (UNE 92315) y, tras él, transformación excéntrica de cuadrado a Ø (3.13)
+            from .une92315 import _zapato
+            zd = _zapato(net, res, f, si, so)
+            if zd is not None:
+                from .section import Section
+                out.pieces.append(transformation_piece(f.id, Section("rectangular", zd[0], zd[1]), so.section,
+                                                       l_red, eccentric=True))
         if f.seg_out not in rect:
             continue
         sec = so.section
