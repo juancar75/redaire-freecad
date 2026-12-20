@@ -1,0 +1,182 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Climatización de oficinas</title><style>
+body{font-family:Segoe UI,Arial,sans-serif;font-size:12px;color:#1d2733;margin:24px}
+h1{font-size:20px;margin:0 0 4px} h2{font-size:16px;margin:28px 0 6px;border-bottom:2px solid #2c5f8a}
+h3{font-size:13px;margin:16px 0 4px;color:#2c5f8a} h4{font-size:12px;margin:10px 0 2px} .meta{color:#5a6b7b;margin-bottom:16px}
+table{border-collapse:collapse;margin:4px 0 8px;width:100%} th,td{border:1px solid #c9d3dc;padding:2px 5px;text-align:left}
+th{background:#eef3f7} td.n{text-align:right} tr.crit td{background:#fff4e0}
+.ok{color:#1b7a3a;font-weight:600} .bad{color:#b3261e;font-weight:600} .avisos li{margin:2px 0}
+@media print{h2{page-break-before:always} h2.first{page-break-before:avoid}}
+</style></head><body><h1>Climatización de oficinas — cálculo de redes de conductos</h1><div class="meta">RedAire 0.180.0 · 20/12/2026 · 1 red(es). Pérdidas de piezas: SMACNA HVAC Systems Duct Design (1990); medición: UNE 100716 / UNE 100717.</div><h2 class="first">Impulsión · Planta baja · Red Impulsión</h2>
+<p>Estado: <span class="bad">CÁLCULO COMPLETO, NO VALIDADO</span></p>
+<h3>Resumen</h3>
+<table><tr><th>Concepto</th><th>Valor</th></tr>
+<tr><td>Estado</td><td>CÁLCULO COMPLETO, NO VALIDADO</td></tr>
+<tr><td>Circuito (desglose de mediciones)</td><td>Impulsión · Planta baja · Red Impulsión</td></tr>
+<tr><td>Tipo de red / clase de presión</td><td>Impulsión / +500 Pa (fijada en la red (sin curva del ventilador))</td></tr>
+<tr><td>Clase de sellado (SMACNA C-1)</td><td>C</td></tr>
+<tr><td>Librería de accesorios</td><td>SMACNA Duct Design 1990</td></tr>
+<tr><td>Caudal total (m3/h)</td><td class="n">320</td></tr>
+<tr><td>ΔP camino crítico (Pa)</td><td class="n">46.9</td></tr>
+<tr><td>Terminal crítico</td><td>Terminal003</td></tr>
+<tr><td>ΔP requerida ventilador (Pa)</td><td class="n">46.9</td></tr>
+<tr><td>Superficie rectangular UNE 100716 (m2)</td><td class="n">9.30</td></tr>
+<tr><td>Circular/oval UNE 100717 (ml)</td><td class="n">8.56</td></tr>
+<tr><td>Tipo de conducto</td><td>Panel autoportante de lana de vidrio CLIMAVER: CLIMAVER Neto 25 mm, 5.25 m² UNE 92315 (cara exterior)</td></tr>
+<tr><td>Superficie conducto perímetro × eje (m2)</td><td class="n">7.28</td></tr>
+<tr><td>Peso chapa (kg)</td><td class="n">14.2</td></tr>
+<tr><td>Clase de estanquidad</td><td>B (UNE-EN 1507 tabla 1 / UNE-EN 12237 tabla 2)</td></tr>
+<tr><td>Clase UNE-EN 16798-3 (tabla 23, pág. 55)</td><td>ATC 4; por defecto mínima ATC 4 y recomendada ATC 3 (anexo B.4.5, pág. 66, informativo)</td></tr>
+<tr><td>Presión de diseño rectangular (UNE-EN 1507)</td><td>+500 Pa: clase de presión 2 (hasta +1000 Pa)</td></tr>
+<tr><td>Presión de diseño circular (UNE-EN 12237)</td><td>+500 Pa ≤ +1000 Pa (clase B)</td></tr>
+<tr><td>Fuga máx. admisible de la red</td><td>13.4 m3/h (4.2 % del caudal) en 7.3 m2 a 500 Pa</td></tr>
+<tr><td>Ensayo de estanquidad rectangular (UNE-EN 1507, 5.2)</td><td>sección aislada de normalmente 10 m2 como mínimo (hay 3.7 m2); a ±500 Pa o más, 5 min dentro de ±5 %</td></tr>
+<tr><td>Ensayo de estanquidad circular (UNE-EN 12237, 7.1.1 y 7.2.1)</td><td>al menos 0.4 m2 (10 % de 3.6 m2) y, si es posible, 10 m2; a ±500 Pa o más, 5 min dentro de ±5 %</td></tr>
+</table>
+<h3>Avisos</h3>
+<ul class="avisos"><li>Extremo N6 sin terminal (fondo de saco)</li><li>Tramo T5 sin caudal</li></ul>
+<h3>Listado por recorridos (del ventilador a cada terminal, el crítico primero)</h3>
+<h4>Terminal003 — camino crítico</h4>
+<table><tr><th>Ref.</th><th>Tipo</th><th>Q (m3/h)</th><th>De (mm)</th><th>Ancho/Ø (mm)</th><th>Alto (mm)</th><th>v (m/s)</th><th>L (m)</th><th>R (Pa/m)</th><th>ΔP (Pa)</th><th>ΔP acumulada hasta el final (Pa)</th></tr>
+<tr><td>T1</td><td>Tramo recto</td><td class="n">320</td><td class="n">189</td><td class="n">200</td><td class="n">150</td><td class="n">2.96</td><td class="n">2.53</td><td class="n">0.75</td><td class="n">1.9</td><td class="n">46.9</td></tr>
+<tr><td>A1</td><td>Te, paso recto (SMACNA 14-14A)</td><td class="n">240</td><td>-</td><td>-</td><td>-</td><td class="n">2.67</td><td>-</td><td>-</td><td class="n">0.1</td><td class="n">45.0</td></tr>
+<tr><td>T2</td><td>Tramo recto</td><td class="n">240</td><td class="n">169</td><td class="n">250</td><td class="n">100</td><td class="n">2.67</td><td class="n">1.48</td><td class="n">0.78</td><td class="n">1.2</td><td class="n">44.9</td></tr>
+<tr><td>A3</td><td>Te, paso recto (SMACNA 14-14A)</td><td class="n">160</td><td>-</td><td>-</td><td>-</td><td class="n">2.22</td><td>-</td><td>-</td><td class="n">0.1</td><td class="n">43.8</td></tr>
+<tr><td>T3</td><td>Tramo recto</td><td class="n">160</td><td class="n">152</td><td class="n">200</td><td class="n">100</td><td class="n">2.22</td><td class="n">1.48</td><td class="n">0.61</td><td class="n">0.9</td><td class="n">43.7</td></tr>
+<tr><td>A5</td><td>Te, paso recto (SMACNA 14-14A)</td><td class="n">80</td><td>-</td><td>-</td><td>-</td><td class="n">2.83</td><td>-</td><td>-</td><td class="n">0.0</td><td class="n">42.8</td></tr>
+<tr><td>T4</td><td>Tramo recto</td><td class="n">80</td><td class="n">100</td><td class="n">100</td><td>-</td><td class="n">2.83</td><td class="n">2.01</td><td class="n">1.35</td><td class="n">2.7</td><td class="n">42.8</td></tr>
+<tr><td>A8</td><td>Codo 90° (SMACNA 14-10B)</td><td class="n">80</td><td>-</td><td>-</td><td>-</td><td class="n">2.83</td><td>-</td><td>-</td><td class="n">2.0</td><td class="n">40.1</td></tr>
+<tr><td>T12</td><td>Tramo recto</td><td class="n">80</td><td class="n">100</td><td class="n">100</td><td>-</td><td class="n">2.83</td><td class="n">1.69</td><td class="n">1.35</td><td class="n">2.3</td><td class="n">38.1</td></tr>
+<tr><td>A9</td><td>Codo 90°</td><td class="n">80</td><td>-</td><td>-</td><td>-</td><td class="n">2.83</td><td>-</td><td>-</td><td class="n">15.9</td><td class="n">35.8</td></tr>
+<tr><td>T13</td><td>Tramo recto</td><td class="n">80</td><td class="n">100</td><td class="n">100</td><td>-</td><td class="n">2.83</td><td class="n">0.28</td><td class="n">4.63</td><td class="n">1.3</td><td class="n">19.9</td></tr>
+<tr><td>Terminal003</td><td>Terminal KOOLAIR KVE (impulsión) KVE-100</td><td class="n">80</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td class="n">18.6</td><td class="n">18.6</td></tr>
+</table>
+<h4>Terminal002 (desde el nudo N3)</h4>
+<table><tr><th>Ref.</th><th>Tipo</th><th>Q (m3/h)</th><th>De (mm)</th><th>Ancho/Ø (mm)</th><th>Alto (mm)</th><th>v (m/s)</th><th>L (m)</th><th>R (Pa/m)</th><th>ΔP (Pa)</th><th>ΔP acumulada hasta el final (Pa)</th></tr>
+<tr><td>A4</td><td>Te, ramal</td><td class="n">80</td><td>-</td><td>-</td><td>-</td><td class="n">1.81</td><td>-</td><td>-</td><td class="n">1.5</td><td class="n">28.8</td></tr>
+<tr><td>T10</td><td>Tramo recto</td><td class="n">80</td><td class="n">125</td><td class="n">125</td><td>-</td><td class="n">1.81</td><td class="n">1.69</td><td class="n">0.46</td><td class="n">0.8</td><td class="n">27.4</td></tr>
+<tr><td>A7</td><td>Codo 90°</td><td class="n">80</td><td>-</td><td>-</td><td>-</td><td class="n">1.81</td><td>-</td><td>-</td><td class="n">6.5</td><td class="n">26.6</td></tr>
+<tr><td>T11</td><td>Tramo recto</td><td class="n">80</td><td class="n">125</td><td class="n">125</td><td>-</td><td class="n">1.81</td><td class="n">0.17</td><td class="n">1.37</td><td class="n">0.2</td><td class="n">20.1</td></tr>
+<tr><td>Terminal002</td><td>Terminal KOOLAIR DF-LIT-E-4.0 LIT-15-600</td><td class="n">80</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td class="n">19.8</td><td class="n">19.8</td></tr>
+</table>
+<h4>Terminal001 (desde el nudo N4)</h4>
+<table><tr><th>Ref.</th><th>Tipo</th><th>Q (m3/h)</th><th>De (mm)</th><th>Ancho/Ø (mm)</th><th>Alto (mm)</th><th>v (m/s)</th><th>L (m)</th><th>R (Pa/m)</th><th>ΔP (Pa)</th><th>ΔP acumulada hasta el final (Pa)</th></tr>
+<tr><td>A6</td><td>Te, ramal</td><td class="n">80</td><td>-</td><td>-</td><td>-</td><td class="n">1.11</td><td>-</td><td>-</td><td class="n">1.3</td><td class="n">6.5</td></tr>
+<tr><td>T8</td><td>Tramo recto</td><td class="n">80</td><td class="n">160</td><td class="n">160</td><td>-</td><td class="n">1.11</td><td class="n">1.19</td><td class="n">0.14</td><td class="n">0.2</td><td class="n">5.1</td></tr>
+<tr><td>T9</td><td>Tramo recto</td><td class="n">80</td><td class="n">160</td><td class="n">160</td><td>-</td><td class="n">1.11</td><td class="n">0.40</td><td class="n">0.35</td><td class="n">0.1</td><td class="n">4.9</td></tr>
+<tr><td>Terminal001</td><td>Terminal KOOLAIR DF-RA 12</td><td class="n">80</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td class="n">4.8</td><td class="n">4.8</td></tr>
+</table>
+<h4>Terminal (desde el nudo N2)</h4>
+<table><tr><th>Ref.</th><th>Tipo</th><th>Q (m3/h)</th><th>De (mm)</th><th>Ancho/Ø (mm)</th><th>Alto (mm)</th><th>v (m/s)</th><th>L (m)</th><th>R (Pa/m)</th><th>ΔP (Pa)</th><th>ΔP acumulada hasta el final (Pa)</th></tr>
+<tr><td>A2</td><td>Te, ramal</td><td class="n">80</td><td>-</td><td>-</td><td>-</td><td class="n">1.11</td><td>-</td><td>-</td><td class="n">3.0</td><td class="n">8.1</td></tr>
+<tr><td>T6</td><td>Tramo recto</td><td class="n">80</td><td class="n">160</td><td class="n">160</td><td>-</td><td class="n">1.11</td><td class="n">1.19</td><td class="n">0.14</td><td class="n">0.2</td><td class="n">5.1</td></tr>
+<tr><td>T7</td><td>Tramo recto</td><td class="n">80</td><td class="n">160</td><td class="n">160</td><td>-</td><td class="n">1.11</td><td class="n">0.40</td><td class="n">0.35</td><td class="n">0.1</td><td class="n">4.9</td></tr>
+<tr><td>Terminal</td><td>Terminal KOOLAIR DF-RA 12</td><td class="n">80</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td class="n">4.8</td><td class="n">4.8</td></tr>
+</table>
+<h3>Tramos (camino crítico primero: 6 tramos sombreados)</h3>
+<table><tr><th>Tramo</th><th>Desde</th><th>Hasta</th><th>Q (m3/h)</th><th>Nº term.</th><th>L (m)</th><th>Sección</th><th>v (m/s)</th><th>R (Pa/m)</th><th>ΔP fricción</th><th>ΔP accesorios</th><th>ΔP tramo</th><th>ΔP acumulada</th><th>Material</th><th>Chapa (m2)</th><th>Esp. SMACNA</th><th>Esp. adoptado</th><th>kg</th><th>Cumple</th><th>Tubos</th><th>Cuelgues</th><th>Fuente espesor</th><th>Medida fija</th><th>v máx (m/s)</th><th>Límite de velocidad</th></tr>
+<tr class="crit"><td>T1</td><td>N1</td><td>N2</td><td class="n">320</td><td class="n">4</td><td class="n">2.53</td><td>200x150</td><td class="n">2.96</td><td class="n">0.75</td><td class="n">1.9</td><td class="n">0.0</td><td class="n">1.9</td><td class="n">1.9</td><td>panel_lana_vidrio</td><td class="n">1.77</td><td>-</td><td>-</td><td class="n">0.0</td><td>sí</td><td>-</td><td>2 pares (?, varilla M4 mm)</td><td>-</td><td>boca plenum</td><td class="n">6.0</td><td>velocidad máxima de la red (tronco)</td></tr>
+<tr class="crit"><td>T2</td><td>N2</td><td>N3</td><td class="n">240</td><td class="n">3</td><td class="n">1.48</td><td>250x100</td><td class="n">2.67</td><td class="n">0.78</td><td class="n">1.2</td><td class="n">0.1</td><td class="n">1.2</td><td class="n">3.1</td><td>panel_lana_vidrio</td><td class="n">1.04</td><td>-</td><td>-</td><td class="n">0.0</td><td>sí</td><td>-</td><td>1 pares (?, varilla M4 mm)</td><td>-</td><td>boca plenum</td><td class="n">6.0</td><td>velocidad máxima de la red (tronco)</td></tr>
+<tr class="crit"><td>T3</td><td>N3</td><td>N4</td><td class="n">160</td><td class="n">2</td><td class="n">1.48</td><td>200x100</td><td class="n">2.22</td><td class="n">0.61</td><td class="n">0.9</td><td class="n">0.1</td><td class="n">1.0</td><td class="n">4.1</td><td>panel_lana_vidrio</td><td class="n">0.89</td><td>-</td><td>-</td><td class="n">0.0</td><td>sí</td><td>-</td><td>1 pares (?, varilla M4 mm)</td><td>-</td><td>boca plenum</td><td class="n">6.0</td><td>velocidad máxima de la red (tronco)</td></tr>
+<tr class="crit"><td>T4</td><td>N4</td><td>N5</td><td class="n">80</td><td class="n">1</td><td class="n">2.01</td><td>Ø100</td><td class="n">2.83</td><td class="n">1.35</td><td class="n">2.7</td><td class="n">0.0</td><td class="n">2.7</td><td class="n">6.8</td><td>galvanizado</td><td class="n">0.63</td><td class="n">0.55</td><td class="n">0.6</td><td class="n">3.0</td><td>sí</td><td>-</td><td>1 (varilla 3.4 mm)</td><td>SMACNA DCS 2005 Tabla 2-47M (500 Pa, sin refuerzo)</td><td>boca plenum</td><td class="n">4.0</td><td>velocidad máxima de la red (ramal)</td></tr>
+<tr class="crit"><td>T12</td><td>N5</td><td>N13</td><td class="n">80</td><td class="n">1</td><td class="n">1.69</td><td>Ø100</td><td class="n">2.83</td><td class="n">1.35</td><td class="n">2.3</td><td class="n">2.0</td><td class="n">4.3</td><td class="n">11.1</td><td>galvanizado</td><td class="n">0.53</td><td class="n">0.55</td><td class="n">0.6</td><td class="n">2.5</td><td>sí</td><td>-</td><td>1 (varilla 3.4 mm)</td><td>SMACNA DCS 2005 Tabla 2-47M (500 Pa, sin refuerzo)</td><td>boca plenum</td><td class="n">4.0</td><td>velocidad máxima de la red (ramal)</td></tr>
+<tr class="crit"><td>T13</td><td>N13</td><td>N14</td><td class="n">80</td><td class="n">1</td><td class="n">0.28</td><td>Ø100</td><td class="n">2.83</td><td class="n">4.63</td><td class="n">1.3</td><td class="n">15.9</td><td class="n">17.2</td><td class="n">28.3</td><td>flexible</td><td class="n">0.09</td><td>-</td><td>-</td><td class="n">0.0</td><td>sí</td><td>-</td><td>-</td><td>-</td><td>boca plenum</td><td class="n">4.0</td><td>velocidad máxima de la red (ramal)</td></tr>
+<tr><td>T5</td><td>N5</td><td>N6</td><td class="n">0</td><td class="n">0</td><td class="n">1.52</td><td>-</td><td class="n">0.00</td><td class="n">0.00</td><td class="n">0.0</td><td class="n">0.0</td><td class="n">0.0</td><td class="n">6.8</td><td>panel_lana_vidrio</td><td class="n">0.00</td><td>-</td><td>-</td><td class="n">0.0</td><td>sí</td><td>-</td><td>-</td><td>-</td><td>-</td><td class="n">4.0</td><td>velocidad máxima de la red (ramal)</td></tr>
+<tr><td>T6</td><td>N2</td><td>N7</td><td class="n">80</td><td class="n">1</td><td class="n">1.19</td><td>Ø160</td><td class="n">1.11</td><td class="n">0.14</td><td class="n">0.2</td><td class="n">3.0</td><td class="n">3.1</td><td class="n">5.1</td><td>galvanizado</td><td class="n">0.60</td><td class="n">0.55</td><td class="n">0.6</td><td class="n">2.8</td><td>sí</td><td>-</td><td>1 (varilla 3.4 mm)</td><td>SMACNA DCS 2005 Tabla 2-47M (500 Pa, sin refuerzo)</td><td>boca plenum</td><td class="n">4.0</td><td>velocidad máxima de la red (ramal)</td></tr>
+<tr><td>T7</td><td>N7</td><td>N8</td><td class="n">80</td><td class="n">1</td><td class="n">0.40</td><td>Ø160</td><td class="n">1.11</td><td class="n">0.35</td><td class="n">0.1</td><td class="n">0.0</td><td class="n">0.1</td><td class="n">5.2</td><td>flexible</td><td class="n">0.20</td><td>-</td><td>-</td><td class="n">0.0</td><td>sí</td><td>-</td><td>-</td><td>-</td><td>boca plenum</td><td class="n">4.0</td><td>velocidad máxima de la red (ramal)</td></tr>
+<tr><td>T8</td><td>N4</td><td>N9</td><td class="n">80</td><td class="n">1</td><td class="n">1.19</td><td>Ø160</td><td class="n">1.11</td><td class="n">0.14</td><td class="n">0.2</td><td class="n">1.3</td><td class="n">1.5</td><td class="n">5.6</td><td>galvanizado</td><td class="n">0.60</td><td class="n">0.55</td><td class="n">0.6</td><td class="n">2.8</td><td>sí</td><td>-</td><td>1 (varilla 3.4 mm)</td><td>SMACNA DCS 2005 Tabla 2-47M (500 Pa, sin refuerzo)</td><td>boca plenum</td><td class="n">4.0</td><td>velocidad máxima de la red (ramal)</td></tr>
+<tr><td>T9</td><td>N9</td><td>N10</td><td class="n">80</td><td class="n">1</td><td class="n">0.40</td><td>Ø160</td><td class="n">1.11</td><td class="n">0.35</td><td class="n">0.1</td><td class="n">0.0</td><td class="n">0.1</td><td class="n">5.7</td><td>flexible</td><td class="n">0.20</td><td>-</td><td>-</td><td class="n">0.0</td><td>sí</td><td>-</td><td>-</td><td>-</td><td>boca plenum</td><td class="n">4.0</td><td>velocidad máxima de la red (ramal)</td></tr>
+<tr><td>T10</td><td>N3</td><td>N11</td><td class="n">80</td><td class="n">1</td><td class="n">1.69</td><td>Ø125</td><td class="n">1.81</td><td class="n">0.46</td><td class="n">0.8</td><td class="n">1.5</td><td class="n">2.2</td><td class="n">5.4</td><td>galvanizado</td><td class="n">0.66</td><td class="n">0.55</td><td class="n">0.6</td><td class="n">3.1</td><td>sí</td><td>-</td><td>1 (varilla 3.4 mm)</td><td>SMACNA DCS 2005 Tabla 2-47M (500 Pa, sin refuerzo)</td><td>boca plenum</td><td class="n">4.0</td><td>velocidad máxima de la red (ramal)</td></tr>
+<tr><td>T11</td><td>N11</td><td>N12</td><td class="n">80</td><td class="n">1</td><td class="n">0.17</td><td>Ø125</td><td class="n">1.81</td><td class="n">1.37</td><td class="n">0.2</td><td class="n">6.5</td><td class="n">6.7</td><td class="n">12.1</td><td>flexible</td><td class="n">0.07</td><td>-</td><td>-</td><td class="n">0.0</td><td>sí</td><td>-</td><td>-</td><td>-</td><td>boca plenum</td><td class="n">4.0</td><td>velocidad máxima de la red (ramal)</td></tr>
+</table>
+<h3>Piezas especiales</h3>
+<table><tr><th>Pieza</th><th>Tipo</th><th>Nudo</th><th>Tramo salida</th><th>Paso</th><th>Ángulo</th><th>Entrada</th><th>Salida</th><th>v salida</th><th>K</th><th>ΔP (Pa)</th><th>Fuente</th><th>Fabricación</th></tr>
+<tr><td>A1</td><td>derivacion</td><td>N2</td><td>T2</td><td>recto</td><td class="n">0.0</td><td>200x150</td><td>250x100</td><td class="n">2.67</td><td class="n">0.012</td><td class="n">0.1</td><td>SMACNA Duct Design 1990 Tabla 14-14A (paso recto)</td><td>-</td></tr>
+<tr><td>A2</td><td>derivacion</td><td>N2</td><td>T6</td><td>ramal</td><td class="n">90.0</td><td>200x150</td><td>Ø160</td><td class="n">1.11</td><td class="n">4.055</td><td class="n">3.0</td><td>Isover, Manual de conductos CLIMAVER (nov. 2021) 6.3.1.2: derivación a bisel de 45°, Vd/Ve 0.37 → C 0.56 — HIPÓTESIS: el manual no da el zapato y es la pieza publicada que más se le parece; sobre la mayor Pv de entrada y ramal (lado seguro): VERIFICAR</td><td>zapato 160x150 y transformación excéntrica a Ø160 (el Ø no cabe en el alto del principal)</td></tr>
+<tr><td>A3</td><td>derivacion</td><td>N3</td><td>T3</td><td>recto</td><td class="n">0.0</td><td>250x100</td><td>200x100</td><td class="n">2.22</td><td class="n">0.024</td><td class="n">0.1</td><td>SMACNA Duct Design 1990 Tabla 14-14A (paso recto)</td><td>-</td></tr>
+<tr><td>A4</td><td>derivacion</td><td>N3</td><td>T10</td><td>ramal</td><td class="n">90.0</td><td>250x100</td><td>Ø125</td><td class="n">1.81</td><td class="n">0.747</td><td class="n">1.5</td><td>Isover, Manual de conductos CLIMAVER (nov. 2021) 6.3.1.2: derivación a bisel de 45°, Vd/Ve 0.68 → C 0.34 — HIPÓTESIS: el manual no da el zapato y es la pieza publicada que más se le parece; sobre la mayor Pv de entrada y ramal (lado seguro): VERIFICAR</td><td>zapato 125x100 y transformación excéntrica a Ø125 (el Ø no cabe en el alto del principal)</td></tr>
+<tr><td>A5</td><td>derivacion</td><td>N4</td><td>T4</td><td>recto</td><td class="n">0.0</td><td>200x100</td><td>Ø100</td><td class="n">2.83</td><td class="n">0.000</td><td class="n">0.0</td><td>SMACNA Duct Design 1990 Tabla 14-14A (paso recto) — FUERA DE RANGO (valor límite de tabla)</td><td>-</td></tr>
+<tr><td>A6</td><td>derivacion</td><td>N4</td><td>T8</td><td>ramal</td><td class="n">90.0</td><td>200x100</td><td>Ø160</td><td class="n">1.11</td><td class="n">1.829</td><td class="n">1.3</td><td>Isover, Manual de conductos CLIMAVER (nov. 2021) 6.3.1.2: derivación a bisel de 45°, Vd/Ve 0.50 → C 0.45 — HIPÓTESIS: el manual no da el zapato y es la pieza publicada que más se le parece; sobre la mayor Pv de entrada y ramal (lado seguro): VERIFICAR</td><td>zapato 160x100 y transformación excéntrica a Ø160 (el Ø no cabe en el alto del principal)</td></tr>
+<tr><td>A7</td><td>codo</td><td>N11</td><td>T11</td><td>-</td><td class="n">90.0</td><td>Ø125</td><td>Ø125</td><td class="n">1.81</td><td class="n">3.300</td><td class="n">6.5</td><td>curva en flexible: K 3.3 (ASHRAE Duct Systems Design Guide 2019 pág. 35: de 0,9 a 3,3 sin tendencia; lado seguro); radio ≥ Ø (RITE IT 1.3.4.2.10.3)</td><td>curva del propio flexible</td></tr>
+<tr><td>A8</td><td>codo</td><td>N5</td><td>T12</td><td>-</td><td class="n">90.0</td><td>Ø100</td><td>Ø100</td><td class="n">2.83</td><td class="n">0.420</td><td class="n">2.0</td><td>SMACNA Duct Design 1990 Tabla 14-10B (3 gajos, R/D 1.0)</td><td>R/D 1.0 (UNE-EN 1506 tabla 3), 3 gajos (SMACNA IG C-7)</td></tr>
+<tr><td>A9</td><td>codo</td><td>N13</td><td>T13</td><td>-</td><td class="n">90.0</td><td>Ø100</td><td>Ø100</td><td class="n">2.83</td><td class="n">3.300</td><td class="n">15.9</td><td>curva en flexible: K 3.3 (ASHRAE Duct Systems Design Guide 2019 pág. 35: de 0,9 a 3,3 sin tendencia; lado seguro); radio ≥ Ø (RITE IT 1.3.4.2.10.3)</td><td>curva del propio flexible</td></tr>
+</table>
+<h3>Terminales</h3>
+<table><tr><th>Terminal</th><th>Nombre</th><th>Nudo</th><th>Q (m3/h)</th><th>Modelo</th><th>Medida</th><th>ΔP propio</th><th>LwA dB(A)</th><th>Alcance X (m)</th><th>Vk (m/s)</th><th>ΔP total</th><th>Exceso a regular</th><th>Crítico</th><th>Fuente ΔP</th><th>Colocación</th></tr>
+<tr><td>R1</td><td>Terminal</td><td>N8</td><td class="n">80</td><td>KOOLAIR DF-RA</td><td class="n">12</td><td class="n">4.8</td><td class="n">13</td><td>-</td><td>-</td><td class="n">10.0</td><td class="n">36.9</td><td></td><td>KOOLAIR, catálogo Serie 40.2, tabla de preselección DF-RA (caudal - potencia sonora - ΔPt) — EXTRAPOLADO por debajo de la tabla (ΔP ∝ Q²); placa 294x294; conexión plénum Ø159</td><td>-</td></tr>
+<tr><td>R2</td><td>Terminal001</td><td>N10</td><td class="n">80</td><td>KOOLAIR DF-RA</td><td class="n">12</td><td class="n">4.8</td><td class="n">13</td><td>-</td><td>-</td><td class="n">10.5</td><td class="n">36.3</td><td></td><td>KOOLAIR, catálogo Serie 40.2, tabla de preselección DF-RA (caudal - potencia sonora - ΔPt) — EXTRAPOLADO por debajo de la tabla (ΔP ∝ Q²); placa 294x294; conexión plénum Ø159</td><td>-</td></tr>
+<tr><td>R3</td><td>Terminal002</td><td>N12</td><td class="n">80</td><td>KOOLAIR DF-LIT-E-4.0</td><td>LIT-15-600</td><td class="n">19.8</td><td class="n">31</td><td class="n">3.5</td><td class="n">4.9</td><td class="n">31.9</td><td class="n">14.9</td><td></td><td>KOOLAIR, catálogo DF-LIT-E-4.0 (difusor lineal invisible): tablas de selección, impulsión, descarga horizontal (pp. 9-10); plenum de conexión lateral PFL-RL (p. 4) — EXTRAPOLADO por debajo de la tabla (ΔP ∝ Q²); placa 600x43</td><td>-</td></tr>
+<tr><td>R4</td><td>Terminal003</td><td>N14</td><td class="n">80</td><td>KOOLAIR KVE (impulsión)</td><td>KVE-100</td><td class="n">18.6</td><td class="n">27</td><td>-</td><td>-</td><td class="n">46.9</td><td class="n">0.0</td><td>← CRÍTICO</td><td>KOOLAIR, catálogo KVE (bocas de extracción e impulsión), gráficos de selección técnica, datos de impulsión (p. 71) y dimensiones (p. 70); placa 150x150; conexión plénum Ø98</td><td>-</td></tr>
+</table>
+<h3>Equilibrado (aperturas de catálogo y compuertas de mariposa, SMACNA 1990 tabla 14-18)</h3>
+<p>Tolerancia 2.3 Pa (5 % del ΔP crítico, mínimo 2 Pa; criterio RedAire). Equilibrados sin regular: ninguno.</p>
+<table><tr><th>Terminal</th><th>Exceso (Pa)</th><th>Apertura</th><th>LwA con apertura dB(A)</th><th>Tramo compuerta</th><th>Ángulo mariposa (°)</th><th>Queda (Pa)</th><th>Fuente / nota</th></tr>
+<tr><td>Terminal</td><td class="n">36.9</td><td>—</td><td>—</td><td>T7</td><td class="n">54</td><td class="n">0.0</td><td>SMACNA 1990 tabla 14-18 A, interpolado</td></tr>
+<tr><td>Terminal001</td><td class="n">36.3</td><td>—</td><td>—</td><td>T9</td><td class="n">54</td><td class="n">0.0</td><td>SMACNA 1990 tabla 14-18 A, interpolado</td></tr>
+<tr><td>Terminal002</td><td class="n">14.9</td><td>—</td><td>—</td><td>T11</td><td class="n">36</td><td class="n">0.0</td><td>SMACNA 1990 tabla 14-18 A, interpolado</td></tr>
+</table>
+<h3>Mediciones</h3>
+<table><tr><th>Capítulo</th><th>Descripción</th><th>Cantidad</th><th>m2</th><th>kg</th></tr>
+<tr><td>Conducto</td><td>flexible circular Ø100 e=PENDIENTE</td><td>0.28 m</td><td>0.09 m2</td><td>0.0 kg</td></tr>
+<tr><td>Conducto</td><td>flexible circular Ø125 e=PENDIENTE</td><td>0.17 m</td><td>0.07 m2</td><td>0.0 kg</td></tr>
+<tr><td>Conducto</td><td>flexible circular Ø160 e=PENDIENTE</td><td>0.80 m</td><td>0.40 m2</td><td>0.0 kg</td></tr>
+<tr><td>Conducto</td><td>galvanizado circular Ø100 e=0.6 mm</td><td>3.69 m</td><td>1.16 m2</td><td>5.5 kg</td></tr>
+<tr><td>Soportación</td><td>cuelgues Ø100 (SMACNA C-10)</td><td>2 ud</td><td></td><td></td></tr>
+<tr><td>Conducto</td><td>galvanizado circular Ø125 e=0.6 mm</td><td>1.69 m</td><td>0.66 m2</td><td>3.1 kg</td></tr>
+<tr><td>Soportación</td><td>cuelgues Ø125 (SMACNA C-10)</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Conducto</td><td>galvanizado circular Ø160 e=0.6 mm</td><td>2.38 m</td><td>1.20 m2</td><td>5.6 kg</td></tr>
+<tr><td>Soportación</td><td>cuelgues Ø160 (SMACNA C-10)</td><td>2 ud</td><td></td><td></td></tr>
+<tr><td>Conducto</td><td>panel_lana_vidrio rectangular 200x100 e=PENDIENTE</td><td>1.48 m</td><td>0.89 m2</td><td>0.0 kg</td></tr>
+<tr><td>Soportación</td><td>cuelgues 200x100 (SMACNA C-10)</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Conducto</td><td>panel_lana_vidrio rectangular 200x150 e=PENDIENTE</td><td>2.53 m</td><td>1.77 m2</td><td>0.0 kg</td></tr>
+<tr><td>Soportación</td><td>cuelgues 200x150 (SMACNA C-10)</td><td>2 ud</td><td></td><td></td></tr>
+<tr><td>Conducto</td><td>panel_lana_vidrio rectangular 250x100 e=PENDIENTE</td><td>1.48 m</td><td>1.04 m2</td><td>0.0 kg</td></tr>
+<tr><td>Soportación</td><td>cuelgues 250x100 (SMACNA C-10)</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>UNE 100716:2012</td><td>transformacion 125x100→Ø125</td><td>1 ud</td><td>2.33 m2</td><td></td></tr>
+<tr><td>UNE 100716:2012</td><td>transformacion 160x100→Ø160</td><td>1 ud</td><td>2.33 m2</td><td></td></tr>
+<tr><td>UNE 100716:2012</td><td>transformacion 160x150→Ø160</td><td>1 ud</td><td>2.33 m2</td><td></td></tr>
+<tr><td>UNE 100716:2012</td><td>transformacion 200x100→Ø100</td><td>1 ud</td><td>2.33 m2</td><td></td></tr>
+<tr><td>UNE 100717:2013</td><td>codo Ø100</td><td>1 ud</td><td>1.00 ml</td><td></td></tr>
+<tr><td>UNE 100717:2013</td><td>tubo Ø100</td><td>2 ud</td><td>3.49 ml</td><td></td></tr>
+<tr><td>UNE 100717:2013</td><td>tubo Ø125</td><td>1 ud</td><td>1.69 ml</td><td></td></tr>
+<tr><td>UNE 100717:2013</td><td>tubo Ø160</td><td>2 ud</td><td>2.38 ml</td><td></td></tr>
+<tr><td>Pieza especial</td><td>codo 90° Ø100 R/D 1.0 (UNE-EN 1506 tabla 3), 3 gajos (SMACNA IG C-7)</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Pieza especial</td><td>codo 90° Ø100 curva del propio flexible</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Pieza especial</td><td>codo 90° Ø125 curva del propio flexible</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Pieza especial</td><td>derivacion ramal 200x100→Ø160</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Pieza especial</td><td>derivacion ramal 200x150→Ø160</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Pieza especial</td><td>derivacion ramal 250x100→Ø125</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Pieza especial</td><td>derivacion recto 200x100→Ø100</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Pieza especial</td><td>derivacion recto 200x150→250x100</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Pieza especial</td><td>derivacion recto 250x100→200x100</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Terminal</td><td>KOOLAIR DF-LIT-E-4.0 LIT-15-600</td><td>1 ud</td><td></td><td></td></tr>
+<tr><td>Terminal</td><td>KOOLAIR DF-RA 12</td><td>2 ud</td><td></td><td></td></tr>
+<tr><td>Terminal</td><td>KOOLAIR KVE (impulsión) KVE-100</td><td>1 ud</td><td></td><td></td></tr>
+</table>
+<h3>Soportes (SMACNA DCS 2005 / IG C-10; comprobaciones UNE-EN 12236)</h3>
+<table><tr><th>Tramo</th><th>Sección</th><th>L (m)</th><th>Soportes</th><th>Separación (m)</th><th>Varilla Ø (mm)</th><th>Fleje (mm)</th><th>Trapecio (SMACNA 5-3M)</th><th>Carril equivalente</th><th>Carga vano (kg)</th><th>Anclaje ×3 (kg)</th><th>UNE-EN 12236</th><th>Fuente</th></tr>
+<tr><td>T1</td><td>200x150</td><td class="n">2.53</td><td>2 pares</td><td class="n">2.4</td><td>M4</td><td>-</td><td>PENDIENTE</td><td>-</td><td>PENDIENTE</td><td>PENDIENTE</td><td>PENDIENTE</td><td>Isover, manual de montaje CLIMAVER 2026 p. 91-92</td></tr>
+<tr><td>T2</td><td>250x100</td><td class="n">1.48</td><td>1 par</td><td class="n">2.4</td><td>M4</td><td>-</td><td>PENDIENTE</td><td>-</td><td>PENDIENTE</td><td>PENDIENTE</td><td>PENDIENTE</td><td>Isover, manual de montaje CLIMAVER 2026 p. 91-92</td></tr>
+<tr><td>T3</td><td>200x100</td><td class="n">1.48</td><td>1 par</td><td class="n">2.4</td><td>M4</td><td>-</td><td>PENDIENTE</td><td>-</td><td>PENDIENTE</td><td>PENDIENTE</td><td>PENDIENTE</td><td>Isover, manual de montaje CLIMAVER 2026 p. 91-92</td></tr>
+<tr><td>T4</td><td>Ø100</td><td class="n">2.01</td><td>1 ud</td><td class="n">3.0</td><td class="n">3.4</td><td>25.4x0.85</td><td>-</td><td>carril 41,3 × 25,4 × 2,45 mm (Tabla 5-4M)</td><td class="n">3.6</td><td class="n">5.3</td><td>CUMPLE (3 kg (×1,5) ≤ 54 kg admisibles SMACNA 5-1M; flecha 0.0 mm ≤ 1.6 mm (0,4 % de 404 mm))</td><td>SMACNA DCS 2005 Tabla 5-1M</td></tr>
+<tr><td>T6</td><td>Ø160</td><td class="n">1.19</td><td>1 ud</td><td class="n">3.0</td><td class="n">3.4</td><td>25.4x0.85</td><td>-</td><td>carril 41,3 × 25,4 × 2,45 mm (Tabla 5-4M)</td><td class="n">5.6</td><td class="n">8.4</td><td>CUMPLE (4 kg (×1,5) ≤ 54 kg admisibles SMACNA 5-1M; flecha 0.1 mm ≤ 1.9 mm (0,4 % de 464 mm))</td><td>SMACNA DCS 2005 Tabla 5-1M</td></tr>
+<tr><td>T8</td><td>Ø160</td><td class="n">1.19</td><td>1 ud</td><td class="n">3.0</td><td class="n">3.4</td><td>25.4x0.85</td><td>-</td><td>carril 41,3 × 25,4 × 2,45 mm (Tabla 5-4M)</td><td class="n">5.6</td><td class="n">8.4</td><td>CUMPLE (4 kg (×1,5) ≤ 54 kg admisibles SMACNA 5-1M; flecha 0.1 mm ≤ 1.9 mm (0,4 % de 464 mm))</td><td>SMACNA DCS 2005 Tabla 5-1M</td></tr>
+<tr><td>T10</td><td>Ø125</td><td class="n">1.69</td><td>1 ud</td><td class="n">3.0</td><td class="n">3.4</td><td>25.4x0.85</td><td>-</td><td>carril 41,3 × 25,4 × 2,45 mm (Tabla 5-4M)</td><td class="n">4.4</td><td class="n">6.6</td><td>CUMPLE (3 kg (×1,5) ≤ 54 kg admisibles SMACNA 5-1M; flecha 0.1 mm ≤ 1.7 mm (0,4 % de 429 mm))</td><td>SMACNA DCS 2005 Tabla 5-1M</td></tr>
+<tr><td>T12</td><td>Ø100</td><td class="n">1.69</td><td>1 ud</td><td class="n">3.0</td><td class="n">3.4</td><td>25.4x0.85</td><td>-</td><td>carril 41,3 × 25,4 × 2,45 mm (Tabla 5-4M)</td><td class="n">3.6</td><td class="n">5.3</td><td>CUMPLE (3 kg (×1,5) ≤ 54 kg admisibles SMACNA 5-1M; flecha 0.0 mm ≤ 1.6 mm (0,4 % de 404 mm))</td><td>SMACNA DCS 2005 Tabla 5-1M</td></tr>
+</table>
+<h3>Piezas UNE 100716 / 100717</h3>
+<table><tr><th>Norma</th><th>Pieza</th><th>Ref.</th><th>Medida</th><th>L (m)</th><th>Fórmula</th><th>Medido</th><th>Ud</th><th>Nota</th></tr>
+<tr><td>UNE 100717:2013</td><td>codo</td><td>A8</td><td>Ø100</td><td class="n">0.24</td><td class="n">0.24</td><td class="n">1.00</td><td>ml</td><td>mínimo 1 ml. generatriz exterior (4.3); R/D 1.0 (criterio: SMACNA C-7)</td></tr>
+<tr><td>UNE 100717:2013</td><td>tubo</td><td>T4</td><td>Ø100</td><td class="n">1.91</td><td class="n">1.91</td><td class="n">1.91</td><td>ml</td><td>resto de tramo</td></tr>
+<tr><td>UNE 100717:2013</td><td>tubo</td><td>T6</td><td>Ø160</td><td class="n">1.19</td><td class="n">1.19</td><td class="n">1.19</td><td>ml</td><td>resto de tramo</td></tr>
+<tr><td>UNE 100717:2013</td><td>tubo</td><td>T8</td><td>Ø160</td><td class="n">1.19</td><td class="n">1.19</td><td class="n">1.19</td><td>ml</td><td>resto de tramo</td></tr>
+<tr><td>UNE 100717:2013</td><td>tubo</td><td>T10</td><td>Ø125</td><td class="n">1.69</td><td class="n">1.69</td><td class="n">1.69</td><td>ml</td><td>resto de tramo</td></tr>
+<tr><td>UNE 100717:2013</td><td>tubo</td><td>T12</td><td>Ø100</td><td class="n">1.59</td><td class="n">1.59</td><td class="n">1.59</td><td>ml</td><td>resto de tramo</td></tr>
+<tr><td>UNE 100716:2012</td><td>transformacion</td><td>A2</td><td>160x150→Ø160</td><td class="n">2.33</td><td class="n">2.33</td><td class="n">2.33</td><td>m2</td><td>3.13 excéntrica: C = 0.250 m, H = 300 mm, L = 2,20 + exceso de H (INTERPRETACIÓN, VERIFICAR)</td></tr>
+<tr><td>UNE 100716:2012</td><td>transformacion</td><td>A4</td><td>125x100→Ø125</td><td class="n">2.33</td><td class="n">2.33</td><td class="n">2.33</td><td>m2</td><td>3.13 excéntrica: C = 0.250 m, H = 300 mm, L = 2,20 + exceso de H (INTERPRETACIÓN, VERIFICAR)</td></tr>
+<tr><td>UNE 100716:2012</td><td>transformacion</td><td>A5</td><td>200x100→Ø100</td><td class="n">2.33</td><td class="n">2.33</td><td class="n">2.33</td><td>m2</td><td>3.13 excéntrica: C = 0.250 m, H = 300 mm, L = 2,20 + exceso de H (INTERPRETACIÓN, VERIFICAR)</td></tr>
+<tr><td>UNE 100716:2012</td><td>transformacion</td><td>A6</td><td>160x100→Ø160</td><td class="n">2.33</td><td class="n">2.33</td><td class="n">2.33</td><td>m2</td><td>3.13 excéntrica: C = 0.250 m, H = 300 mm, L = 2,20 + exceso de H (INTERPRETACIÓN, VERIFICAR)</td></tr>
+</table>
+<h3>Registros de inspección y limpieza (UNE-EN 12097:2007)</h3>
+<table><tr><th>Registro</th><th>Tramo</th><th>Posición (m)</th><th>Conducto</th><th>Abertura A x B (mm)</th><th>Cara</th><th>Aislado</th><th>Motivo</th><th>Fuente</th></tr>
+<tr><td>RG1</td><td>T1</td><td class="n">0.30</td><td>200x150</td><td>300x100</td><td>inferior</td><td>sí</td><td>salida del equipo (4.3)</td><td>UNE-EN 12097:2007 tabla 2 (pág. 9), S = 200 mm</td></tr>
+</table></body></html>

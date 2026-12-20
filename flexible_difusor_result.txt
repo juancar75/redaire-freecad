@@ -1,0 +1,59 @@
+== Oficina: flexible a la boca de los difusores
+  vista 3D: 635×1046 px, 40 mm/px
+  conducto a la cota [2450]
+OK modelo KOOLAIR DF-RA en la lista de impulsión
+OK modelo KOOLAIR DF-LIT-E-4.0 en la lista de impulsión
+OK modelo KOOLAIR KVE (impulsión) en la lista de impulsión
+    colocar: Sigue pinchando donde va cada terminal. Para TERMINAR: botón «Terminar y calcular la red», Enter o Esc. | 4 terminal(es) colocados
+OK terminales colocados: [('Terminal', 'KOOLAIR DF-RA'), ('Terminal001', 'KOOLAIR DF-RA'), ('Terminal002', 'KOOLAIR DF-LIT-E-4.0'), ('Terminal003', 'KOOLAIR KVE (impulsión)')]
+OK una red: ['Red Impulsión']
+OK barra de trazado de climatización con flexible y locales: ['RedAire_Guide', 'RedAire_ClimaLocal', 'RedAire_Source', 'RedAire_Recovery', 'RedAire_Fancoil', 'RedAire_Route', 'RedAire_Branch', 'RedAire_Riser', 'RedAire_Place', 'RedAire_Flex', 'RedAire_ClimaReparto']
+OK Flexible a difusores puesto por defecto en la red
+OK local climatizado con 4 clics: [('Local 1 Planta baja', 60.1)]
+  Local 1 Planta baja: 60.1 m², 7 personas, aire exterior 315 m³/h, caudal 315 m³/h; IDA 2 (oficinas): 12.5 l/s·persona × 7 personas (60.1 m² / 10 m²/persona, plantas o zonas de oficinas) = 87.5 l/s = 315 m³/h
+OK local de 60.1 m²: 7 personas (DB-SI 10 m²/p) y 315 m³/h (RITE IDA 2)
+  caudal de los difusores tras cerrar el local: [80, 80, 80, 80]
+OK 315 m³/h repartidos en los 4 difusores a 80 m³/h: [80, 80, 80, 80]
+  pasos: ['revisar', 'informe', 'bc3']
+OK red calculada: CÁLCULO COMPLETO, NO VALIDADO
+  flexibles: [{'terminal': 'Terminal', 'd': 160.0, 'm': 0.4, 'tramos': ['T7']}, {'terminal': 'Terminal002', 'd': 125.0, 'm': 0.17, 'tramos': ['T11']}, {'terminal': 'Terminal001', 'd': 160.0, 'm': 0.4, 'tramos': ['T9']}, {'terminal': 'Terminal003', 'd': 100.0, 'm': 0.28, 'tramos': ['T13']}]
+  derivaciones a los difusores: [('N2', 'zapato', 'zapato 160x150 y transformación excéntrica a Ø160 (el Ø no cabe en el alto del principal)'), ('N3', 'zapato', 'zapato 125x100 y transformación excéntrica a Ø125 (el Ø no cabe en el alto del principal)'), ('N4', 'zapato', 'zapato 160x100 y transformación excéntrica a Ø160 (el Ø no cabe en el alto del principal)')]
+  avisos: ['Extremo N6 sin terminal (fondo de saco)', 'Tramo T5 sin caudal']
+  paso de rectangular a circular: [('N2', 'excéntrica, cara de arriba recta'), ('N3', 'excéntrica, cara de arriba recta'), ('N4', 'excéntrica, cara de arriba recta'), ('N4', 'excéntrica, cara de arriba recta')]
+OK CLIMAVER: el paso a circular es una transformación excéntrica ([])
+  transformaciones medidas (UNE 100716 3.13): ['A2', 'A4', 'A5', 'A6']
+OK CLIMAVER: cada transformación entra en la medición (4 de 4)
+OK CLIMAVER: cada salida circular al difusor es un zapato
+  Terminal KOOLAIR DF-RA 12: flexible [('T7', 'Ø160', 0.4)]; fin del flexible (3014, 4551, 2450); cara a 2325 mm; Plenum de catálogo A288×B270×D250, boca Ø159; boca centrada en D (VERIFICAR). Fuente: Guía de selección técnica KOOLAIR,
+OK Terminal: le llega flexible
+OK Terminal: cara a 2325 mm (pinchada)
+    flexible → boca: 0 mm; Ø flexible 160, Ø boca 159
+OK Terminal: el flexible llega a la boca (0 mm)
+  Terminal001 KOOLAIR DF-RA 12: flexible [('T9', 'Ø160', 0.4)]; fin del flexible (5983, 4551, 2450); cara a 2325 mm; Plenum de catálogo A288×B270×D250, boca Ø159; boca centrada en D (VERIFICAR). Fuente: Guía de selección técnica KOOLAIR,
+OK Terminal001: le llega flexible
+OK Terminal001: cara a 2325 mm (pinchada)
+    flexible → boca: 0 mm; Ø flexible 160, Ø boca 159
+OK Terminal001: el flexible llega a la boca (0 mm)
+  Terminal002 KOOLAIR DF-LIT-E-4.0 LIT-15-600: flexible [('T11', 'Ø125', 0.17)]; fin del flexible (4498, 1274, 2280); cara a 2000 mm; plenum PFL-RL de catálogo; la boca se dibuja arriba en el centro, donde llega el flexible (en la PFL-RL va en un lateral
+OK Terminal002: le llega flexible
+OK Terminal002: cara a 2000 mm (pinchada)
+    flexible → boca: 0 mm; Ø flexible 125, Ø boca 125
+OK Terminal002: el flexible llega a la boca (0 mm)
+  Terminal003 KOOLAIR KVE (impulsión) KVE-100: flexible [('T13', 'Ø100', 0.28)]; fin del flexible (7990, 1274, 2165); cara a 2000 mm; cuello dibujado con altura representativa
+OK Terminal003: le llega flexible
+OK Terminal003: cara a 2000 mm (pinchada)
+    flexible → boca: 0 mm; Ø flexible 100, Ø boca 98
+OK Terminal003: el flexible llega a la boca (0 mm)
+    [RedAire_AllDocs] cuadro «RedAire · Toda la documentación»: Calcula y saca de una vez el informe, el BC3, un DXF por planta y el IFC en la carpeta. Para elegir plantas, capas u opciones, usa el botón de cada uno. | Carpeta
+    [RedAire_AllDocs] cuadro rellenado «RedAire · Toda la documentación»: Calcula y saca de una vez el informe, el BC3, un DXF por planta y el IFC en la carpeta. Para elegir plantas, capas u opciones, usa el botón de cada uno. | Carpeta
+    [RedAire_AllDocs] mensaje «RedAire · Toda la documentación»: ✓ Informe de cálculo: Climatización de oficinas_informe.html
+✓ Mediciones BC3: Climatización de oficinas.bc3
+✓ Plano DXF por planta: Climatización de oficinas_plano_Planta_baja.dxf
+✓ Modelo IFC: Climatización de oficinas
+  documentación: ['Climatización de oficinas.bc3', 'Climatización de oficinas.ifc', 'Climatización de oficinas_IDS.txt', 'Climatización de oficinas_informe.html', 'Climatización de oficinas_plano_Planta_baja.dxf']
+  BC3 flexible: ['~C|RA2.004|ml|Conducto flexible aislado Ø160|0|201226|0|', '~T|RA2.004|Conducto flexible aislado térmicamente Ø160 según UNE-EN 13180, para conexión de la red con el difusor, instalado totalmente desplegado, con curvas de radio igual o mayor que su diámetro y longitud no mayor de 1,5 m por conexión (RITE IT 1.3.4.2.10.3), incluso abrazaderas, cinta y pequeño material.|', '~C|RA2.005|ud|Manguito para flexible Ø160||201226|0|', '~T|RA2.005|Manguito de unión de conducto flexible Ø160 con la derivación de chapa, incluso abrazadera y sellado.|', '~C|RA2.006|ml|Conducto flexible aislado Ø125|0|201226|0|', '~T|RA2.006|Conducto flexible aislado térmicamente Ø125 según UNE-EN 13180, para conexión de la red con el difusor, instalado totalmente desplegado, con curvas de radio igual o mayor que su diámetro y longitud no mayor de 1,5 m por conexión (RITE IT 1.3.4.2.10.3), incluso abrazaderas, cinta y pequeño material.|']
+OK BC3: partida de conducto flexible
+  IFC: 12 tramos, 4 flexibles, curvas de flexible 2, 4 difusores; piezas ['Codo N5 Ø100', 'Curva de flexible N11 Ø125', 'Curva de flexible N13 Ø100', 'Derivación N2 200x150', 'Derivación N3 250x100', 'Derivación N4 200x100', 'Reducción N2 160x150', 'Reducción N2 200x150', 'Reducción N3 125x100', 'Reducción N3 250x100', 'Reducción N4 160x100', 'Reducción N4 200x100']
+OK IFC: tramos flexibles (FLEXIBLESEGMENT)
+OK IFC: los 4 difusores
+RESULTADO: TODO OK
