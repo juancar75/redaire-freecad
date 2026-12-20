@@ -761,13 +761,44 @@ def _garaje_menu_images(doc, z):
     import FreeCAD as App
     import FreeCADGui as Gui
     from redaire.gui import objects
+    import Part
     art = os.path.join(ROOT, "artefactos")
     v = Gui.ActiveDocument.ActiveView
-    frame(doc, -1000, -1000, 41000, 21000, z)
+    # qué se ve: lo que tapa la planta (macizos grandes) y lo que cae fuera de ella (puntos sueltos en la vista)
+    hidden = []
+    for o in doc.Objects:
+        vo = getattr(o, "ViewObject", None)
+        sh = getattr(o, "Shape", None)
+        if vo is None or not vo.Visibility or sh is None or sh.isNull():
+            continue
+        bb = sh.BoundBox
+        out = bb.XMin > 42000 or bb.XMax < -2000 or bb.YMin > 22000 or bb.YMax < -2000
+        big = bb.XLength > 30000 and bb.YLength > 15000 and len(sh.Faces) > 0
+        if out or big:
+            LOG.append(f"    vista: {'fuera de la planta' if out else 'macizo que tapa la planta'}: {o.Label} "
+                       f"({o.TypeId}, {getattr(o, 'Proxy', None).__class__.__name__}) caja "
+                       f"{bb.XMin:.0f},{bb.YMin:.0f},{bb.ZMin:.0f} → {bb.XMax:.0f},{bb.YMax:.0f},{bb.ZMax:.0f}")
+            if big:
+                vo.Visibility = False
+                hidden.append(o)
+
+    def fit(x0, y0, z0, x1, y1, z1):
+        box = doc.addObject("Part::Feature", "Encuadre")
+        box.Shape = Part.makeBox(x1 - x0, y1 - y0, z1 - z0, App.Vector(x0, y0, z0))
+        doc.recompute()
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(box)
+        Gui.SendMsgToActiveView("ViewSelection")
+        Gui.Selection.clearSelection()
+        pump(200)
+        doc.removeObject(box.Name)
+        doc.recompute()
+        pump(100)
+    v.viewTop()
+    fit(-1000, -1000, z, 41000, 21000, z + 10)
     v.saveImage(os.path.join(art, "garaje_menu_planta.png"), 2400, 1300, "White")
     v.viewIsometric()
-    Gui.SendMsgToActiveView("ViewFit")
-    pump(200)
+    fit(-1000, -1000, z, 41000, 21000, z + 3000)
     v.saveImage(os.path.join(art, "garaje_menu_3d.png"), 2400, 1500, "White")
     fans = _fans(doc)
     terms = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"
@@ -788,19 +819,11 @@ def _garaje_menu_images(doc, z):
                     seg = r.segments.get(tr.route[-1]) if tr.route else None
                     LOG.append(f"    última rejilla de {n.Label}: {last.Label} {tr.size} en el tramo "
                                f"{seg.id if seg else '?'} {seg.section.label() if seg and seg.section else '?'}")
-        box = doc.addObject("Part::Feature", "Encuadre")
-        import Part
-        box.Shape = Part.makeBox(5000, 3000, 1500, App.Vector(b.x - 2500, b.y - 1500, b.z - 750))
-        doc.recompute()
         v.viewIsometric()
-        Gui.Selection.clearSelection()
-        Gui.Selection.addSelection(box)
-        Gui.SendMsgToActiveView("ViewSelection")
-        Gui.Selection.clearSelection()
-        pump(200)
-        doc.removeObject(box.Name)
-        doc.recompute()
+        fit(b.x - 2500, b.y - 1500, b.z - 900, b.x + 2500, b.y + 1500, b.z + 600)
         v.saveImage(os.path.join(art, f"garaje_menu_rejilla_final_{k + 1}.png"), 1800, 1200, "White")
+    for o in hidden:
+        o.ViewObject.Visibility = True
 
 
 def commands_networks(doc):
