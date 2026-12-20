@@ -482,8 +482,9 @@ class ExtraLoss(_Proxy):
             r = (dn or 500.0) / 2 + 60.0
             ld = {"1·D": 1.0, "1,5·D": 1.5, "2·D": 2.0}.get(obj.SilLongitud, 1.5)
             length = (dn or 500.0) * ld
-            b = obj.Placement.Base
-            obj.Shape = Part.makeCylinder(r, length, App.Vector(b.x - length / 2, b.y, b.z), App.Vector(1, 0, 0))
+            s = Part.makeCylinder(r, length, App.Vector(-length / 2, 0, 0), App.Vector(1, 0, 0))
+            s.Placement = obj.Placement          # forma en local: con la forma en absoluto salía al doble
+            obj.Shape = s
             return
         if getattr(obj, "Tipo", "genérica") == "genérica":
             s = Part.makeBox(250, 250, 250, App.Vector(-125, -125, -125))
@@ -2118,10 +2119,11 @@ class CODetector(_Proxy):
 
     def execute(self, obj):
         """Caja pequeña (detector 120x120x60; central 400x300x120; panel 500x80x250) en su posición."""
-        b = obj.Placement.Base
         el = co_element(obj)
         w, d, h = {"central": (400, 120, 300), "panel de alarma": (500, 80, 250)}.get(el, (120, 120, 60))
-        obj.Shape = Part.makeBox(w, d, h, App.Vector(b.x - w / 2, b.y - d / 2, b.z - h / 2))
+        s = Part.makeBox(w, d, h, App.Vector(-w / 2, -d / 2, -h / 2))
+        s.Placement = obj.Placement              # forma en local: con la forma en absoluto salía al doble
+        obj.Shape = s
 
 
 def co_props(obj, element: str = ""):
@@ -2173,7 +2175,9 @@ class FittingChoice(_Proxy):
 
     def execute(self, obj):
         """Marcador: esfera de 150 mm en el nudo."""
-        obj.Shape = Part.makeSphere(150.0, App.Vector(obj.Placement.Base))
+        s = Part.makeSphere(150.0)
+        s.Placement = obj.Placement              # forma en local: con la forma en absoluto salía al doble
+        obj.Shape = s
 
 
 def make_fitting_choice(point, doc=None, piece: str = "codo de radio"):
@@ -2218,9 +2222,10 @@ class FanPanel(_Proxy):
 
     def execute(self, obj):
         """Armario 600x250x800 (bomberos: caja 400x150x500) en su posición (marcador)."""
-        b = obj.Placement.Base
         w, d, h = (400, 150, 500) if getattr(obj, "TipoCuadro", "mando") == "bomberos" else (600, 250, 800)
-        obj.Shape = Part.makeBox(w, d, h, App.Vector(b.x - w / 2, b.y - d / 2, b.z - h / 2))
+        s = Part.makeBox(w, d, h, App.Vector(-w / 2, -d / 2, -h / 2))
+        s.Placement = obj.Placement              # forma en local: con la forma en absoluto salía al doble
+        obj.Shape = s
 
 
 def make_fan_panel(point, doc=None, kind: str = "mando"):

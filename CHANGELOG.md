@@ -9,6 +9,9 @@
   aviso: el tramo donde va y el que sigue suben al lado comercial que la cabe. «Repartir caudal» ya no alarga la
   rejilla (salían 1700x100): pone la más baja de su fila y el cálculo sube el tramo. Cambia resultados de cálculo
   en tramos finales con rejillas bajas (needs-engineering-review).
+- **Detectores de CO, centrales, paneles, cuadros, silenciadores y piezas especiales en su sitio**: su forma se
+  hacía en coordenadas absolutas y FreeCAD le sumaba su posición: salían al doble de distancia del origen (fuera
+  del garaje en la vista y en el IFC). Ahora la forma va en local con su posición, como los ventiladores.
 - Prueba nueva con FreeCAD real y clics de verdad en la CI (``garaje_menu``): desde el menú, Garaje → Proyecto
   nuevo, asistente de plantas con el DXF, reconocer plano, contar plazas, zona pinchando dentro, dos extractores en
   la sala de ventiladores del plano (sala-plenum propuesta al colocarlos), rejillas propuestas, admisión natural,
