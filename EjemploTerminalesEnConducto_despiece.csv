@@ -1,0 +1,66 @@
+﻿LISTA DE MATERIALES
+Concepto;Descripción;Cantidad;Ud;Nota
+Chapa;galvanizado e=0,60 mm;9,55;m²;45.0 kg
+Chapa;galvanizado e=0,70 mm;4,22;m²;23.2 kg
+Chapa;galvanizado e=1,00 mm;4,82;m²;37.8 kg
+Chapa;galvanizado e=1,50 mm;4,59;m²;54.0 kg
+Soporte;Soporte de trapecio para 200x300: 2 varillas Ø3,4 mm (o fleje 25,4x0,85), A: L 25x25x1,61 o carril 41,3 × 25,4 × 2,45 mm (Tabla 5-4M);1;ud;"SMACNA DCS 2005 5-1M/5-3M; UNE-EN 12236"
+Soporte;Soporte de trapecio para 300x150: 2 varillas Ø3,4 mm (o fleje 25,4x0,85), A: L 25x25x1,61 o carril 41,3 × 25,4 × 2,45 mm (Tabla 5-4M);5;ud;"SMACNA DCS 2005 5-1M/5-3M; UNE-EN 12236"
+Soporte;Soporte de trapecio para 300x300: 2 varillas Ø3,4 mm (o fleje 25,4x0,85), A: L 25x25x1,61 o carril 41,3 × 25,4 × 2,45 mm (Tabla 5-4M);1;ud;"SMACNA DCS 2005 5-1M/5-3M; UNE-EN 12236"
+Soporte;Soporte de trapecio para 400x300: 2 varillas Ø3,4 mm (o fleje 25,4x0,85), A: L 25x25x1,61 o carril 41,3 × 25,4 × 2,45 mm (Tabla 5-4M);1;ud;"SMACNA DCS 2005 5-1M/5-3M; UNE-EN 12236"
+Soporte;Soporte de trapecio para 500x300: 2 varillas Ø9,5 mm (o fleje 25,4x1,31), C: L 38,1x1,61 o carril 41,3 × 25,4 × 2,45 mm (Tabla 5-4M);1;ud;"SMACNA DCS 2005 5-1M/5-3M; UNE-EN 12236"
+Soporte;Soporte de trapecio para 600x300: 2 varillas Ø9,5 mm (o fleje 25,4x1,31), D: L 38,1x3,2 o carril 41,3 × 34,9 × 2,45 mm (Tabla 5-4M);1;ud;"SMACNA DCS 2005 5-1M/5-3M; UNE-EN 12236"
+Terminal;KOOLAIR 20-DH 300x150;5;ud;
+
+DESPIECE AGRUPADO
+Circuito;Pieza;Medida;Detalle;Material;Espesor (mm);L (mm);Uds;Marcas;Chapa (m²);Peso (kg)
+Impulsión · Planta 1 · UTA-04;Reducción;600x300→500x300;600x300 → 500x300, L 300 mm;galvanizado;1,00;300;1;I1-001;0,58;4,6
+Impulsión · Planta 1 · UTA-04;Cuello;300x150 sobre 600x300;300x150 sobre 600x300;galvanizado;0,60;-;1;I1-002;0,16;0,7
+Impulsión · Planta 1 · UTA-04;Reducción;500x300→400x300;500x300 → 400x300, L 300 mm;galvanizado;0,70;300;1;I1-003;0,52;2,8
+Impulsión · Planta 1 · UTA-04;Cuello;300x150 sobre 500x300;300x150 sobre 500x300;galvanizado;0,60;-;1;I1-004;0,2;0,9
+Impulsión · Planta 1 · UTA-04;Reducción;400x300→300x300;400x300 → 300x300, L 300 mm;galvanizado;0,60;300;1;I1-005;0,45;2,1
+Impulsión · Planta 1 · UTA-04;Cuello;300x150 sobre 400x300;300x150 sobre 400x300;galvanizado;0,60;-;1;I1-006;0,25;1,2
+Impulsión · Planta 1 · UTA-04;Reducción;300x300→200x300;300x300 → 200x300, L 300 mm;galvanizado;0,60;300;1;I1-007;0,39;1,8
+Impulsión · Planta 1 · UTA-04;Cuello;300x150 sobre 300x300;300x150 sobre 300x300;galvanizado;0,60;-;1;I1-008;0,29;1,4
+Impulsión · Planta 1 · UTA-04;Codo reducción;200x300→300x150;90°, W 300 × H 150, R int 150 mm;galvanizado;0,60;-;1;I1-009;0,73;3,4
+Impulsión · Planta 1 · UTA-04;Tapa;200x300;;galvanizado;0,60;-;1;I1-010;0,4;1,9
+Impulsión · Planta 1 · UTA-04;Recto;600x300;L 1250 mm;galvanizado;1,50;1250;2;I1-011 … I1-012;4,59;54,0
+Impulsión · Planta 1 · UTA-04;Recto;500x300;L 1250 mm;galvanizado;1,00;1250;1;I1-013;2,04;16,0
+Impulsión · Planta 1 · UTA-04;Recto;500x300;L 663 mm;galvanizado;1,00;663;2;I1-014 … I1-015;2,2;17,2
+Impulsión · Planta 1 · UTA-04;Recto;400x300;L 1250 mm;galvanizado;0,70;1250;1;I1-016;1,78;9,8
+Impulsión · Planta 1 · UTA-04;Recto;400x300;L 663 mm;galvanizado;0,70;663;2;I1-017 … I1-018;1,92;10,6
+Impulsión · Planta 1 · UTA-04;Recto;300x300;L 1250 mm;galvanizado;0,60;1250;1;I1-019;1,53;7,2
+Impulsión · Planta 1 · UTA-04;Recto;300x300;L 663 mm;galvanizado;0,60;663;2;I1-020 … I1-021;1,65;7,8
+Impulsión · Planta 1 · UTA-04;Recto;200x300;L 1250 mm;galvanizado;0,60;1250;1;I1-022;1,27;6,0
+Impulsión · Planta 1 · UTA-04;Recto;200x300;L 1025 mm;galvanizado;0,60;1025;1;I1-023;1,05;4,9
+Impulsión · Planta 1 · UTA-04;Recto;200x300;L 1000 mm;galvanizado;0,60;1000;1;I1-024;1,02;4,8
+Impulsión · Planta 1 · UTA-04;Recto;300x150;L 150 mm;galvanizado;0,60;150;1;I1-025;0,16;0,7
+
+DESPIECE POR MARCA
+Marca;Circuito;Pieza;Forma;Medida;Detalle;Material;Espesor (mm);L (mm);Unión;Chapa (m², UNE sin mínimos);Peso (kg);Tramo/pieza de cálculo
+I1-001;Impulsión · Planta 1 · UTA-04;Reducción;rectangular;600x300→500x300;600x300 → 500x300, L 300 mm;galvanizado;1,00;300;vaina;0,583;4,58;A1
+I1-002;Impulsión · Planta 1 · UTA-04;Cuello;rectangular;300x150 sobre 600x300;300x150 sobre 600x300;galvanizado;0,60;-;vaina;0,157;0,74;A2
+I1-003;Impulsión · Planta 1 · UTA-04;Reducción;rectangular;500x300→400x300;500x300 → 400x300, L 300 mm;galvanizado;0,70;300;vaina;0,518;2,85;A3
+I1-004;Impulsión · Planta 1 · UTA-04;Cuello;rectangular;300x150 sobre 500x300;300x150 sobre 500x300;galvanizado;0,60;-;vaina;0,202;0,95;A4
+I1-005;Impulsión · Planta 1 · UTA-04;Reducción;rectangular;400x300→300x300;400x300 → 300x300, L 300 mm;galvanizado;0,60;300;vaina;0,454;2,14;A5
+I1-006;Impulsión · Planta 1 · UTA-04;Cuello;rectangular;300x150 sobre 400x300;300x150 sobre 400x300;galvanizado;0,60;-;vaina;0,247;1,16;A6
+I1-007;Impulsión · Planta 1 · UTA-04;Reducción;rectangular;300x300→200x300;300x300 → 200x300, L 300 mm;galvanizado;0,60;300;vaina;0,389;1,83;A7
+I1-008;Impulsión · Planta 1 · UTA-04;Cuello;rectangular;300x150 sobre 300x300;300x150 sobre 300x300;galvanizado;0,60;-;vaina;0,292;1,37;A8
+I1-009;Impulsión · Planta 1 · UTA-04;Codo reducción;rectangular;200x300→300x150;90°, W 300 × H 150, R int 150 mm;galvanizado;0,60;-;vaina;0,731;3,44;A9
+I1-010;Impulsión · Planta 1 · UTA-04;Tapa;rectangular;200x300;;galvanizado;0,60;-;vaina;0,4;1,88;T6
+I1-011;Impulsión · Planta 1 · UTA-04;Recto;rectangular;600x300;L 1250 mm;galvanizado;1,50;1250;vaina;2,293;27,0;T1
+I1-012;Impulsión · Planta 1 · UTA-04;Recto;rectangular;600x300;L 1250 mm;galvanizado;1,50;1250;vaina;2,293;27,0;T1
+I1-013;Impulsión · Planta 1 · UTA-04;Recto;rectangular;500x300;L 1250 mm;galvanizado;1,00;1250;vaina;2,038;16,0;T2
+I1-014;Impulsión · Planta 1 · UTA-04;Recto;rectangular;500x300;L 663 mm;galvanizado;1,00;663;vaina;1,098;8,62;T2
+I1-015;Impulsión · Planta 1 · UTA-04;Recto;rectangular;500x300;L 663 mm;galvanizado;1,00;663;vaina;1,098;8,62;T2
+I1-016;Impulsión · Planta 1 · UTA-04;Recto;rectangular;400x300;L 1250 mm;galvanizado;0,70;1250;vaina;1,784;9,8;T3
+I1-017;Impulsión · Planta 1 · UTA-04;Recto;rectangular;400x300;L 663 mm;galvanizado;0,70;663;vaina;0,961;5,28;T3
+I1-018;Impulsión · Planta 1 · UTA-04;Recto;rectangular;400x300;L 663 mm;galvanizado;0,70;663;vaina;0,961;5,28;T3
+I1-019;Impulsión · Planta 1 · UTA-04;Recto;rectangular;300x300;L 1250 mm;galvanizado;0,60;1250;vaina;1,529;7,2;T4
+I1-020;Impulsión · Planta 1 · UTA-04;Recto;rectangular;300x300;L 663 mm;galvanizado;0,60;663;vaina;0,824;3,88;T4
+I1-021;Impulsión · Planta 1 · UTA-04;Recto;rectangular;300x300;L 663 mm;galvanizado;0,60;663;vaina;0,824;3,88;T4
+I1-022;Impulsión · Planta 1 · UTA-04;Recto;rectangular;200x300;L 1250 mm;galvanizado;0,60;1250;vaina;1,274;6,0;T5
+I1-023;Impulsión · Planta 1 · UTA-04;Recto;rectangular;200x300;L 1025 mm;galvanizado;0,60;1025;vaina;1,049;4,94;T5
+I1-024;Impulsión · Planta 1 · UTA-04;Recto;rectangular;200x300;L 1000 mm;galvanizado;0,60;1000;vaina;1,024;4,82;T6
+I1-025;Impulsión · Planta 1 · UTA-04;Recto;rectangular;300x150;L 150 mm;galvanizado;0,60;150;vaina;0,157;0,74;T11
+
