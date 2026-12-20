@@ -476,6 +476,64 @@ def _fixed_grille_check(net, res) -> Dict[str, str]:
     return out
 
 
+def _grille_raise(net, res, cfg) -> Dict[str, float]:
+    """Tramos que tienen que subir de alto para que quepa una rejilla lateral de medida fija (Juancar,
+    2026-12-20: «Subir el alto del tramo»): {tramo: alto mínimo en mm}. Rejilla en línea sobre el lateral del
+    conducto (garajes): el tramo que llega a su nudo y el que sigue; rejilla al final de un cuello horizontal: el
+    tramo del conducto donde está la te y el que sigue. Alto = H de la rejilla con marco + ``GRILLE_SIDE_MARGIN_MM``
+    (criterio RedAire), redondeado al lado comercial siguiente; nunca baja un alto fijado a mano. Las caras de
+    arriba y de abajo (manda el ancho) y los conductos no rectangulares no cambian."""
+    from . import terminals as tcat
+    if net.settings.fixed_height:
+        return {}                                     # alto fijo de la red (falso techo): manda el técnico
+    if cfg.get("rect_series", "UNE-EN 1505") == "UNE-EN 1505":
+        from .une_en1506 import RECT_PAIRS
+        sides = sorted({x for big, smalls in RECT_PAIRS.items() for x in (big,) + smalls})
+    else:
+        sides = sorted(cfg["rect_sides"])
+    by_end = {sg.n_to: sg for sg in res.segments.values()}
+    out: Dict[str, float] = {}
+    for t in net.terminals.values():
+        cat = tcat.catalogs().get(t.model) if t.model and t.model != "manual" else None
+        if not cat or cat.get("type") != "rejilla" or not t.size:
+            continue
+        try:
+            _L, H = tcat.exterior(t.model, t.size)
+        except ValueError:
+            continue
+        feed = by_end.get(t.node)
+        if feed is None or feed.section is None or feed.section.shape != "rectangular":
+            continue
+        if any(sg.n_from == t.node for sg in res.segments.values()):
+            node, main = t.node, feed
+        elif "cuello de rejilla" in (feed.size_src or ""):
+            main = by_end.get(feed.n_from)
+            if main is None or main.section is None or main.section.shape != "rectangular":
+                continue
+            p0, p1 = net.nodes[feed.n_from].xyz, net.nodes[feed.n_to].xyz
+            if abs(p1[2] - p0[2]) / (math.dist(p0, p1) or 1.0) > 0.7:
+                continue                              # cara de arriba o de abajo: manda el ancho
+            node = feed.n_from
+        else:
+            continue
+        need = H + GRILLE_SIDE_MARGIN_MM
+        if main.section.b + 1e-6 >= need:
+            continue
+        h = next((x for x in sides if x + 1e-6 >= need), None)
+        if h is None:
+            continue                                  # más que el mayor lado: queda el aviso
+        segs = [main] + [sg for sg in res.segments.values() if sg.n_from == node
+                         and "cuello de rejilla" not in (sg.size_src or "")]
+        for sg in segs:
+            if sg.id not in net.segments or sg.section is None or sg.section.shape != "rectangular":
+                continue
+            own = net.segments[sg.id].fixed_h
+            if own:
+                continue                              # alto puesto a mano: manda el técnico (queda el aviso)
+            out[sg.id] = max(out.get(sg.id, 0.0), float(h))
+    return out
+
+
 #: piezas que perturban el flujo antes de una rejilla (para la distancia mínima)
 _DISTURB = {"codo": "codo", "reduccion": "reducción", "derivacion": "te", "pantalon": "pantalón"}
 
@@ -543,6 +601,17 @@ def solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         res = _solve(net2, cfg, library)
     else:
         net2 = net
+    # Juancar (2026-12-20, «Subir el alto del tramo»): si una rejilla lateral de medida fija no cabe con su marco
+    # en el alto del conducto, el tramo donde va sube de alto (rejilla + holgura) en vez de avisar solo
+    raise_h = _grille_raise(net2, res, cfg or load_config())
+    if raise_h:
+        net2 = copy.deepcopy(net2)
+        for sid, h in raise_h.items():
+            net2.segments[sid].fixed_h = h
+        res = _solve(net2, cfg, library)
+        res.warnings.append("Alto del conducto subido para que quepan las rejillas: " + ", ".join(
+            f"{sid} a {h:.0f} mm" for sid, h in sorted(raise_h.items())) +
+            f" (alto de la rejilla con marco + {GRILLE_SIDE_MARGIN_MM:.0f} mm, criterio RedAire)")
     # codos de radio que no caben entre los nudos: de tacón (con su K de inglete, SMACNA 14-10D)
     from .geom3d import plan as _plan
     pl3 = _plan(net2, res, cfg or load_config())

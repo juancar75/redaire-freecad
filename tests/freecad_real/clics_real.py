@@ -755,6 +755,59 @@ def _floor_wizard(path):
     return hook
 
 
+def _garaje_menu_images(doc, z):
+    """Imágenes para enseñar el garaje probado: planta, 3D y de cerca la última rejilla de cada red (en su tramo
+    final, para ver que el conducto tiene el alto de la rejilla). Apunta la medida del tramo de cada una."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    from redaire.gui import objects
+    art = os.path.join(ROOT, "artefactos")
+    v = Gui.ActiveDocument.ActiveView
+    frame(doc, -1000, -1000, 41000, 21000, z)
+    v.saveImage(os.path.join(art, "garaje_menu_planta.png"), 2400, 1300, "White")
+    v.viewIsometric()
+    Gui.SendMsgToActiveView("ViewFit")
+    pump(200)
+    v.saveImage(os.path.join(art, "garaje_menu_3d.png"), 2400, 1500, "White")
+    fans = _fans(doc)
+    terms = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"
+             and getattr(o, "Tipo", "") != "salida exterior"]
+    for k, fan in enumerate(fans):
+        fb = fan.Placement.Base
+        mine = [t for t in terms if abs(t.Placement.Base.y - fb.y) < 1500 or k == 1 and t.Placement.Base.y < 9000]
+        if not mine:
+            continue
+        last = max(mine, key=lambda t: (t.Placement.Base - fb).Length)
+        b = last.Placement.Base
+        for n in commands_networks(doc):
+            _n, r = objects.RESULTS.get(n.Name, (None, None))
+            if r is None:
+                continue
+            for tr in r.terminals.values():
+                if tr.name == last.Label:
+                    seg = r.segments.get(tr.route[-1]) if tr.route else None
+                    LOG.append(f"    última rejilla de {n.Label}: {last.Label} {tr.size} en el tramo "
+                               f"{seg.id if seg else '?'} {seg.section.label() if seg and seg.section else '?'}")
+        box = doc.addObject("Part::Feature", "Encuadre")
+        import Part
+        box.Shape = Part.makeBox(5000, 3000, 1500, App.Vector(b.x - 2500, b.y - 1500, b.z - 750))
+        doc.recompute()
+        v.viewIsometric()
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(box)
+        Gui.SendMsgToActiveView("ViewSelection")
+        Gui.Selection.clearSelection()
+        pump(200)
+        doc.removeObject(box.Name)
+        doc.recompute()
+        v.saveImage(os.path.join(art, f"garaje_menu_rejilla_final_{k + 1}.png"), 1800, 1200, "White")
+
+
+def commands_networks(doc):
+    from redaire.gui import commands
+    return commands._networks(doc)
+
+
 def garaje_menu():
     """Juancar (2026-12-20): «prueba el ambiente garaje en FreeCAD». Desde el menú, como el técnico: «Nuevo
     proyecto» → Garaje → Proyecto nuevo; asistente de plantas con el DXF; Reconoce el plano, Cuenta las plazas, zona
@@ -910,6 +963,7 @@ def garaje_menu():
             shutil.copy(os.path.join(docs_dir, fn), os.path.join(ROOT, "artefactos", "garaje_menu" + os.path.splitext(fn)[1]))
     shutil.copy(os.path.join(tmp, "sala.dxf"), os.path.join(ROOT, "artefactos", "garaje_menu_sala.dxf")) \
         if os.path.exists(os.path.join(tmp, "sala.dxf")) else None
+    _garaje_menu_images(doc, z)
     doc.saveAs(os.path.join(ROOT, "artefactos", "garaje_menu.FCStd"))
     App.closeDocument(doc.Name)
 

@@ -4,6 +4,11 @@
 
 - **«Nuevo proyecto…» activo sin documento** (Juancar: «prueba el ambiente garaje en FreeCAD»): con FreeCAD recién
   abierto, sin ningún documento, el botón salía en gris y no se podía empezar desde el menú «RedAire Conductos».
+- **El tramo sube de alto para que quepa la rejilla** (Juancar eligió «Subir el alto del tramo»): una rejilla
+  lateral de medida fija más alta que su conducto (con marco + 50 mm, criterio RedAire) ya no deja el cálculo con
+  aviso: el tramo donde va y el que sigue suben al lado comercial que la cabe. «Repartir caudal» ya no alarga la
+  rejilla (salían 1700x100): pone la más baja de su fila y el cálculo sube el tramo. Cambia resultados de cálculo
+  en tramos finales con rejillas bajas (needs-engineering-review).
 - Prueba nueva con FreeCAD real y clics de verdad en la CI (``garaje_menu``): desde el menú, Garaje → Proyecto
   nuevo, asistente de plantas con el DXF, reconocer plano, contar plazas, zona pinchando dentro, dos extractores en
   la sala de ventiladores del plano (sala-plenum propuesta al colocarlos), rejillas propuestas, admisión natural,

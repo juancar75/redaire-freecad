@@ -1215,3 +1215,26 @@ def test_lowest_grille_in_row_with_frame():
     assert tcat.lowest("KOOLAIR 22-5", "600x600", max_h=300) is None             # 328 > 300: otra fila
     assert tcat.lowest("KOOLAIR 20-45-H", "1000x200") == "1000x200"             # garaje de referencia: igual
     assert tcat.exterior("KOOLAIR 22-5", "1200x300") == (1228.0, 328.0)
+
+
+def test_tramo_sube_de_alto_para_que_quepa_la_rejilla():
+    """Juancar (2026-12-20, «Subir el alto del tramo»): rejilla en línea de medida fija más alta que el conducto
+    (con marco + 50 mm): el tramo donde va y el que sigue suben de alto en vez de quedar solo el aviso."""
+    from redaire.core.solver import GRILLE_SIDE_MARGIN_MM
+    from redaire.core import terminals as tcat
+    st = Settings(shape="rectangular", system="extraccion", vmax_main=5.0, vmax_branch=4.0)
+    xs = (4000, 8000, 12000)
+    net = Network.from_lines([((0, 0, 2500), (12800, 0, 2500))], st, split_points=[(x, 0, 2500) for x in xs])
+    for i, x in enumerate(xs):
+        net.add_terminal((x, 0, 2500), 410, name=f"R-{i + 1:02d}", model="KOOLAIR 20-45-H", size="950x100")
+    net.set_source((0, 0, 2500))
+    res = solve(net)
+    H = tcat.exterior("KOOLAIR 20-45-H", "950x100")[1]
+    assert all(s.section.b >= H + GRILLE_SIDE_MARGIN_MM for s in res.segments.values())
+    assert not [w for w in res.warnings if "más alta que el conducto" in w]
+    assert any("Alto del conducto subido" in w for w in res.warnings)
+    assert net.segments["T3"].fixed_h is None            # la red del técnico no se toca (se calcula una copia)
+    # con alto fijo de la red (falso techo) manda el técnico: queda el aviso
+    net.settings.fixed_height = 150
+    res = solve(net)
+    assert any("más alta que el conducto" in w for w in res.warnings)

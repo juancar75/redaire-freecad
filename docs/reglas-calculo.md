@@ -340,6 +340,11 @@ cortafuegos, cortahumos, antirretorno):
 - **Reglas de colocación de rejillas** (`solver._grille_fit`, criterio RedAire; ninguna norma fija
   dónde va una rejilla en el conducto). Solo rejillas de pared de catálogo sin medida fija:
   - Lateral: H ≤ alto del conducto − `GRILLE_SIDE_MARGIN_MM` (50 mm); la de menor capacidad que cumple.
+  - Lateral con **medida fija** (a mano o por «Repartir caudal») que no cabe: el tramo donde va y el que sigue
+    **suben de alto** a H con marco + 50 mm, redondeado al lado comercial siguiente (`solver._grille_raise`;
+    Juancar, 2026-12-20). No si la red o el tramo tienen alto fijo (manda el técnico: queda el aviso).
+    Ejemplo: 3 rejillas 20-45-H 950x100 (128 mm con marco) de 410 m³/h en extracción a 5/4 m/s: el último
+    tramo pasa de 250x150 a 200x200 (128 + 50 = 178 → 200). Prueba: `test_tramo_sube_de_alto_para_que_quepa_la_rejilla`.
   - Frontal: la rejilla se adapta al conducto: entre las medidas que dan el caudal con LwA ≤ máx.
     y sin extrapolar, la de mayor área que cabe en la cara (en cualquier sentido; se dibuja girada).
     Si ninguna cabe: AVISO (no validado) y transformación medida como reducción UNE 100716 (3.6,
