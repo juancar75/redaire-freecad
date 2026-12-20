@@ -33,6 +33,9 @@ FAN_ENUM = {"S&P CVHT": "CENTRIFUGALFORWARDCURVED",   # "centrífugo de álabes 
             "S&P CHGT": "TUBEAXIAL"}                  # "helicoidales tubulares"
 
 
+NEG_REAL = "IfcReal:"      # prefijo de un IfcReal negativo escrito como texto (ver BimElement.ifc_properties)
+
+
 @dataclass
 class BimElement:
     """Un elemento para el modelo BIM."""
@@ -60,6 +63,10 @@ class BimElement:
                 t, v = "IfcLabel", "PENDIENTE"
             if t == "IfcReal":
                 v = f"{float(v):.4g}"
+                if float(v) < 1e-9 and float(v) != 0:
+                    # el exportador de FreeCAD escribe 0 en todo IfcReal menor que 1e-9 (también los negativos):
+                    # va como texto marcado y ifc_post lo vuelve a poner como IfcReal
+                    t, v = "IfcLabel", f"{NEG_REAL}{v}"
             if v == "-" and k in ("Puertos", "Conexiones"):
                 continue
             out[k] = f"{PSET};;{t};;{v}"
@@ -85,6 +92,33 @@ def _fit_cover(out, i, name, settings, res, circ):
     out.append(BimElement(("ins", f"fit{i}"), "Covering", f"Aislamiento {name}", "INSULATION", [circ], pi))
 
 
+_UNE_CAT = {"BEND": ("codo",), "TRANSITION": ("reduccion", "transformacion"), "OBSTRUCTION": ("tapa",)}
+
+
+def _une_cat(kind: str) -> str:
+    """Tipo IFC de una pieza de la medición UNE (core/measure_une): codo → BEND, reducción → TRANSITION, tapa →
+    OBSTRUCTION y el resto de piezas de derivación (bifurcación, te, cruz, injerto, cuello, pantalón) → JUNCTION."""
+    for cat, kinds in _UNE_CAT.items():
+        if any(kind.startswith(k) for k in kinds):
+            return cat
+    return "JUNCTION"
+
+
+def _une_props(pieces) -> Dict[str, Tuple[str, object]]:
+    """Medición UNE de las piezas de un elemento: norma, m² (UNE 100716) o ml (UNE 100717) y qué piezas."""
+    if not pieces:
+        return {}
+    out = {"Medicion_norma": ("IfcLabel", " + ".join(sorted({p.norm for p in pieces}))),
+           "Medicion_piezas": ("IfcLabel", "; ".join(f"{p.kind} {p.size}" for p in pieces)[:250])}
+    m2 = [p for p in pieces if p.unit == "m2"]
+    ml = [p for p in pieces if p.unit == "ml"]
+    if m2:
+        out["Superficie_UNE_m2"] = ("IfcReal", round(sum(p.s for p in m2), 3))
+    if ml:
+        out["Longitud_UNE_ml"] = ("IfcReal", round(sum(p.s for p in ml), 3))
+    return out
+
+
 def _num(v):
     """('IfcReal', v) o PENDIENTE si v es None."""
     return ("IfcReal", v) if v is not None else ("IfcLabel", None)
@@ -105,6 +139,15 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
     out: List[BimElement] = []
     circ = settings.circuit_label
     pc = settings.pressure_class
+    une = list(getattr(getattr(res, "une", None), "pieces", []) or [])
+    seg_pieces: Dict[str, list] = {}
+    for p in une:
+        if p.kind in ("recto", "tubo") or (p.kind == "tapa" and p.ref in res.segments):
+            seg_pieces.setdefault(p.ref, []).append(p)
+    fit_pieces = [p for p in une if p.ref in res.fittings]
+    used: set = set()
+    ins_lines = list(getattr(res, "ins_lines", []) or [])
+    is_cv = getattr(settings, "duct_type", "") == "climaver"
     for sid, sg in plan3d.segments.items():
         s = res.segments[sid]
         if sg.length < 1.0:
@@ -144,6 +187,7 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
                           "ReaccionFuego": ("IfcLabel", pr["fire"]),
                           "Medida_exterior": ("IfcLabel", f"{ao:g}x{bo:g}"),
                           "Superficie_UNE92315_m2": _num(round(s.climaver_m2, 2))})
+        props.update(_une_props([p for p in seg_pieces.get(sid, []) if p.kind != "tapa"]))
         out.append(BimElement(("seg", sid), "Duct Segment", f"{sid} {s.section.label()}",
                               "FLEXIBLESEGMENT" if flexible else "RIGIDSEGMENT", [circ], props))
     # aislamiento de cada tramo: IfcCovering INSULATION unido al conducto (ifc_post: IfcRelCoversBldgElements)
@@ -173,6 +217,18 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
         if kind == "compuerta":
             out.append(_damper_element(i, g, calc, settings))
             continue
+        if kind == "embocadura" and g.subtype == "máquina":
+            mm = getattr(res, "machine_mouth", None) or {}
+            props = _common(settings, "Embocadura a máquina")
+            props.update({"Nudo": ("IfcLabel", g.node), "Pieza": ("IfcLabel", f"fit{i}"),
+                          "Entrada": ("IfcLabel", g.section_in.label()), "Salida": ("IfcLabel", g.section_out.label()),
+                          "Largo_mm": _num(round(mm["len"]) if mm else None), "K": _num(mm.get("k")),
+                          "DP_Pa": _num(mm.get("dp")), "Fuente_K": ("IfcLabel", mm.get("src") or "-"),
+                          "Fuente_boca": ("IfcLabel", mm.get("boca_src") or "-")})
+            name = f"Embocadura a máquina {g.section_in.label()}→{g.section_out.label()}"
+            out.append(BimElement(("fit", i), "Duct Fitting", name, "TRANSITION", [circ], props))
+            _fit_cover(out, i, name, settings, res, circ)
+            continue
         if kind == "embocadura":
             tr = next((t for t in res.terminals.values() if t.node == g.node and t.emb_size), None)
             props = _common(settings, "Embocadura de rejilla")
@@ -187,8 +243,15 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
             _fit_cover(out, i, name, settings, res, circ)
             continue
         match = [f for f in calc if f.node == g.node and f.kind == kind]
+        pant = kind == "reduccion" and g.section_out is not None and \
+            (getattr(g.section_in, "n", 1) > 1) != (getattr(g.section_out, "n", 1) > 1)
+        if pant:                                     # pantalón (UNE 100716 3.12): bifurcación, no transición
+            match = [f for f in calc if f.node == g.node and f.kind == "pantalon"]
         f = match[0] if match else None
-        props = _common(settings, names[kind][0])
+        label, predefined = ("Pantalón", "JUNCTION") if pant else names[kind]
+        if kind == "codo" and g.subtype == "flexible":    # curva hecha con el propio conducto flexible
+            label = "Curva de flexible"
+        props = _common(settings, label)
         props.update({"Nudo": ("IfcLabel", g.node),
                       "Entrada": ("IfcLabel", g.section_in.label()),
                       "Salida": ("IfcLabel", (g.section_out or g.section_in).label())})
@@ -196,7 +259,15 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
             props.update({"Angulo_grados": _num(round(g.angle_deg, 1)), "Radio_eje_mm": _num(round(g.radius))})
             if g.note:
                 props["Nota"] = ("IfcLabel", g.note)
+        if kind == "reduccion" and not pant:          # concéntrica o excéntrica (eje guía en una cara)
+            exc = (g.subtype or "").startswith("excéntrica")
+            props["Forma_reduccion"] = ("IfcLabel", "excéntrica" if exc else "concéntrica")
+            if exc:
+                props["Cara_recta"] = ("IfcLabel", g.subtype.split("cara de ", 1)[-1].replace(" recta", ""))
         if kind == "derivacion":
+            for j, e in enumerate(g.branch_elbows or [], 1):   # pieza de cada ramal: codo de 90° o zapato
+                props[f"Ramal{j}_pieza"] = ("IfcLabel", f"{'zapato' if e.kind == 'zapato' else 'codo'} → {e.seg_out}"
+                                            + (f" ({e.note})" if e.note else ""))
             for j, fb in enumerate(match, 1):         # una K por camino (paso recto y ramales)
                 props.update({f"Camino{j}": ("IfcLabel", f"{fb.path} → {fb.seg_out} {fb.size_out}"),
                               f"Camino{j}_K": _num(fb.k), f"Camino{j}_DP_Pa": _num(fb.dp),
@@ -206,9 +277,40 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
             if f.detail:
                 props["Fabricacion"] = ("IfcLabel", f.detail)
         props["Pieza"] = ("IfcLabel", f"fit{i}")
-        name = f"{names[kind][0]} {g.node} {g.section_in.label()}"
-        out.append(BimElement(("fit", i), "Duct Fitting", name, names[kind][1], [circ], props))
+        # material y medición UNE de la pieza (las piezas de la medición en ese nudo y de su tipo IFC)
+        s_in = res.segments.get(f.seg_in) if f is not None else None
+        if s_in is None:                             # p. ej. la reducción tras una te: el tramo que llega al nudo
+            s_in = next((x for x in res.segments.values() if x.n_to == g.node), None)
+        if s_in is not None and s_in.material:
+            props["Material"] = ("IfcLabel", s_in.material)
+        if kind == "codo" and g.subtype == "flexible":
+            props["Material"] = ("IfcLabel", "flexible")
+            props["Radio_minimo_RITE_mm"] = _num(round(g.section_in.a))   # RITE IT 1.3.4.2.10.3: radio ≥ Ø
+        node_ids = {x.id for x in calc if x.node == g.node}
+        mine = [p for p in fit_pieces if p.ref in node_ids and id(p) not in used and _une_cat(p.kind) == predefined]
+        used.update(id(p) for p in mine)
+        props.update(_une_props(mine))
+        if is_cv:                                    # CLIMAVER: UNE 92315 por ejes + lo que añade la pieza
+            extra = [ln for ln in ins_lines if ln.ref in node_ids and id(ln) not in used and
+                     _une_cat(ln.kind) == predefined]
+            used.update(id(ln) for ln in extra)
+            if extra:
+                props["Correccion_UNE92315_m2"] = ("IfcReal", round(sum(ln.m2 for ln in extra), 3))
+                props["Medicion_norma"] = ("IfcLabel", "UNE 92315:2022 (sobre la medición por ejes del tramo)")
+        name = f"{label} {g.node} {g.section_in.label()}"
+        out.append(BimElement(("fit", i), "Duct Fitting", name, predefined, [circ], props))
         _fit_cover(out, i, name, settings, res, circ)
+    from .measure_une import capped_ends
+    for sid, node in capped_ends(net, res):             # tapas de los extremos cerrados (IfcDuctFitting OBSTRUCTION)
+        s = res.segments[sid]
+        if sid not in plan3d.segments or s.section is None:
+            continue
+        props = _common(settings, "Tapa")
+        props.update({"Tramo": ("IfcLabel", sid), "Nudo": ("IfcLabel", node),
+                      "Seccion": ("IfcLabel", s.section.label()), "Material": ("IfcLabel", s.material or "-")})
+        props.update(_une_props([p for p in seg_pieces.get(sid, []) if p.kind == "tapa"]))
+        out.append(BimElement(("tapa", sid), "Duct Fitting", f"Tapa {sid} {s.section.label()}", "OBSTRUCTION",
+                              [circ], props))
     for r in getattr(res, "registros", []) or []:       # core/registros.py (UNE-EN 12097)
         if not r.a:
             continue
@@ -218,6 +320,8 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
                       "Cara": ("IfcLabel", r.face), "Conducto": ("IfcLabel", r.duct or "-"),
                       "Aislado": ("IfcLabel", "sí" if r.insulated else "no"),
                       "Motivo": ("IfcLabel", r.reason), "Fuente": ("IfcLabel", r.note or "-")})
+        if r.seg in res.segments and res.segments[r.seg].material:
+            props["Material"] = ("IfcLabel", res.segments[r.seg].material)
         out.append(BimElement(("reg", r.id), "Duct Fitting", f"Registro {r.id} {r.size} en {r.seg}",
                               "USERDEFINED", [circ], props))
     for tid, t in res.terminals.items():

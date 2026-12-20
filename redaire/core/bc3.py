@@ -365,8 +365,16 @@ def _add_network(res, settings, chapters, index, tarifa=None, recursos=None) -> 
     for pc in (une.pieces if une else []):
         seg = _seg_of(res, pc.ref)
         mat = seg.material if seg else "?"
-        t = seg.thickness if seg else None
-        e_ins = seg.insulation_mm if seg else 0.0
+        t_flex = None
+        if mat == "flexible":            # injerto de la derivación al flexible: la boca es de chapa, no flexible
+            mat = "galvanizado"
+            from . import fabrication as fab
+            from .data import load_config
+            d = seg.section.a if seg.section is not None else 0.0
+            t_nom, _src = fab.round_thickness(d, getattr(settings, "signed_pressure", 0.0), spiral=True)
+            t_flex = fab.commercial(t_nom, load_config()["sheet"]["commercial_thickness"]) if t_nom else None
+        t = t_flex if t_flex is not None else (seg.thickness if seg else None)
+        e_ins = 0.0 if t_flex is not None else (seg.insulation_mm if seg else 0.0)
         esp = f"e={t:.2f} mm".replace(".", ",") if t is not None else "espesor PENDIENTE"
         rc = getattr(seg, "reinforcement_code", "") if seg else ""
         if rc and t is not None:
@@ -437,13 +445,30 @@ def _add_network(res, settings, chapters, index, tarifa=None, recursos=None) -> 
                     "radio igual o mayor que su diámetro y longitud no mayor de 1,5 m por conexión (RITE "
                     "IT 1.3.4.2.10.3), incluso abrazaderas, cinta y pequeño material.")
         p.lines.append((circ, f"{fx['terminal']} {dl} L={fx['m']:.2f} m".replace(".", ","), round(fx["m"], 2)))
-        pm = partida("RA2", ("MFLEX", d), "ud", f"Manguito para flexible {dl}",
-                     f"Manguito de unión de conducto flexible {dl} con la derivación de chapa, incluso "
-                     "abrazadera y sellado.")
+        corona = _lleva_corona(res, (fx.get("tramos") or [None])[0])
+        if dtype == "climaver" and corona:   # manual CLIMAVER 3.3: zapato con tapa y manguito corona de chapa
+            pm = partida("RA2", ("MCOR", d), "ud", f"Manguito corona {dl}",
+                         f"Manguito corona de chapa galvanizada {dl} con garras dobladas hacia el interior, en la "
+                         "tapa del zapato del conducto CLIMAVER, para la conexión del flexible del difusor (manual "
+                         "de montaje CLIMAVER, 3.3), incluso cinta CLIMAVER y sellado.")
+        else:
+            pm = partida("RA2", ("MFLEX", d), "ud", f"Manguito para flexible {dl}",
+                         f"Manguito de unión de conducto flexible {dl} con la derivación de chapa, incluso "
+                         "abrazadera y sellado.")
         if tarifa:
             _price(pm, tarifa, recursos, f"{pre}MF{d:.0f}", "ud", f"Manguito fibra/biflex Ø{d:.0f}",
                    tarifa.piece("manguito_flexible", d))
         pm.lines.append((circ, f"{fx['terminal']}", 1.0))
+
+    # --- conexión a máquina (manual de montaje CLIMAVER 3.1): marco de PERFIVER H atornillado al bastidor
+    mm = getattr(res, "machine_mouth", None)
+    if mm and dtype == "climaver":
+        pp = partida("RA2", ("PERFH", 0), "ml", "Perfil PERFIVER H en conexión a máquina",
+                     "Perfil de aluminio PERFIVER H en el perímetro de la boca del equipo para la conexión del "
+                     "conducto CLIMAVER, fijado al bastidor con tornillos rosca chapa o remaches (dos junto a los "
+                     "extremos y el resto cada 15-20 cm) y sellado con cinta CLIMAVER (manual de montaje CLIMAVER, "
+                     "3.1), incluso pequeño material.")
+        pp.lines.append((circ, f"boca {mm['size']}", round(mm["perimetro_m"], 2)))
 
     # --- registros de inspección y limpieza (core/registros.py, UNE-EN 12097): ud por medida y aislamiento
     for rg in getattr(res, "registros", []) or []:
@@ -680,3 +705,23 @@ def write_bc3(res, path: str, title: str = "Red de conductos", settings=None, eq
     with open(path, "w", encoding="cp1252", errors="replace", newline="") as f:
         f.write(text)
     return sum(len(v) for v in build_partidas(res, settings, equipment).values())
+
+
+def _lleva_corona(res, sid) -> bool:
+    """CLIMAVER: el flexible sale de la tapa de un zapato con manguito corona (manual 3.3); no si sale de una
+    transformación de chapa (zapato que no cabe o final del principal que sigue en circular)."""
+    into = {x.n_to: k for k, x in res.segments.items()}
+    seen = set()
+    while sid and sid not in seen:
+        seen.add(sid)
+        f = next((f for f in res.fittings.values() if f.kind == "derivacion" and f.seg_out == sid), None)
+        if f is not None:
+            return f.subtype == "zapato" and "manguito corona" in (f.detail or "")
+        s = res.segments.get(sid)
+        if s is not None and s.section is not None and s.section.shape == "rectangular":
+            return True                         # sale directamente del conducto CLIMAVER: tapa y manguito corona
+        if s is not None and s.section is not None and s.section.shape == "circular" and \
+                getattr(s, "material", "") != "flexible":
+            return False                        # sale de un conducto circular de chapa
+        sid = into.get(s.n_from) if s is not None else None
+    return False

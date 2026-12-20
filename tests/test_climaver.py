@@ -42,7 +42,26 @@ def test_calculo():
     assert res.une.total == 0                                    # sin UNE 100716 (es de chapa)
     bare = solve(_rect_side_grilles())
     seg = next(iter(bare.segments))
-    assert res.segments[seg].r > bare.segments[seg].r           # más rugoso que la chapa
+    # Neto y Plus R: rozamiento de chapa galvanizada (Manual de conductos CLIMAVER 2021, 6.2.1.1); los demás, sin
+    # ensayo publicado, con la rugosidad del panel de lana de vidrio de ASHRAE (más rugoso)
+    assert res.segments[seg].r == pytest.approx(bare.segments[seg].r)
+    apta = solve(_net(climaver="apta"))
+    assert apta.segments[seg].r > bare.segments[seg].r
+
+
+def test_derivacion_1_a_2_y_simetrica():
+    """Te sin paso recto en dos ramales rectangulares: C de la Y simétrica del manual de conductos (6.3.1.2), no
+    PENDIENTE; en chapa solo si la te de SMACNA no tiene dato."""
+    from test_piezas_une import ejemplo_climaver
+    net, pos = ejemplo_climaver()
+    res = solve(net)
+    g = pos[(4000, 11000, 2600)]
+    fs = [f for f in res.fittings.values() if f.node == g and f.kind == "derivacion"]
+    assert len(fs) == 2 and all(f.k is not None and "Y simétrica" in f.source for f in fs)
+    c, _ = cv.y_symmetric_c(fs[0].a_out / fs[0].a_in, False)
+    assert fs[0].k == pytest.approx(c * (fs[0].v_in / fs[0].v_out) ** 2)
+    assert cv.y_symmetric_c(0.5, False)[0] == 0.30 and cv.y_symmetric_c(1.0, True)[0] == 0.07
+    assert cv.y_symmetric_c(0.2, False)[0] == 0.30
 
 
 def test_avisos():
@@ -115,11 +134,25 @@ def test_une92315_piezas():
     red = next(ln for ln in res.ins_lines if ln.kind == "reduccion")
     f = res.fittings[red.ref]
     pi, po = (ext_perimeter_m(res.segments[x].section, 25) for x in (f.seg_in, f.seg_out))
-    assert red.m2 == pytest.approx(abs(pi - po) * 0.30 / 2)      # sección mayor en toda la pieza
+    from redaire.core.climaver import reduction_length_mm
+    si, so = res.segments[f.seg_in].section, res.segments[f.seg_out].section
+    l_red = reduction_length_mm(max(abs(si.a - so.a), abs(si.b - so.b)), 300) / 1000   # 7 a 1, como se dibuja
+    assert red.m2 == pytest.approx(abs(pi - po) * l_red / 2)     # sección mayor en toda la pieza
+    from redaire.core.une_en1506 import rect_elbow_center_radius_mm
     codo = next(ln for ln in res.ins_lines if ln.kind == "codo")
     f = res.fittings[codo.ref]
+    assert f.subtype == "tres piezas"                            # codo MTR por defecto
+    w = f.bend_w / 1000
     w_ext = (f.bend_w + 50) / 1000
-    assert codo.m2 == pytest.approx(ext_perimeter_m(res.segments[f.seg_out].section, 25) * w_ext)  # tan 45º = 1
+    P = ext_perimeter_m(res.segments[f.seg_out].section, 25)
+    r = rect_elbow_center_radius_mm(f.bend_w, 1.0) / 1000
+    t, q = r, math.tan(math.pi / 8)                              # 90°: tan 45° = 1, dos cambios de 45°
+    g = min(w / 2 * q + 0.01, t)
+    L = 2 * g + 2 * (t - g) * math.cos(math.pi / 4) + 2 * w_ext * q
+    assert codo.m2 == pytest.approx(P * (L - 2 * t))             # 3.2.2: L1 + L2 + L3 por la cara exterior
+    res = _codo_y_reduccion("climaver", climaver_elbow="redondo")
+    codo = next(ln for ln in res.ins_lines if ln.kind == "codo")
+    assert codo.m2 == pytest.approx(P * (math.pi / 2 * (r + w_ext / 2) - 2 * r))   # 3.2.1: arco exterior
     steel = _codo_y_reduccion("aislado_exterior", insulation_mm=30)
     red = next(ln for ln in steel.ins_lines if ln.kind == "reduccion")
     f = steel.fittings[red.ref]
@@ -207,3 +240,19 @@ def test_bc3_fancoil_sin_precio():
     assert "Fancoil Daikin FWD10AT" in line and line.split("|")[4] in ("", "0")
     assert "velocidad media" in txt and "FC-01" in txt
     assert bc3.fancoil_item("", fc) is None
+
+
+def test_zapato_con_c_de_derivacion_a_bisel():
+    """El zapato (ramal más bajo, entrada a 45°) lleva la C de la derivación a bisel de 45° del manual de conductos,
+    sobre la mayor Pv de entrada y ramal; la te de su misma altura sigue con SMACNA."""
+    from test_piezas_une import ejemplo_climaver
+    from redaire.core.solver import dynamic_pressure
+    net, pos = ejemplo_climaver()
+    res = solve(net)
+    z = [f for f in res.fittings.values() if f.subtype == "zapato"]
+    assert len(z) == 1 and z[0].node == pos[(4000, 8000, 2600)] and "bisel de 45°" in z[0].source
+    c, _ = cv.zapato_c(z[0].v_out / z[0].v_in)
+    assert z[0].dp == pytest.approx(c * dynamic_pressure(max(z[0].v_in, z[0].v_out), res.settings.air_temp))
+    te = [f for f in res.fittings.values() if f.node == pos[(4000, 4000, 2600)] and f.path == "ramal"]
+    assert te and "SMACNA" in te[0].source
+    assert cv.zapato_c(1.0)[0] == 0.24 and cv.zapato_c(0.05)[0] == 0.87

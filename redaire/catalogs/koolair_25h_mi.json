@@ -1,5 +1,6 @@
 {
  "model": "KOOLAIR 25-H-MI",
+ "marco": {"dL": 28, "dH": 28, "source": "HIPÓTESIS: L + 28 × H + 28 como la 25-H (ficha 25-H, dibujo de dimensiones) — VERIFICAR en la ficha 25-H-MI"},
  "type": "rejilla",
  "system": "retorno",
  "source": "KOOLAIR, ficha 25-H (Serie 20.2, lamas horizontales fijas a 45°, 25 mm entre lamas), tabla de selección con malla antiinsectos (-MI): la ficha no da su efecto; ΔP × 1,17 y área efectiva / √1,17 (−7,5 %), aumento medio de resistencia de una malla antiinsectos en persianas según Greenheck, «Effects of Screens on Louver Performance» (criterio RedAire, VERIFICAR con KOOLAIR)",

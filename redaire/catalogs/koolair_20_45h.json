@@ -1,5 +1,6 @@
 {
  "model": "KOOLAIR 20-45-H",
+ "marco": {"dL": 28, "dH": 28, "source": "KOOLAIR, ficha 20-45-H, dibujo de dimensiones: L + 28 × H + 28 (comprobado con la ficha 20-45-H que pasó el técnico, 2026-12-19)"},
  "type": "rejilla",
  "system": "retorno",
  "source": "KOOLAIR, ficha 20-45-H (lamas fijas a 45°), tabla de selección",

@@ -1,5 +1,6 @@
 {
  "model": "KOOLAIR 25-H",
+ "marco": {"dL": 28, "dH": 28, "source": "KOOLAIR, ficha 25-H, dibujo de dimensiones: L + 28 × H + 28 (L, H = nominal = hueco)"},
  "type": "rejilla",
  "system": "retorno",
  "source": "KOOLAIR, ficha 25-H (Serie 20.2, lamas horizontales fijas a 45°, 25 mm entre lamas), tabla de selección",

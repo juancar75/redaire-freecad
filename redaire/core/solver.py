@@ -130,6 +130,7 @@ class Result:
     une: object = None
     ins_lines: list = field(default_factory=list)   # UNE 92315: piezas sobre la medición por ejes
     registros: list = field(default_factory=list)   # core/registros.py (UNE-EN 12097)
+    machine_mouth: Optional[dict] = None    # embocadura de la boca del equipo al primer tramo (_machine_mouth)
     flex: list = field(default_factory=list)        # conexiones flexibles: {terminal, d, m, tramos}                      # medición UNE 100716 / 100717
     settings: object = None
     system: str = ""
@@ -289,6 +290,9 @@ def _grille_necks(net, st, cfg, term_at, parent_seg, oriented, node_nt, warnings
     return out
 
 
+#: largo máximo (m) de la punta tras la última rejilla que sigue con la medida del conducto (criterio RedAire)
+TAIL_MAX_M = 1.5
+
 #: holgura (mm) entre el alto de una rejilla lateral y el alto del conducto (criterio RedAire)
 GRILLE_SIDE_MARGIN_MM = 50.0
 
@@ -319,13 +323,18 @@ def _grille_fit(net, res) -> Dict[str, tuple]:
         if any(sg.n_from == t.node for sg in res.segments.values()):
             # nudo de paso: rejilla sobre el lateral del conducto que sigue (garajes): H ≤ alto − holgura
             hmax = feed.section.b - GRILLE_SIDE_MARGIN_MM
-            sel = tcat.fit_size(t.model, t.flow, t.lwa_max, max_h=hmax)
+            lmax = _inline_room(net, res, t.node)
+            sel = tcat.fit_size(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax) or \
+                tcat.longer(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax)          # Juancar: alargarla
+            room = f" y L ≤ {lmax:.0f} mm de cara recta" if lmax is not None else ""
             if sel is None:
-                out[t.id] = (None, f"AVISO: ninguna medida de {t.model} con H ≤ {hmax:.0f} mm (alto del conducto "
-                                   f"{feed.section.label()} − {GRILLE_SIDE_MARGIN_MM:.0f}) da {t.flow:.0f} m3/h", None)
+                out[t.id] = (None, f"AVISO: ninguna medida de {t.model} con marco H ≤ {hmax:.0f} mm (alto del conducto "
+                                   f"{feed.section.label()} − {GRILLE_SIDE_MARGIN_MM:.0f}){room} da {t.flow:.0f} m3/h. "
+                                   "Mueve la rejilla, pon dos o sube el alto del conducto", None)
             else:
-                out[t.id] = (sel.size, f"en línea, sobre el lateral: H ≤ alto del conducto {feed.section.label()} − "
-                                       f"{GRILLE_SIDE_MARGIN_MM:.0f} mm (criterio)", None)
+                out[t.id] = (sel.size, f"en línea, sobre el lateral: con marco, H ≤ alto del conducto "
+                                       f"{feed.section.label()} − {GRILLE_SIDE_MARGIN_MM:.0f} mm{room} (criterio; marco: "
+                                       f"{tcat.exterior_note(t.model)})", None)
             continue
         if "cuello de rejilla" in (feed.size_src or ""):
             main = by_end.get(feed.n_from)
@@ -338,13 +347,18 @@ def _grille_fit(net, res) -> Dict[str, tuple]:
             side, what = (main.section.a, "ancho") if vert else (main.section.b, "alto")
             face = ("arriba" if p1[2] > p0[2] else "abajo") if vert else "lateral"
             hmax = side - GRILLE_SIDE_MARGIN_MM
-            sel = tcat.fit_size(t.model, t.flow, t.lwa_max, max_h=hmax)
+            lmax = _inline_room(net, res, feed.n_from)
+            room = f" y L ≤ {lmax:.0f} mm de cara recta" if lmax is not None else ""
+            sel = tcat.fit_size(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax) or \
+                tcat.longer(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax)          # Juancar: alargarla
             if sel is None:
-                out[t.id] = (None, f"AVISO: ninguna medida de {t.model} con H ≤ {hmax:.0f} mm ({what} del conducto "
-                                   f"{main.section.label()} − {GRILLE_SIDE_MARGIN_MM:.0f}) da {t.flow:.0f} m3/h", None)
+                out[t.id] = (None, f"AVISO: ninguna medida de {t.model} con marco H ≤ {hmax:.0f} mm ({what} del conducto "
+                                   f"{main.section.label()} − {GRILLE_SIDE_MARGIN_MM:.0f}){room} da {t.flow:.0f} m3/h. "
+                                   "Mueve la rejilla o cambia el conducto", None)
             else:
-                out[t.id] = (sel.size, f"{face}: H ≤ {what} del conducto {main.section.label()} − "
-                                       f"{GRILLE_SIDE_MARGIN_MM:.0f} mm (criterio)", None)
+                out[t.id] = (sel.size, f"{face}: con marco, H ≤ {what} del conducto {main.section.label()} − "
+                                       f"{GRILLE_SIDE_MARGIN_MM:.0f} mm{room} (criterio; marco: "
+                                       f"{tcat.exterior_note(t.model)})", None)
         else:
             sec = feed.section
             sel = tcat.fit_size(t.model, t.flow, t.lwa_max, face=(sec.a, sec.b))
@@ -354,6 +368,111 @@ def _grille_fit(net, res) -> Dict[str, tuple]:
             else:
                 out[t.id] = (sel.size, f"frontal: la que mejor encaja en la cara del conducto {sec.label()} "
                                        "(criterio)", None)
+    return out
+
+
+def _inline_room(net, res, node) -> Optional[float]:
+    """Largo de cara recta (mm) disponible para una rejilla en línea centrada en ``node``: 2 × la menor
+    distancia, por el conducto recto que pasa por el nudo, hasta lo que corta la cara (extremo, codo o
+    te: menos medio ancho del conducto que llega allí) o hasta la mitad de la distancia a la rejilla
+    en línea siguiente (una frontal en la tapa del extremo no corta la cara). None si el nudo no está en un tramo recto."""
+    segs = list(res.segments.values())
+    at = {}
+    for sg in segs:
+        at.setdefault(sg.n_from, []).append(sg)
+        at.setdefault(sg.n_to, []).append(sg)
+    tnodes = {t.node for t in net.terminals.values()}
+    xyz = lambda n: net.nodes[n].xyz
+
+    def unit(a, b):
+        v = [q - p for p, q in zip(xyz(a), xyz(b))]
+        m = math.sqrt(sum(c * c for c in v)) or 1.0
+        return [c / m for c in v]
+
+    def walk(start, nxt):
+        u, dist, cur, prev = unit(start, nxt), 0.0, nxt, start   # mm
+        dist += math.dist(xyz(start), xyz(nxt))
+        while True:
+            others = [sg for sg in at.get(cur, []) if prev not in (sg.n_from, sg.n_to)]
+            if cur in tnodes and others:       # otra rejilla en línea: la mitad para cada una
+                return dist / 2.0
+            straight = [sg for sg in others
+                        if abs(sum(x * y for x, y in zip(u, unit(cur, sg.n_to if sg.n_from == cur else sg.n_from))))
+                        > 0.98]
+            side = [sg for sg in others if sg not in straight]
+            if side or not straight:
+                cut = max((sg.section.a for sg in side if sg.section is not None), default=0.0) / 2.0
+                return max(dist - cut, 0.0)
+            sg = straight[0]
+            n2 = sg.n_to if sg.n_from == cur else sg.n_from
+            d = math.dist(xyz(cur), xyz(n2))
+            dist += d
+            prev, cur = cur, n2
+
+    nb = at.get(node, [])
+    if len(nb) < 2:
+        return None
+    a = next((sg for sg in nb if sg.n_to == node), nb[0])     # el conducto que llega (no un cuello)
+    pa = a.n_to if a.n_from == node else a.n_from
+    ua = unit(node, pa)
+    b = next((sg for sg in nb[1:] if sum(x * y for x, y in
+              zip(ua, unit(node, sg.n_to if sg.n_from == node else sg.n_from))) < -0.98), None)
+    if b is None:
+        return None
+    pb = b.n_to if b.n_from == node else b.n_from
+    return 2.0 * min(walk(node, pa), walk(node, pb))
+
+
+def _fixed_grille_check(net, res) -> Dict[str, str]:
+    """Rejillas de pared con medida fija (puesta a mano o por «Repartir caudal») en la cara lateral, de arriba o
+    de abajo de un conducto rectangular: aviso si su alto **con marco** pasa del alto (o ancho) del conducto
+    menos la holgura (``GRILLE_SIDE_MARGIN_MM``, criterio RedAire) o, en línea, si su largo con marco se sale
+    de la cara recta (``_inline_room``). {terminal: aviso}."""
+    from . import terminals as tcat
+    out = {}
+    by_end = {s.n_to: s for s in res.segments.values()}
+    for t in net.terminals.values():
+        cat = tcat.catalogs().get(t.model) if t.model and t.model != "manual" else None
+        if not cat or cat.get("type") != "rejilla" or not t.size:
+            continue
+        try:
+            L, H = tcat.exterior(t.model, t.size)
+        except ValueError:
+            continue
+        feed = by_end.get(t.node)
+        if feed is None or feed.section is None or feed.section.shape != "rectangular":
+            continue
+        lmax = None
+        if any(sg.n_from == t.node for sg in res.segments.values()):
+            sec, side, what = feed.section, feed.section.b, "alto"
+            lmax = _inline_room(net, res, t.node)
+        elif "cuello de rejilla" in (feed.size_src or ""):
+            main = by_end.get(feed.n_from)
+            if main is None or main.section is None or main.section.shape != "rectangular":
+                continue
+            p0, p1 = net.nodes[feed.n_from].xyz, net.nodes[feed.n_to].xyz
+            vert = abs(p1[2] - p0[2]) / (math.dist(p0, p1) or 1.0) > 0.7
+            sec = main.section
+            side, what = (sec.a, "ancho") if vert else (sec.b, "alto")
+            lmax = _inline_room(net, res, feed.n_from)
+        else:
+            continue
+        hmax = side - GRILLE_SIDE_MARGIN_MM
+        bad = []
+        if H > hmax + 1e-6:
+            bad.append(f"más alta que el conducto {sec.label()}: H con marco {H:.0f} > {what} − "
+                       f"{GRILLE_SIDE_MARGIN_MM:.0f} = {hmax:.0f} mm (criterio RedAire)")
+        if lmax is not None and L > lmax + 1e-6:
+            bad.append(f"se sale del tramo recto: L con marco {L:.0f} > {lmax:.0f} mm de cara libre hasta el "
+                       "extremo, codo, te o rejilla de al lado")
+        if bad:
+            tip = "Quita la medida fija, muévela o cambia el conducto"
+            if H > hmax + 1e-6:                      # Juancar: no una más pequeña (barrido): alargarla
+                ak = tcat.effective_area_cm2(t.model, t.size)
+                lg = tcat.longer(t.model, t.flow, t.lwa_max, max_h=hmax, max_l=lmax, min_ak=ak)
+                if lg is not None:
+                    tip = f"Alárgala con la misma área efectiva: {lg.size} (cabe con marco). " + tip
+            out[t.id] = (f"rejilla {t.size} " + "; ".join(bad) + f" (marco: {tcat.exterior_note(t.model)}). " + tip)
     return out
 
 
@@ -426,18 +545,48 @@ def solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         net2 = net
     # codos de radio que no caben entre los nudos: de tacón (con su K de inglete, SMACNA 14-10D)
     from .geom3d import plan as _plan
-    tac = set(_plan(net2, res, cfg or load_config()).tacon)
+    pl3 = _plan(net2, res, cfg or load_config())
+    tac = set(pl3.tacon)
     if tac - set(getattr(net2, "_tacon", ()) or ()):
         net3 = copy.deepcopy(net2)
         net3._tacon = tac
         res = _solve(net3, cfg, library)
         res.warnings.append(f"Codos de tacón en {', '.join(sorted(tac))}: no cabe el codo de radio entre los nudos")
+    # curvas del propio flexible: el RITE pide radio ≥ diámetro nominal (core/flexible.py)
+    from . import flexible as _flx
+    for f in pl3.fittings:
+        if f.kind == "codo" and f.subtype == "flexible" and f.section_in is not None and \
+                f.section_in.shape == "circular" and 0 < f.radius < f.section_in.a - 0.5:
+            res.warnings.append(f"Curva del flexible en {f.node}: radio {f.radius:.0f} mm < Ø{f.section_in.a:.0f} "
+                                f"({_flx.RITE}: radio ≥ diámetro). No cabe entre los nudos: separa la bajada de la "
+                                "boca o baja el difusor")
+    # flexible que llega en horizontal a un terminal con la boca hacia arriba (lineal, boca, difusor sin plenum
+    # lateral): le falta la curva de radio ≥ Ø que pide el RITE para entrar en la boca
+    from . import termgeo as _tg
+    for tid, tr in res.terminals.items():
+        t = net2.terminals.get(tid)
+        last = tr.route[-1] if getattr(tr, "route", None) else None
+        if t is None or last not in res.segments or res.segments[last].material != "flexible":
+            continue
+        if not _tg.boca_arriba(tr.model or t.model, tr.size or t.size or ""):
+            continue
+        sg = net2.segments[last]
+        other = sg.n1 if sg.n2 == t.node else sg.n2
+        p0, p1 = net2.nodes[other].xyz, net2.nodes[t.node].xyz
+        if abs(p1[2] - p0[2]) < 0.5 * math.dist(p0, p1):
+            res.warnings.append(f"{tr.name}: el flexible llega en horizontal y la boca del {tr.model} mira hacia "
+                                f"arriba; necesita una curva de radio ≥ Ø ({_flx.RITE}). Baja la cara del difusor "
+                                "por debajo del conducto para que le llegue una bajada")
     for tid, (sz, note, face) in fit.items():
         tr = res.terminals[tid]
         tr.fit_note = note
         if note.startswith("AVISO"):
             tr.dp_source += f" — {note}"
             res.warnings.append(f"{tr.name}: {note[7:]}")
+    for tid, note in _fixed_grille_check(net2, res).items():
+        tr = res.terminals[tid]
+        tr.fit_note = "AVISO: " + note
+        res.warnings.append(f"{tr.name}: {note}")
     trans = [tr for tr in res.terminals.values() if tr.emb_size]
     for tid, note in _grille_clearance(net, res, cfg or load_config()).items():
         tr = res.terminals[tid]
@@ -534,6 +683,52 @@ def _embocadura(tr, t, feed, lib, st):
     k, src = lib.k(f)
     tr.emb_k, tr.emb_src = k, f"embocadura (criterio RedAire: θ {theta:.0f}°, L ≥ {emb.MIN_MM:.0f} mm): {src}"
     tr.emb_dp = None if k is None else k * dynamic_pressure(q / a_out, st.air_temp)
+
+
+MOUTH_ANGLE_DEG = 15.0     # manual de montaje CLIMAVER 3.1: reducciones tras la salida, inclinación máxima 15°
+MOUTH_STRAIGHT = 1.5       # manual de montaje CLIMAVER 3.1: tramo recto de 1,5 a 2,5 veces el lado mayor de la boca
+
+
+def _machine_mouth(net, res, segs, first, lib, st):
+    """Embocadura de la boca de impulsión del equipo (fancoil) al primer tramo: reducción a dos caras (manual de
+    montaje CLIMAVER 2.5.2 «embocaduras y salidas de máquina»; en chapa, transformación UNE 100716). Largo con
+    cada cara a 15° como máximo (manual 3.1), y al menos el mínimo de las embocaduras. ΔP con la tabla de
+    transiciones de la librería (de la boca al conducto, en el sentido del aire) sumada a la que pide el equipo.
+    None si el equipo no da su boca o la boca ya es la del conducto."""
+    from . import embocadura as emb
+    if not getattr(st, "machine_mouth", "") or len(first) != 1:
+        return None
+    sg = segs.get(first[0])
+    if sg is None or sg.section is None:
+        return None
+    try:
+        W, H = (float(x) for x in st.machine_mouth.lower().split("x"))
+    except ValueError:
+        return None
+    a, b = emb.face_dims(sg.section)
+    if sg.section.shape == "rectangular" and abs(a - W) <= emb.TOL_MM and abs(b - H) <= emb.TOL_MM:
+        return None
+    L = emb.length_mm(sg.section, W, H, 2 * MOUTH_ANGLE_DEG)
+    a_in, a_out = W * H / 1e6, sg.section.area_m2
+    q = sg.q / 3600.0
+    f = Fitting("EM", "reduccion", sg.n_from, sg.id, sg.id, "rectangular", q_in=sg.q, q_out=sg.q,
+                v_in=q / a_in, v_out=q / a_out, size_in=f"{W:.0f}x{H:.0f}", size_out=sg.section.label(),
+                shape_in="rectangular", a_in=a_in, a_out=a_out)
+    k, src = lib.k(f)
+    dp = None if k is None else k * dynamic_pressure(q / a_out, st.air_temp)     # K referido a la salida
+    avisos = []
+    if dp is None:
+        avisos.append(f"Embocadura del equipo ({W:.0f}x{H:.0f} → {sg.section.label()}): ΔP PENDIENTE ({src})")
+    big = max(W, H)
+    recto = sg.length * 1000.0 - L
+    if recto < MOUTH_STRAIGHT * big:
+        avisos.append(f"Salida del equipo: {max(recto, 0):.0f} mm de tramo recto tras la embocadura; el manual de "
+                      f"montaje CLIMAVER (3.1) recomienda de 1,5 a 2,5 veces el lado mayor de la boca "
+                      f"({MOUTH_STRAIGHT * big:.0f} mm) antes de codos o derivaciones (recomendación del fabricante)")
+    return {"seg": sg.id, "node": sg.n_from, "size": f"{W:.0f}x{H:.0f}", "face": sg.section.label(), "len": L,
+            "k": k, "dp": dp, "src": f"embocadura a máquina (cada cara a {MOUTH_ANGLE_DEG:.0f}° como máximo, manual "
+            f"de montaje CLIMAVER 3.1): {src}", "boca_src": getattr(st, "machine_mouth_src", ""),
+            "perimetro_m": 2 * (W + H) / 1000.0, "avisos": avisos}
 
 
 def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
@@ -696,6 +891,9 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         if mat not in mats:
             raise NetworkError(f"Material desconocido '{mat}' en tramo {sid}")
         rough = mats[mat]["roughness_mm"]
+        if st.duct_type == "climaver" and sid not in flex_of:
+            from . import climaver as cv
+            rough = cv.product(st.climaver).get("roughness_mm", rough)
         sr.material = mat
         # aislado por dentro: el aire pasa por la sección libre (nominal − 2·espesor) y roza con
         # el aislante (core/insulation.py; rugosidad de la configuración, VERIFICAR)
@@ -714,6 +912,12 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
 
         if sr.q <= 0:
             warnings.append(f"Tramo {sid} sin caudal")
+            # punta con medida fijada (p. ej. as-built: el conducto sigue hasta su tapa pasada la última
+            # rejilla): se dibuja y se mide con esa medida, sin caudal ni pérdida
+            if shape == "circular" and seg.fixed_d:
+                sr.section, sr.locked, sr.lock = Section("circular", seg.fixed_d), True, "medida"
+            elif shape != "circular" and seg.fixed_w and seg.fixed_h:
+                sr.section, sr.locked, sr.lock = Section(shape, seg.fixed_w, seg.fixed_h), True, "medida"
             segs[sid] = sr
             continue
 
@@ -807,11 +1011,22 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             fl_ = stc.floor_for(fclear, min(pa[2], pb[2]))
             vert = sec.a if sec.shape == "circular" else sec.b
             if fl_ is not None and abs(pa[2] - pb[2]) <= 1.0:
-                free = pa[2] - vert / 2 - fl_[0]
+                floor_z, slope = fl_[0], None
+                if getattr(net, "slopes", None):          # suelo en pendiente (core/slope.py): solo aviso
+                    from .slope import floor_under
+                    floor_z, slope = floor_under(pa, pb, fl_[0], net.slopes)
+                free = pa[2] - vert / 2 - floor_z
                 sr.clear_height = free
                 if free + 1e-6 < fl_[1]:
-                    warnings.append(f"Tramo {sid}: bajo el conducto quedan {free / 1000:.2f} m libres; mínimo "
+                    where = (f" sobre «{slope.name}» (pendiente {slope.percent:.1f} %, suelo a "
+                             f"{(floor_z - fl_[0]) / 1000:+.2f} m de la cota de la planta)") if slope else ""
+                    warnings.append(f"Tramo {sid}: bajo el conducto quedan {free / 1000:.2f} m libres{where}; mínimo "
                                     f"{fl_[1] / 1000:.2f} m (CTE DB-SUA 2, 1.1)")
+        if st.duct_type == "climaver" and mat == "panel_lana_vidrio" and sec.shape != "rectangular":
+            # CLIMAVER solo es rectangular: un tramo que sale circular (p. ej. a la boca Ø de un plenum) es
+            # helicoidal de chapa galvanizada, con su espesor y su rozamiento
+            mat = sr.material = "galvanizado"
+            rough = mats[mat]["roughness_mm"]
         fs = sr.flow_section
         sr.v = fs.velocity(sr.q)
         sr.r, sr.v_eq, _, _ = pressure_gradient(fs.q_one(sr.q), fs.de_mm, rough, st.air_temp)
@@ -893,6 +1108,10 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             sr.hangers, sr.hanger_rod = n, "M4"
             sr.hanger_info = {"src": cv.SRC + " p. 91-92", "n": n, "spacing": s, "rod": "M4",
                               "climaver": True}
+            vt = pr.get("v_tested")
+            if vt and vt < sr.v <= cv.MAX_VELOCITY:
+                warnings.append(f"Tramo {sid}: {sr.v:.1f} m/s, por encima de los {vt:g} m/s ensayados de "
+                                f"{pr['label']} ({cv.ROUGHNESS_SRC}); rozamiento como chapa galvanizada fuera de ensayo")
             if sr.v > cv.MAX_VELOCITY:
                 warnings.append(f"Tramo {sid}: {sr.v:.1f} m/s, más de {cv.MAX_VELOCITY:g} m/s de CLIMAVER")
         segs[sid] = sr
@@ -1042,6 +1261,49 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         fits[fid] = f
         segs[f.seg_out].fittings.append(fid)
 
+    def _y_symmetric(n, branches, angs):
+        """Te sin paso recto que se abre en dos ramales rectangulares a 90° (la derivación de 1 a 2): coeficiente de
+        la «Y simétrica de sección rectangular» del Manual de conductos CLIMAVER (Isover, nov. 2021, 6.3.1.2, de
+        ASHRAE: válido también en chapa). En chapa solo sustituye a la te de SMACNA si esta no tiene dato."""
+        from . import climaver as cv
+        conv = getattr(lib, "converging", st.system not in POSITIVE_SYSTEMS)
+        for b in branches:
+            f = next((x for x in fits.values() if x.node == n and x.seg_out == b and x.kind == "derivacion"), None)
+            if f is None or f.shape != "rectangular" or f.shape_in != "rectangular" or not 75 <= angs[b] <= 105:
+                return
+            if st.duct_type != "climaver" and f.k is not None:
+                return
+        for b in branches:
+            f = next(x for x in fits.values() if x.node == n and x.seg_out == b and x.kind == "derivacion")
+            c, note = cv.y_symmetric_c(f.a_out / f.a_in if f.a_in else 1.0, conv)
+            ratio = (f.v_in / f.v_out) ** 2 if f.v_out > 0 else 0.0      # C sobre la Pv del común (lado seguro)
+            f.k = c * ratio
+            f.source = note
+            f.detail = "derivación de 1 a 2 (Y simétrica)"
+            f.dp = f.k * dynamic_pressure(f.v_out, st.air_temp)
+
+    def _zapatos(n, u_in, branches):
+        """CLIMAVER: el ramal más bajo que el principal es un zapato (manual de montaje 2.4.4, como lo dibuja
+        core/geom3d): C de la derivación a bisel de 45° del manual de conductos (climaver.zapato_c)."""
+        from . import climaver as cv
+        for b in branches:
+            f = next((x for x in fits.values() if x.node == n and x.seg_out == b and x.kind == "derivacion"), None)
+            sb, si = segs[b].section, segs[f.seg_in].section if f is not None else None
+            if f is None:
+                continue
+            dv = _vec(net, segs[b].n_from, segs[b].n_to)
+            zd = cv.zapato_dims(si, sb, u_in, dv)
+            if zd is None:
+                continue
+            c, note = cv.zapato_c(f.v_out / f.v_in if f.v_in else 1.0)
+            f.k = c * max(1.0, (f.v_in / f.v_out) ** 2 if f.v_out > 0 else 1.0)
+            f.source, f.subtype = note, "zapato"
+            f.detail = ("zapato MTR (manual de montaje CLIMAVER 2.4.4)" if sb.shape != "circular" else
+                        f"zapato {zd[0]:.0f}x{zd[1]:.0f} y transformación excéntrica a Ø{sb.a:.0f} (el Ø no cabe en el "
+                        "alto del principal)" if cv.zapato_transforma(sb, zd) else
+                        "zapato con tapa y manguito corona (manual de montaje CLIMAVER 3.3)")
+            f.dp = f.k * dynamic_pressure(f.v_out, st.air_temp)
+
     for n in order:
         sin = parent_seg[n]
         outs = [s for s in children[n] if segs[s].section is not None]
@@ -1081,6 +1343,10 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                 add_fit(kind="derivacion", seg_out=s, shape=o.section.shape, angle=round(angs[s], 1),
                         path="recto" if s == straight else "ramal", q_out=o.q, v_out=o.v,
                         size_out=o.section.label(), a_out=o.flow_section.area_m2, **base, **extra)
+            if straight is None and len(branches) == 2:
+                _y_symmetric(n, branches, angs)
+            if st.duct_type == "climaver" and (straight is not None or len(branches) > 1):
+                _zapatos(n, u, branches)          # también en la te al final del principal (acaba en tapa)
 
     # pantalón: bifurcación y unión de las piernas (cargan en el propio tramo, sobre la Pv de cada pierna)
     supply = not getattr(lib, "converging", st.system not in POSITIVE_SYSTEMS)
@@ -1177,6 +1443,13 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                             subtype=getattr(e, "kind", "genérica"), length=getattr(e, "length", None))
         sr.fittings.append(fid)
 
+    if getattr(net, "plenum", None):                    # sala-plenum: el aire va por la sala (core/plenum.py)
+        from . import plenum as _plenum
+        _plenum.apply(net.plenum, segs, fits, children, warnings, st.air_temp)
+    if getattr(net, "fan_body", None):                  # descarga: el tramo que cruza la caja del ventilador
+        from . import plenum as _plenum
+        _plenum.apply_body(net.fan_body, segs, fits)
+
     for sr in segs.values():
         dps = [fits[f].dp for f in sr.fittings]
         sr.dp_fittings = None if any(d is None for d in dps) else sum(dps)
@@ -1254,6 +1527,24 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
     res = Result(segs, fits, terms, q_total=node_q[root] - sum(t.flow for t in dis), warnings=warnings, library=lib.name,
                  system=st.system, pressure=st.signed_pressure, seal_class=fab.seal_class(st.pressure_class),
                  settings=st)
+    # tapa tras la última rejilla (regla de Juancar, 2026-12-09: el conducto sigue ~0,7 m pasada la última
+    # rejilla y acaba en tapa): la punta sin caudal de hasta TAIL_MAX_M que sale de un nudo con rejilla lleva la
+    # medida del tramo que llega, para que la rejilla quede entera sobre la chapa (criterio RedAire). Al final, para que no
+    # cambie el cálculo: solo dibujo, medición y BIM
+    for sid, sr in segs.items():
+        if sr.section is not None or sr.q > 0 or sr.length > TAIL_MAX_M + 1e-6:
+            continue
+        a = sr.n_from
+        par = segs.get(parent_seg.get(a))
+        if par is None or par.section is None or children.get(sr.n_to):
+            continue
+        if a not in term_at and not any(n in term_at for c in children.get(a, [])
+                                        for n in [oriented[c][1]] if c != sid):
+            continue
+        sr.section, sr.size_src = par.section, "tapa tras la última rejilla: medida del tramo que llega (criterio RedAire)"
+        sr.thickness, sr.thickness_src = par.thickness, par.thickness_src      # misma chapa
+        warnings[:] = [w for w in warnings if w != f"Tramo {sid} sin caudal" and w != f"Extremo {sr.n_to} sin terminal (fondo de saco)"]
+
     out_ids = {t.id for t in dis}
     suct = [t for t in terms.values() if t.id not in out_ids]
     if all(t.dp_total is not None for t in terms.values()):
@@ -1264,6 +1555,13 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             t.imbalance = crit.dp_total - t.dp_total
         dp_out = max((terms[i].dp_total for i in out_ids), default=0.0)
         res.fan_dp_required = crit.dp_total + dp_out + net.source.extra_dp
+        mm = _machine_mouth(net, res, segs, children.get(root, []), lib, st)
+        if mm is not None:
+            res.machine_mouth = mm
+            if mm["dp"] is not None:
+                res.fan_dp_required += mm["dp"]
+            for w in mm["avisos"]:
+                warnings.append(w)
         if net.source.fan_curve:
             res.fan_point = fan_operating_point(net.source.fan_curve, res.q_total, res.fan_dp_required)
             if res.fan_point is None:
@@ -1279,16 +1577,40 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         res.flex.append({"terminal": tr.name if tr else tid, "d": max(x.section.a for x in srs),
                          "m": round(sum(x.length for x in srs), 2), "tramos": [x.id for x in srs]})
     from .une92315 import fitting_lines
-    res.ins_lines = fitting_lines(res, st.duct_type, cfg) if st.ins_measure == "une92315" else []
+    res.ins_lines = fitting_lines(res, st.duct_type, cfg, net) if st.ins_measure == "une92315" else []
     from .measure_une import measure
     res.une = measure(net, res, cfg)
     if st.duct_type == "climaver":       # la UNE 100716 es de chapa: CLIMAVER se mide por UNE 92315
-        res.une.pieces = [p for p in res.une.pieces if p.unit != "m2"]
+        # salvo las transformaciones de cuadrado a redondo, que son de chapa (UNE 100716 3.13)
+        res.une.pieces = [p for p in res.une.pieces if p.unit != "m2" or p.kind == "transformacion"]
+    mm = res.machine_mouth
+    if mm is not None:                   # embocadura a máquina: se mide como reducción
+        sg = res.segments[mm["seg"]]
+        if st.duct_type == "climaver" and st.ins_measure == "une92315":
+            from .une92315 import Line, UNE, ext_perimeter_m
+            e = sg.insulation_mm or 25.0
+            W, H = (float(x) for x in mm["size"].split("x"))
+            Pi, P = ext_perimeter_m(Section("rectangular", W, H), e), ext_perimeter_m(sg.section, e)
+            Lm = mm["len"] / 1000.0
+            c = lambda x: f"{x:.2f}".replace(".", ",")      # noqa: E731
+            res.ins_lines.append(Line("EM", sg.id, "embocadura", abs(Pi - P) * Lm / 2,
+                                      f"{UNE} 3.3: embocadura a máquina (reducción a dos caras, manual de montaje "
+                                      f"CLIMAVER 2.5.2) {mm['size']} → {mm['face']}, sección mayor en L = {c(Lm)} m"))
+        elif res.une is not None:
+            from .measure_une import grille_transformation
+            pc = grille_transformation(sg.id, sg.section, mm["size"], cfg, mm["len"] / 1000.0)
+            pc.size = f"{mm['size']}→{sg.section.label()} (embocadura a máquina)"
+            pc.note = pc.note.replace("embocadura de rejilla", "embocadura a máquina")
+            res.une.pieces.append(pc)
     res.warnings.extend(res.une.warnings)
     if getattr(st, "access_panels", True):          # UNE-EN 12097: registros de inspección y limpieza
         from . import registros as rg
-        res.registros, w = rg.place(net, res, rg.components_of(net))
+        res.registros, w = rg.place(net, res, rg.components_of(net),
+                                    equipment_outlet=getattr(st, "source_kind", "") != "fancoil")
         res.warnings.extend(w)
+    if getattr(net, "plenum", None) or getattr(net, "fan_body", None):   # sala-plenum, caja: no es conducto (BC3)
+        from . import plenum as _plenum
+        _plenum.strip_measure(res)
     return res
 
 

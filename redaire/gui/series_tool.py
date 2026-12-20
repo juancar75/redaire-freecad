@@ -219,8 +219,46 @@ def start():
     """Abre el panel con los conductos seleccionados (avisa si no hay ninguno)."""
     ducts = selected_ducts()
     if not ducts:
-        _wt_message(Gui.getMainWindow(), "RedAire",
-                                      "Selecciona primero el conducto (línea de eje) donde van los terminales.", "RedAire_Series", warning=True)
+        # nada de «selecciona antes»: se pide el clic en el conducto (route_pick) y se sigue con ese tramo
+        from .route_tool import existing_lines
+        if not existing_lines(App.ActiveDocument):
+            _wt_message(Gui.getMainWindow(), "RedAire",
+                        "Aún no hay conductos: dibuja primero el conducto (Pasos o R, T); luego pinchas en él y "
+                        "pones sus rejillas o difusores.", "RedAire_Series", warning=True)
+            return None
+        Gui.Selection.clearSelection()
+        from .route_pick import pick
+        pick("pincha el conducto donde van las rejillas o difusores", _open_on_point)
+        return None
+    panel = SeriesPanel(ducts)
+    Gui.Control.showDialog(panel)
+    return panel
+
+
+def duct_at(lines, p, tol: float = 1.0):
+    """Tramo [((a, b), objeto)] de ``lines`` (``route_tool.existing_lines``) que pasa por el punto ``p`` (el que
+    devuelve el clic de route_pick, ya enganchado al eje); [] si ninguno."""
+    import math
+    best = None
+    for (a, b), obj in lines:
+        dx, dy, dz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+        L2 = dx * dx + dy * dy + dz * dz
+        if L2 < 1e-9:
+            continue
+        t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy + (p[2] - a[2]) * dz) / L2))
+        d = math.dist(p, (a[0] + t * dx, a[1] + t * dy, a[2] + t * dz))
+        if d <= tol and (best is None or d < best[0]):
+            best = (d, ((a, b), obj))
+    return [best[1]] if best else []
+
+
+def _open_on_point(pt):
+    """Tras el clic en el conducto: abre el panel con ese tramo."""
+    from .route_tool import existing_lines
+    ducts = duct_at(existing_lines(App.ActiveDocument), (pt.x, pt.y, pt.z))
+    if not ducts:
+        _wt_message(Gui.getMainWindow(), "RedAire", "Ahí no hay un tramo recto de conducto: pincha sobre el eje de "
+                    "un tramo recto.", "RedAire_Series", warning=True)
         return None
     panel = SeriesPanel(ducts)
     Gui.Control.showDialog(panel)

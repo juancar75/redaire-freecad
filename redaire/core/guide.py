@@ -101,8 +101,16 @@ STEPS_GARAJE: List[Step] = [
          "luego plazas, "
          "superficie útil, altura libre y si hay control de humo, "
          "en un solo cuadro.", "RedAire_GarageSetup"),
+    Step("reconocer", "Reconoce el plano",
+         "Te propongo qué es cada capa del plano (muros, pilares, puertas, plazas, coches, rótulos…) y por qué; lo "
+         "corriges y aceptas. Se recuerda para el siguiente plano del mismo estudio.", "RedAire_ReadPlan",
+         optional=True),
+    Step("plazas", "Cuenta las plazas",
+         "Busco las plazas en el plano (bloques de coche, recintos de plaza y rayas), las marco en la vista y te "
+         "propongo el número de la planta para que lo confirmes.", "RedAire_CountParking", optional=True),
     Step("zona", "Marca la zona de garaje",
-         "Pincha las esquinas del garaje sobre el DXF (Enter termina), o selecciona una polilínea cerrada. Su "
+         "Pincha dentro del garaje (I: el contorno sale de muros, pilares y puertas del plano y eliges si se "
+         "descuentan núcleos y pilares), pincha sus esquinas (Enter termina) o selecciona una polilínea cerrada. Su "
          "área pasa a la superficie útil de la planta.", "RedAire_GarageArea"),
     Step("estructura", "Vigas y pilares",
          "Dibuja sobre el DXF las vigas (eje, ancho y descuelgue) y los pilares (centro y sección): al trazar, "
@@ -120,23 +128,29 @@ STEPS_GARAJE: List[Step] = [
          "Planta y cota de origen y de destino, y un clic: la vertical queda enganchada a los conductos de las "
          "dos plantas.", "RedAire_Riser", optional=True),
     Step("terminales", "Pon las rejillas de extracción",
-         "Pincha donde va cada rejilla: se conecta sola al conducto más cercano.", "RedAire_Place"),
+         "Pincha el conducto: RedAire propone cuántas rejillas, dónde y hacia qué lado (1 cada 100 m², < 10 m, 4·q "
+         "y Voronoi; nunca mirando a un muro, pilar o viga cercanos); cambias lo que quieras y Aceptar las pone. O ponlas tú una a una con «Colocar rejillas (imán)».",
+         "RedAire_GrilleLayout"),
     Step("admision", "Pon la admisión: rejillas de aporte natural (o impulsor y su red)",
          "Clic donde va cada persiana de admisión natural (KOOLAIR 210-TA): «Repartir caudal» le pone "
          "caudal y medida. Con admisión mecánica, coloca el impulsor y dibuja su red.", "RedAire_GarageNatural"),
+    Step("impulsor", "Admisión mecánica: coloca el impulsor (si la hay)",
+         "Clic donde va el impulsor; te pregunta catálogo, si va inmerso en la zona de humos y el montaje. Luego "
+         "dibuja su red de admisión desde él (Dibujar conducto). Con control de humo, la aportación no pasa de 120 "
+         "l/s·plaza (SI 3-8 a).", "RedAire_GarageImpulsor", optional=True),
     Step("silenciador", "Silenciador junto al ventilador",
          "Pincha el conducto junto al extractor o impulsor: silenciador S&P SIL; su ΔP entra en el cálculo.",
          "RedAire_Silencer", optional=True),
     Step("accesorios", "Accesorios del ventilador",
          "Elige el extractor en la lista: acoplamientos F400, persiana de sobrepresión PER-CR, visera, antivibratorios…",
          "RedAire_FanAccessories", optional=True),
-    Step("sectorizacion", "Sectorización: compuertas cortafuegos (opcional)",
-         "Busca los pasos por muros y forjados de sector y dibuja las compuertas EI que falten (CTE DB-SI SI 1).",
-         "RedAire_FireDampers", optional=True),
-    Step("compuerta_iman", "Compuerta cortafuegos a mano, con imán (opcional)",
-         "Acerca la compuerta al conducto: se pega y salta al paso por el muro o forjado de sector con su EI; te "
-         "dice la KOOLAIR FDR-3G o FDS-3G que va y su ΔP. Verde, clic; ámbar, elige la EI; rojo, aquí no.",
-         "RedAire_FireDamper", optional=True),
+    Step("sectorizacion", "Sectorización: conducto EI en los pasos de sector (opcional)",
+         "Busca los pasos por muros y forjados de sector. En la red de humos no van compuertas: el tramo queda con "
+         "conducto EI 60 o más, foseado de placa rosa (CTE DB-SI SI 3-8 c).", "RedAire_FireDampers", optional=True),
+    Step("conducto_ei", "Conducto EI: foseado o Jeremias en fachada (opcional)",
+         "Pincha el tramo: interior, foseado de placa rosa; vertical por fachada a menos de 1,50 m de una ventana, "
+         "conducto EI (Jeremias SV-FT). Te dice la EI que pide la norma y si lo elegido la cubre.",
+         "RedAire_FireDuct", optional=True),
     Step("co", "Detección de CO / NO₂: detectores, central y paneles",
          "El cuadro te dice qué pide el municipio (Madrid y Alcobendas: CO + NO₂). Reparte los detectores en la "
          "zona de garaje (o ponlos a clic), luego la central y los paneles de alarma. Va al BC3 con el cableado.",
@@ -145,14 +159,34 @@ STEPS_GARAJE: List[Step] = [
          "Clic donde va el cuadro de mando y protección de los ventiladores; te pregunta el arranque.", "RedAire_FanPanel"),
     Step("bomberos", "Cuadro de bomberos",
          "Con control de humo: clic junto al acceso de bomberos.", "RedAire_FirePanel", optional=True),
+    Step("vertical", "Vertical del extractor hasta cubierta (opcional)",
+         "Eliges la planta y la cubierta (con su plano: Plantas → «Cubierta del edificio»; sin plano, cota estimada "
+         "y avisada) y haces clic en el extractor: la vertical sale de su descarga (con varias cajas en paralelo, "
+         "del colector que las junta), cuenta los forjados que cruza y su pérdida se suma al extractor. Luego "
+         "«Conducto EI» para el foseado o el conducto EI.", "RedAire_RoofRiser", optional=True),
+    Step("salida", "Salida del aire de cada extractor",
+         "Eliges el extractor y por dónde sale su aire: cubierta, zona pisable o calzada por rejilla (en Madrid, "
+         "OCAS art. 20). Te pide solo los datos de ese caso y te dice en vivo si cumple.", "RedAire_GarageOutlet"),
+    Step("pendiente", "Suelo en pendiente",
+         "Si el suelo no está todo a la cota de la planta (rampa, zona inclinada): marca la zona, su punto más bajo y "
+         "el más alto. Al calcular, RedAire avisa donde bajo un conducto no quede la altura libre de paso.",
+         "RedAire_FloorSlope", optional=True),
     Step("calcular", "Reparte el caudal y calcula",
          "Reparte el caudal exigido de cada planta en sus rejillas y en la admisión natural: calcula solo.",
          "RedAire_GarageDistribute"),
+    Step("sala", "Sala de ventiladores: ¿caben las piezas? (opcional)",
+         "Si colocaste el extractor dentro de un cuarto cerrado del plano, RedAire ya te propuso marcarlo (y si el "
+         "plano dice «a plenum», como sala-plenum). Si no, pincha las esquinas de la sala (o dentro, con el plano) "
+         "y su altura libre: cada pieza sale a su medida; "
+         "rojo si se mete en el muro o el techo o choca, ámbar si RedAire la achicó. Cámbiala con «Pieza "
+         "especial», «Repasar» y saca el detalle DXF de la sala. Si el ventilador aspira de la sala (sala-plenum), "
+         "marca la casilla: la red se corta en el muro, RedAire comprueba la sala y «CFD de la sala» calcula su "
+         "aire.", "RedAire_FanRoom", optional=True),
     Step("zonas", "Zonas de extracción (Voronoi)",
-         "Dibuja la zona de cada rejilla de extracción: verde si ≤ 100 m² y ningún punto a 10 m o más.",
+         "Dibuja la zona de cada rejilla de extracción: verde si ≤ 100 m² (HS 3); el punto más lejano es solo un dato.",
          "RedAire_GarageZones", optional=True),
     Step("cfd", "Barrido del aire (CFD, opcional)",
-         "Sin salir de RedAire: el cuadro instala OpenFOAM si falta, monta el caso de la planta (zona, vigas, "
+         "Comprueba que las rejillas barren la planta (zonas a menos de 0,10 m/s en rojo). Sin salir de RedAire: el cuadro instala OpenFOAM si falta, monta el caso de la planta (zona, vigas, "
          "rejillas con su alcance, admisión), lo calcula con su avance y dibuja velocidad, flechas, cortes y "
          "líneas de corriente.", "RedAire_GarageCFD", optional=True),
     Step("ruido", "Ruido del extractor en el vecino (opcional)",
@@ -161,10 +195,13 @@ STEPS_GARAJE: List[Step] = [
     Step("revisar", "Comprueba el CTE",
          "Informe por planta: CUMPLE / NO CUMPLE / PENDIENTE (HS 3 y SI 3), con su fuente.",
          "RedAire_GarageCheck"),
-    Step("informe", "Informe de cálculo",
-         "Calcula y abre el informe de la red (tramos, piezas, presiones, ventilador).", "RedAire_Report"),
+    Step("informe", "Toda la documentación: informe, BC3, DXF e IFC",
+         "Un solo cuadro: carpeta y qué sale. Calcula y saca el informe, las mediciones BC3 para Presto, un DXF "
+         "por planta y el IFC, y te dice qué ha salido. Para elegir plantas o capas, sus botones de Documentos.",
+         "RedAire_AllDocs"),
     Step("bc3", "Mediciones BC3",
-         "Mediciones para Presto por circuito y planta: conductos, rejillas, equipos, cuadros y CO.",
+         "Mediciones para Presto por circuito y planta: conductos, rejillas, equipos, cuadros y CO (sale también "
+         "con «Toda la documentación»).",
          "RedAire_ExportBC3"),
     Step("interferencias", "Interferencias y pasos de muro (opcional)",
          "Cruza los conductos con otras redes, estructura y otros oficios; marca los choques y lista los huecos.",
@@ -186,12 +223,15 @@ STEPS_ZONAS: List[Step] = [
          "cota, altura libre y plano de cada una (DXF, DWG, PDF o IFC; del IFC salen también los locales de sus "
          "espacios).", "RedAire_Floors", optional=True),
     Step("locales", "Dibuja cada local",
-         "Pincha las esquinas del cuarto sobre el DXF por la cara interior de los muros (ves los m² mientras "
-         "dibujas), o selecciona su polilínea cerrada: basuras, trasteros, CT, CGBT, contadores, RITI, bombas, "
-         "grupo electrógeno, grupo de presión, sala de ACS, sala de reuniones, gimnasio.", "RedAire_Room"),
+         "Pincha dentro del cuarto (I: el contorno sale de los muros y puertas del plano), sus esquinas sobre el "
+         "DXF por la cara interior de los muros (ves los m² mientras dibujas), o selecciona su polilínea cerrada: basuras, trasteros, CT, CGBT, contadores, RITI, bombas, "
+         "grupo electrógeno, grupo de presión, sala de ACS, sala de reuniones, gimnasio, escalera protegida o "
+         "vestíbulo de independencia (protección frente al humo).", "RedAire_Room"),
     Step("locales_datos", "Tipo y datos de cada local",
          "Un cuadro con todos: tipo, superficie útil (la del contorno o la tuya), altura, kVA del trafo, calor de "
-         "los cuadros… Sale al momento el caudal exigido, la admisión y el riesgo especial del DB-SI.",
+         "los cuadros… Trasteros: cómo se ventilan y la separación de las aberturas de paso (1,5 m); escalera "
+         "protegida: ventanas, conductos o presión diferencial. Sale al momento el caudal exigido (o lo que pide el "
+         "humo), la admisión y el riesgo especial del DB-SI.",
          "RedAire_RoomSetup"),
     Step("equipo", "Coloca el extractor (si el local no es de ventilación natural)",
          "Eliges el local (solo los de extracción mecánica) y la serie que RedAire te propone con su caudal "
@@ -268,10 +308,17 @@ STEPS_VENT: List[Step] = [
     Step("plantas", "Plantas y su plano (DXF, DWG, PDF o IFC)",
          "El asistente: plantas, cota, altura libre y plano de cada una. Los locales se dibujan sobre él.",
          "RedAire_Floors", optional=True),
+    Step("reconocer", "Reconoce el plano",
+         "Te propongo qué es cada capa (muros, puertas, ventanas, rótulos de locales…) y por qué; lo corriges y "
+         "aceptas. Se recuerda para el siguiente plano.", "RedAire_ReadPlan", optional=True),
+    Step("locales_plano", "Locales desde el plano",
+         "Dos esquinas que abarquen una vivienda: leo sus rótulos (DORMITORIO, SALÓN, COCINA, BAÑO…), saco el "
+         "contorno de cada local y te propongo la tabla con tipo y área. Al aceptar se crean.", "RedAire_DwFromPlan",
+         optional=True),
     Step("viviendas", "Dibuja los locales de cada vivienda",
-         "Te pregunta la vivienda (y sus dormitorios si es nueva); pincha las esquinas de cada local sobre el DXF "
-         "o selecciona su polilínea, y elige el tipo: dormitorio, salón, cocina, baño, aseo, lavadero, pasillo.",
-         "RedAire_DwRoom"),
+         "Te pregunta la vivienda (y sus dormitorios si es nueva); pincha dentro de cada local (I: el contorno sale "
+         "del plano), sus esquinas sobre el DXF o selecciona su polilínea, y elige el tipo: dormitorio, salón, "
+         "cocina, baño, aseo, lavadero, pasillo.", "RedAire_DwRoom"),
     Step("viviendas_datos", "Datos de las viviendas",
          "Dormitorios (tabla 2.1), bocas Siber BE o S&P ALIZE BAR, aireadores Siber EA y dónde va el conducto (4.2.2: "
          "junto a un local habitable, en cubierta u otro). Ves caudales, aberturas de admisión, paso y extracción y el modelo de cada una.",
@@ -309,8 +356,108 @@ STEPS_VENT: List[Step] = [
 ]
 
 
+# ------------------------------------------------------------------ pasos que faltaban (repaso «Acompaña al técnico»)
+# Todo botón de las barras de un ambiente tiene su paso en Pasos (si no lo obliga, opcional).
+_BY_KEY = {s.key: s for s in STEPS}
+LAMINAS = Step("laminas", "Láminas con cajetín (PDF, opcional)",
+               "Una lámina por planta (o por escena guardada): te pregunta cuáles, elige el formato y la escala y "
+               "saca PDF y DXF con cajetín, leyenda y flechas del aire.", "RedAire_Sheet", optional=True)
+RECUPERADOR = Step("recuperador_equipo", "Recuperador de calor (si lo hay)",
+                   "Clic donde va: te pregunta el fabricante y la serie y hacia dónde miran sus bocas; quedan sus "
+                   "cuatro bocas (impulsión, retorno, aire exterior y expulsión) para dibujar desde ellas.",
+                   "RedAire_Recovery", optional=True)
+FANCOIL = Step("fancoil", "Fancoils (si los hay)",
+               "Pincha el extremo del conducto donde va cada fancoil (o clic en la planta): es el origen de su red de "
+               "impulsión y retorno.", "RedAire_Fancoil", optional=True)
+
+
+def _insert_after(steps: List[Step], key: str, *new: Step) -> None:
+    """Mete ``new`` detrás del paso ``key`` (al final si no está) sin repetir los que ya estén."""
+    keys = [s.key for s in steps]
+    i = keys.index(key) + 1 if key in keys else len(steps)
+    for k, s in enumerate([s for s in new if s.key not in keys]):
+        steps.insert(i + k, s)
+
+
+_insert_after(STEPS, "planos", LAMINAS)
+_insert_after(STEPS_GARAJE, "planos", LAMINAS)
+_insert_after(STEPS_ZONAS, "locales_datos", _BY_KEY["estructura"])
+_insert_after(STEPS_ZONAS, "planos", LAMINAS)
+_insert_after(STEPS_CLIMA, "equipo", RECUPERADOR, FANCOIL)
+#: Juancar (oficinas, 2026-12-20): caudal por local según ocupación e IDA, y el flexible a la vista
+_insert_after(STEPS_CLIMA, "plantas", Step(
+    "locales_clima", "Dibuja los locales climatizados",
+    "Pincha las esquinas de cada local (o I y un clic dentro) y elige su zona de ocupación (CTE DB-SI): sale el "
+    "aire exterior del RITE según el IDA del uso. Si tienes las personas o el caudal por carga térmica, "
+    "escríbelos.", "RedAire_ClimaLocal"))
+_insert_after(STEPS_CLIMA, "terminales", Step(
+    "flexible", "Flexible a los difusores",
+    "Viene puesto en climatización: cada difusor se conecta con flexible (máx. 1,5 m, RITE IT 1.3.4.2.10.3) desde "
+    "el zapato del conducto. Pulsa para quitarlo o ponerlo en una red.", "RedAire_Flex", optional=True), Step(
+    "caudal_locales", "Caudal de cada local en sus difusores",
+    "Reparte el caudal de cada local a partes iguales en sus difusores y recalcula. Se hace solo al cerrar un "
+    "local; púlsalo si mueves o añades difusores.", "RedAire_ClimaReparto"))
+_insert_after(STEPS_CLIMA, "planos", LAMINAS)
+_insert_after(STEPS_VENT, "viviendas_datos", _BY_KEY["estructura"])
+_insert_after(STEPS_VENT, "equipo", RECUPERADOR)
+_insert_after(STEPS_VENT, "vertical", _BY_KEY["sectorizacion"], _BY_KEY["compuerta_iman"])
+_insert_after(STEPS_VENT, "planos", LAMINAS)
+
+
+#: pasos del as-built de garaje (ambiente «asbuilt_garaje»): la red de un proyecto ya hecho, sacada de su DWG, para
+#: medir materiales, calcularla tal cual está y modificarla
+STEPS_ASBUILT: List[Step] = [
+    Step("plantas", "Plantas y su DWG",
+         "El asistente pregunta cuántos sótanos hay y la cota de cada uno, y su plano (DWG, DXF o PDF): cada uno "
+         "queda a su cota.", "RedAire_Floors"),
+    Step("datos", "Datos del garaje",
+         "Plazas, superficie útil, altura libre y si hay control de humo de cada planta, en un solo cuadro: con "
+         "ellos se comprueba la normativa.", "RedAire_GarageSetup"),
+    Step("plazas", "Cuenta las plazas",
+         "Busco las plazas en el plano y te propongo el número de cada planta.", "RedAire_CountParking",
+         optional=True),
+    Step("zona", "Marca la zona de garaje",
+         "Pincha dentro del garaje (o sus esquinas): da la superficie útil y limita las zonas y el CFD.",
+         "RedAire_GarageArea", optional=True),
+    Step("asbuilt_capas", "Capas de la instalación",
+         "Te propongo qué capas son conductos de extracción, de impulsión, etiquetas (medidas y caudales) y "
+         "rejillas; lo corriges y aceptas. Si el plano trae varias copias de la planta, eliges la de la instalación "
+         "con dos clics. Y la altura del eje de los conductos.", "RedAire_AsBuiltLayers"),
+    Step("asbuilt_red", "Reconstruye conductos y rejillas",
+         "Saco del plano cada tramo con su medida (bloqueada, como en obra) y cada rejilla con su caudal, y los "
+         "dibujo como red de RedAire a la cota de su planta. Lo que no se puede leer, te lo digo: no supongo nada.",
+         "RedAire_AsBuiltBuild"),
+    Step("equipo", "Coloca el extractor (y el impulsor) que hay",
+         "Clic en la punta de la red donde está el ventilador de obra: es el origen para calcular.",
+         "RedAire_GarageExtractor"),
+    Step("calcular", "Calcula la red tal cual está",
+         "Con las medidas del plano y los caudales de las rejillas: velocidades, pérdidas y presión del ventilador.",
+         "RedAire_Calculate"),
+    Step("avisos", "Revisa los avisos del cálculo",
+         "Lo que no cumple sale en rojo; «Consultar» dice por qué. Para un modificado, cambia conductos o rejillas "
+         "con los botones de Editar y vuelve a calcular.", "RedAire_Warnings", optional=True),
+    Step("revisar", "Comprueba la normativa",
+         "Informe por planta: CUMPLE / NO CUMPLE / PENDIENTE (HS 3 y SI 3 y, si aplica, la ordenanza), con la red "
+         "tal cual está.", "RedAire_GarageCheck"),
+    Step("zonas", "Zonas de extracción (Voronoi)",
+         "La zona de cada rejilla: verde si ≤ 100 m² (HS 3).", "RedAire_GarageZones", optional=True),
+    Step("cfd", "Barrido del aire (CFD)",
+         "Comprueba que las rejillas que hay barren la planta (zonas a menos de 0,10 m/s en rojo).",
+         "RedAire_GarageCFD", optional=True),
+    Step("asbuilt_medicion", "Medición de chapa y rejillas",
+         "m² de chapa (UNE 100716), metros de conducto circular (UNE 100717) y rejillas por medida, por planta y "
+         "en total; se puede guardar en CSV.", "RedAire_AsBuiltMeasure"),
+    Step("informe", "Informe de cálculo", "Informe de la red calculada.", "RedAire_Report", optional=True),
+    Step("bc3", "Mediciones BC3", "Mediciones para Presto por circuito y planta.", "RedAire_ExportBC3",
+         optional=True),
+    Step("ifc", "Exportar IFC (opcional)", "Modelo BIM de la red as-built.", "RedAire_IFC", optional=True),
+]
+
+
 def steps_for(ambiente: str = "") -> List[Step]:
     """Pasos del modo guiado según el ambiente del proyecto ("" = red de aire general)."""
+    if ambiente == "asbuilt_garaje":
+        return STEPS_ASBUILT
     if ambiente == "garaje":
         return STEPS_GARAJE
     if ambiente == "zonas_comunes":
@@ -342,7 +489,10 @@ def done_steps(state: Dict) -> Dict[str, bool]:
     n = lambda k: state.get(k, 0) > 0  # noqa: E731
     if state.get("todos_naturales"):              # zonas comunes sin extractor: no hay red que dibujar
         eq = ln = tm = calc = True
-    return {"equipo": eq, "conducto": ln, "ramales": te, "terminales": tm, "admision": adm,
+    garaje_nat = bool(state.get("garaje_natural"))    # garaje con ventilación natural (HS 3 3.1.4.1)
+    if garaje_nat:
+        eq = ln = tm = calc = True
+    out = {"equipo": eq, "conducto": ln, "ramales": te, "terminales": tm, "admision": adm,
             "calcular": calc, "vertical": n("verticales"), "recuperador": (n("recuperadores") or not n("locales_rec"))
             and state.get("impulsores_local", 0) >= state.get("locales_par", 0), "revisar": bool(state.get("comprobado")),
             "datos": bool(state.get("garaje_datos")), "silenciador": n("silenciadores"),
@@ -350,14 +500,27 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "mando": n("cuadro_mando"), "bomberos": n("cuadro_bomberos"),
             "informe": bool(state.get("informe")), "bc3": bool(state.get("bc3")),
             "zonas": bool(state.get("zonas")), "cfd": bool(state.get("cfd")), "zona": n("zonas_garaje"),
+            "pendiente": n("pendientes"),
             "estructura": n("estructura"), "montante": n("montantes"), "plantas": n("plantas"),
             "equilibrar": bool(state.get("equilibrar")), "sectorizacion": bool(state.get("sectorizacion")),
-            "compuerta_iman": n("cf_mano"),
+            "compuerta_iman": n("cf_mano"), "sala": n("salas_ventiladores"), "conducto_ei": n("conductos_ei"),
             "interferencias": bool(state.get("interferencias")), "planos": bool(state.get("planos")),
             "ifc": bool(state.get("ifc")), "ruido": n("ruido"), "simular": bool(state.get("simular")),
             "termico": bool(state.get("termico")), "locales": n("locales"),
             "viviendas": n("locales_vivienda"), "viviendas_datos": bool(state.get("viviendas_datos")),
-            "locales_datos": bool(state.get("locales_datos"))}
+            "locales_datos": bool(state.get("locales_datos")),
+            "reconocer": bool(state.get("plano_reconocido")), "plazas": bool(state.get("plazas_contadas")),
+            "locales_plano": n("locales_vivienda"), "impulsor": n("impulsores"), "fancoil": n("fancoils"),
+            "recuperador_equipo": n("recuperadores"), "laminas": bool(state.get("laminas")),
+            "salida": state.get("salidas", 0) >= state.get("extractores", 0),
+            "asbuilt_capas": bool(state.get("asbuilt_capas")), "asbuilt_red": n("asbuilt_lineas"),
+            "asbuilt_medicion": bool(state.get("asbuilt_medicion")),
+            "avisos": bool(state.get("avisos_vistos")),
+            "locales_clima": n("locales_clima"), "flexible": n("redes") and state.get("redes_flex", 0) >= state.get(
+                "redes", 0), "caudal_locales": bool(state.get("caudal_locales")) or not n("locales_clima")}
+    if garaje_nat:                                    # sin extractores: ni CO, ni cuadro de mando, ni salida
+        out.update(co=True, mando=True, salida=True)
+    return out
 
 
 def next_step(state: Dict, ambiente: str = "") -> Step:
@@ -368,6 +531,21 @@ def next_step(state: Dict, ambiente: str = "") -> Step:
         if not s.optional and not done[s.key]:
             return s
     return steps[-1]
+
+
+def chained(prev_key: str, state: Dict, ambiente: str = "") -> "Step | None":
+    """Encadenar pasos: si el paso que tocaba (``prev_key``) acaba de quedar hecho, el siguiente que toca, para
+    lanzar su herramienta sin volver al panel. None si no se ha terminado nada (abrir un documento, cambiar de
+    ambiente o deshacer no lanzan nada) o si ya no queda ningún paso obligatorio."""
+    if not prev_key:
+        return None
+    done = done_steps(state)
+    if not done.get(prev_key):
+        return None
+    nxt = next_step(state, ambiente)
+    if nxt.key == prev_key or done.get(nxt.key):
+        return None
+    return nxt
 
 
 # ------------------------------------------------------------------ trazado

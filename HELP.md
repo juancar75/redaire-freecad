@@ -15,7 +15,7 @@ Resumen de bolsillo: **Hoja de ayuda** (R, U, barra Perfil).
    clics* (dos puntos de medida conocida y la medida real), *Alinear con X: 2 clics* (una línea
    que debe quedar horizontal) y *Mover: 2 clics* (desde, hasta). También se pueden teclear.
    *Activar* la planta de trabajo: trazado y terminales salen a su altura y solo se ve
-   su plantilla. DWG: guárdalo antes como DXF desde GstarCAD/AutoCAD.
+   su plantilla. DWG: RedAire lo lee con su propio conversor (se descarga con un clic la primera vez).
 1. **Dibuja el conducto**: *Dibujar conducto* (**R, T**). Pincha la boca del ventilador y luego cada
    cambio de dirección; el recuadro amarillo del panel te dice en cada momento qué hacer. Los ramales,
    con *Sacar ramal (te)*: pincha encima del conducto y sigue. ¿Primera vez? Abre el panel **Pasos**
@@ -492,7 +492,7 @@ por accesorio de su catálogo, con el código exacto para ese modelo:
 ## BIM e IFC
 
 1. **RedAire → Generar modelo BIM**: crea un grupo **«BIM · circuito»** por red con un componente BIM por tramo (IfcDuctSegment), codo o reducción (IfcDuctFitting), rejilla o difusor (IfcAirTerminal) y ventilador (IfcFan); los recuperadores van en «BIM · Equipos» (IfcAirToAirHeatRecovery). Cada uno lleva el conjunto de propiedades **RedAire_Calculo**: circuito, planta, caudal, velocidad, sección, ΔP, espesor, K y su fuente, modelo de catálogo… Se regenera entero cada vez: no lo edites a mano, cambia la red y vuelve a generarlo.
-2. **RedAire → Exportar IFC…**: IFC4 con un **IfcDistributionSystem por circuito** (impulsión, retorno, admisión: VENTILATION; extracción y expulsión: EXHAUST) y el tipo predefinido de cada pieza (codo BEND, reducción TRANSITION, rejilla GRILLE, difusor DIFFUSER, persiana LOUVRE…). El recuperador pertenece a sus cuatro sistemas.
+2. **RedAire → Exportar IFC…**: IFC4 con un **IfcDistributionSystem por circuito** (impulsión, retorno, admisión: VENTILATION; extracción y expulsión: EXHAUST) y el tipo predefinido de cada pieza (codo BEND, reducción TRANSITION, rejilla GRILLE, difusor DIFFUSER, persiana LOUVRE…). El recuperador pertenece a sus cuatro sistemas. Cada elemento lleva además su código de la **clasificación GuBIMClass v1.2** (p. ej. 50.30.40.20 conductos de extracción, 50.30.50.50 rejillas, 50.30.10.80 ventiladores).
 
 Cada elemento va en su **planta** (IfcBuildingStorey, la propiedad *Planta* de la red) y lleva
 también datos estándar que leen otros programas: longitud y sección de los tramos, caudal de las

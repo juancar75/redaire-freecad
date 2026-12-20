@@ -1,5 +1,6 @@
 {
  "model": "KOOLAIR 22-5",
+ "marco": {"dL": 28, "dH": 28, "source": "KOOLAIR, ficha 22-5, dibujo de dimensiones: L + 28 × H + 28 (L, H = nominal = hueco)"},
  "type": "rejilla",
  "system": "retorno",
  "source": "KOOLAIR, ficha 22-5 (Serie 20.2, retícula recta), tabla de selección",

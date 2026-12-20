@@ -164,7 +164,7 @@ def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
         tokens = element_tokens(net, res, pl, {k: o.Name for k, o in terms.items()})
         uid = doc_uid(doc)
         for el in network_elements(net, res, pl, st):
-            if el.key[0] in ("seg", "fit", "ins", "reg"):
+            if el.key[0] in ("seg", "fit", "ins", "reg", "tapa"):
                 shape = solids.get(el.key)
                 if shape is not None and el.key[0] == "seg" and len(getattr(shape, "Solids", [])) > 1:
                     shape = shape.Solids[0]          # flexible: al IFC va el tubo, sin los anillos del dibujo
@@ -183,6 +183,14 @@ def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
                 tags += list(getattr(t, "RedAireEtiquetas", []) or []) if t is not None else []
             if tags:
                 el.props["Etiquetas"] = ("IfcText", " | ".join(sorted(set(tags))))
+            if el.key[0] == "seg":                  # conducto EI o foseado (FireRating y cómo)
+                try:
+                    from .fire_duct_tool import ifc_props
+                    for k, v in ifc_props(doc, n.Name, el.key[1]).items():
+                        if v:
+                            el.props[k if k == "FireRating" else f"ProteccionFuego_{k}"] = ("IfcLabel", v)
+                except Exception:
+                    pass
             el.props["GuidRedAire"] = ("IfcText", stable(uid, n.Name, tokens.get(el.key, repr(el.key))))
             _component(doc, shape, _with_ports(el, enc), g)
             summary["elementos"] += 1
@@ -202,12 +210,41 @@ def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
                 v = getattr(src, prop, "")
                 if v:                                   # garaje: F300 60, colgado/suelo, inmerso o no en humos
                     fel.props[key] = ("IfcLabel", str(v))
+            from .objects import parallel
+            if parallel(src) > 1:                       # n cajas iguales en paralelo (un solo IfcFan dibujado)
+                fel.props["EnParalelo"] = ("IfcLabel", f"{parallel(src)} ventiladores iguales en paralelo")
             acc = list(getattr(src, "AccesoriosMontaje", []) or [])
             if acc:                                     # accesorios de montaje (van en la forma del ventilador)
                 fel.props["Accesorios"] = ("IfcText", " | ".join(acc))
-            fel.props["GuidRedAire"] = ("IfcText", stable(uid, "equipo", src.Name))
-            _component(doc, src.Shape, fel, g)
-            summary["elementos"] += 1
+            k = parallel(src)
+            units = list(src.Shape.childShapes()) if k > 1 and not src.Shape.isNull() else []
+            if k > 1 and len(units) == k + 1:          # + colector de descarga hacia la vertical
+                from ..core.bim import BimElement
+                col = BimElement(("fancol",), "Duct Fitting", f"Colector de descarga {src.Label}", "JUNCTION",
+                                 list(fel.circuits), {"Descripcion": ("IfcLabel", f"Colector que junta las bocas de "
+                                                                      f"descarga de las {k} cajas hacia la vertical"),
+                                                      "GuidRedAire": ("IfcText", stable(uid, "equipo", f"{src.Name}#col"))})
+                _component(doc, units.pop(), col, g)
+                summary["elementos"] += 1
+            if k > 1 and len(units) == k:              # n cajas en paralelo: un IfcFan por caja, cada uno con Q/n
+                import copy
+                for i, sh in enumerate(units):
+                    el_ = copy.deepcopy(fel)
+                    el_.name = f"{fel.name} ({i + 1}/{k})"
+                    el_.props = dict(fel.props)
+                    if res.q_total:
+                        el_.props["Caudal_m3h"] = ("IfcReal", res.q_total / k)
+                    if i:                                # las conexiones a la red, solo en la primera
+                        for key_ in ("Puertos", "Conexiones", "IdRedAire"):
+                            el_.props.pop(key_, None)
+                    el_.props["GuidRedAire"] = ("IfcText", stable(uid, "equipo", src.Name) if i == 0 else
+                                                stable(uid, "equipo", f"{src.Name}#{i + 1}"))
+                    _component(doc, sh, el_, g)
+                    summary["elementos"] += 1
+            else:
+                fel.props["GuidRedAire"] = ("IfcText", stable(uid, "equipo", src.Name))
+                _component(doc, src.Shape, fel, g)
+                summary["elementos"] += 1
         summary["redes"] += 1
     recs = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Recovery" and o.Name in objects.EQUIP_RESULTS]
     if recs:
@@ -308,6 +345,12 @@ def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = T
                 "Tipo": getattr(o, "Tipo", ""), "Area_m2": float(getattr(o, "Area", 0) or 0),
                 "Planta": getattr(o, "Planta", ""), "CaudalExigido_m3h": float(getattr(o, "CaudalExigido", 0) or 0),
                 "RiesgoEspecial": getattr(o, "RiesgoEspecial", "")})))
+        elif t == "RedAire_FanRoom" and len(getattr(o, "Puntos", []) or []) >= 3 and want_spaces:
+            items.append((o, garage_element("local", o.Label, {
+                "Tipo": "Sala de ventiladores", "Area_m2": float(getattr(o, "Area", 0) or 0),
+                "Planta": getattr(o, "Planta", ""), "AlturaLibre_mm": float(getattr(o, "AlturaLibre", 0) or 0),
+                "SalaPlenum": "Sí (el ventilador aspira de la sala)" if getattr(o, "Plenum", False) else None,
+                "FireRating": _plenum_rating(o)})))
         elif t == "RedAire_DwellingRoom" and len(getattr(o, "Puntos", []) or []) >= 3 and want_spaces:
             items.append((o, garage_element("local_vivienda", o.Label, {
                 "Tipo": getattr(o, "TipoLocal", ""), "Vivienda": getattr(o, "Vivienda", ""),
@@ -344,8 +387,11 @@ def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = T
     for o, el in items:
         el.props["GuidRedAire"] = ("IfcText", stable(uid, "garaje", o.Name))
         try:
-            if objects.proxy_type(o) in ("RedAire_GarageZone", "RedAire_Room", "RedAire_DwellingRoom",
-                                         "RedAireVMC_Recinto"):
+            if objects.proxy_type(o) == "RedAire_FanRoom":
+                from .fan_room_tool import room_solid
+                shape = room_solid(o)                  # IfcSpace con su altura libre
+            elif objects.proxy_type(o) in ("RedAire_GarageZone", "RedAire_Room", "RedAire_DwellingRoom",
+                                           "RedAireVMC_Recinto"):
                 shape = _space_shape(doc, o)
             else:
                 if getattr(o, "Shape", None) is None:
@@ -355,6 +401,14 @@ def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = T
             summary["elementos"] += 1
         except Exception as e:                       # tipo IFC no disponible en esta versión de FreeCAD
             summary["avisos"].append(f"{o.Label}: no va al BIM ({e})")
+
+
+def _plenum_rating(room):
+    """Sala-plenum: EI t si es sector, si no E300 60 (DB-SI SI 3-8 c). Sala normal: su sector o nada."""
+    sec = str(getattr(room, "Sector", "") or "")
+    if sec[:2].upper() == "EI":
+        return sec
+    return "E300 60" if getattr(room, "Plenum", False) else None
 
 
 def doc_uid(doc) -> str:

@@ -7,8 +7,8 @@ import FreeCADGui as Gui
 
 class RedAireWorkbench(Gui.Workbench):
     """Banco de trabajo RedAire: registra comandos, barras y menú en FreeCAD."""
-    MenuText = "RedAire"
-    ToolTip = "Trazado y cálculo de redes de aire, tuberías de agua y tuberías de gas"
+    MenuText = "RedAire Conductos"
+    ToolTip = "RedAire Conductos: elige el uso (garaje, oficinas, gimnasio, colegio, viviendas…) y traza y calcula sus redes de aire"
 
     def __init__(self):
         import redaire

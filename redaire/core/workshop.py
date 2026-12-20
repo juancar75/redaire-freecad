@@ -31,7 +31,11 @@ SYSTEM_PREFIX = {"impulsion": "I", "retorno": "R", "extraccion": "E", "admision"
 KIND_NAMES = {"recto": "Recto", "tubo": "Tubo helicoidal", "codo": "Codo", "reduccion": "Reducción",
               "transformacion": "Transformación", "bifurcacion": "Te (ramal)", "te": "Te", "cruz": "Cruz",
               "injerto": "Injerto", "injerto plano": "Injerto plano", "tapa": "Tapa",
-              "pantalon": "Pantalón"}
+              "pantalon": "Pantalón", "codo recto": "Codo recto", "codo reduccion": "Codo reducción",
+              "bifurcacion doble": "Bifurcación doble", "bifurcacion triple": "Bifurcación triple",
+              "cuello": "Cuello", "te conica": "Te cónica", "cruz conica": "Cruz cónica",
+              "derivacion": "Derivación", "derivacion conica": "Derivación cónica",
+              "injerto rectangular": "Injerto rectangular sobre circular"}
 
 
 @dataclass
@@ -101,7 +105,7 @@ def pieces(res, cfg: dict, prefix: str = "", circuit: str = "") -> Tuple[List[Sh
         # largo real: rectos, tubos y reducciones; la transformación mide 2,00 m por convenio UNE,
         # en taller es el largo de fabricación; el resto de piezas se definen por sus medidas
         phys = pc.length if pc.kind in ("recto", "tubo", "reduccion") else l_red if pc.kind == "transformacion" else None
-        if pc.kind == "codo" and f is not None:
+        if pc.kind in ("codo", "codo reduccion") and f is not None:
             if shape == "rectangular":
                 w = f.bend_w
                 r_int = rect_elbow_center_radius_mm(w, rw) - w / 2
@@ -113,7 +117,9 @@ def pieces(res, cfg: dict, prefix: str = "", circuit: str = "") -> Tuple[List[Sh
                     (f", R eje {f.rd * d:.0f} mm" if f.rd and d else "")
         elif pc.kind in ("reduccion", "transformacion") and f is not None:
             detail = f"{f.size_in} → {f.size_out}, L {pc.length * 1000:.0f} mm"
-        elif pc.kind in ("bifurcacion", "te", "cruz", "injerto", "injerto plano"):
+        elif pc.kind in ("bifurcacion", "bifurcacion doble", "bifurcacion triple", "te", "cruz", "injerto",
+                         "injerto plano", "te conica", "cruz conica", "derivacion", "derivacion conica",
+                         "injerto rectangular", "cuello", "codo recto", "pantalon"):
             detail = pc.size
         elif pc.kind in ("recto", "tubo"):
             detail = f"L {pc.length * 1000:.0f} mm"

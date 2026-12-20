@@ -524,7 +524,9 @@ def start(doc=None, view=None):
                     "Crea antes las plantas (botón «Plantas») y carga su DXF: los locales se dibujan sobre él.",
                     warning=True)
         return None
-    floor = next((x for x in fls if x.Label == fl._active_label()), fls[0])
+    floor = fl.work_floor(doc, what="local de vivienda")
+    if floor is None:
+        return None
     ans = ask_dwelling(doc, Gui.getMainWindow())
     if ans is None:
         return None

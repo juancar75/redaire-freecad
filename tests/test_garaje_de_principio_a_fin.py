@@ -140,7 +140,15 @@ def test_garaje_de_principio_a_fin(monkeypatch, tmp_path):
     assert n >= 5                                        # 1 cada 200 m² en 1000 m²
     objects.make_co_detector(Vector(1000, 1000, float(f.Cota) + 1500), doc, element="central")
     objects.make_fan_panel(Vector(1000, 2000, float(f.Cota) + 1500), doc)
-    assert done()["co"] and done()["mando"] and todo()[0] == "calcular"
+    assert done()["co"] and done()["mando"] and todo()[0] == "salida"
+
+    # 9 bis. Salida del aire de cada extractor (OCAS art. 20): a cubierta, lejos de huecos y sobre los edificios
+    from redaire.gui import garage_outlet
+    for s in garage_outlet.extractors(doc):
+        garage_outlet.ensure_props(s)
+        s.SalidaAire = "cubierta"
+        s.SalidaDistanciaHueco, s.SalidaSobreEdificios = 5.0, 1.2
+    assert done()["salida"] and todo()[0] == "calcular"
 
     # 10. Repartir caudal y calcular
     out = ambientes.distribute_garage(doc)
@@ -167,6 +175,8 @@ def test_garaje_de_principio_a_fin(monkeypatch, tmp_path):
     by = {c.item: c for c in rep.checks}
     assert by["Caudal de extracción"].ok and by["Aberturas de extracción"].ok
     assert by["Separación entre aberturas de extracción más próximas"].ok
+    salidas = [c for c in rep.checks if "altura sobre los edificios" in c.item or "tomas, ventanas" in c.item]
+    assert salidas and all(c.ok for c in salidas), [(c.item, c.state) for c in salidas]
     html = ambientes.report_html(doc, [rep], str(tmp_path / "cte.html"))
     assert os.path.exists(html)
     guide_panel.mark(doc, "comprobado")

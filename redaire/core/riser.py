@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Optional, Sequence, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 P3 = Tuple[float, float, float]
 SNAP_XY = 400.0          # mm en planta para engancharse a un conducto (criterio RedAire)
@@ -101,6 +101,33 @@ SRC_SHAFT = "CTE DB-HS 3, 3.2.3.5 y 3.2.4.5 → DB-SI, SI 1, 3 (paso por element
 ROOF_UP = 1000.0
 ROOF_UP_WALK = 2000.0
 EXPULSION_GAP = 3000.0
+#: HS 3 3.2.1.5 a) y b) (ventilación híbrida): superar la altura de los obstáculos a más de 2 m y hasta 10 m, y
+#: 1,3 veces la de los que estén a 2 m o menos (DB-HS con comentarios, feb. 2025, pág. 77)
+OBST_NEAR_M, OBST_FAR_M, OBST_K = 2.0, 10.0, 1.3
+SRC_HYB = "CTE DB-HS 3, 3.2.1.5 (boca de expulsión con ventilación híbrida)"
+SRC_OCAS_A2 = ("OCAS Madrid (2021), art. 14 y anexo II: distancia a huecos receptores ajenos según el caudal (< 0,2 "
+               "m³/s: 1 m; 0,2-1: 1,5 a 3,5 m; 1-3: 5 a 10 m; > 3: 7,5 a 15 m, según la disposición)")
+
+
+def required_up(hybrid: bool, walkable: bool, obstacles=()) -> Tuple[Optional[float], List[str]]:
+    """Altura mínima (mm) de la boca sobre la cubierta y por qué. Solo la fija el HS 3 con ventilación híbrida
+    (3.2.1.5): 1 m; 2 m en cubierta transitable; la altura de los obstáculos a más de 2 m y hasta 10 m; 1,3 veces la
+    de los que estén a 2 m o menos. ``obstacles``: [(altura sobre la cubierta m, distancia m)]. Con ventilación
+    mecánica el HS 3 no fija altura (None)."""
+    if not hybrid:
+        return None, ["ventilación mecánica: el HS 3 no fija la altura de la boca (3.2.1.5 es para la híbrida)"]
+    need, why = ROOF_UP, ["1 m sobre la cubierta"]
+    if walkable:
+        need, why = max(need, ROOF_UP_WALK), why + ["2 m por ser transitable"]
+    for h, d in obstacles or ():
+        if h <= 0 or d < 0 or d > OBST_FAR_M:
+            continue
+        k = OBST_K if d <= OBST_NEAR_M else 1.0
+        v = k * h * 1000.0
+        if v > need:
+            need = v
+        why.append(f"obstáculo de {h:g} m a {d:g} m: {'1,3 × ' if k > 1 else ''}{h:g} m = {k * h:g} m")
+    return need, why
 
 
 @dataclass
@@ -110,6 +137,9 @@ class RoofRiser:
     z_top: float                     # boca de expulsión
     slabs: list                      # [(planta encima del forjado, cota del forjado)] que atraviesa
     notes: list
+    hybrid: bool = False             # ventilación híbrida (HS 3 3.2.1.5)
+    need_up: Optional[float] = None  # altura mínima de la boca sobre la cubierta (mm); None = el HS 3 no la fija
+    ok: Optional[bool] = True        # la boca cumple esa altura
 
 
 def roof_level(floors: Sequence[Tuple[str, float, float]], forjado: float) -> float:
@@ -120,22 +150,37 @@ def roof_level(floors: Sequence[Tuple[str, float, float]], forjado: float) -> fl
 
 
 def roof_plan(floors: Sequence[Tuple[str, float, float]], z0: float, forjado: float,
-              walkable: bool = False, z_roof: Optional[float] = None) -> RoofRiser:
+              walkable: bool = False, z_roof: Optional[float] = None, hybrid: bool = False, obstacles=(),
+              up_mm: Optional[float] = None) -> RoofRiser:
     """Vertical desde la cota z0 hasta la boca de expulsión en cubierta, con los forjados que atraviesa.
     ``z_roof``: cota de la cubierta de su plano (planta marcada como cubierta); sin ella se estima con
-    ``roof_level`` y el técnico lo ve avisado."""
+    ``roof_level`` y el técnico lo ve avisado. ``hybrid``/``obstacles``: altura mínima de la boca (``required_up``);
+    ``up_mm``: la que pone el técnico (si no: la mínima en híbrida, y 1 m o 2 m transitable en mecánica, criterio
+    RedAire que el HS 3 no exige)."""
     zr = float(z_roof) if z_roof is not None else roof_level(floors, forjado)
     if z0 >= zr:
         raise ValueError("El pie está por encima de la cubierta: elige una planta más baja")
     slabs = [(n, c) for n, c, _l in floors if z0 < c < zr] + [("Cubierta", zr)]
-    top = zr + (ROOF_UP_WALK if walkable else ROOF_UP)
-    notes = [f"Boca de expulsión a {top - zr:.0f} mm sobre la cubierta{' transitable' if walkable else ''} y a "
+    need, why = required_up(hybrid, walkable, obstacles)
+    up = up_mm if up_mm and up_mm > 0 else (need if need is not None else (ROOF_UP_WALK if walkable else ROOF_UP))
+    top = zr + up
+    ok = None if need is None else up >= need - 1e-6
+    if need is None:
+        hnote = (f"Boca a {up:.0f} mm sobre la cubierta: con ventilación mecánica el HS 3 no fija su altura (3.2.1.5 "
+                 f"es solo para la híbrida); {'la que has puesto' if up_mm else 'criterio RedAire, cámbiala si quieres'}")
+        ok = True
+    else:
+        hnote = (f"Ventilación híbrida: boca a {up:.0f} mm sobre la cubierta, exige ≥ {need:.0f} mm ("
+                 + "; ".join(why) + f") → {'CUMPLE' if ok else 'NO CUMPLE'} ({SRC_HYB})")
+    notes = [hnote,
+             f"Boca de expulsión en cubierta{' transitable' if walkable else ''} a "
              f"≥ 3 m de tomas de aire, ventanas, puertas y zonas con personas ({SRC_ROOF})",
+             f"En Madrid, además: {SRC_OCAS_A2}",
              f"Atraviesa {len(slabs)} forjado(s): {', '.join(n for n, _c in slabs)}. Cada paso por un elemento de "
              "compartimentación va en patinillo EI con la resistencia del sector, con conducto EI t (i↔o) o con "
              f"compuerta cortafuegos en cada forjado ({SRC_SHAFT})",
              "Hueco de paso por forjado con holgura perimetral de 20 mm rellena de aislante (HS 3, 6.1.2)"]
-    return RoofRiser(z0, zr, top, slabs, notes)
+    return RoofRiser(z0, zr, top, slabs, notes, hybrid, need, ok)
 
 
 ROOF_RUN = 500.0        # mm: eje del conducto que corre sobre la cubierta hasta la boca (criterio RedAire)

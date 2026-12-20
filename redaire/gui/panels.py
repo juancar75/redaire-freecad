@@ -36,6 +36,8 @@ def _labels():
             "MaterialAislamiento": {k: v.get("label", k) for k, v in MATERIALS.items()},
             "ProductoClimaver": {k: v["label"] for k, v in PRODUCTS.items()},
             "CodoClimaver": {k: f"codo {k}" for k in ELBOW_TYPES},
+            "EjeGuia": {"centro": "eje del conducto (centrado)", "arriba": "cara de arriba (enrasado al techo)",
+                        "abajo": "cara de abajo"},
             "Metodo": {"friccion": "pérdida de carga constante", "velocidad": "velocidad máxima"},
             "LibreriaAccesorios": {"smacna": "SMACNA Duct Design 1990", "generico": "genérica (VERIFICAR)"},
             "MedicionAislamiento": {"une92315": "UNE 92315 (cara exterior, con piezas)", "ejes": "entre ejes"},
@@ -67,6 +69,7 @@ TABS = [
         ("Material", "Material de chapa", "enum", None, lambda v: not _is_cv(v)),
         ("ProductoClimaver", "Panel CLIMAVER", "enum", None, _is_cv),
         ("CodoClimaver", "Codos CLIMAVER", "enum", None, _is_cv),
+        ("EjeGuia", "Eje guía del trazado", "enum", None, None),
         ("AlturaFija", "Altura fija", "float", (" mm", 0, 2000, 50, 0, "libre"), lambda v: v.get("Forma") != "circular"),
         ("RelacionMax", "Relación máx. de lados", "float", ("", 1, 10, 0.5, 1, None), lambda v: v.get("Forma") != "circular"),
         ("ClasePresion", "Clase de presión", "choice", [125, 250, 500, 700, 1000, 1500, 2500], None),
@@ -485,13 +488,17 @@ def bc3_equipment(done):
         from ..core.bc3 import fan_mount_item
         mit = fan_mount_item(f"{fs.family} {fs.model}", getattr(src, "Montaje", ""),
                              "ºC" in str(getattr(src, "TemperaturaHumos", "-")) or "CHGT" in fs.family)
+        from .objects import parallel
         if mit is not None:
+            mit.qty = float(parallel(src))
             equip.append((mit, src.Nombre or src.Label))
         side = fa.connected_side(positive)
         for a in chosen:
             if a.role in fa.FREE_ONLY and a.side == side:
                 continue
-            equip.append((accessory_item(a, f"{fs.family} {fs.model}"), src.Nombre or src.Label))
+            it_ = accessory_item(a, f"{fs.family} {fs.model}")
+            it_.qty = float(parallel(src))
+            equip.append((it_, src.Nombre or src.Label))
     for n in done:                                   # fancoils de catálogo: ud, sin precio
         res, src = RESULTS[n.Name][1], getattr(n.Proxy, "_source_obj", None)
         if src is None or getattr(src, "TipoEquipo", "") != "fancoil":
@@ -510,6 +517,16 @@ def bc3_equipment(done):
                 lab = fit.detail.split(": ")[-1]
                 equip.append((silencer_item(lab, sil_.attenuation_text(lab)), n.Label))
     equip += garage_equipment(doc)
+    try:                                             # huecos de paso de las salas de ventiladores (RA5, ud)
+        from .fan_room_tool import bc3_items
+        equip += bc3_items(doc)
+    except Exception as e:
+        App.Console.PrintWarning(f"RedAire: huecos de paso de la sala de ventiladores: {e}\n")
+    try:                                             # conductos EI y foseados (ml)
+        from .fire_duct_tool import bc3_items as ei_items
+        equip += ei_items(doc)
+    except Exception as e:
+        App.Console.PrintWarning(f"RedAire: conductos EI: {e}\n")
     return equip
 
 
@@ -523,7 +540,8 @@ def garage_equipment(doc):
     gfans = [o for o in doc.Objects if proxy_type(o) == "RedAire_Source" and getattr(o, "FuncionGaraje", "")]
     for o in doc.Objects:                            # garaje: cuadro de mando de ventiladores (RA5, ud, sin precio)
         if proxy_type(o) == "RedAire_FanPanel":
-            n = int(getattr(o, "Ventiladores", 0) or 0) or len(gfans)
+            from .objects import parallel
+            n = int(getattr(o, "Ventiladores", 0) or 0) or sum(parallel(f) for f in gfans)
             if getattr(o, "TipoCuadro", "mando") == "bomberos":
                 equip.append((fire_panel_item(n, getattr(o, "Modelo", "")), "Cuadro de bomberos"))
                 continue

@@ -279,11 +279,11 @@ class CmdPlace(_Cmd):
 
 
 class CmdSeries(_Cmd):
-    """Terminales en conducto: N rejillas o difusores repartidos en el conducto seleccionado."""
+    """Terminales en conducto: N rejillas o difusores repartidos en el conducto que se pincha."""
     ICON = "RedAire_Series.svg"
     MENU = "Terminales en conducto"
     ACCEL = "R, R"
-    TIP = ("Selecciona el conducto y pon de golpe N rejillas en su lateral o N difusores en el falso "
+    TIP = ("Pincha el conducto y pon de golpe N rejillas en su lateral o N difusores en el falso "
            "techo, repartidos y ya conectados (como en EasyDuct).")
 
     def Activated(self):
@@ -307,6 +307,23 @@ class CmdReport(_Cmd):
             _warn("No hay ninguna red calculada: dibuja la ruta y coloca los terminales.")
         else:
             _mark("informe")
+
+
+class CmdAllDocs(_Cmd):
+    """Toda la documentación de una vez: informe, BC3, DXF por planta e IFC (gui/all_docs.py)."""
+    ICON = "RedAire_AllDocs.svg"
+    MENU = "Toda la documentación"
+    TIP = ("Un solo cuadro (carpeta y qué sale): calcula y saca el informe, el BC3, un DXF por planta y el IFC con "
+           "las opciones de siempre, y al final te dice qué ha salido y qué no. Para elegir plantas, capas u "
+           "opciones, usa el botón de cada uno.")
+
+    def Activated(self):
+        from . import all_docs
+        doc = App.ActiveDocument
+        if not _networks(doc):
+            _warn("Aún no hay ninguna red: dibuja el conducto (Pasos o R, T); la documentación sale de lo calculado.")
+            return
+        all_docs.dialog(doc)
 
 
 class CmdWorkshop(_Cmd):
@@ -367,6 +384,8 @@ class CmdSheet(_Cmd):
                 chosen = [s for s in scs if s.get("nombre") == item[len("Escena: "):]]
         if plan_sheets(doc, scenes=chosen) is None:
             _warn("No hay ninguna red calculada: dibuja la ruta y coloca los terminales.")
+            return
+        _mark("laminas")
 
 
 class CmdText(_Cmd):
@@ -489,7 +508,7 @@ class CmdFlex(_Cmd):
     ACCEL = "R, J"
     TIP = ("Conecta cada difusor con flexible (tipo Biflex): desde el difusor hasta 1,5 m por su ramal "
            "(RITE IT 1.3.4.2.10.3), pérdidas ASHRAE con la compresión de la red (4 %). Con redes "
-           "seleccionadas actúa en ellas; sin selección, en todas. Si ya lo tienen, lo quita.")
+           "seleccionadas actúa en ellas; si no, te pregunta en qué red (o en todas). Si ya lo tienen, lo quita.")
 
     def Activated(self):
         doc = App.ActiveDocument
@@ -498,6 +517,15 @@ class CmdFlex(_Cmd):
         if not nets:
             _warn("No hay redes: traza una red con difusores primero.")
             return
+        if not sel and len(nets) > 1:              # varias redes: se pregunta en cuál (no se supone «todas»)
+            opts = [f"Todas las redes ({len(nets)})"] + [n.Label for n in nets]
+            item, ok = QtWidgets.QInputDialog.getItem(Gui.getMainWindow(), "RedAire · Flexible a difusores",
+                                                      "¿En qué red pongo (o quito) el flexible de los difusores?",
+                                                      opts, 0, False)
+            if not ok or item not in opts:
+                return
+            if opts.index(item) > 0:
+                nets = [nets[opts.index(item) - 1]]
         on = not all(getattr(n, "FlexibleDifusores", False) for n in nets)
         objects.begin(doc, "Flexible a difusores")
         for n in nets:
@@ -1142,7 +1170,7 @@ def sheet_discipline(doc) -> str:
     """Disciplina del título de la lámina: la del ambiente del proyecto (garaje → ventilación)."""
     try:
         from . import ambientes
-        if ambientes.current(doc) == "garaje":
+        if ambientes.is_garage(doc):
             return "Ventilación de garaje"
     except Exception:
         pass
@@ -1446,6 +1474,24 @@ class CmdFireDamper(_Cmd):
         damper_tool.start(doc)
 
 
+class CmdFireDuct(_Cmd):
+    """Conducto EI (foseado de placa rosa en interior, Jeremias SV-FT en verticales por fachada) en vez de compuerta."""
+    ICON = "RedAire_FireDuct.svg"
+    MENU = "Conducto EI (foseado)"
+    TIP = ("Pincha el tramo: elige el motivo (paso de sector, vertical por fachada cerca de una ventana u otro) y dónde "
+           "va (interior: foseado de placa rosa; exterior: conducto Jeremias SV-FT). Te dice la EI que pide la norma "
+           "(DB-SI SI 3-8 c: EI 60 en redes de humos, sin compuerta; SI 1 3.2; fachada a menos de 1,50 m de huecos: "
+           "EI 30, CU 58/13 de Madrid) y si lo elegido la cubre. Va al BC3 (ml), al DXF y al IFC.")
+
+    def Activated(self):
+        doc = App.ActiveDocument
+        if not _networks(doc):
+            _warn("Aún no hay conductos: dibuja la red (Pasos o R, T). El conducto EI se marca sobre un tramo.")
+            return
+        from . import fire_duct_tool
+        fire_duct_tool.start(doc)
+
+
 class CmdAmbiente(_Cmd):
     """Ambiente del proyecto (garaje, viviendas, oficinas…): prepara el proyecto y añade sus comprobaciones."""
     ICON = "RedAire_Ambiente.svg"
@@ -1480,7 +1526,7 @@ class _CmdGarage(_Cmd):
     def IsActive(self):
         from . import ambientes
         doc = App.ActiveDocument
-        return doc is not None and ambientes.current(doc) == "garaje"
+        return ambientes.is_garage(doc)
 
 
 class CmdGarageSetup(_CmdGarage):
@@ -1515,8 +1561,8 @@ class CmdGarageArea(_CmdGarage):
     """Garaje: dibujar la zona de garaje de la planta activa (contorno y área = superficie útil)."""
     ICON = "RedAire_GarageArea.svg"
     MENU = "Zona de garaje"
-    TIP = ("Marca el contorno del garaje en la planta activa: pincha sus esquinas sobre el DXF (Enter termina) o "
-           "selecciona antes una polilínea cerrada. Su área es la superficie útil de la planta y su contorno el "
+    TIP = ("Marca el contorno del garaje en la planta activa: pincha sus esquinas sobre el DXF (Enter termina), "
+           "pincha dentro (I: el contorno sale de muros y pilares del plano) o selecciona antes una polilínea cerrada. Su área es la superficie útil de la planta y su contorno el "
            "de las zonas de extracción.")
 
     def Activated(self):
@@ -1524,12 +1570,123 @@ class CmdGarageArea(_CmdGarage):
         zone_tool.start(App.ActiveDocument)
 
 
+class CmdFloorSlope(_CmdGarage):
+    """Garaje: zona de suelo en pendiente (rampa…): el cálculo avisa si bajo un conducto no queda la altura libre."""
+    ICON = "RedAire_FloorSlope.svg"
+    MENU = "Suelo en pendiente"
+    TIP = ("Marca una zona donde el suelo no está a la cota de la planta (rampa, zona inclinada): sus esquinas, el "
+           "punto más bajo y el más alto con su altura. Al calcular, RedAire AVISA en cada tramo bajo el que no quede "
+           "la altura libre de paso de la planta (CTE DB-SUA 2: 2,20 m; Madrid 2,10 m puntual bajo conductos). No "
+           "cambia el conducto.")
+
+    def Activated(self):
+        from . import slope_tool
+        slope_tool.start(App.ActiveDocument)
+
+
+class CmdReadPlan(_Cmd):
+    """Reconocer el plano de arquitectura de la planta activa: qué es cada capa (gui/arq_tool.py)."""
+    ICON = "RedAire_ReadPlan.svg"
+    MENU = "Reconocer plano"
+    TIP = ("Lee el plano de la planta activa (DXF, DWG o PDF) y te propone qué es cada capa: muros, pilares, puertas, "
+           "ventanas, rótulos de locales, plazas, coches, superficies… con el porqué. Lo corriges y aceptas; se "
+           "recuerda para el siguiente plano. Con ello se cuentan plazas, se leen los locales y se pincha dentro.")
+    UNDO = ""
+
+    def IsActive(self):
+        from . import ambientes
+        doc = App.ActiveDocument
+        return doc is not None and ambientes.current(doc) in ("garaje", "ventilacion_viviendas")
+
+    def Activated(self):
+        from . import arq_tool
+        arq_tool.run_recognize(App.ActiveDocument)
+
+
+class CmdCountParking(_CmdGarage):
+    """Garaje: contar las plazas de la planta activa en su plano (bloques, rectángulos y rayas)."""
+    ICON = "RedAire_CountParking.svg"
+    MENU = "Contar plazas"
+    TIP = ("Busca las plazas en el plano de la planta activa (dentro de la zona de garaje si ya está marcada): bloques "
+           "de coche o plaza, recintos con tamaño de plaza y huecos entre rayas. Marca cada una en la vista y te "
+           "propone el número; al aceptar pasa a las plazas de la planta.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import arq_tool
+        arq_tool.start_count(App.ActiveDocument)
+
+
+class _CmdAsBuilt(_Cmd):
+    """Base de los botones del as-built de garaje: activos solo con el ambiente «asbuilt_garaje»."""
+
+    def IsActive(self):
+        from . import ambientes
+        doc = App.ActiveDocument
+        return doc is not None and ambientes.current(doc) == "asbuilt_garaje"
+
+
+class CmdAsBuiltLayers(_CmdAsBuilt):
+    """As-built: qué capas del plano son conductos, etiquetas y rejillas; parte del plano y altura del eje."""
+    ICON = "RedAire_AsBuiltLayers.svg"
+    MENU = "Capas de la instalación"
+    TIP = ("As-built: te propongo qué capas del plano de la planta activa son conductos de extracción, de "
+           "impulsión, etiquetas (medidas y caudales) y rejillas; lo corriges y aceptas. Si el plano trae varias "
+           "copias de la planta, eliges la de la instalación con dos clics. Y la altura del eje de los conductos.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import asbuilt_tool
+        asbuilt_tool.start_layers(App.ActiveDocument)
+
+
+class CmdAsBuiltBuild(_CmdAsBuilt):
+    """As-built: crear la red de RedAire (tramos con su medida bloqueada y rejillas con su caudal) desde el plano."""
+    ICON = "RedAire_AsBuiltBuild.svg"
+    MENU = "Reconstruir conductos y rejillas"
+    TIP = ("As-built: saca del plano cada tramo con su medida (bloqueada, como en obra) y cada rejilla con su "
+           "caudal, y los crea como red de RedAire a la cota de su planta: luego se calcula, se comprueba, se "
+           "mide y se modifica como cualquier red. Lo que no puede leer, te lo dice.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import asbuilt_tool
+        asbuilt_tool.build(App.ActiveDocument)
+
+
+class CmdAsBuiltAlign(_CmdAsBuilt):
+    """As-built: mover la red reconstruida encima de la planta de arquitectura (dos clics)."""
+    ICON = "RedAire_AsBuiltAlign.svg"
+    MENU = "Alinear la red con la planta"
+    TIP = ("As-built: si la instalación estaba en otra copia del plano, pincha un punto junto a la red (la esquina "
+           "de un pilar) y el mismo punto en la planta de arquitectura: la red se mueve entera.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import asbuilt_tool
+        asbuilt_tool.start_align(App.ActiveDocument)
+
+
+class CmdAsBuiltMeasure(_CmdAsBuilt):
+    """As-built: m² de chapa y rejillas por medida, por planta y en total."""
+    ICON = "RedAire_AsBuiltMeasure.svg"
+    MENU = "Medición de chapa y rejillas"
+    TIP = ("As-built: m² de chapa (UNE 100716), metros de conducto circular (UNE 100717) y rejillas por medida, "
+           "por planta y en total, sacados del plano; se puede guardar en CSV.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import asbuilt_tool
+        asbuilt_tool.measure(App.ActiveDocument)
+
+
 class CmdGarageZones(_CmdGarage):
     """Garaje: zonas de influencia (Voronoi) de las rejillas de extracción de cada planta."""
     ICON = "RedAire_GarageZones.svg"
     MENU = "Zonas de extracción (Voronoi)"
     TIP = ("Dibuja en cada planta la zona más cercana a cada rejilla de extracción (Voronoi): verde si todas "
-           "tienen ≤ 100 m² y ningún punto a 10 m o más; rojo si no. Separación < 10 m: CTE HS 3 3.1.4.2-3 b.")
+           "tienen ≤ 100 m² (HS 3 3.1.4.2-3 a); rojo si no. El punto más lejano de cada zona es solo un dato. "
+           "Separación < 10 m entre rejillas: CTE HS 3 3.1.4.2-3 b (Comprobar CTE).")
 
     def Activated(self):
         from . import ambientes
@@ -1561,8 +1718,10 @@ class CmdGarageCFD(_CmdGarage):
         from . import floors as fl
         doc = App.ActiveDocument
         fls = fl.floors(doc)
-        f = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+        f = fl.work_floor(doc, what="barrido del aire")
         if f is None:
+            if fls:                                  # ha cancelado la pregunta de planta
+                return
             _warn("Crea antes las plantas del garaje (Datos del garaje).")
             return
         if f.Name in cfd.RUNS and f.Name in cfd.LAST:      # calculando: solo vuelve a abrir el cuadro
@@ -1590,6 +1749,46 @@ class CmdGarageDistribute(_CmdGarage):
         from . import ambientes
         ambientes.run_distribute(App.ActiveDocument)
         auto_calculate(App.ActiveDocument)
+
+
+class CmdGrilleLayout(_CmdGarage):
+    """Garaje: rejillas propuestas a lo largo de un conducto (gui/grille_layout_tool.py)."""
+    ICON = "RedAire_GrilleLayout.svg"
+    MENU = "Rejillas a lo largo del conducto"
+    TIP = ("Pincha el conducto: RedAire propone cuántas rejillas y dónde (1 cada 100 m² de su zona, < 10 m "
+           "entre ellas, 4·q y Voronoi ≤ 100 m²) y las enseña en la vista. Cambia el número, el modelo o la cara "
+           "si quieres; Aceptar las pone y las conecta. Para ponerlas a mano: «Colocar rejillas (imán)».")
+
+    def Activated(self):
+        from . import grille_layout_tool
+        grille_layout_tool.start(App.ActiveDocument)
+
+
+class CmdFanRoom(_Cmd):
+    """Sala de ventiladores (gui/fan_room_tool.py): piezas a su medida, qué no cabe y detalle DXF de la sala."""
+    ICON = "RedAire_FanRoom.svg"
+    MENU = "Sala de ventiladores"
+    TIP = ("Pincha las esquinas de la sala (o dentro, con el plano) y su altura libre: RedAire dibuja cada pieza a "
+           "su medida (ventilador y accesorios, codos, reducciones, tes, compuertas, silenciador) y marca en rojo "
+           "lo que se mete en el muro o el techo o choca, y en ámbar lo que ha tenido que achicar. Cámbiala con "
+           "«Pieza especial», «Repasar», y saca el detalle DXF de la sala (planta y cortes).")
+
+    def Activated(self):
+        from . import fan_room_tool
+        fan_room_tool.start(App.ActiveDocument)
+
+
+class CmdGarageOutlet(_CmdGarage):
+    """Garaje: por dónde sale el aire de cada extractor (OCAS de Madrid art. 20 y anexo I; HS 3 3.2.1.4)."""
+    ICON = "RedAire_GarageOutlet.svg"
+    MENU = "Salida del aire"
+    TIP = ("Por dónde sale el aire de cada extractor: cubierta (3 m a tomas y ventanas; en Madrid 1 m sobre los "
+           "edificios de 15 m, OCAS anexo I), zona pisable (2,5 m de altura, 15 m al hueco, protección de 2,5 m) o "
+           "calzada por rejilla (bajo rasante, ≤ 4 m/s). Te pide solo los datos del caso y te dice si cumple.")
+
+    def Activated(self):
+        from . import garage_outlet
+        garage_outlet.dialog(App.ActiveDocument)
 
 
 class CmdGarageCheck(_CmdGarage):
@@ -1625,6 +1824,42 @@ class CmdRoom(_CmdZonas):
     def Activated(self):
         from . import zonas
         zonas.start(App.ActiveDocument)
+
+
+class _CmdClima(_Cmd):
+    """Base de los botones de los locales climatizados: activos en los ambientes de climatización."""
+
+    def IsActive(self):
+        from . import ambientes
+        doc = App.ActiveDocument
+        return doc is not None and str(ambientes.current(doc) or "").startswith("clima_")
+
+
+class CmdClimaLocal(_CmdClima):
+    """Climatización: dibujar un local climatizado; su caudal sale de la ocupación y del IDA del uso."""
+    ICON = "RedAire_ClimaLocal.svg"
+    MENU = "Local climatizado"
+    TIP = ("Pincha las esquinas del local (o I y un clic dentro: el contorno sale del plano), o selecciona su "
+           "polilínea cerrada. Al cerrarlo eliges la zona de ocupación (CTE DB-SI) y, si las tienes, las personas y "
+           "el caudal por carga térmica: sale el aire exterior del RITE (IDA del uso) y el caudal del local, que se "
+           "reparte solo en sus difusores.")
+
+    def Activated(self):
+        from . import clima_local
+        clima_local.start(App.ActiveDocument)
+
+
+class CmdClimaReparto(_CmdClima):
+    """Climatización: el caudal de cada local, a partes iguales en sus difusores de impulsión."""
+    ICON = "RedAire_ClimaReparto.svg"
+    MENU = "Caudal por local"
+    TIP = ("Pone en cada difusor de impulsión el caudal de su local (ocupación × l/s por persona del IDA, o el de "
+           "carga térmica si es mayor) a partes iguales, y recalcula. Avisa de los locales sin difusores y de los "
+           "difusores fuera de todo local.")
+
+    def Activated(self):
+        from . import clima_local
+        clima_local.reparto(App.ActiveDocument, show=True)
 
 
 class CmdRoomSetup(_CmdZonas):
@@ -1752,6 +1987,20 @@ class CmdDwRoom(_CmdViv):
         viviendas.start(App.ActiveDocument)
 
 
+class CmdDwFromPlan(_CmdViv):
+    """Ventilación de viviendas: locales de una vivienda leídos de los rótulos del plano (gui/arq_tool.py)."""
+    ICON = "RedAire_DwFromPlan.svg"
+    MENU = "Locales desde el plano"
+    TIP = ("Pincha dos esquinas que abarquen una vivienda: leo sus rótulos (DORMITORIO, SALÓN, COCINA, BAÑO…) y la "
+           "superficie escrita, saco el contorno de cada local de los muros y puertas y te propongo la tabla con tipo "
+           "y área. Al aceptar se crean los locales y se cuentan los dormitorios.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import arq_tool
+        arq_tool.start_rooms(App.ActiveDocument)
+
+
 class CmdDwSetup(_CmdViv):
     """Ventilación de viviendas: dormitorios, bocas, aireadores y tipo de cada local, con caudales y aberturas."""
     ICON = "RedAire_DwSetup.svg"
@@ -1832,11 +2081,17 @@ class CmdNetwork(_Cmd):
         Gui.ActiveDocument.setEdit(net.Name, 0)
 
 
+def _ask_floor(doc, what: str = "") -> bool:
+    """Antes de pedir un clic: deja clara la planta de trabajo (la pregunta si la activa no es de este documento y
+    hay varias). False si el técnico cancela."""
+    from . import floors as fl
+    return not fl.floors(doc) or fl.work_floor(doc, what=what) is not None
+
+
 def _work_point_z(doc) -> float:
     """Cota del eje de conductos de la planta activa (suelo + altura de instalación); 0 sin plantas."""
     from . import floors as fl
-    fls = fl.floors(doc)
-    f = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+    f = fl.work_floor(doc, ask=False)
     if f is None:
         return 0.0
     return float(f.Cota) + float(getattr(f, "AlturaInstalacion", 0.0) or 0.0)
@@ -1901,6 +2156,11 @@ def fan_setup_dialog(src):
     c_ub.addItems(list(objects.LOCATIONS))
     lay.addRow("¿Inmerso en la zona de humos?", c_ub)
     impulsor = getattr(src, "FuncionGaraje", "") == "impulsor"
+    c_rep = QtWidgets.QCheckBox(f"Igual para los siguientes {'impulsores' if impulsor else 'extractores'} "
+                                "(no vuelvo a preguntar; lo verás en la barra de estado)")
+    c_rep.setChecked(True)
+    c_rep.setToolTip("Se copia este ajuste a cada nuevo ventilador de la misma función en plantas con el mismo "
+                     "control de humo. Para que vuelva a preguntar, desmarca RepetirAjuste en este ventilador.")
 
     def on_ub(_=None):
         """Clase de humos según la ubicación: extractor siempre (CTE SI 3-8: F300 60; con la UNE, F400 90); impulsor
@@ -1915,10 +2175,144 @@ def fan_setup_dialog(src):
     add_help(bb, "RedAire_GarageExtractor")
     bb.accepted.connect(dlg.accept)
     bb.rejected.connect(dlg.reject)
+    lay.addRow(c_rep)
     lay.addRow(bb)
     ok = dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()
     if ok:
         apply_fan_setup(src, c_cat.currentText(), c_hum.currentText(), c_mon.currentText(), c_ub.currentText())
+        _set_repeat(src, c_rep.isChecked())
+        src.Document.recompute()
+    return ok
+
+
+def _set_repeat(src, on: bool) -> None:
+    """Propiedad RepetirAjuste del ventilador de garaje: su ajuste se copia a los siguientes de su función."""
+    if not hasattr(src, "RepetirAjuste"):
+        src.addProperty("App::PropertyBool", "RepetirAjuste", "Garaje",
+                        "Copiar catálogo, clase de humos, montaje y ubicación de este ventilador a los siguientes de "
+                        "su función (sin volver a preguntar). Desmárcalo para que RedAire pregunte otra vez")
+    src.RepetirAjuste = bool(on)
+
+
+def _smoke_of(src) -> bool:
+    """Control de humo de la planta del ventilador (por su cota)."""
+    try:
+        from .floors import floor_for_z
+        f = floor_for_z(src.Document, float(src.Placement.Base.z))
+        return bool(getattr(f, "ControlHumo", False)) if f is not None else False
+    except Exception:
+        return False
+
+
+def fan_template(src):
+    """Ventilador anterior de la misma función, con RepetirAjuste y en una planta con el mismo control de humo, del
+    que se copia el ajuste (o None: se pregunta)."""
+    role = getattr(src, "FuncionGaraje", "")
+    smoke = _smoke_of(src)
+    cands = [o for o in src.Document.Objects if o is not src and objects.proxy_type(o) == "RedAire_Source"
+             and getattr(o, "FuncionGaraje", "") == role and getattr(o, "RepetirAjuste", False)
+             and _smoke_of(o) == smoke]
+    return cands[-1] if cands else None
+
+
+def fan_setup(src):
+    """Ajuste del ventilador de garaje recién colocado: copia el del anterior si el técnico lo pidió (y lo dice en
+    la barra de estado y en la consola), o abre el cuadro."""
+    tpl = fan_template(src)
+    if tpl is None:
+        return fan_setup_dialog(src)
+    apply_fan_setup(src, str(tpl.Catalogo), str(tpl.TemperaturaHumos), str(tpl.Montaje),
+                    str(getattr(tpl, "Ubicacion", "")))
+    _set_repeat(src, True)
+    src.Document.recompute()
+    txt = (f"{src.Label}: igual que {tpl.Label} ({tpl.Catalogo}, {tpl.TemperaturaHumos}, {tpl.Montaje}, "
+           f"{getattr(tpl, 'Ubicacion', '')}). Cámbialo en Propiedades; para que pregunte, desmarca RepetirAjuste.")
+    App.Console.PrintMessage("RedAire: " + txt + "\n")
+    try:
+        Gui.getMainWindow().statusBar().showMessage("RedAire: " + txt, 15000)
+    except Exception:
+        pass
+    return True
+
+
+#: qué equipo se coloca con «Ventilador / UTA» según el ambiente (el primero sale propuesto, el técnico lo cambia)
+SOURCE_KINDS = {
+    "clima": ("UTA", "Ventilador", "Extractor"),
+    "ventilacion_viviendas": ("Extractor", "Ventilador"),
+    "": ("Ventilador", "UTA", "Extractor"),
+}
+
+
+def source_kinds(ambiente: str):
+    """Equipos que se ofrecen al colocar el origen de una red en ese ambiente (sin garaje ni zonas comunes)."""
+    if ambiente.startswith("clima_"):
+        return SOURCE_KINDS["clima"]
+    return SOURCE_KINDS.get(ambiente, SOURCE_KINDS[""])
+
+
+def apply_source_setup(src, nombre: str, catalogo: str, montaje: str, perdidas: float) -> None:
+    """Lo elegido en el cuadro del equipo recién colocado: nombre (tipo), catálogo, montaje y pérdidas internas."""
+    if nombre:
+        src.Nombre = nombre
+        src.Label = nombre
+    if catalogo in (src.getEnumerationsOfProperty("Catalogo") or []):
+        src.Catalogo = catalogo
+    if montaje in (src.getEnumerationsOfProperty("Montaje") or []):
+        src.Montaje = montaje
+    src.PerdidasInternas = max(0.0, float(perdidas or 0.0))
+
+
+def source_setup_dialog(src):
+    """Al colocar el ventilador o la UTA (fuera del garaje y de zonas comunes, que tienen su cuadro): pregunta qué
+    equipo es, de qué fabricante y serie, cómo va montado y sus pérdidas internas. Antes quedaba como «UTA» sin
+    catálogo y sin preguntar nada («Acompaña siempre al técnico»; multifabricante: el técnico elige)."""
+    if not App.GuiUp:
+        return None
+    from ..core import equipment as eq
+    from . import ambientes
+    kinds = list(source_kinds(ambientes.current(src.Document) or ""))
+    cats = ["ninguno (curva a mano en Propiedades)"] + eq.fan_families("ventilador")
+    dlg = QtWidgets.QDialog(Gui.getMainWindow())
+    dlg.setWindowTitle(f"RedAire · {src.Label}")
+    lay = QtWidgets.QFormLayout(dlg)
+    info = QtWidgets.QLabel("Dime qué equipo es y de qué fabricante. Con una serie de catálogo, RedAire elige el "
+                            "modelo y su ajuste con el caudal y la presión calculados (el más pequeño que cumple). "
+                            "Sin catálogo, pon su curva en Propiedades: sin curva no se comprueba el punto de "
+                            "trabajo. Las pérdidas internas (filtros, baterías, recuperador) son las de la ficha del "
+                            "equipo; 0 = no tiene. Todo se cambia luego en Propiedades.")
+    info.setWordWrap(True)
+    info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
+    lay.addRow(info)
+    c_kind = QtWidgets.QComboBox()
+    c_kind.setEditable(True)                          # se puede escribir otro nombre (VE-01, UTA-2…)
+    c_kind.addItems(kinds)
+    lay.addRow("Equipo:", c_kind)
+    c_cat = QtWidgets.QComboBox()
+    c_cat.addItems(cats)
+    lay.addRow("Fabricante y serie:", c_cat)
+    tip = QtWidgets.QLabel("¿No está tu equipo? Añádelo desde su ficha en «Biblioteca propia» (R, 5).")
+    tip.setStyleSheet("QLabel { color: #555; }")
+    lay.addRow(tip)
+    c_mon = QtWidgets.QComboBox()
+    c_mon.addItems(objects.MOUNTINGS)
+    lay.addRow("Montaje:", c_mon)
+    s_dp = QtWidgets.QDoubleSpinBox()
+    s_dp.setRange(0.0, 3000.0)
+    s_dp.setDecimals(0)
+    s_dp.setSuffix(" Pa")
+    s_dp.setValue(float(getattr(src, "PerdidasInternas", 0.0) or 0.0))
+    lay.addRow("Pérdidas internas (ficha):", s_dp)
+    bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    from .whatsthis import add_help
+    add_help(bb, "RedAire_Source")
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    lay.addRow(bb)
+    ok = dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()
+    if ok:
+        cat = c_cat.currentText()
+        apply_source_setup(src, c_kind.currentText().strip(), "ninguno" if cat.startswith("ninguno") else cat,
+                           c_mon.currentText(), s_dp.value())
         src.Document.recompute()
     return ok
 
@@ -1936,8 +2330,10 @@ def _pick_source_point(role: str = ""):
     Luego se traza el conducto desde él (R, T). ``role``: garaje, «extractor» o «impulsor»."""
     from .floors import PickPoints
     doc = App.ActiveDocument
-    z = _work_point_z(doc)
     what = role or "ventilador"
+    if not _ask_floor(doc, what):
+        return None
+    z = _work_point_z(doc)
 
     def done(pts):
         x, y = pts[0][:2]
@@ -1946,7 +2342,14 @@ def _pick_source_point(role: str = ""):
         objects.end(doc)
         doc.recompute()
         if role:
-            fan_setup_dialog(s)
+            fan_setup(s)                             # el del anterior si se pidió «igual para los siguientes»
+            try:                                     # ¿ha caído en el cuarto de ventiladores del plano?
+                from .fan_room_tool import offer_from_fan
+                offer_from_fan(s)
+            except Exception as e:
+                App.Console.PrintWarning(f"RedAire: sala de ventiladores: {e}\n")
+        else:
+            source_setup_dialog(s)                   # qué equipo, fabricante, montaje y pérdidas: se pregunta
         App.Console.PrintMessage(f"RedAire: {s.Label} en ({x:.0f}, {y:.0f}, {z:.0f}). Ahora traza el conducto "
                                  "desde él (R, T).\n")
     bar = Gui.getMainWindow().statusBar()
@@ -1979,8 +2382,9 @@ class CmdSource(_Cmd):
                   "o no selecciones nada y haz clic en la planta.")
             return
         objects.begin(App.ActiveDocument, "Ventilador")
-        objects.make_source(pts[0])
+        s = objects.make_source(pts[0])
         objects.end(App.ActiveDocument)
+        source_setup_dialog(s)                       # qué equipo, fabricante, montaje y pérdidas: se pregunta
         auto_calculate(App.ActiveDocument)
 
 
@@ -2024,22 +2428,32 @@ class CmdGarageNatural(_Cmd):
 
     def Activated(self):
         from .floors import PickPoints
+        from . import ambientes, floors as fl
         doc = App.ActiveDocument
+        if not _ask_floor(doc, "rejilla de admisión natural"):
+            return
         z = _work_point_z(doc)
         bar = Gui.getMainWindow().statusBar()
+        f = fl.floor_for_z(doc, z)
+        pick = None
+        if f is not None and str(getattr(f, "Ventilacion", "mecánica")) == "natural":   # HS 3 3.1.4.1
+            pick = ambientes.natural_choice_dialog(doc, f, z)
+            if pick is None:
+                return
+            z = float(f.Cota) + pick[2]
 
         def done(pts):
             x, y = pts[0][:2]
             objects.begin(doc, "Rejilla de admisión natural")
             o = objects.make_natural_opening(App.Vector(x, y, z), doc)
+            if pick is not None:
+                o.Funcion, o.Fachada = pick[0], pick[1]
             objects.end(doc)
             doc.recompute()
-            from . import ambientes
-            msg = (f"{o.Label} (KOOLAIR 210-TA) en ({x:.0f}, {y:.0f}). {ambientes.natural_hint(doc, z)} "
-                   "Otra: vuelve a pulsar el botón.")
+            msg = (f"{o.Label} (KOOLAIR 210-TA{', ' + pick[0] + ', fachada ' + pick[1] if pick else ''}) en "
+                   f"({x:.0f}, {y:.0f}). {ambientes.natural_hint(doc, z)} Otra: vuelve a pulsar el botón.")
             App.Console.PrintMessage("RedAire: " + msg + "\n")
             bar.showMessage("RedAire: " + msg, 20000)
-        from . import ambientes
         bar.showMessage("RedAire: clic donde va la rejilla de admisión natural, en la fachada (Esc cancela). "
                         + ambientes.natural_hint(doc, z))
         CmdGarageNatural.active = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
@@ -2228,9 +2642,10 @@ class CmdGarageCO(_Cmd):
         from ..core import gas_detection as gd
         doc = App.ActiveDocument
         fls = fl.floors(doc)
-        f = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+        f = fl.work_floor(doc, what="detección de CO")
         if f is None:
-            App.Console.PrintWarning("RedAire: crea antes las plantas del garaje (Datos del garaje).\n")
+            if not fls:
+                _warn("Crea antes las plantas del garaje (Datos del garaje).")
             return
         choice = amb.co_dialog(doc, f)
         if choice is None:
@@ -2294,7 +2709,9 @@ class CmdFanPanel(_Cmd):
         from .floors import PickPoints
         doc = App.ActiveDocument
         fls = fl.floors(doc)
-        f = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+        f = fl.work_floor(doc, what="cuadro")
+        if fls and f is None:
+            return
         z = (float(f.Cota) if f is not None else 0.0) + 1500.0
         bar = Gui.getMainWindow().statusBar()
 
@@ -2490,7 +2907,10 @@ class CmdWarnings(_Cmd):
             return
         auto_calculate(doc, show=False)
         n = inspect_tool.show_marks(doc, True)
-        _mark("comprobado")
+        _mark("avisos_vistos")
+        from . import ambientes
+        if ambientes.current(doc) != "asbuilt_garaje":     # en el as-built, «revisar» es Comprobar la normativa
+            _mark("comprobado")
         msg = (f"{n} elementos con avisos marcados en rojo: haz clic en uno con «Consultar» para ver qué "
                "le pasa y cómo arreglarlo. Pulsa de nuevo este botón para quitar las marcas."
                if n else "Sin avisos: todo cumple. Siguiente: el informe y el BC3.")
@@ -2784,7 +3204,9 @@ class CmdRecovery(_Cmd):
         prm.SetString("RecuperadorGiro", orient)
         fls = fl.floors(doc)
         if f is None and fls:                          # sin local: la planta activa
-            f = next((x for x in fls if x.Label == fl._active_label()), fls[0])
+            f = fl.work_floor(doc, what="recuperador")
+            if f is None:
+                return
         z = (float(f.Cota) + float(getattr(f, "AlturaInstalacion", 2500.0) or 2500.0)) if f is not None else 0.0
         bar = Gui.getMainWindow().statusBar()
         where = f"en {room.Label}" if room is not None else (f"en {f.Label}" if f is not None else "")
@@ -2938,7 +3360,8 @@ class CmdRoofRiser(_CmdZonas):
     def IsActive(self):
         from . import ambientes
         doc = App.ActiveDocument
-        return doc is not None and ambientes.current(doc) in ("zonas_comunes", "ventilacion_viviendas")
+        return doc is not None and (ambientes.current(doc) in ("zonas_comunes", "ventilacion_viviendas")
+                                    or ambientes.is_garage(doc))
 
     def Activated(self):
         from . import riser_tool
@@ -3026,6 +3449,8 @@ COMMANDS = {
     "RedAire_Branch": CmdBranch(),
     "RedAire_Guide": CmdGuide(),
     "RedAire_Place": CmdPlace(),
+    "RedAire_GrilleLayout": CmdGrilleLayout(),
+    "RedAire_FanRoom": CmdFanRoom(),
     "RedAire_Connect": CmdConnect(),
     "RedAire_Series": CmdSeries(),
     "RedAire_Floors": CmdFloors(),
@@ -3059,6 +3484,7 @@ COMMANDS = {
     "RedAire_Recovery": CmdRecovery(),
     "RedAire_BIM": CmdBIM(),
     "RedAire_IFC": CmdIFC(),
+    "RedAire_AllDocs": CmdAllDocs(),
     "RedAire_Help": CmdHelp(),
     "RedAire_CheatSheet": CmdCheatSheet(),
     "RedAire_Organizer": CmdOrganizer(),
@@ -3067,6 +3493,7 @@ COMMANDS = {
     "RedAire_Clash": CmdClash(),
     "RedAire_FireDampers": CmdFireDampers(),
     "RedAire_FireDamper": CmdFireDamper(),
+    "RedAire_FireDuct": CmdFireDuct(),
     "RedAire_Ambiente": CmdAmbiente(),
     "RedAire_Start": CmdStart(),
     "RedAire_GarageDistribute": CmdGarageDistribute(),
@@ -3081,16 +3508,27 @@ COMMANDS = {
     "RedAire_GarageZones": CmdGarageZones(),
     "RedAire_GarageCFD": CmdGarageCFD(),
     "RedAire_GarageArea": CmdGarageArea(),
+    "RedAire_FloorSlope": CmdFloorSlope(),
+    "RedAire_ReadPlan": CmdReadPlan(),
+    "RedAire_CountParking": CmdCountParking(),
     "RedAire_Structure": CmdStructure(),
     "RedAire_FirePanel": CmdFirePanel(),
+    "RedAire_GarageOutlet": CmdGarageOutlet(),
     "RedAire_FittingChoice": CmdFittingChoice(),
     "RedAire_GarageCheck": CmdGarageCheck(),
+    "RedAire_AsBuiltLayers": CmdAsBuiltLayers(),
+    "RedAire_AsBuiltBuild": CmdAsBuiltBuild(),
+    "RedAire_AsBuiltAlign": CmdAsBuiltAlign(),
+    "RedAire_AsBuiltMeasure": CmdAsBuiltMeasure(),
     "RedAire_Room": CmdRoom(),
     "RedAire_RoomSetup": CmdRoomSetup(),
     "RedAire_RoomVent": CmdRoomVent(),
     "RedAire_RoomDistribute": CmdRoomDistribute(),
+    "RedAire_ClimaLocal": CmdClimaLocal(),
+    "RedAire_ClimaReparto": CmdClimaReparto(),
     "RedAire_RoomCheck": CmdRoomCheck(),
     "RedAire_DwRoom": CmdDwRoom(),
+    "RedAire_DwFromPlan": CmdDwFromPlan(),
     "RedAire_DwSetup": CmdDwSetup(),
     "RedAire_DwDistribute": CmdDwDistribute(),
     "RedAire_DwCheck": CmdDwCheck(),

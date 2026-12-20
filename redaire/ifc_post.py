@@ -49,6 +49,22 @@ def _pset(product) -> Dict[str, object]:
     return out
 
 
+def _neg_reals(f) -> int:
+    """IfcReal negativos (p. ej. la corrección UNE 92315 de una derivación): el exportador de FreeCAD los deja en 0,
+    así que core/bim los escribe como texto «IfcReal:-0.455»; aquí vuelven a ser IfcReal."""
+    from .core.bim import NEG_REAL
+    n = 0
+    for p in f.by_type("IfcPropertySingleValue"):
+        v = p.NominalValue
+        if v is not None and v.is_a("IfcLabel") and str(v.wrappedValue).startswith(NEG_REAL):
+            try:
+                p.NominalValue = f.create_entity("IfcReal", float(str(v.wrappedValue)[len(NEG_REAL):]))
+                n += 1
+            except ValueError:
+                pass
+    return n
+
+
 def _enum_items(f, entity: str):
     """Valores posibles del PredefinedType de una clase en el esquema del fichero."""
     import ifcopenshell
@@ -79,6 +95,7 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     n_guid = _globalids(f)
     _dbg("spatial")
     _spatial(f, context)
+    _neg_reals(f)
     _dbg("sistemas")
     systems: "OrderedDict[str, list]" = OrderedDict()
     sys_enum: Dict[str, str] = {}
@@ -117,8 +134,12 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     storeys = _storeys(f, owner, context)
     _dbg("estandar")
     std = _standard(f)
+    _dbg("materiales")
+    n_mat = _materials(f, owner)
     _dbg("aislamientos")
     n_cov = _coverings(f, owner)
+    _dbg("clasificacion")
+    n_cls = _classify(f, owner)
     _dbg("colores")
     painted = _colors(f)
     _dbg("escribir")
@@ -126,7 +147,36 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     _dbg("fin")
     return {"sistemas": list(systems), "tipos": typed, "puertos": n_ports, "conexiones": n_links,
             "plantas": storeys, "estandar": std, "colores": painted,
-            "aislamientos": n_cov, "globalid_estables": n_guid}
+            "aislamientos": n_cov, "materiales": n_mat, "clasificados": n_cls, "globalid_estables": n_guid}
+
+
+def _classify(f, owner) -> int:
+    """Clasificación GuBIMClass v1.2 (core/gubimclass.py): IfcClassification + una IfcClassificationReference por
+    código, asociada a sus elementos. Devuelve cuántos elementos quedan clasificados."""
+    import ifcopenshell.guid
+    from .core import gubimclass as gbc
+    items = []
+    smoke = set()
+    for prod in f.by_type("IfcElement"):
+        props = _pset(prod)
+        items.append((prod, props))
+        if prod.is_a("IfcFan") and gbc.is_smoke_fan(props):
+            smoke.update(c.strip() for c in str(props.get("Circuito", "")).split(" | ") if c.strip())
+    groups: "OrderedDict[str, list]" = OrderedDict()
+    for prod, props in items:
+        circs = {c.strip() for c in str(props.get("Circuito", "")).split(" | ")}
+        c = gbc.code(prod.is_a(), getattr(prod, "PredefinedType", None), props, bool(circs & smoke))
+        if c:
+            groups.setdefault(c, []).append(prod)
+    if not groups:
+        return 0
+    cls = f.createIfcClassification(gbc.SOURCE, gbc.EDITION, None, gbc.NAME,
+                                    "Clasificación de elementos constructivos por su función (GuBIMCat)",
+                                    gbc.LOCATION, None)
+    for c, prods in sorted(groups.items()):
+        ref = f.createIfcClassificationReference(None, c, gbc.TITLES.get(c), cls, None, None)
+        f.createIfcRelAssociatesClassification(ifcopenshell.guid.new(), owner, f"{gbc.NAME} {c}", None, prods, ref)
+    return sum(len(p) for p in groups.values())
 
 
 def _dbg(step):
@@ -352,6 +402,41 @@ def _standard(f) -> dict:
             ifcopenshell.api.run("pset.edit_pset", f, pset=ps, properties={"Manufacturer": maker, "ModelLabel": model})
             n["fabricante"] += 1
     return n
+
+
+#: material de RedAire → nombre y categoría del IfcMaterial
+MATERIAL_NAMES = {"galvanizado": ("Acero galvanizado", "steel"), "acero": ("Acero", "steel"),
+                  "inoxidable": ("Acero inoxidable", "steel"), "aluminio": ("Aluminio", "aluminium"),
+                  "flexible": ("Conducto flexible", "flexible"), "panel_lana_vidrio": ("Panel de lana de vidrio",
+                                                                                   "mineral wool")}
+
+
+def _materials(f, owner) -> int:
+    """IfcMaterial de cada tramo y pieza (IfcRelAssociatesMaterial), a partir de su propiedad «Material» o, en
+    CLIMAVER, de su «Producto». Un IfcMaterial por material, compartido."""
+    import ifcopenshell.guid
+    mats: Dict[str, object] = {}
+    by_mat: "OrderedDict[str, list]" = OrderedDict()
+    for prod in f.by_type("IfcElement"):
+        if not prod.is_a("IfcFlowSegment") and not prod.is_a("IfcFlowFitting"):
+            continue
+        props = _pset(prod)
+        if not props:
+            continue
+        name = None
+        if props.get("Producto") and str(props.get("TipoConducto", "")) == "CLIMAVER":
+            name = (f"Panel de lana de vidrio {props['Producto']}", "mineral wool")
+        elif props.get("Material") not in (None, "", "-"):
+            m = str(props["Material"])
+            name = MATERIAL_NAMES.get(m, (m, None))
+        if name is None:
+            continue
+        if name[0] not in mats:
+            mats[name[0]] = f.createIfcMaterial(name[0], None, name[1])
+        by_mat.setdefault(name[0], []).append(prod)
+    for nm, prods in by_mat.items():
+        f.createIfcRelAssociatesMaterial(ifcopenshell.guid.new(), owner, f"Material {nm}", None, prods, mats[nm])
+    return sum(len(v) for v in by_mat.values())
 
 
 def _coverings(f, owner) -> int:

@@ -239,6 +239,14 @@ class _Proxy:
         self.loads(state)
 
 
+def parallel(src) -> int:
+    """Ventiladores iguales en paralelo de un RedAire_Source (propiedad EnParalelo; 1 si no la tiene)."""
+    try:
+        return max(1, int(getattr(src, "EnParalelo", 1) or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
 def proxy_type(obj) -> str:
     """Tipo RedAire de un objeto ('RedAire_Terminal', ...) o '' si no es nuestro."""
     return getattr(getattr(obj, "Proxy", None), "Type", "")
@@ -295,6 +303,11 @@ class Source(_Proxy):
                             "(sala de ventiladores sectorizada, cubierta)? Fija la clase de humos exigida: UNE "
                             "100166 6.8-6.9 (la aportación fuera de la zona de riesgo no la necesita)")
             obj.Ubicacion = list(LOCATIONS)
+        if not hasattr(obj, "EnParalelo"):
+            obj.addProperty("App::PropertyInteger", "EnParalelo", GROUP,
+                            "Ventiladores iguales en paralelo en este punto (p. ej. 2 cajas aspirando de la misma "
+                            "sala-plenum, UNE 100166 5.3-9): cada uno mueve Q/n a la misma presión; el BC3 cuenta n")
+            obj.EnParalelo = 1
         if not hasattr(obj, "EspectroLwA"):
             obj.addProperty("App::PropertyFloatList", "EspectroLwA", GROUP,
                             "Potencia sonora LwA de la ficha por banda de octava, 63-8000 Hz (8 valores). Vacío = "
@@ -509,6 +522,13 @@ class DuctNetwork(_Proxy):
         add("App::PropertyFloat", "LargoTubo", GROUP, "m, largo comercial del tubo helicoidal").LargoTubo = st.tube_length
         add("App::PropertyEnumeration", "Forma", GROUP, "Forma de conducto")
         obj.Forma = list(SHAPES)
+        try:                         # Juancar: en garaje los conductos son rectangulares (también en fibra)
+            from .ambientes import GARAJES, current
+            amb = str(current(obj.Document) or "")
+            if amb in GARAJES or amb.startswith("clima_"):
+                obj.Forma = "rectangular"
+        except Exception:
+            pass
         add("App::PropertyEnumeration", "Metodo", GROUP, "friccion: pérdida constante + vmax; velocidad: solo vmax")
         obj.Metodo = METHODS
         add("App::PropertyFloat", "FriccionObjetivo", GROUP, "Pa/m").FriccionObjetivo = st.target_friction
@@ -517,6 +537,12 @@ class DuctNetwork(_Proxy):
         add("App::PropertyFloat", "AlturaFija", GROUP, "mm (rect./oval). 0 = libre").AlturaFija = 0.0
         add("App::PropertyFloat", "RelacionMax", GROUP, "Relación de aspecto máxima").RelacionMax = st.max_aspect
         add_flex_props(obj)
+        try:                                         # Juancar (oficinas): en climatización lo normal es el flexible
+            from .ambientes import current
+            if str(current(obj.Document) or "").startswith("clima_"):
+                obj.FlexibleDifusores = True
+        except Exception:
+            pass
         add("App::PropertyEnumeration", "Material", GROUP, "Material del conducto")
         obj.Material = sorted(cfg["materials"])
         obj.Material = st.material
@@ -575,7 +601,10 @@ class DuctNetwork(_Proxy):
                             "zonas comunes, ventilación con aire exterior sin tratar, sale desmarcado)")
             try:                                     # ventilación (garaje, zonas comunes): aire exterior sin tratar
                 from .ambientes import current
-                obj.AireTratado = current(obj.Document) not in ("garaje", "zonas_comunes")
+                amb = current(obj.Document)
+                obj.AireTratado = amb not in ("garaje", "asbuilt_garaje", "zonas_comunes")
+                if str(amb or "").startswith("clima_"):  # Juancar: en climatización lo común es la fibra
+                    obj.TipoConducto = "climaver"
             except Exception:
                 obj.AireTratado = True
         if not hasattr(obj, "ParedDoble"):
@@ -666,7 +695,8 @@ class DuctNetwork(_Proxy):
                         double_wall=getattr(obj, "ParedDoble", "galva_galva") or "galva_galva",
                         union=getattr(obj, "UnionPreaislado", "manguitos") or "manguitos",
                         climaver=getattr(obj, "ProductoClimaver", "neto") or "neto",
-                        climaver_elbow=getattr(obj, "CodoClimaver", "redondo") or "redondo",
+                        climaver_elbow=getattr(obj, "CodoClimaver", "tres piezas") or "tres piezas",
+                        guide=getattr(obj, "EjeGuia", "centro") or "centro",
                         ins_measure=getattr(obj, "MedicionAislamiento", "une92315") or "une92315",
                         nc=float(getattr(obj, "CriterioNC", 0.0) or 0.0),
                         duct_zone=getattr(obj, "UbicacionConducto", "techo_registrable") or "techo_registrable",
@@ -708,7 +738,12 @@ class DuctNetwork(_Proxy):
         items = [o for o in doc.Objects if proxy_type(o) in ITEM_TYPES]
         pts = [tuple(o.Placement.Base) for o in items if proxy_type(o) != "RedAire_FittingChoice"]  # pieza: en un nudo
         collar_locks, collar_pts = equipment_collars(obj, lines)   # cuello del equipo: la transformación sale sola
-        net = Network.from_lines(lines, self.settings(obj), split_points=pts + collar_pts)
+        try:                                         # sala-plenum: la red se corta en su muro
+            from .fan_room_tool import plenum_split_points
+            plen_pts = plenum_split_points(doc, lines)
+        except Exception:
+            plen_pts = []
+        net = Network.from_lines(lines, self.settings(obj), split_points=pts + collar_pts + plen_pts)
         if collar_locks:
             net.lock_sizes(collar_locks)
         try:                                         # vigas y pilares dibujados: alto máximo bajo viga
@@ -721,6 +756,11 @@ class DuctNetwork(_Proxy):
             net.floors_clear = clear_table(doc)
         except Exception:
             net.floors_clear = []
+        try:                                         # suelo en pendiente: solo aviso de altura libre
+            from .slope_tool import slopes as _slopes
+            net.slopes = _slopes(doc)
+        except Exception:
+            net.slopes = []
         if size_rules:                               # forma y cotas fijadas al dibujar (o en la línea)
             net.apply_line_sizes(size_rules)
         user_locks = get_locks(obj)                  # «Fijar medidas» del panel de resultados: manda
@@ -757,6 +797,7 @@ class DuctNetwork(_Proxy):
                                       (getattr(o, "Medida", "") or "").strip() or None,
                                       getattr(o, "LwAMax", 35.0) or 35.0)
                 tt.opening = (getattr(o, "Apertura", "") or "").strip()
+                tt.face = (getattr(o, "Cara", "") or "").strip()     # rejilla en la chapa: abajo / lateral
             else:
                 sources.append(o)
         if len(sources) > 1:
@@ -767,6 +808,21 @@ class DuctNetwork(_Proxy):
             p = s.Placement.Base
             curve = list(zip(s.CurvaCaudal, s.CurvaPresion))
             net.set_source((p.x, p.y, p.z), s.Nombre or s.Label, curve, s.PerdidasInternas)
+            if getattr(s, "TipoEquipo", "") == "fancoil":    # boca de impulsión → embocadura a máquina
+                add_fancoil_props(s)
+                net.settings.machine_mouth, net.settings.machine_mouth_src = fancoil_mouth(s)
+                net.settings.source_kind = "fancoil"
+            try:                                     # ventilador en una sala-plenum (core/plenum.py)
+                from .fan_room_tool import plenum_of
+                net.plenum = plenum_of(doc, net, (p.x, p.y, p.z))
+                disc = fan_discharge(s)
+                body = fan_body_segs(net, disc) if disc else set()
+                if body:                             # la vertical sale de la descarga: el tramo por la caja no es conducto
+                    net.fan_body = {"segs": body, "label": "caja del ventilador"}
+                    if net.plenum:
+                        net.plenum["segs"] = set(net.plenum["segs"]) - body
+            except Exception as e:
+                warnings.append(f"Sala-plenum: no se pudo comprobar ({e})")
         elif net.terminals:
             used = {t.node for t in net.terminals.values()}
             ends = net.free_ends(exclude=used)
@@ -851,8 +907,8 @@ class DuctNetwork(_Proxy):
         src = getattr(self, "_source_obj", None)
         if src is not None and getattr(src, "Catalogo", "ninguno") != "ninguno":
             from ..core import equipment as eq
-            res.fan_selection = eq.check_fan(src.Catalogo, src.ModeloVentilador, src.Ajuste, res.q_total,
-                                             res.fan_dp_required, src.TemperaturaHumos)
+            res.fan_selection = eq.check_fan(src.Catalogo, src.ModeloVentilador, src.Ajuste,
+                                             res.q_total / parallel(src), res.fan_dp_required, src.TemperaturaHumos)
         res = self._auto_pressure_class(obj, net, cfg, res, src, warnings)
         res.fan_sound = fan_sound_of(src, res)
         fs_ = getattr(res, "fan_selection", None)
@@ -872,17 +928,19 @@ class DuctNetwork(_Proxy):
                 _, chosen = fa.fan_set(src.Catalogo, fs_.model, data, positive, flags, box_,
                                        sg0.section if sg0 is not None else None, getattr(src, "BocaLibre", "libre"))
                 res.warnings += [f"{src.Nombre or src.Label}: {w}" for w in fa.problems(chosen, positive)]
-                extra = fa.accessory_dp(chosen, positive, res.q_total)
+                extra = fa.accessory_dp(chosen, positive, res.q_total / parallel(src))
                 if extra and res.fan_dp_required is not None:   # persiana PER-CR: su ΔP de catálogo se suma a la que pide la red
                     add = sum(dp for _c, dp, _n in extra)
                     res.fan_dp_required += add
-                    res.fan_selection = eq.check_fan(src.Catalogo, src.ModeloVentilador, src.Ajuste, res.q_total,
-                                                     res.fan_dp_required, src.TemperaturaHumos)
+                    res.fan_selection = eq.check_fan(src.Catalogo, src.ModeloVentilador, src.Ajuste,
+                                                     res.q_total / parallel(src), res.fan_dp_required, src.TemperaturaHumos)
                     res.fan_sound = fan_sound_of(src, res)
                     res.warnings += [f"{src.Nombre or src.Label}: {c}: ΔP {dp:.0f} Pa sumada a la presión del "
                                      f"ventilador ({n})" for c, dp, n in extra]
             except Exception:
                 pass
+        if src is not None and getattr(res, "fan_selection", None) is not None and parallel(src) > 1:
+            res.fan_selection.qty = float(parallel(src))     # n ventiladores iguales en paralelo (BC3: n ud)
         if src is not None and float(getattr(src, "PotenciaAbsorbida", 0) or 0) > 0:
             res.fan_power_w = float(src.PotenciaAbsorbida)
         if src is not None and getattr(src, "TipoEquipo", "") == "fancoil":
@@ -920,6 +978,8 @@ class DuctNetwork(_Proxy):
                 obj.purgeTouched()
             except Exception:
                 pass
+        elif src is not None:
+            fancoil_body(src)
         obj.Estado = res.status
         obj.CaudalTotal = res.q_total
         obj.PresionCritica = res.dp_critical or 0.0
@@ -967,6 +1027,8 @@ def _part_label(key, pl, res):
         return (getattr(f, "name", "") or f.kind).capitalize(), f.kind
     if k == "reg":
         return "Registro de limpieza", "UNE-EN 12097"
+    if k == "tapa":
+        return f"Tapa {key[1]}", "extremo cerrado"
     if k == "ins":
         return f"Aislamiento {key[1] if len(key) > 1 else ''}".strip(), ""
     if k == "term":
@@ -1093,17 +1155,28 @@ def element_solids(net, res, cfg=None, pl=None):
             if f.kind == "codo":
                 out.append((("fit", i), elbow_solid(f)))
             elif f.kind == "derivacion":
-                a, b = App.Vector(*f.start), App.Vector(*f.end)
-                if (b - a).Length >= 1.0:
-                    out.append((("fit", i), duct_solid(a, b, f.section_in, f.frame_in)))
+                sol = fitting_solid(f)
+                if sol is not None:
+                    out.append((("fit", i), sol))
             elif f.kind == "compuerta":
                 out.append((("fit", i), damper_solid(f)))
             elif f.kind in ("reduccion", "embocadura"):
-                w0 = _placed(section_face(f.section_in), f.start, f.frame_in).OuterWire
-                w1 = _placed(section_face(f.section_out), f.end, f.frame_out).OuterWire
-                out.append((("fit", i), Part.makeLoft([w0, w1], True)))
+                out.append((("fit", i), fitting_solid(f)))
         except Exception as e:
             App.Console.PrintWarning(f"RedAire: no se pudo dibujar {f.kind} en {f.node}: {e}\n")
+    from ..core.measure_une import capped_ends
+    for sid, node in capped_ends(net, res):          # tapa del extremo cerrado (UNE 100716 3.14 / 100717 4.15)
+        sg = pl.segments.get(sid)
+        if sg is None or sg.length < 1.0:
+            continue
+        try:
+            a, b = App.Vector(*sg.start), App.Vector(*sg.end)
+            u = b - a
+            u.normalize()
+            face = _placed(section_face(sg.section), (b.x, b.y, b.z), sg.frame)
+            out.append((("tapa", sid), face.extrude(u * TAPA_MM)))
+        except Exception as e:
+            App.Console.PrintWarning(f"RedAire: no se pudo dibujar la tapa de {sid}: {e}\n")
     from ..core.geom3d import panels
     ins_on = st is not None and getattr(st, "duct_type", "sin_aislar") not in ("sin_aislar", "climaver")
     for pg in panels(net, res, pl, ins_on):
@@ -1127,9 +1200,20 @@ def element_solids(net, res, cfg=None, pl=None):
             App.Console.PrintWarning(f"RedAire: no se pudo dibujar el terminal {tg.tid}: {e}\n")
     for n in pl.notes:
         App.Console.PrintMessage(f"RedAire 3D: {n}\n")
+    plen = {sid for sid, sr in res.segments.items() if getattr(sr, "plenum", "")}
+    if plen:                                     # sala-plenum: dentro de la sala no hay conducto (core/plenum.py)
+        walls = {res.segments[s_].n_to for s_ in plen}
+        inner = {res.segments[s_].n_from for s_ in plen} | {res.segments[s_].n_to for s_ in plen}
+        inner -= {n_ for n_ in walls if any(sr.n_from == n_ and sid not in plen for sid, sr in res.segments.items())}
+        fit_in = {i for i, f in enumerate(pl.fittings) if f.node in inner}
+        fit_ins = {f"fit{i}" for i in fit_in}
+        out = [(k, sh) for k, sh in out if not ((k[0] in ("seg", "ins") and (k[1] in plen or k[1] in fit_ins))
+                                               or (k[0] == "fit" and k[1] in fit_in))]
     return out
 
 
+GUIDES = ("centro", "arriba", "abajo")   # eje guía del trazado (core.model.Settings.guide)
+TAPA_MM = 2.0            # dibujo: grueso de la tapa del extremo (representativo)
 PANEL_MM = 15.0          # dibujo: grueso del marco del registro (representativo)
 
 
@@ -1164,13 +1248,64 @@ def fitting_solid(f):
     if f.kind == "codo":
         return elbow_solid(f)
     if f.kind == "derivacion":
+        # cuerpo recto del tronco (si tiene largo) y el codo de 90° de cada ramal (bifurcación, UNE 100716 3.9)
         a, b = App.Vector(*f.start), App.Vector(*f.end)
-        return duct_solid(a, b, f.section_in, f.frame_in) if (b - a).Length >= 1.0 else None
+        parts = [duct_solid(a, b, f.section_in, f.frame_in)] if (b - a).Length >= 1.0 else []
+        for e in getattr(f, "branch_elbows", []) or []:
+            try:
+                parts.append(zapato_solid(e) if e.kind == "zapato" else elbow_solid(e))
+            except Exception as ex:
+                App.Console.PrintWarning(f"RedAire: no se pudo dibujar el codo del ramal en {f.node}: {ex}\n")
+        if not parts:
+            return None
+        if len(parts) == 1:
+            return parts[0]
+        try:
+            sol = parts[0].fuse(parts[1:]).removeSplitter()
+            if sol.isValid():
+                return sol
+        except Exception:
+            pass
+        return Part.makeCompound(parts)
+    if f.kind == "reduccion" and _is_pantalon(f):
+        return pantalon_solid(f)
     if f.kind in ("reduccion", "embocadura"):
         w0 = _placed(section_face(f.section_in), f.start, f.frame_in).OuterWire
         w1 = _placed(section_face(f.section_out), f.end, f.frame_out).OuterWire
         return Part.makeLoft([w0, w1], True)
     return None
+
+
+def zapato_solid(f):
+    """Zapato CLIMAVER (manual 2.4.4): prisma de alto el del ramal cuya planta, en el plano principal-ramal, es un
+    trapecio: la cara de aguas abajo a 90° y la de aguas arriba a 45°, con la base en la pared del principal
+    (ancho del ramal + largo del zapato). Entra 2 mm en el principal para que se fundan en un sólido."""
+    from ..core.geom3d import _extent
+    d = App.Vector(*f.frame_in[2])
+    u = App.Vector(*f.axis)
+    n = u.cross(d)
+    n.normalize()
+    wb = 2 * _extent(f.frame_in, f.section_in, tuple(u))
+    hb = 2 * _extent(f.frame_in, f.section_in, tuple(n))
+    lz = f.radius
+    base = App.Vector(*f.start)
+    pts = [base - d * 2 + u * (wb / 2), base + d * lz + u * (wb / 2), base + d * lz - u * (wb / 2),
+           base - u * (wb / 2 + lz), base - d * 2 - u * (wb / 2 + lz)]
+    pts = [p - n * (hb / 2) for p in pts]
+    face = Part.Face(Part.makePolygon(pts + [pts[0]]))
+    shoe = face.extrude(n * hb)
+    if f.subtype == "corona" and f.section_out is not None:      # tapa del zapato con el manguito corona Ø (3.3)
+        from ..core.climaver import CORONA_LARGO_MM
+        r = f.section_out.a / 2
+        collar = Part.makeCylinder(r, CORONA_LARGO_MM + 2.0, base + d * (lz - 2.0), d)
+        try:
+            sol = shoe.fuse(collar).removeSplitter()
+            if sol.isValid():
+                return sol
+        except Exception:
+            pass
+        return Part.makeCompound([shoe, collar])
+    return shoe
 
 
 def fitting_insulation(pl, res, st):
@@ -1217,6 +1352,11 @@ def elbow_solid(f):
     side = abs(sum(x[i] * c[i] for i in range(3))) * a + abs(sum(y[i] * c[i] for i in range(3))) * b
     if f.subtype == "tres piezas":
         return three_piece_elbow(f, side)
+    if f.subtype == "reducción" and f.section_out is not None and f.section_out != f.section_in:
+        try:
+            return reducing_elbow(f)
+        except Exception as ex:
+            App.Console.PrintWarning(f"RedAire: codo reducción en {f.node} sin dibujar entero: {ex}\n")
     if f.subtype == "tacón":
         return heel_elbow(f, side)
     if f.radius >= 0.5 * side + 1.0:
@@ -1247,9 +1387,73 @@ def elbow_solid(f):
     return Part.makeCompound(pieces)
 
 
+REDUCING_ELBOW_STEPS = 8   # dibujo: secciones intermedias del codo reducción
+
+
+def reducing_elbow(f):
+    """Codo reducción de la UNE 100716 (3.5, fig. 4): una pieza curva cuya sección pasa de la de entrada a la de
+    salida a lo largo del codo (loft de secciones rectangulares giradas alrededor del eje de curvatura)."""
+    import dataclasses
+    c = App.Vector(*f.center)
+    ax = App.Vector(*f.axis)
+    s0 = App.Vector(*f.start)
+    x0, y0, z0 = (App.Vector(*v) for v in f.frame_in)
+    rot_end = App.Rotation(ax, f.angle_deg)
+    # qué lado de la salida corresponde al lado A de la entrada (los ejes de salida pueden ir cambiados)
+    a_out, b_out = f.section_out.a, f.section_out.b
+    if f.frame_out is not None and abs(rot_end.multVec(x0).dot(App.Vector(*f.frame_out[0]))) < 0.5:
+        a_out, b_out = b_out, a_out
+    wires = []
+    for k in range(REDUCING_ELBOW_STEPS + 1):
+        t = k / REDUCING_ELBOW_STEPS
+        rot = App.Rotation(ax, f.angle_deg * t)
+        p = c + rot.multVec(s0 - c)
+        fr = tuple((v.x, v.y, v.z) for v in (rot.multVec(x0), rot.multVec(y0), rot.multVec(z0)))
+        sec = dataclasses.replace(f.section_in, a=f.section_in.a + (a_out - f.section_in.a) * t,
+                                  b=f.section_in.b + (b_out - f.section_in.b) * t)
+        wires.append(_placed(section_face(sec), (p.x, p.y, p.z), fr).OuterWire)
+    return Part.makeLoft(wires, True)
+
+
+def pantalon_solid(f):
+    """Pantalón de la UNE 100716 (3.12, fig. 11): cada parte de la boca común pasa a su pierna (un loft por
+    pierna, fusionados), con la separación entre piernas abierta como en la figura."""
+    import dataclasses
+    si, so = f.section_in, f.section_out
+    common_in = getattr(si, "n", 1) <= 1
+    common, legs = (si, so) if common_in else (so, si)
+    n = legs.n
+    one, env = legs.single(), legs.envelope()
+    lap = 2.0                                      # mm: las partes de la boca común se solapan para fundirse
+    parts = []
+    for i in range(n):
+        x0 = -common.a / 2 + i * common.a / n - (lap if i > 0 else 0.0)
+        x1 = -common.a / 2 + (i + 1) * common.a / n + (lap if i < n - 1 else 0.0)
+        dx_l = -env.a / 2 + one.a / 2 + i * (env.a - one.a) / (n - 1)
+        fc = section_face(dataclasses.replace(common, a=x1 - x0))
+        fc.translate(App.Vector((x0 + x1) / 2, 0, 0))
+        fl = section_face(one)
+        fl.translate(App.Vector(dx_l, 0, 0))
+        w_c = _placed(fc, f.start if common_in else f.end, f.frame_in if common_in else f.frame_out).OuterWire
+        w_l = _placed(fl, f.end if common_in else f.start, f.frame_out if common_in else f.frame_in).OuterWire
+        parts.append(Part.makeLoft([w_c, w_l] if common_in else [w_l, w_c], True))
+    try:
+        sol = parts[0].fuse(parts[1:]).removeSplitter()
+        if sol.isValid():
+            return sol
+    except Exception:
+        pass
+    return Part.makeCompound(parts)
+
+
+def _is_pantalon(f) -> bool:
+    return f.section_out is not None and (getattr(f.section_in, "n", 1) > 1) != (getattr(f.section_out, "n", 1) > 1)
+
+
 def heel_elbow(f, side):
-    """Codo de tacón: garganta en escuadra y talón achaflanado (chaflán de lado mitad del ancho, dibujo).
-    Prisma del polígono en el plano del codo: arranque, garganta, salida y los dos puntos del chaflán."""
+    """Codo que no cabe con radio. En chapa, el codo recto de la UNE 100716 (3.4, fig. 3): garganta y talón en
+    escuadra. En CLIMAVER, codo de tacón: talón achaflanado (chaflán de lado mitad del ancho, dibujo).
+    Prisma del polígono en el plano del codo: arranque, garganta, salida y la esquina (o el chaflán)."""
     from ..core.geom3d import elbow_end
     half = math.radians(f.angle_deg) / 2
     t = f.radius * math.tan(half)
@@ -1264,8 +1468,11 @@ def heel_elbow(f, side):
     n_out = n * math.cos(th) - z_in * math.sin(th)   # interior en la salida (perpendicular a d)
     w = side / 2
     po = s0 - n * w + z_in * (2 * t)                 # talón: esquina exterior (Po en la línea exterior)
-    c = min(w, t)
-    pts = [s0 - n * w, po - z_in * c, po + d * c, s3 - n_out * w, s0 + n * w]
+    if getattr(f, "climaver", False):
+        c = min(w, t)
+        pts = [s0 - n * w, po - z_in * c, po + d * c, s3 - n_out * w, s0 + n * w]
+    else:
+        pts = [s0 - n * w, po, s3 - n_out * w, s0 + n * w]
     ax = App.Vector(*f.axis)
     ax.normalize()
     a = f.section_in.a
@@ -1282,7 +1489,8 @@ def climaver_outer(f, e):
     import dataclasses
     from ..core.insulation import enlarged_section
     big = lambda sec: enlarged_section(sec, e) if sec is not None and sec.shape == "rectangular" else sec
-    return dataclasses.replace(f, section_in=big(f.section_in), section_out=big(f.section_out))
+    return dataclasses.replace(f, section_in=big(f.section_in), section_out=big(f.section_out),
+                               branch_elbows=[climaver_outer(x, e) for x in getattr(f, "branch_elbows", []) or []])
 
 
 def three_piece_elbow(f, side):
@@ -1550,6 +1758,69 @@ def _accessory_solids(box, chosen, positive):
     return out
 
 
+#: separación libre entre cajas iguales en paralelo (mm): criterio RedAire (Twin City FE-3500 pide ½ D del
+#: rodete a la pared; entre dos cajas, para montaje y mantenimiento)
+PARALLEL_GAP_MM = 500.0
+
+
+#: fondo del colector de descarga que junta las bocas de impulsión de las cajas en paralelo (mm): criterio RedAire
+COLLECTOR_MM = 400.0
+
+
+def fan_discharge(src):
+    """Boca de descarga del ventilador de catálogo (o del colector de sus cajas en paralelo), en extracción: lo que
+    hay detrás de la caja, por donde sale el aire hacia la vertical. {"point": (x, y, z), "poly": huella de las
+    cajas y el colector [(x, y)], "z0", "z1", "collector": bool} o None sin caja de catálogo."""
+    try:
+        from .commands import fan_frame
+        fr_ = fan_frame(src)
+    except Exception:
+        fr_ = None
+    if fr_ is None:
+        return None
+    box, c, air, positive = fr_
+    if positive:                                  # impulsión: la red ya sale de la boca de impulsión
+        return None
+    k = parallel(src)
+    sign = 1.0 if getattr(src, "LadoParalelo", "izquierda") == "izquierda" else -1.0
+    step = box.W + PARALLEL_GAP_MM
+    col = COLLECTOR_MM if k > 1 else 0.0
+    left = (-air[1], air[0])
+    lat = sign * (k - 1) * step / 2.0
+    dz = float(box.outlet[2]) if len(box.outlet) > 2 else 0.0
+    pt = (c[0] + air[0] * (box.L / 2 + col) + left[0] * lat, c[1] + air[1] * (box.L / 2 + col) + left[1] * lat,
+          c[2] + dz)
+    lo, hi = min(0.0, sign * (k - 1) * step) - box.W / 2, max(0.0, sign * (k - 1) * step) + box.W / 2
+    poly = [(c[0] + air[0] * a + left[0] * b, c[1] + air[1] * a + left[1] * b)
+            for a, b in ((-box.L / 2, lo), (box.L / 2 + col + 1.0, lo), (box.L / 2 + col + 1.0, hi), (-box.L / 2, hi))]
+    return {"point": pt, "poly": poly, "z0": c[2] - box.H / 2 - 1.0, "z1": c[2] + box.H / 2 + 1.0,
+            "collector": k > 1, "span": hi - lo, "lat": lat, "box": box, "air": air, "center": c}
+
+
+def fan_body_segs(net, disc) -> set:
+    """Tramos de la red dentro de la caja del ventilador (y su colector): el aire va por el ventilador."""
+    from ..core.clash import point_in_poly
+    out = set()
+    if not disc:
+        return out
+    for sid, sg in net.segments.items():
+        a, b = net.nodes[sg.n1].xyz, net.nodes[sg.n2].xyz
+        m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
+        if point_in_poly(m[:2], disc["poly"]) and disc["z0"] <= m[2] <= disc["z1"]:
+            out.add(sid)
+    return out
+
+
+def _has_discharge(src) -> bool:
+    """¿Sale una vertical (descarga) de este ventilador? (alguna red calculada con tramos dentro de su caja)."""
+    b = src.Placement.Base
+    for net, _res in RESULTS.values():
+        if net.source is not None and getattr(net, "fan_body", None) and \
+                math.dist(net.nodes[net.source.node].xyz, (b.x, b.y, b.z)) < 5.0:
+            return True
+    return False
+
+
 def fan_body(src):
     """Caja del ventilador de catálogo (core/fan_geom.py) en su sitio, con la boca en el punto de arranque
     de la red; sin caja de catálogo, la genérica de 600x600x400."""
@@ -1568,6 +1839,25 @@ def fan_body(src):
         extra = _accessory_solids(box, chosen, positive)
         if extra:
             s = Part.makeCompound([s] + extra)
+        k = parallel(src)
+        if k > 1:                                    # n cajas iguales en paralelo, una al lado de otra
+            if not hasattr(src, "LadoParalelo"):
+                src.addProperty("App::PropertyEnumeration", "LadoParalelo", GROUP,
+                                "Hacia qué lado (mirando en el sentido del aire) se ponen las otras cajas en "
+                                "paralelo")
+                src.LadoParalelo = ["izquierda", "derecha"]
+            sign = 1.0 if getattr(src, "LadoParalelo", "izquierda") == "izquierda" else -1.0
+            step = box.W + PARALLEL_GAP_MM
+            units = []
+            for i in range(k):
+                u = s.copy()
+                u.translate(App.Vector(0, sign * i * step, 0))
+                units.append(u)
+            if _has_discharge(src):                  # colector de descarga que junta las bocas hacia la vertical
+                span = (k - 1) * step + box.W
+                y0 = min(0.0, sign * (k - 1) * step) - box.W / 2
+                units.append(Part.makeBox(COLLECTOR_MM, span, box.H, App.Vector(box.L / 2, y0, -box.H / 2)))
+            s = Part.makeCompound(units)             # una sub-forma por caja (el IFC las separa; el colector, aparte)
         if not hasattr(src, "AccesoriosMontaje"):
             src.addProperty("App::PropertyStringList", "AccesoriosMontaje", ACC_GROUP,
                             "Accesorios marcados (código del catálogo); se miden en el BC3 sin precio")
@@ -1583,6 +1873,53 @@ def fan_body(src):
             src.addProperty("App::PropertyString", "CajaCatalogo", GROUP, "Caja del ventilador dibujada (catálogo)")
         src.CajaCatalogo = f"{box.family} {box.model}: {box.L:.0f} x {box.W:.0f} x {box.H:.0f} mm ({box.source})"
         src.purgeTouched()          # solo cambia su dibujo: el cálculo de la red no depende de él
+    except Exception:
+        pass
+
+
+def fancoil_mouth(src):
+    """(«ancho x alto», fuente) de la boca de impulsión del fancoil: la escrita en BocaImpulsion o, si no, la cara
+    del aparato (ancho × alto del catálogo) como HIPÓTESIS a VERIFICAR con el plano del fabricante. ("", "") si no
+    hay ni una ni otra."""
+    txt = (getattr(src, "BocaImpulsion", "") or "").lower().replace(" ", "").replace("×", "x")
+    try:
+        w, h = (float(x) for x in txt.split("x"))
+        if w > 0 and h > 0:
+            return f"{w:.0f}x{h:.0f}", "boca escrita por el técnico (BocaImpulsion)"
+    except ValueError:
+        pass
+    from ..core import equipment as eq
+    dims = (eq.fancoil_catalogs().get(getattr(src, "CatalogoFancoil", "manual"), {}) or {}).get("medidas_mm")
+    if not dims:
+        return "", ""
+    return (f"{float(dims['ancho']):.0f}x{float(dims['alto']):.0f}",
+            "HIPÓTESIS: cara del aparato (ancho × alto del catálogo); VERIFICAR la boca con el plano del fabricante "
+            "y escribirla en BocaImpulsion")
+
+
+def fancoil_body(src):
+    """Cuerpo del fancoil de catálogo (ancho × fondo × alto) detrás de su boca de impulsión, que está en el punto de
+    arranque de la red; el aire sale por la cara de delante."""
+    try:
+        from .commands import fancoil_frame
+        fr = fancoil_frame(src)
+    except Exception:
+        fr = None
+    if fr is None:
+        return
+    try:
+        cat, c, ux, _side = fr
+        d = cat["medidas_mm"]
+        Lf, Wf, Hf = float(d["fondo"]), float(d["ancho"]), float(d["alto"])
+        b = src.Placement.Base
+        s = Part.makeBox(Lf, Wf, Hf, App.Vector(-Lf / 2, -Wf / 2, -Hf / 2))
+        m = App.Matrix()
+        m.rotateZ(math.atan2(ux[1], ux[0]))
+        m.move(App.Vector(c[0] - b.x, c[1] - b.y, c[2] - b.z))
+        s = s.transformGeometry(m)
+        s.Placement = App.Placement(b, App.Rotation())
+        src.Shape = s
+        src.purgeTouched()
     except Exception:
         pass
 
@@ -1666,6 +2003,22 @@ class NaturalOpening(_Proxy):
             obj.addProperty("App::PropertyEnumeration", "Posicion", g,
                             "Ventilación natural de un local: hueco inferior (entrada) o superior (salida)")
             obj.Posicion = ["inferior", "superior"]
+        if list(obj.getEnumerationsOfProperty("Posicion") or []) != ["inferior", "superior", "mixta"]:
+            cur = obj.Posicion                     # 0.159: abertura mixta (HS 3 3.1.2.1 y 3.1.3.1)
+            obj.Posicion = ["inferior", "superior", "mixta"]
+            obj.Posicion = cur
+        if not hasattr(obj, "Funcion"):            # garaje con ventilación natural (HS 3 3.1.4.1)
+            from ..core.garage_natural import FACHADAS, FUNCIONES
+            obj.addProperty("App::PropertyEnumeration", "Funcion", g,
+                            "Garaje: admisión (con extracción mecánica), mixta (ventilación natural, HS 3 3.1.4.1) o "
+                            "extracción natural (garajes de ≤ 5 plazas y ≤ 100 m²)")
+            obj.Funcion = list(FUNCIONES)
+            obj.Funcion = "admisión"
+            obj.addProperty("App::PropertyEnumeration", "Fachada", g,
+                            "Garaje con ventilación natural: fachada A, la opuesta B o la equidistante (si A y B "
+                            "distan más de 30 m)")
+            obj.Fachada = ["sin decir"] + list(FACHADAS)
+            obj.Fachada = "sin decir"
 
     def onDocumentRestored(self, obj):
         self.ensure_props(obj)
@@ -1723,10 +2076,14 @@ class NaturalOpening(_Proxy):
         obj.SuperficieUtilM2 = round(a, 4) if a is not None else 0.0
         w = float(getattr(obj.Ancho, "Value", obj.Ancho) or 1.0)
         h = float(getattr(obj.Alto, "Value", obj.Alto) or 1.0)
-        b = obj.Placement.Base
-        s = Part.makeBox(w, 50, h, App.Vector(b.x - w / 2, b.y - 25, b.z - h / 2))
-        s.rotate(App.Vector(b.x, b.y, b.z), App.Vector(0, 0, 1), float(getattr(obj.Giro, "Value", obj.Giro) or 0.0))
+        # placa en coordenadas propias, centrada, con la colocación del objeto: así FreeCAD no la mueve dos veces
+        # al recalcular ni pierde la colocación si se llama a execute fuera del recálculo (FreeCAD real)
+        pl = App.Placement(obj.Placement.Base, App.Rotation(App.Vector(0, 0, 1),
+                                                            float(getattr(obj.Giro, "Value", obj.Giro) or 0.0)))
+        s = Part.makeBox(w, 50, h, App.Vector(-w / 2, -25, -h / 2))
+        s.Placement = pl
         obj.Shape = s
+        obj.Placement = pl
 
 
 # ----------------------------------------------------------------- Detección de CO (garaje)
@@ -1947,6 +2304,10 @@ def add_fancoil_props(obj):
         cur = obj.VelocidadFancoil
         obj.VelocidadFancoil = FANCOIL_SPEED_NAMES
         obj.VelocidadFancoil = cur if cur in FANCOIL_SPEED_NAMES else "auto"
+    if not hasattr(obj, "BocaImpulsion"):
+        obj.addProperty("App::PropertyString", "BocaImpulsion", GROUP,
+                        "Boca de impulsión del fancoil «ancho x alto» (mm) del plano del fabricante; vacío = la cara "
+                        "del aparato (HIPÓTESIS). La embocadura a máquina va de ella al primer tramo")
     if not hasattr(obj, "AireFancoil"):
         from ..core import equipment as eq
         obj.addProperty("App::PropertyEnumeration", "AireFancoil", GROUP,
@@ -2019,6 +2380,11 @@ def make_auto_network(doc=None, system: str = ""):
     return obj
 
 
+#: marcas provisionales de las herramientas (trazado, imán, tramos elegidos, vista previa...): líneas sin caras que
+#: NO son eje de conducto. Si una herramienta calcula con su marca puesta, la marca no debe crear otra red.
+TEMP_MARKS = ("RedAire_Conectando", "RedAire_Iman", "RedAire_Trazando", "RedAire_TramosElegidos", "RedAire_TramosEI",
+              "RedAire_PropuestaRejillas", "RedAire_ImanCF", "RedAire_VistaPrevia")
+
 _SKIP_TYPES = ("RedAire_Network", "RedAire_Terminal", "RedAire_Source", "RedAire_ExtraLoss", "RedAire_FittingChoice",
                "RedAire_Recovery", "RedAire_GarageZone", "RedAire_Structure")
 
@@ -2060,6 +2426,8 @@ def auto_lines(doc, net_obj=None):
             continue                                   # contenedores: su forma es la de lo que llevan dentro
         if getattr(o, "RedAireClave", ""):
             continue                                   # etiqueta o flecha de RedAire: no es eje
+        if str(getattr(o, "Name", "")).startswith(TEMP_MARKS):
+            continue                                   # marca provisional de una herramienta: no es eje
         sh = getattr(o, "Shape", None)
         edges = getattr(sh, "Edges", None) if sh is not None else None
         if not edges or getattr(sh, "Faces", None):
@@ -2493,7 +2861,13 @@ def add_flex_props(obj):
                         "Codo CLIMAVER por el Método del Tramo Recto: redondo (K 0,75) o de tres piezas (K 0,60), "
                         "manual CLIMAVER 2026 anexo III, tabla 2 p. 105")
         obj.CodoClimaver = list(ELBOW_TYPES)
-        obj.CodoClimaver = "redondo"
+        obj.CodoClimaver = "tres piezas"         # Método del Tramo Recto (manual CLIMAVER)
+    if not hasattr(obj, "EjeGuia"):
+        obj.addProperty("App::PropertyEnumeration", "EjeGuia", GROUP,
+                        "Eje guía del trazado: la línea dibujada es el eje (centro) o la cara de arriba o de abajo "
+                        "del conducto, que se mantiene en toda la red; las reducciones salen excéntricas")
+        obj.EjeGuia = list(GUIDES)
+        obj.EjeGuia = "centro"
     if not hasattr(obj, "RegistrosLimpieza"):
         obj.addProperty("App::PropertyBool", "RegistrosLimpieza", GROUP,
                         "Registros de inspección y limpieza automáticos según UNE-EN 12097 (4.3 y 4.4: "

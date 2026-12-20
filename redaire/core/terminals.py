@@ -167,6 +167,12 @@ def select(model: str, q: float, size: Optional[str] = None, lwa_max: float = 35
                 if sel is not None and not ok:
                     sel.source += f" — AVISO: {why}"
                 return sel
+        g = special_group(cat, size)
+        if g is not None:
+            sel = evaluate(g, q, cat, size)
+            if sel is not None:
+                sel.source += "; " + g["special"]
+            return sel
         raise ValueError(f"{size} no está en la tabla de {model}")
     for g in sorted(cat["groups"], key=lambda g: g["q"][-1]):   # de menor a mayor capacidad
         fits = [s for s in g["sizes"] if duct_ok(cat, s, duct_d)[0]]
@@ -182,14 +188,137 @@ def select(model: str, q: float, size: Optional[str] = None, lwa_max: float = 35
     return None
 
 
+def exterior(model: str, size: str):
+    """Medida exterior (con marco) de una rejilla, en mm: (L, H). La ficha da L + dL × H + dH
+    (``marco`` del catálogo, con su fuente); sin ese dato, la nominal (y ``exterior_note`` lo dice)."""
+    L, H = parse_size(size)
+    fr = (catalogs().get(model) or {}).get("marco") or {}
+    return L + float(fr.get("dL", 0.0)), H + float(fr.get("dH", 0.0))
+
+
+def exterior_note(model: str) -> str:
+    fr = (catalogs().get(model) or {}).get("marco")
+    return fr["source"] if fr else f"{model}: la ficha no da el marco; se cuenta la medida nominal (VERIFICAR)"
+
+
+#: largo máximo de una rejilla lineal de medida especial (HIPÓTESIS de RedAire: VERIFICAR con el fabricante).
+#: La ficha de la serie 20 de KOOLAIR no da largo máximo: «bajo demanda pueden fabricarse dimensiones
+#: especiales» y, si la aleta pasa de 490 mm, se le añaden refuerzos.
+LONG_MAX_MM = 2000.0
+LONG_STEP_MM = 50.0
+
+
+def special_group(cat: dict, size: str) -> Optional[dict]:
+    """Datos de una medida especial «más alargada» L×H que no está en la tabla de selección: la de la tabla con el
+    MISMO alto H y el mayor largo ≤ L, escalada por el área (a igual velocidad en el área efectiva: mismo vk y ΔP,
+    caudal × A/Aref, LwA + 10·log(A/Aref), alcance × √(A/Aref)). HIPÓTESIS de RedAire (la ficha no la da): se marca
+    para verificar con el fabricante. None si no hay medida de referencia o pasa de ``LONG_MAX_MM``."""
+    try:
+        L, H = parse_size(size)
+    except ValueError:
+        return None
+    if L > LONG_MAX_MM + 1e-6 or cat.get("kind") == "louver":
+        return None
+    best = None
+    for g in cat.get("groups", []):
+        for sz in g.get("sizes", []):
+            if "x" not in sz.lower():
+                continue
+            try:
+                Lr, Hr = parse_size(sz)
+            except ValueError:
+                continue
+            if abs(Hr - H) < 1e-6 and Lr <= L + 1e-6 and (best is None or Lr > best[0]):
+                best = (Lr, Hr, sz, g)
+    if best is None:
+        return None
+    Lr, Hr, ref, g = best
+    k = (L * H) / (Lr * Hr)
+    out = {"q": [q * k for q in g["q"]], "dp": list(g["dp"]), "sizes": [size],
+           "special": f"MEDIDA ESPECIAL {size} (HIPÓTESIS: datos de {ref} de la ficha escalados por área × {k:.2f}, a igual "
+                      "velocidad; la ficha KOOLAIR admite otras medidas bajo demanda: VERIFICAR con el fabricante)"}
+    if g.get("lwa"):
+        out["lwa"] = [v + 10.0 * math.log10(k) for v in g["lwa"]]
+    if g.get("vk"):
+        out["vk"] = list(g["vk"])
+    if g.get("x"):
+        out["x"] = [v * math.sqrt(k) for v in g["x"]]
+    return out
+
+
+def longer(model: str, q: float, lwa_max: float = 35.0, max_h: Optional[float] = None,
+           max_l: Optional[float] = None, vk_max: Optional[float] = None,
+           min_ak: Optional[float] = None) -> Optional[Selection]:
+    """Regla de Juancar (2026-12-19): si la rejilla no cabe en el alto del conducto, NO se baja a una más pequeña
+    (no cumpliría el barrido): se alarga. Parte de la medida de la tabla que cumple caudal, LwA, vk y el área
+    efectiva ``min_ak`` (cm²), y toma el mayor alto H de la ficha que cabe con marco en ``max_h``, con el largo
+    que da al menos la misma área (en pasos de ``LONG_STEP_MM``), sin pasar de ``max_l`` (con marco) ni de
+    ``LONG_MAX_MM``. Medida especial: ver ``special_group``. None si no hay ninguna."""
+    cat = catalogs()[model]
+    if cat.get("kind") == "louver":
+        return None
+    heights = sorted({parse_size(sz)[1] for g in cat["groups"] for sz in g["sizes"] if "x" in sz.lower()},
+                     reverse=True)
+    fr = cat.get("marco") or {}
+    dL, dH = float(fr.get("dL", 0.0)), float(fr.get("dH", 0.0))
+    for g in sorted(cat["groups"], key=lambda g: g["q"][-1]):
+        for sz in g["sizes"]:
+            if "x" not in sz.lower():
+                continue
+            L0, H0 = parse_size(sz)
+            sel = evaluate(g, q, cat, sz)
+            if sel is None or sel.extrapolated or (sel.lwa is not None and sel.lwa > lwa_max) or \
+                    (vk_max and sel.vk is not None and sel.vk > vk_max):
+                continue
+            ak = effective_area_cm2(model, sz)
+            if min_ak and ak is not None and ak < min_ak - 1e-6:
+                continue
+            for H in heights:
+                if max_h is not None and H + dH > max_h + 1e-6:
+                    continue
+                L = math.ceil(L0 * H0 / H / LONG_STEP_MM) * LONG_STEP_MM
+                need = min_ak if min_ak else ak                  # el área efectiva no baja (barrido)
+                while need and L <= LONG_MAX_MM + 1e-6 and \
+                        (effective_area_cm2(model, f"{L:.0f}x{H:.0f}") or need) < need - 1e-6:
+                    L += LONG_STEP_MM
+                if L > LONG_MAX_MM + 1e-6 or (max_l is not None and L + dL > max_l + 1e-6):
+                    continue
+                new = f"{L:.0f}x{H:.0f}"
+                try:
+                    s2 = select(model, q, new, lwa_max)
+                except ValueError:
+                    continue
+                if s2 is None or (s2.lwa is not None and s2.lwa > lwa_max):
+                    continue
+                return s2
+    return None
+
+
+def lowest(model: str, size: str, max_h: Optional[float] = None) -> Optional[str]:
+    """La medida más baja (y alargada) de la misma fila de la tabla de selección que ``size`` (mismo
+    caudal, ΔP, ruido y Ak en la ficha), con alto exterior (marco incluido) ≤ ``max_h`` si se da.
+    None si ninguna de la fila cabe."""
+    key = size.replace(" ", "").lower()
+    for g in (catalogs().get(model) or {}).get("groups", []):
+        sizes = [x for x in g.get("sizes", []) if "x" in x.lower()]
+        if key not in [x.lower() for x in sizes]:
+            continue
+        ok = [(exterior(model, x)[1], -exterior(model, x)[0], x) for x in sizes]
+        ok = [c for c in ok if max_h is None or c[0] <= max_h + 1e-6]
+        return min(ok)[2] if ok else None
+    return None
+
+
 def fit_size(model: str, q: float, lwa_max: float = 35.0, face=None, max_h: Optional[float] = None,
-             vk_max: Optional[float] = None) -> Optional[Selection]:
+             vk_max: Optional[float] = None, max_l: Optional[float] = None) -> Optional[Selection]:
     """Medida de catálogo que cumple caudal y LwA (sin extrapolar) y cabe en el conducto.
 
     ``face`` = (ancho, alto) de la cara del conducto donde acaba la rejilla (frontal): vale si
     L×H cabe en ella en cualquiera de los dos sentidos; se elige la de **mayor área** (la que mejor
     encaja, con la menor transformación). ``max_h`` = alto máximo de la rejilla (lateral): se elige
-    la de menor capacidad que cumple, como en ``select``. None si ninguna cabe.
+    la de menor capacidad que cumple, como en ``select``. ``max_l`` = largo máximo (lateral, tramo recto
+    disponible). ``max_h`` y ``max_l`` se comparan con la medida **exterior, con marco** (``exterior``).
+    None si ninguna cabe.
     """
     cat = catalogs()[model]
     if cat.get("kind") == "louver":
@@ -209,7 +338,10 @@ def fit_size(model: str, q: float, lwa_max: float = 35.0, face=None, max_h: Opti
                 W, Hd = face
                 if not ((L <= W + 1e-6 and H <= Hd + 1e-6) or (L <= Hd + 1e-6 and H <= W + 1e-6)):
                     continue
-            if max_h is not None and H > max_h + 1e-6:
+            Le, He = exterior(model, sz)
+            if max_h is not None and He > max_h + 1e-6:
+                continue
+            if max_l is not None and Le > max_l + 1e-6:
                 continue
             cands.append((L * H, sel))
     if not cands:
@@ -232,7 +364,11 @@ def effective_area_cm2(model: str, size: str) -> Optional[float]:
         except (ValueError, IndexError):
             return None
     key = size.replace(" ", "").lower()
-    for g in cat.get("groups", []):
+    groups = list(cat.get("groups", []))
+    if not any(key in [x.lower() for x in g["sizes"]] for g in groups):
+        sg = special_group(cat, size)
+        groups = [sg] if sg is not None else []
+    for g in groups:
         if key in [x.lower() for x in g["sizes"]] and g.get("vk"):
             # q (m³/h) / 3,6 = l/s; l/s ÷ m/s = 10⁻³ m² = 10 cm²
             vals = [q / 3.6 / v * 10.0 for q, v in zip(g["q"], g["vk"]) if v]

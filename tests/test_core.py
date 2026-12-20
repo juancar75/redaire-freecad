@@ -291,16 +291,26 @@ def test_une100716_straight_piece_formula_and_minimum():
 
 
 def test_une100716_bifurcation_l2_is_90_elbow():
+    """UNE 100716 3.9-3.11: cada ramal es un codo de 90° (L = desarrollo exterior); con paso recto, el tronco
+    lleva su tramo L1 (lo que ocupa el codo mayor). En el ejemplo, cruces: bifurcación triple (3.11)."""
     res = _rect_res()
-    b = [p for p in res.une.pieces if p.kind == "bifurcacion"][0]
+    b = [p for p in res.une.pieces if p.kind.startswith("bifurcacion")][0]
     f = res.fittings[b.ref]
-    main, br = res.segments[f.seg_in].section, res.segments[f.seg_out].section
-    w = br.a / 1000
+    node = f.node
+    main = res.segments[f.seg_in].section
+    rams = [x for x in res.fittings.values() if x.node == node and x.kind == "derivacion" and x.path == "ramal"]
+    straight = [x for x in res.fittings.values() if x.node == node and x.kind == "derivacion" and x.path == "recto"]
     from redaire.core.une_en1506 import rect_elbow_center_radius_mm
-    rc = rect_elbow_center_radius_mm(br.a, 1.0) / 1000             # R/W 1 con r interior ≥ 100 mm
-    l2 = math.pi / 2 * (rc + w / 2)                                 # codo de 90° por el exterior
-    l1 = rc + w
-    assert b.s_formula == pytest.approx(main.perimeter_m * (l1 + 0.024) + br.perimeter_m * (l2 + 0.024))
+    s_exp, occ = 0.0, 0.0
+    for r in rams:
+        br = res.segments[r.seg_out].section
+        rc = rect_elbow_center_radius_mm(br.a, 1.0) / 1000          # R/W 1 con r interior ≥ 100 mm
+        s_exp += br.perimeter_m * (math.pi / 2 * (rc + br.a / 2000) + 0.024)
+        occ = max(occ, rc)
+    if straight:
+        s_exp += main.perimeter_m * (occ + 0.024)
+    assert b.kind == ("bifurcacion triple" if straight and len(rams) == 2 else b.kind)
+    assert b.s_formula == pytest.approx(s_exp)
 
 
 def test_une100716_union_profiles():
@@ -320,9 +330,11 @@ def test_une100717_round_pieces_in_ml():
     pcs = res.une.pieces
     assert pcs and all(p.unit == "ml" and p.norm.startswith("UNE 100717") for p in pcs)
     assert all(p.s == max(p.s_formula, 1.0) for p in pcs)          # mínimo 1 ml por pieza
-    cruz = [p for p in pcs if p.kind == "cruz" and p.ref == "A2"][0]
-    # cruz Ø400 con dos ramales Ø200: L = L1 + L2 + L3 + Ø, L1 = 0,20 + 0,10, L2 = L3 = 0,10
-    assert cruz.s_formula == pytest.approx(0.30 + 0.10 + 0.10 + 0.40)
+    cruz = [p for p in pcs if p.kind == "cruz conica" and p.ref == "A2"][0]
+    # cruz cónica (4.9) Ø400 a Ø355 con dos ramales Ø200: L = L1 + L2 + L3 + Ø, L1 = 0,20 + 0,10 + cono 0,30,
+    # L2 = L3 = 0,10; el cono va en la pieza, no como reducción aparte
+    assert cruz.s_formula == pytest.approx(0.30 + 0.30 + 0.10 + 0.10 + 0.40)
+    assert not [p for p in pcs if p.kind == "reduccion"]
     codo = [p for p in pcs if p.kind == "codo"][0]
     # codo Ø200, R = D (UNE-EN 1506 tabla 3): desarrollo exterior = π/2 · (0,20 + 0,10)
     assert codo.s_formula == pytest.approx(math.pi / 2 * (1.0 * 0.2 + 0.1))
@@ -690,8 +702,8 @@ def test_grille_neck_takes_grille_size():
     for s in necks:
         t = next(t for t in res.terminals.values() if s.id in t.route[-1:])
         assert s.section.label() == t.size and "lateral" in t.fit_note
-    # cuello recto medido como injerto (sin codo) y sin avisos de piezas que no caben
-    assert sum(p.kind == "injerto" for p in res.une.pieces) == 4
+    # cuello recto medido como cuello UNE 100716 3.17 (sin codo) y sin avisos de piezas que no caben
+    assert sum(p.kind == "cuello" for p in res.une.pieces) == 4
     assert not any("ocupan más" in w for w in res.warnings)
     # un ramal largo (> 1 m) se dimensiona normal
     res2 = solve(_rect_side_grilles(stub=1500))
@@ -1061,6 +1073,12 @@ def test_codo_de_tacon_si_no_cabe():
     pl = plan(n, res, load_config())
     assert {g.node for g in pl.fittings if g.subtype == "tacón"} == {x.node for x in tac}
     assert any("tacón" in w for w in res.warnings)
+    # en chapa se dibuja y se mide como el codo recto de la UNE 100716 (3.4, fig. 3): S = 2(A+B)·(C+D+UT)
+    assert not any(g.climaver for g in pl.fittings if g.subtype == "tacón")
+    rectos = [p for p in res.une.pieces if p.kind == "codo recto"]
+    assert len(rectos) == len(tac) and all("3.4" in p.note for p in rectos)
+    w = tac[0].bend_w / 1000
+    assert rectos[0].length == pytest.approx(2 * w, rel=1e-6)        # C = D = lado, a 90°
     # con sitio, codos de radio
     n2 = Network.from_lines([((0, 0, 3000), (3000, 0, 3000)), ((3000, 0, 3000), (3000, 4000, 3000)),
                              ((3000, 4000, 3000), (6000, 4000, 3000))], st)
@@ -1145,3 +1163,55 @@ def test_rectangular_con_refuerzo_smacna_1995():
     t, code, src = reinforced(2000, 500, 1.25)                      # 1,5 m sin diseñar: 1,2 m con intermedio
     assert (t, code) == (1.31, "J") and "intermedios" in src
     assert reinforced(3500, 500, 1.25)[0] is None
+
+
+def test_fixed_grille_taller_than_duct_warns():
+    """Rejilla lateral con medida fija más alta que el conducto (alto − 50 mm, criterio RedAire): aviso."""
+    from redaire.core.solver import GRILLE_SIDE_MARGIN_MM
+    net = _rect_side_grilles()
+    net.settings.fixed_height = 150
+    for t in net.terminals.values():
+        t.size = "1000x300"
+    res = solve(net)
+    lat = [t for t in res.terminals.values() if "más alta que el conducto" in t.fit_note]
+    assert lat and all(t.fit_note.startswith("AVISO") for t in lat)
+    assert any(f"− {GRILLE_SIDE_MARGIN_MM:.0f} = 100 mm" in w for w in res.warnings)
+    # una que cabe no avisa
+    net.settings.fixed_height = 400
+    for t in net.terminals.values():
+        t.size = "600x200"
+    assert not any("más alta" in w for w in solve(net).warnings)
+
+
+def test_inline_grille_frame_stays_on_straight_face():
+    """Rejilla en línea a 0,3 m del final del conducto: con marco (ficha KOOLAIR: L + 28) no puede salirse
+    del tramo recto. Sin medida fija se elige una que cabe; con medida fija, aviso."""
+    from redaire.core import terminals as tcat
+    from redaire.core.solver import _inline_room
+    net = Network.from_lines([((0, 0, 0), (5700, 0, 0)), ((5700, 0, 0), (6000, 0, 0))],
+                             Settings(shape="rectangular", fixed_height=400, system="extraccion"))
+    net.add_terminal((5700, 0, 0), 400, name="R", model="KOOLAIR 22-5")
+    net.add_terminal((6000, 0, 0), 900, name="F", model="KOOLAIR 22-5")
+    net.set_source((0, 0, 0))
+    res = solve(net)
+    r = next(t for t in res.terminals.values() if t.name == "R")
+    assert "en línea" in r.fit_note
+    L, _H = tcat.exterior("KOOLAIR 22-5", r.size)
+    assert L <= 600.0 + 1e-6 and "L ≤ 600 mm" in r.fit_note   # cara recta: 2 × 300 hasta la tapa del final
+    node = next(t.node for t in net.terminals.values() if t.name == "R")
+    assert abs(_inline_room(net, res, node) - 600.0) < 1e-6
+    for t in net.terminals.values():
+        t.size = "1000x200"
+    res = solve(net)
+    assert any("se sale del tramo recto" in w and "1028 > 600" in w for w in res.warnings)
+
+
+def test_lowest_grille_in_row_with_frame():
+    """«Medida más baja» (Juancar): de la misma fila de la ficha (mismo caudal y Ak), la más baja; con alto
+    máximo, contando el marco (KOOLAIR 22-5: H + 28)."""
+    from redaire.core import terminals as tcat
+    assert tcat.lowest("KOOLAIR 22-5", "600x600") == "1200x300"
+    assert tcat.lowest("KOOLAIR 22-5", "600x600", max_h=350) == "1200x300"      # 328 ≤ 350
+    assert tcat.lowest("KOOLAIR 22-5", "600x600", max_h=300) is None             # 328 > 300: otra fila
+    assert tcat.lowest("KOOLAIR 20-45-H", "1000x200") == "1000x200"             # garaje de referencia: igual
+    assert tcat.exterior("KOOLAIR 22-5", "1200x300") == (1228.0, 328.0)

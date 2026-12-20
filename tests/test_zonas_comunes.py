@@ -407,7 +407,7 @@ def test_climatizacion_y_ventilacion_solo_ensenan_lo_que_aplica():
     for amb in ("clima_oficinas", "clima_residencias", "clima_viviendas", "ventilacion_viviendas"):
         bar = toolbars.toolbar_commands("aire", amb)
         menu = toolbars.visible_commands("aire", amb)
-        assert len(bar) <= 36, (amb, len(bar))
+        assert len(bar) <= 38, (amb, len(bar))     # 0.180.0: + local climatizado, flexible y caudal por local
         assert all(s.command in bar for s in guide.steps_for(amb)), amb
         assert {"RedAire_Recovery", "RedAire_Source", "RedAire_Place"} <= set(bar)
         assert {"RedAire_Workshop", "RedAire_LockSize", "RedAire_Query"} <= set(menu) - set(bar)

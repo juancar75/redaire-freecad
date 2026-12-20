@@ -39,6 +39,16 @@ def _flow(ref) -> float:
         return 0.0
 
 
+def _smoke(doc, ref) -> bool:
+    """¿El tramo es de una red de humos de garaje? (allí no van compuertas: core/fire_duct.py)."""
+    try:
+        from .fire_duct_tool import is_smoke
+        n = doc.getObject(ref[0])
+        return n is not None and is_smoke(n)
+    except Exception:
+        return False
+
+
 def existing(doc):
     """Puntos de las compuertas cortafuegos ya puestas (a mano o por «Sectorización»)."""
     from .fire_tool import _existing
@@ -174,6 +184,11 @@ class DamperTool:
                       f"{dm.v:.1f} m/s · {self.panel.chosen_rating(sn)} (i↔o)"
                       + (f"<br>⚠ {dm.warning}" if dm.warning else "")
                       + f"<br><small>{fire.SOURCE}</small>")
+            if _smoke(self.doc, sn.ref) and sn.status != "mal":
+                sn.status = "aviso"
+                sn.reason = ("red de humos de garaje: al cruzar sector va conducto EI 60 (DB-SI SI 3-8 c), no "
+                             "compuerta, que cerraría la extracción de humos; usa «Conducto EI (foseado)»")
+                detail = "⚠ " + sn.reason + "<br>" + detail
         self.status = self.panel.show(sn, len(self.placed), self.model, detail)
         self._draw()
 

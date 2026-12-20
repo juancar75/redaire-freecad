@@ -40,10 +40,13 @@ Para Claude Code sale la línea `claude mcp add redaire -- …`. También aquí 
 
    **Cargar plano (DXF, DWG, PDF o IFC)**: el mismo botón y el asistente aceptan los cuatro formatos.
    - **DXF**: tal cual (capas, bloques, unidades del archivo).
-   - **DWG** (GstarCAD, AutoCAD): RedAire lo pasa a DXF con el **ODA File Converter** (gratuito) que tengas
-     instalado, el que tenga configurado FreeCAD (Preferencias → Importar/Exportar → DWG) o `dwg2dxf` de LibreDWG.
-     Si no hay ninguno, el cuadro te lo dice y te deja buscarlo o descargarlo; también puedes guardar el plano
-     como DXF desde el CAD («Guardar como» → DXF).
+   - **DWG** (GstarCAD, AutoCAD, Revit; versiones R14 a 2018 y posteriores): RedAire lo pasa a DXF con **su
+     propio conversor** (hecho en Rust con la librería acadrust, sin instalar nada). La primera vez que cargas un
+     DWG, el cuadro te ofrece **Descargar el conversor de RedAire** (unos 6 MB, una sola vez; se guarda fuera de
+     la carpeta de RedAire y las actualizaciones no lo borran; si sale uno nuevo, RedAire lo trae solo). También vale el **ODA File Converter** (gratuito)
+     que tengas instalado, el que tenga configurado FreeCAD (Preferencias → Importar/Exportar → DWG) o `dwg2dxf`
+     de LibreDWG, o guardar el plano como DXF desde el CAD («Guardar como» → DXF). El plano convertido se guarda:
+     cambiar de planta o contar plazas no lo vuelve a convertir.
    - **PDF**: solo PDF vectorial (trazado desde el CAD; uno escaneado no tiene líneas y se avisa). Te pregunta la
      **página** y la **escala** del plano (1:50, 1:100…, la del cajetín): el PDF no la guarda. Lee las capas del PDF
      si las trae (AutoCAD y GstarCAD las sacan); si no, agrupa por color, y los rellenos van aparte para poder
@@ -58,13 +61,21 @@ Para Claude Code sale la línea `claude mcp add redaire -- …`. También aquí 
 2. **Traza el conducto** (R, T): eliges circuito (impulsión, retorno, extracción, admisión, expulsión).
    Cada circuito va a su red y con su color. *Sección* y cotas con 🔒: ancho, alto o Ø fijados (sin candado los
    calcula RedAire); se cambian luego en la línea (*RedAire · medida*).
-3. **Equipo**: ventilador o UTA (R, Q), fancoil (R, K) o recuperador. Sin equipo, RedAire lo pone en
-   el único extremo libre.
-4. **Terminales**: con imán (R, G rejillas, R, H difusores) o repartidos en un conducto (R, R).
+3. **Equipo**: ventilador o UTA (R, Q), fancoil (R, K) o recuperador. Al colocar el ventilador o la UTA te
+   pregunta qué equipo es (UTA, ventilador, extractor o el nombre que escribas), el **fabricante y la serie**
+   (S&P, Casals… o «ninguno» y su curva en Propiedades), el montaje y sus pérdidas internas de ficha. Sin equipo,
+   RedAire lo pone en el único extremo libre y lo avisa.
+4. **Terminales**: con imán (R, G rejillas, R, H difusores) o repartidos en un conducto (R, R): pulsas el botón y
+   **pinchas el conducto**; no hace falta seleccionarlo antes.
 5. **Calcula** (R, D) o **Calcular e informe** (R, C): dimensiona, dibuja en 3D y abre el informe con
    los recorridos y el camino crítico primero.
 6. **Revisa**: consulta con clic (R, S), avisos (R, W) y el estado del cálculo.
 7. **Entrega**: planos PDF (R, M), etiquetas y DXF (R, E), despiece (R, F), BC3 (R, X), BIM (R, B), IFC (R, I).
+
+**Planta de trabajo**: las herramientas que piden un clic en la planta (ventilador, rejilla natural, CO, cuadros,
+zona de garaje, locales, vigas y pilares, CFD, recuperador) trabajan en la planta activa (▶ en *Plantas*). Si la
+activa no es de este archivo y hay varias plantas, **te pregunta en cuál** y la deja activa; antes cogía la primera
+sin decir nada.
 
 **Cuadrícula**: 100 mm, línea gruesa cada metro (como EasyDuct). Mostrar/ocultar: G, R. Cambiarla:
 Preferencias → Draft → Cuadrícula.
@@ -179,18 +190,60 @@ EI t (i↔o) en cada cruce (CTE DB-SI, SI 1-3). **Es KOOLAIR**: FDR-3G en conduc
 rectangular (100x100 a 1200x800), a la medida del conducto y con la ΔP de su ficha al caudal del tramo; avisa si pasa
 de 12 m/s o si el Ø no es un DN del catálogo. Si usas otra compuerta, escribe su ΔP en «Perdida» y manda esa.
 
+**En las redes de humos de garaje no hay compuertas** (cerrarían la extracción de humos): el tramo que cruza el sector
+queda con **conducto EI** 60 o el del elemento si es mayor (CTE DB-SI SI 3-8 c y SI 1 3.2 b), foseado de placa rosa
+por defecto. Cámbialo con «Conducto EI (foseado)».
+
+**Conducto EI (foseado)** (barras Trazado garaje y Editar red; paso opcional de Pasos): pincha el tramo (cada clic
+añade otro) y elige el motivo y dónde va. **Interior**: foseado de placa de yeso resistente al fuego («placa rosa»);
+escribe las capas y la clasificación del sistema ensayado de tu fabricante (RedAire no tiene esa ficha: PENDIENTE).
+**Exterior**, vertical por fachada: conducto de doble pared **Jeremias SV-FT** (EI 60, 50 mm de aislamiento; o
+EI 120-240, 100 mm), solo circular de Ø 130 a 800. Con el motivo «vertical por fachada cerca de huecos», «📍 Medir
+hasta el hueco» y pincha la ventana: a menos de 1,50 m pide **EI 30** (Ayuntamiento de Madrid, consulta CU 58/13,
+por analogía con los conductos de cocina del DB-SI SI 1 tabla 2.1). El recuadro dice qué EI pide la norma y si lo
+elegido la cubre: **verde** bien, **ámbar** falta un dato o hay que confirmarlo con el fabricante (sentido i↔o, Ø
+fuera de gama, conducto rectangular para Jeremias), **rojo** no llega a los minutos que pide la norma. Va al BC3
+(ml, con su texto), al plano DXF (capa RA_PROTECCION_EI, marca EI-01…) y al IFC (FireRating del tramo).
+
 ## Empezar
 
-Al activar RedAire pregunta **¿Qué vas a hacer?**: elige el tipo de proyecto y lo prepara. Otra vez: botón *Nuevo proyecto* (barra Perfil).
+En el selector de bancos de FreeCAD sale **RedAire Conductos**. Al activarlo pregunta **¿Qué vas a hacer?**: primero el
+uso (garaje, oficinas, gimnasio, colegio, viviendas, residencias) y, si ese uso tiene varios proyectos, cuál
+(garaje: nuevo o as-built; viviendas: ventilación, climatización o zonas comunes). Se cargan sus normas, sus barras,
+sus Pasos y la forma de hacer las redes. Otra vez: botón *Nuevo proyecto* (barra Perfil).
 
 ## Ambiente climatización (barra Edificio → Ambiente del proyecto)
 
-**Climatización de oficinas, residencias o viviendas** (RITE): deja el circuito de trazado en impulsión y enseña
+**Climatización de oficinas, gimnasios, colegios, residencias o viviendas** (RITE): carga la categoría IDA del uso
+(IT 1.1.4.2.2: oficinas, colegios y residencias IDA 2, 12,5 l/s·persona; gimnasios IDA 3, 8 l/s·persona) y la
+ocupación de partida del DB-SI (SI 3, tabla 2.1) si el proyecto no la da; deja el circuito de trazado en impulsión y enseña
 solo lo que sigue Pasos: **Trazado climatización** (ventilador / UTA, recuperador, fancoil, conducto, ramal,
-montante, colocar y conectar), **Calcular climatización** (con «Simular con el ventilador real», R, 7, y «Pérdidas
-térmicas del conducto», R, 8) y **Documentos climatización**. Difusores, flexibles y lo poco usado de «Editar red»
-siguen en el menú RedAire. **Ventilación de viviendas** (HS 3): lo mismo sin fancoil, difusores, flexible ni
+montante, colocar y conectar, flexible a difusores), **Calcular climatización** (con «Simular con el ventilador real»,
+R, 7, y «Pérdidas térmicas del conducto», R, 8) y **Documentos climatización**. Difusores y lo poco usado de «Editar
+red» siguen en el menú RedAire. En climatización las redes nacen con **flexible a los difusores** puesto (el botón
+lo quita o lo pone en una red). **Ventilación de viviendas** (HS 3): lo mismo sin fancoil, difusores, flexible ni
 pérdidas térmicas. En un garaje estas barras no salen.
+
+**Fancoil y su embocadura**: el fancoil de catálogo (Daikin FWD) se dibuja con su ancho, fondo y alto detrás de
+la boca de impulsión, y de la boca al primer tramo va la **embocadura a máquina**: reducción a dos caras (manual
+de montaje CLIMAVER 2.5.2) con cada cara a 15° como máximo (3.1). Su ΔP se suma a la que pide el fancoil, se mide
+(UNE 92315 en CLIMAVER; UNE 100716 en chapa) y en CLIMAVER el BC3 lleva el perfil PERFIVER H del perímetro de la
+boca. Escribe la boca del plano del fabricante en la propiedad **BocaImpulsion** («ancho x alto»); si no, se toma
+la cara del aparato y sale marcada como HIPÓTESIS. Si tras la embocadura hay menos tramo recto que 1,5 veces el
+lado mayor de la boca, avisa (recomendación del manual 3.1). La **te al final del principal** en CLIMAVER sale con
+un zapato a cada lado y el principal acaba en tapa.
+
+**Local climatizado** (barra Trazado climatización; paso de Pasos tras las plantas): pincha las esquinas del local
+(o I y un clic dentro, y el contorno sale del plano) o selecciona su polilínea cerrada. Al cerrarlo eliges la zona
+de ocupación (CTE DB-SI, SI 3, tabla 2.1) y, si las tienes, las **personas** y el **caudal por carga térmica**.
+Sale la ocupación (superficie / m² por persona, redondeada hacia arriba; es la de evacuación, la máxima: si el
+proyecto fija otra, escríbela), el **aire exterior** del RITE (IDA del uso × personas, IT 1.1.4.2.3 método A) y el
+**caudal del local**: el mayor de los dos. En viviendas solo cuenta el de carga (el aire interior lo cumple el HS 3).
+
+**Caudal por local** (barra Trazado climatización; paso de Pasos tras los difusores): pone en cada difusor de
+impulsión que cae dentro de un local el caudal del local a partes iguales (redondeado a 10 m³/h hacia arriba) y
+recalcula. Se hace solo al cerrar un local; púlsalo si mueves o añades difusores. Avisa de los locales sin difusores
+y de los difusores fuera de todo local, que se quedan con su caudal.
 
 ## Ambiente zonas comunes (barra Edificio → Ambiente del proyecto)
 
@@ -219,6 +272,18 @@ En el CT, **Compañía** (i-DE, UFD o e-distribución) añade el criterio de su 
 ventilación natural, Cr 0,4, ΔT 15 °C, H entre ejes de rejillas) y avisa si esa compañía la exige natural; en
 **Pérdidas CT (kW)** escribe las pérdidas de la placa del trafo más las del cuadro de BT y RedAire usa esas en vez
 de las del Reglamento 548/2014.
+
+**Trasteros, basuras y escaleras** (guía de ventilación del Ayto. de Madrid, 2026): en «Datos de los locales»
+los trasteros dicen si se ventilan **a través de la zona común** o independientes y la **separación vertical** de las
+dos aberturas de paso de cada trastero (≥ 1,5 m, HS 3 3.1.3). En natural, cambia la *Posición* de las rejillas a
+**mixta** si lo son: Comprobar mira que haya al menos dos y que ningún punto esté a más de **15 m** de una (en línea
+recta sobre el contorno); con admisión abajo y extracción arriba, que estén separadas 1,5 m entre bordes. En
+trasteros con extracción mecánica, ningún punto de la zona común a más de 15 m de una abertura. **Escalera
+protegida** y **vestíbulo de independencia** (tipos de local, DB-SI anejo A): eliges la protección frente al humo.
+*Ventanas*: ≥ 1 m² útiles por planta. *Conductos*: entrada y salida de 50 cm² por m³ de la planta (escalera +
+vestíbulo; el volumen es área × altura o el que escribas), lados ≤ 4:1, y con «Rejillas en el muro» la de entrada
+abajo (su parte alta a < 1 m) y la de salida arriba (su parte baja a > 1,80 m), cada una con la sección del
+conducto. *Presión diferencial*: UNE-EN 12101-6, fuera de RedAire (queda PENDIENTE).
 
 **Extractor del local** (botón «Colocar ventilador / UTA» en zonas comunes): te pregunta a qué local da servicio
 (solo los de extracción mecánica; primero los que aún no tienen) y te propone la serie con su caudal exigido: S&P
@@ -274,7 +339,10 @@ pone la «boca de expulsión» (salida exterior), que lleva todo el caudal del l
 extractor la de la vertical y la salida libre (ζ = 1 sobre la presión dinámica, ASHRAE; con sombrerete, la ΔP de su
 ficha). Si no, coloca después el extractor en cubierta, en la boca. Clic 2 en el plano de cubierta, donde va la boca: si es el mismo sitio sube recta; si
 no, sale 0,5 m por encima de la cubierta y corre hasta la boca. La boca queda a 1 m sobre la cubierta (2 m si es
-transitable; HS 3, 3.2.1.5), con un círculo de 3 m en el plano (capa RA_EXPULSION) para ver ventanas, puertas y
+transitable) por defecto; el cuadro pregunta si la ventilación es **híbrida** y, entonces, el **obstáculo** de la
+cubierta a menos de 10 m (altura y distancia): la boca debe superar 1 m (2 m transitable), la altura de los obstáculos
+a más de 2 m y 1,3 veces la de los que estén a 2 m o menos (HS 3, 3.2.1.5), y el recuadro dice si cumple. Con
+ventilación **mecánica** el HS 3 no fija la altura: RedAire deja 1 m (criterio propio) o la que pongas. Va con un círculo de 3 m en el plano (capa RA_EXPULSION) para ver ventanas, puertas y
 terrazas, y avisa de tomas de RedAire a menos de 3 m (HS 3, 3.2.1.4). Cada forjado es un paso de
 compartimentación: patinillo EI, conducto EI t (i↔o) o compuerta en cada uno (HS 3, 3.2.3.5 → DB-SI SI 1, 3). Sale
 en Pasos, en el informe de los locales y en el BC3 como un tramo más.
@@ -312,8 +380,16 @@ autorregulables en los húmedos (cocina, baño, aseo, lavadero) hacia el extract
 acompaña: plantas → locales de cada vivienda → datos → extractor → conducto → bocas → expulsión a cubierta →
 repartir → comprobar HS 3. Circuito de trazado: extracción, conducto circular (bocas Ø125).
 
+**Locales desde el plano** (barra Viviendas): pincha dos esquinas que abarquen una vivienda. RedAire lee sus
+rótulos (DORMITORIO, HAB., SALÓN, ESTAR-COMEDOR, COCINA, BAÑO, ASEO, LAVADERO, PASILLO…) y la superficie escrita al
+lado (S = 12,35 m²), saca el contorno de cada local de los muros y puertas (la puerta abierta se cierra por su hoja)
+y propone una tabla con el tipo, el área y avisos (si el área no cuadra con la escrita, si el contorno no se cierra
+o si es una terraza). Cambias tipos, quitas los que no sean y aceptas: se crean los locales de la vivienda y se
+cuentan sus dormitorios. Lo que no salga, con **Local de vivienda**.
+
 **Local de vivienda** (barra Viviendas): primero te pregunta de qué vivienda es el local (o creas una nueva con su
-nombre y sus dormitorios); luego pinchas las esquinas sobre el DXF (Enter o la primera esquina cierra) o
+nombre y sus dormitorios); luego pinchas dentro del local (**Pinchar dentro** o la tecla I: el contorno sale del
+plano), pinchas las esquinas sobre el DXF (Enter o la primera esquina cierra) o
 seleccionas antes su polilínea cerrada. Al cerrar eliges el tipo: dormitorio principal, dormitorio, salón-comedor
 (estudio y parecidos cuentan como estar), cocina, cocina-comedor (zona seca y húmeda, cada una con su caudal),
 baño, aseo, lavadero o pasillo. En la barra de estado sale su caudal y el de toda la vivienda, y lo que le falta.
@@ -454,14 +530,33 @@ planta (o su Z en *Placement*); desde su boca, *Dibujar conducto* y **U** para e
 especial**: pincha el codo o el cambio de sección y elige codo de radio (R/D o R/W), de gajos, a inglete,
 transición (θ) o K del catálogo; su K sustituye a la automática en el cálculo.
 
-**Zona de garaje** (barra Garaje, 2º paso de Pasos): con la planta activa, pincha las esquinas del garaje sobre
-el DXF (Retroceso deshace, Enter o clic en la primera termina) o selecciona antes una polilínea cerrada. Su área
-pasa a la superficie útil de la planta (suma de sus zonas) y su contorno recorta las zonas de extracción.
+**Reconocer plano** (barras Garaje y Viviendas): lee el plano de la planta activa (DXF, DWG o PDF, también sus
+textos y bloques) y propone qué es cada capa: muros, pilares, puertas, ventanas, rótulos de locales, contornos de
+superficie útil, plazas, coches, mobiliario o cotas, con el porqué (el nombre de la capa en español o inglés, como
+A-WALL o PLAZAS, o lo que contiene: rótulos, rayas de plaza, bloques de coche, arcos de puerta). Cada estudio nombra
+sus capas a su manera: corriges lo que no sea y aceptas. Se guarda en la planta (y en las que usan el mismo plano)
+y se recuerda para el siguiente plano con las mismas capas.
+
+**Contar plazas** (barra Garaje): busca las plazas en el plano de la planta activa, dentro de su zona de garaje si
+ya está marcada (márcala antes si el DXF tiene varias vistas o leyendas): bloques llamados plaza o coche, recintos
+con tamaño de plaza (aunque cada lado sea una línea suelta o esté cortado por el número) y huecos entre rayas
+paralelas. Marca cada plaza en verde en la vista (las de moto en azul) y dice cuántas salen por cada vía; una plaza
+vista por dos vías cuenta una vez. Corriges el número si falta o sobra alguna y, al aceptar, pasa a las plazas de
+la planta.
+
+**Zona de garaje** (barra Garaje, Pasos): con la planta activa, pulsa **Pinchar dentro** (o la tecla I) y haz un
+clic dentro del garaje: el contorno sale de los muros, pilares, puertas y ventanas del plano, se dibuja en naranja y
+ves su área. Si dentro quedan núcleos de escalera, ascensores o pilares, te pregunta si se descuentan de la
+superficie útil. También puedes pinchar las esquinas sobre el DXF (Retroceso deshace, Enter o clic en la primera
+termina) o seleccionar antes una polilínea cerrada. Su área pasa a la superficie útil de la planta (suma de sus
+zonas) y su contorno recorta las zonas de extracción.
+
+**Suelo en pendiente** (barra Garaje, Pasos): si una parte del suelo no está a la cota de la planta (rampa, zona inclinada), pincha las esquinas de esa zona (Enter o clic en la primera termina), luego el punto más bajo y su altura sobre la cota de la planta en m, y por último el punto más alto y la suya. Al calcular, RedAire mira el suelo bajo cada tramo cada 25 cm y AVISA en el tramo bajo el que no quede la altura libre de paso de la planta (CTE DB-SUA 2: 2,20 m; Madrid 2,10 m puntual bajo conductos), con la zona y su pendiente. Solo avisa: no cambia el conducto; tú decides si lo subes, lo aplanas o lo desvías.
 
 **Separación entre rejillas de extracción**: al colocarlas (imán o colocar y conectar) el recuadro amarillo dice
 la distancia a la más cercana de la planta (< 10 m, HS 3 3.1.4.2-3 b; la UNE 100166 dice lo mismo). Botón
 **Zonas de extracción (Voronoi)** (barra Garaje): dibuja la zona más cercana a cada rejilla; verde si ≤ 100 m²
-y ningún punto a 10 m o más, rojo si no (orientativo). Contorno: la zona de garaje (o, sin ella, el rectángulo de la plantilla DXF).
+(HS 3 3.1.4.2-3 a), rojo si no; el punto más lejano de cada zona sale como dato, sin juzgarlo (ninguna norma lo limita). Contorno: la zona de garaje (o, sin ella, el rectángulo de la plantilla DXF).
 
 **Montaje del ventilador** (*Montaje* en Propiedades): colgado del techo (por defecto: kit de suspensión con
 varillas y amortiguadores de muelle en el BC3; con ventilador de humos, anclajes metálicos), apoyado en el suelo
@@ -491,9 +586,55 @@ Libro Blanco de AEDICI (tabla 7-1). El caso queda junto al .FCStd. Orientativo: 
 **Cuadro de bomberos** (barra Garaje): clic junto al acceso; mando manual de la extracción de humos con prioridad
 sobre el cuadro de mando y la central de CO (SI 3-8). Va al BC3.
 
+**Salida del aire** (barra Garaje, paso de Pasos): eliges cada extractor y por dónde sale su aire. *Cubierta*: a
+3 m de tomas, ventanas y zonas con personas (HS 3, 3.2.1.4); en Madrid, además, 1 m sobre el edificio propio y los
+de 15 m y, con un torreón u otro obstáculo, a 2 veces su altura o 1 m por encima (OCAS anexo I). *Zona pisable*
+(OCAS art. 20.2): flujo vertical, boca a 2,5 m, 15 m al hueco receptor y protección en 2,5 m. *Calzada* por rejilla
+(art. 20.3): solo bajo rasante y a 4 m/s como mucho (te dice el área mínima de rejilla). El botón «Igual para los
+extractores que faltan» copia lo dicho a los que siguen sin decir. Pide solo los datos de
+cada caso y el recuadro amarillo te dice en vivo si cumple; Comprobar CTE lo recoge.
+
+**Ventilación natural del garaje** (columna *Ventilación* de Datos del garaje = natural, HS 3 3.1.4.1): sin
+extractores. Con «Rejilla de admisión natural» RedAire te pregunta antes del clic la **función** (mixta; o admisión
+y extracción si la planta tiene ≤ 5 plazas y ≤ 100 m²), la **fachada** (A, B opuesta o equidistante) y la altura.
+Comprobar CTE mira mixtas en A y B, 8·qv cm² en cada fachada (tabla 4.1), ningún punto a más de 25 m de una mixta
+(en línea recta sobre la zona de garaje), la equidistante si A y B distan más de 30 m (± 5 %), en garajes pequeños
+la separación de 1,5 m entre bordes, y si es **aparcamiento abierto** (DB-SI); si no, pide control de humo.
+**Robotizado** (casilla en Datos del garaje): 3 ren/h de extracción de humo (SI 5-2.2), 1 ren/h permanente,
+admisión abajo y cuadro de mandos fuera (ordenanza de robotizados de Madrid de 2011).
+
 **Cuadro eléctrico de mando** (barra Garaje): clic donde va. *Arranque* (variador, estrella-triángulo, arrancador
 suave, directo), *ControlHumo* (prioridad de incendio, SI 3-8) y *Ventiladores* (0 = todos los del garaje) en
 Propiedades; *Modelo* DEMARO por defecto (añade la referencia). Partida en el BC3 (RA5, ud, sin precio).
+
+## Ambiente as-built de garaje (barra Edificio → Ambiente del proyecto)
+
+Para un proyecto de garaje **ya hecho**: sacas de su DWG los conductos (con su medida) y las rejillas (con su
+caudal) como una red de RedAire de verdad, y con ella mides la chapa y las rejillas, la calculas tal cual está,
+compruebas la normativa y el barrido del aire (CFD), y haces modificados con los botones de siempre. El panel
+«Pasos» te lleva en orden: plantas con su DWG, datos del garaje, capas, reconstruir, extractor, calcular, comprobar
+y medir.
+
+**Capas de la instalación** (barra As-built): en la planta activa te propongo qué capas son conductos de
+extracción, de impulsión, etiquetas (medidas como «950 x 350» y caudales) y rejillas, y lo corriges. Si el plano
+trae varias copias de la planta (los export de Revit traen la de arquitectura y la de instalación una al lado de
+otra), eliges la de la instalación con dos clics; si no, se contaría dos veces. Te pregunta también la altura del
+eje de los conductos (propone la de trabajo de la planta; solo cambia dónde se dibujan, no los m²).
+
+**Reconstruir conductos y rejillas** (barra As-built): crea una línea de conducto por tramo, con su circuito y su
+medida **bloqueada** como en el plano, y una rejilla por cada una del plano, con su caudal, conectada al conducto.
+Si la instalación está dibujada a otra escala (por ejemplo ×2), te lo dice y la reconstruye a tamaño real. Lo que
+no puede leer (un tramo sin etiqueta, una rejilla sin caudal) sale en una lista: no supone nada. Puedes volver a
+pulsarlo: rehace lo reconstruido de cada planta.
+
+**Alinear la red con la planta** (barra As-built): si la red quedó sobre la copia de la instalación, pincha un punto
+que reconozcas junto a ella (la esquina de un pilar) y el mismo punto en la planta de arquitectura: la red se mueve
+entera, con sus rejillas y ventiladores. Así la zona de garaje, las zonas de extracción y el CFD usan la planta
+buena.
+
+**Medición de chapa y rejillas** (barra As-built): m² de chapa de los conductos rectangulares (UNE 100716), metros
+de conducto circular (UNE 100717) y rejillas por medida, por planta y en total, sacados del plano; «Guardar CSV…» lo
+guarda para Excel. Tras calcular, el BC3 y el informe salen como en cualquier red.
 
 ## Vigas y pilares (barra Edificio)
 
@@ -561,6 +702,15 @@ estructura) y si quieres las zonas de garaje como **IfcSpace** y las vigas y pil
 tomados del modelo BIM no se duplican). Al aceptar calcula, genera el modelo BIM y exporta IFC4 con un sistema por
 circuito; cada tramo lleva caudal, medida, «Bloqueo», «Pantalon» y «Montante», y el ventilador su clase de
 humos (F300 60…), montaje, ubicación y accesorios. Ya no hace falta pulsar antes «Generar modelo BIM».
+
+**Toda la documentación** (barra Documentos; paso de Pasos en garaje): un solo cuadro con la carpeta y lo que sale
+(todo marcado). Calcula y saca el informe, el BC3, un DXF por planta con las capas por defecto y el IFC con las
+zonas como IfcSpace y la estructura propia, sin un cuadro por documento, y al final dice qué ha salido y qué no
+(con su motivo). Para elegir plantas, capas u opciones, usa el botón de cada uno.
+
+**Encadenar pasos** (casilla del panel Pasos, marcada por defecto): cuando el paso que toca queda hecho y cierras su
+herramienta, se abre sola la del paso siguiente (sigue preguntando lo que necesita). Desmárcala para ir pulsando tú
+cada paso.
 
 ## Texto y cotas en el plano (R, 3 · R, 4)
 
@@ -675,10 +825,31 @@ otros oficios; marca cada choque en rojo y lista los pasos de muro con su hueco 
 circuito de extracción, los datos de planta, el reparto del caudal y la comprobación.
 
 **Repartir caudal del garaje**: reparte entre las rejillas de extracción de cada planta el caudal exigido por el
-criterio de la planta (CTE DB-HS, DB-SI, OCAS o REBT) y pone caudal y medida a las de admisión natural.
+criterio de la planta (CTE DB-HS, DB-SI, OCAS o REBT) y pone caudal y medida a las de admisión natural. Si una
+planta tiene varias redes de extracción, un cuadro te deja elegir el reparto entre ellas (*RepartoRedes* de la
+planta): **automático**, cada red lleva el caudal de la superficie de la zona de garaje que sirve (sin zona
+dibujada, por su número de rejillas), o **manual**, pones tú el caudal de cada red (*CaudalRed*). Dentro de cada
+red, a partes iguales en sus rejillas.
+
+**Rejillas a lo largo del conducto** (barra Trazado garaje): pincha el conducto y RedAire propone cuántas rejillas
+y dónde, el mayor de: 1 cada 100 m² de la zona que sirve el conducto (la parte de la zona de garaje más cercana a
+él que a los otros conductos), menos de 10 m entre ellas (HS 3 3.1.4.2-3) y que cada una tenga una medida de
+catálogo con 4·q cm² que quepa en la cara (tabla 4.1). Las reparte a partes iguales de superficie y lo comprueba
+con el Voronoi: si alguna zona pasa de 100 m², añade una. En la vista ves un círculo por rejilla y su zona (verde
+o rojo) y una flecha hacia donde mira cada una. **Cara automática** (por defecto): cada rejilla mira al lado con
+más zona de su Voronoi; si el conducto va por el centro (cada lado con 35 % o más), dos enfrentadas en la misma te
+con la mitad de caudal; nunca mirando a un muro, un pilar o el canto de una viga a menos de 1 m (si los dos lados
+están tapados, abajo). Son criterios RedAire, no de norma; el panel dice por qué cada una. Si eliges la cara a mano
+(laterales alternas, izquierda, derecha o abajo), avisa de las que quedan tapadas; el imán también lo avisa en vivo.
+Puedes cambiar el número, el modelo, la cara y el LwA;
+Aceptar las pone, las conecta y calcula (Ctrl+Z las quita). Luego, Repartir caudal y, si quieres, el barrido con
+el CFD. Para ponerlas a mano sigue el imán.
 
 **Colocar extractor**: clic donde va (o en el extremo de un conducto); lo que dibujes desde él es extracción. Pide
-catálogo, clase de humos (F300 por defecto, CTE DB-SI SI 3-8) y montaje.
+catálogo, clase de humos (F300 por defecto, CTE DB-SI SI 3-8) y montaje. Con «Igual para los siguientes
+extractores» (marcado) no vuelve a preguntar: los siguientes de la misma función, en plantas con el mismo control
+de humo, copian el ajuste y lo dicen en la barra de estado. Para que pregunte otra vez, desmarca *RepetirAjuste*
+en el ventilador.
 
 **Colocar impulsor**: clic donde va; lo que dibujes desde él es admisión mecánica (con control de humo, la
 aportación no pasa de 120 l/s·plaza, SI 3-8).
@@ -688,6 +859,40 @@ Repartir caudal le da caudal y medida, y cuenta en Comprobar CTE y en el BC3.
 
 **Pieza especial**: pincha el codo o el cambio de sección y elige codo de radio, de gajos, a inglete, transición
 o K de catálogo; su K sustituye a la automática.
+
+**Sala de ventiladores**: para salas pequeñas con las piezas muy juntas. Pincha las esquinas de la sala (o I y un
+clic dentro, con el plano; o selecciona antes una polilínea cerrada) y confirma su altura libre. RedAire saca cada
+pieza a su medida real (ventilador con sus accesorios, codos, reducciones, tes, compuertas, silenciadores) y la
+lista en el orden del aire: rojo si se mete en un muro, el techo o el suelo, o choca con otra pieza, un pilar o una
+viga (choque físico, no norma); ámbar si RedAire la tuvo que achicar (radio reducido, codo de tacón, compuerta que
+no cabe entera). Pincha una fila para verla, «Pieza especial aquí» para cambiarla y «Repasar» para volver a
+mirar. «Detalle DXF de la sala»: planta con el contorno de la sala, cortes A-A (por el ventilador) y B-B con suelo,
+techo y muros, y una marca por pieza con su leyenda.
+
+**Vertical del extractor hasta cubierta** (barra Trazado garaje, Pasos): eliges la planta y la cubierta y haces clic
+en el extractor. La vertical sale de la boca de descarga de la caja; con varias cajas en paralelo (EnParalelo), de
+un colector que junta sus bocas (400 mm de fondo, criterio RedAire). El tramo que cruza la caja no es conducto: ni
+roza, ni se dibuja, ni se mide. La vertical y la salida a la atmósfera se suman a la presión del extractor y cuenta
+los forjados que cruza; el foseado o el conducto EI, con «Conducto EI».
+
+**Cuarto de ventiladores reconocido**: al colocar un extractor o un impulsor dentro de un cuarto cerrado del plano
+(hasta 200 m²), RedAire saca su contorno de los muros y te pregunta si es la sala de ventiladores. Si el plano tiene
+rótulos como «a plenum», «extracción forzada» o «cuarto de ventilación» dentro o junto al cuarto, te lo dice y
+propone «Sí» en la pregunta de sala-plenum. Luego te pide la altura libre y si es sector. Nunca la marca sin
+preguntar. En as-built, la reconstrucción avisa de los tramos que acaban en «a plenum».
+
+**Sala-plenum** (casilla en la revisión de la sala, o «Sí» al crearla): el ventilador aspira de la sala y el
+conducto descarga en ella. El cálculo corta la red en el muro (descarga ζ = 1) y saca de la medición lo de dentro.
+Las filas ◆ comprueban la sala en ámbar (avisos, no norma): velocidad del conducto de entrada n veces menor que la de
+la boca (n = 1,5: la descarga pierde como mucho el 44 % de la presión dinámica de la boca) y aire en la sala ≤ 25 % de
+la velocidad en la boca (editables: NEntrada y PctSala), 1 diámetro libre delante de la boca (AMCA) y chorro que no
+apunte a la boca. Si apunta, dice a qué velocidad le llega (chorro libre, ASHRAE) y qué n haría falta: casi siempre
+más de 10, así que lo que funciona es desviar el hueco o poner un deflector. Si en la sala aspiran dos o más cajas
+iguales (p. ej. «E-1 (x2)»), pon su número en la propiedad **EnParalelo** del ventilador: cada caja se selecciona a
+Q/n, cada boca lleva Q/n, el BC3 cuenta n ud y Comprobar CTE cuenta n extractores (UNE 100166 5.3-9). Se dibujan
+las n cajas una al lado de otra, a 500 mm (LadoParalelo: izquierda o derecha mirando en el sentido del aire), y
+cada una es un IfcFan. El ventilador va inmerso F300 60 y la sala es E300 60, o EI 60 si es sector (DB-SI SI 3-8).
+«🌀 CFD de la sala» calcula el aire de la sala con OpenFOAM y abre una imagen con plantas y corte.
 
 **Comprobar CTE del garaje**: informe por planta (HS 3 3.1.4.2 y SI 3-8: caudal, aberturas, separación < 10 m,
 2/3 cerca del techo, dos redes, F300 60, detección) con CUMPLE / NO CUMPLE / PENDIENTE y su fuente.

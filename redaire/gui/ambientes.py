@@ -3,7 +3,9 @@
 defecto, sección, datos que pide la normativa en cada planta) y añaden sus comprobaciones.
 
 Ambientes: ventilación de garajes, de zonas comunes y de viviendas (VMC individual, gui/viviendas.py), y
-climatización de oficinas, residencias y viviendas.
+climatización de oficinas, gimnasios, colegios, residencias y viviendas. Al entrar se elige primero el uso del
+edificio y luego el ambiente (core/usos.py, gui/start.py); cada climatización carga sus reglas de aire exterior
+(IDA del RITE y ocupación del DB-SI, core/usos.py).
 
 Climatización (RITE): circuito de trazado «impulsión» y la barra «RedAire · Climatización» con difusores,
 fancoils, recuperadores, «Simular con el ventilador real» y «Pérdidas térmicas del conducto».
@@ -42,11 +44,22 @@ AMBIENTES = {
     "garaje": ("Ventilación de garajes", "CTE DB-HS HS 3 (3.1.4.2) y DB-SI SI 3 apdo. 8", True),
     "ventilacion_viviendas": ("Ventilación de viviendas (VMC)", "CTE DB-HS 3", True),
     "zonas_comunes": ("Ventilación de zonas comunes", "CTE DB-HS 3, DB-SI, DB-HR y RITE", True),
-    "clima_oficinas": ("Climatización de oficinas", "RITE", True),
-    "clima_residencias": ("Climatización de residencias", "RITE", True),
+    "clima_oficinas": ("Climatización de oficinas", "RITE (IDA 2)", True),
+    "clima_residencias": ("Climatización de residencias", "RITE (IDA 2)", True),
     "clima_viviendas": ("Climatización de viviendas", "RITE", True),
+    "clima_gimnasio": ("Climatización de gimnasios", "RITE (IDA 3)", True),
+    "clima_colegio": ("Climatización de colegios", "RITE (IDA 2)", True),
+    "asbuilt_garaje": ("As-built de garaje (desde el DWG)", "medición UNE 100716/100717, CTE DB-HS 3 y DB-SI", True),
 }
+#: ambientes que son un garaje (sus plantas llevan los datos del garaje y valen sus botones)
+GARAJES = ("garaje", "asbuilt_garaje")
+
+
+def is_garage(doc) -> bool:
+    """¿El proyecto es un garaje (nuevo o as-built)?"""
+    return doc is not None and current(doc) in GARAJES
 G = "Garaje"
+ABIERTO = ("sin decir", "sí", "no")
 
 
 def current(doc) -> str:
@@ -59,6 +72,9 @@ def set_current(doc, key: str) -> None:
     info = project_info(doc)
     info["ambiente"] = key
     set_project_info(doc, info)
+
+
+REPARTO = ("automático (superficie)", "manual")
 
 
 def ensure_garage_props(f) -> None:
@@ -105,6 +121,28 @@ def ensure_garage_props(f) -> None:
                       "caudales reales (150 l/s·plaza con control de humo)")
         f.AdmisionNatural = list(gar.ADM_NATURAL)
         f.AdmisionNatural = "aportación"
+    if not hasattr(f, "RepartoRedes"):             # 0.160: reparto del caudal entre redes de la planta
+        f.addProperty("App::PropertyEnumeration", "RepartoRedes", G,
+                      "Con varias redes de extracción en la planta: automático = por la superficie de la zona de "
+                      "garaje que sirve cada red (sin zona dibujada, por su número de rejillas); manual = el "
+                      "caudal que pongas en CaudalRed de cada red")
+        f.RepartoRedes = list(REPARTO)
+        f.RepartoRedes = REPARTO[0]
+    if not hasattr(f, "Ventilacion"):              # guía de ventilación del Ayto. de Madrid (2026)
+        from ..core import garage_natural as gn
+        f.addProperty("App::PropertyEnumeration", "Ventilacion", G,
+                      "Ventilación de la planta: mecánica (HS 3 3.1.4.2) o natural con aberturas mixtas en "
+                      "fachadas opuestas (HS 3 3.1.4.1)")
+        f.Ventilacion = list(gn.VENTILACION)
+        f.Ventilacion = "mecánica"
+        f.addProperty("App::PropertyEnumeration", "AparcamientoAbierto", G,
+                      "Ventilación natural: ¿es aparcamiento abierto (DB-SI, anejo SI A)? Si no, necesita control "
+                      "de humo mecánico (SI 3-8)")
+        f.AparcamientoAbierto = list(ABIERTO)
+        f.AparcamientoAbierto = "sin decir"
+        f.addProperty("App::PropertyBool", "Robotizado", G,
+                      "Aparcamiento robotizado: extracción de humo de 3 ren/h (DB-SI SI 5-2.2) y ordenanza de "
+                      "robotizados de Madrid (1 ren/h permanente, cuadro de mandos fuera)")
     if hasattr(f, "Plazas"):
         return
     f.addProperty("App::PropertyInteger", "Plazas", G, "Plazas de aparcamiento de la planta (coches y motos)")
@@ -124,15 +162,17 @@ def apply(doc, key: str) -> str:
     if key not in AMBIENTES or not AMBIENTES[key][2]:
         raise ValueError(f"Ambiente «{key}» aún no disponible")
     set_current(doc, key)
-    if key == "garaje":
+    if key in GARAJES:
         from . import floors as fl
         for f in fl.floors(doc):
             ensure_garage_props(f)
         p = App.ParamGet(PARAMS)
         p.SetString("Circuito", "extraccion")
         p.SetString("Seccion", "rectangular")
-    elif key.startswith("clima_"):
-        App.ParamGet(PARAMS).SetString("Circuito", "impulsion")
+    elif key.startswith("clima_"):                   # conducto de fibra (CLIMAVER), rectangular, por defecto
+        p = App.ParamGet(PARAMS)
+        p.SetString("Circuito", "impulsion")
+        p.SetString("Seccion", "rectangular")
     elif key == "ventilacion_viviendas":             # VMC individual: bocas Ø125 y conducto circular
         p = App.ParamGet(PARAMS)
         p.SetString("Circuito", "extraccion")
@@ -168,7 +208,13 @@ def _floor_data(f) -> gar.FloorData:
                          detectores_gas=_gas_points(f), zonas=_zone_polys(f),
                          paneles_alarma=_count_co(f, "panel de alarma"), centrales=_count_co(None, "central", f.Document),
                          acustico=bool(getattr(f, "AislamientoAcustico", False)),
-                         rociadores=bool(getattr(f, "Rociadores", False)))
+                         rociadores=bool(getattr(f, "Rociadores", False)),
+                         ventilacion=str(getattr(f, "Ventilacion", "mecánica") or "mecánica"),
+                         abierto={"sí": True, "no": False}.get(str(getattr(f, "AparcamientoAbierto", ""))),
+                         robotizado=bool(getattr(f, "Robotizado", False)),
+                         cuadros_bomberos=sum(1 for o in f.Document.Objects
+                                              if objects.proxy_type(o) == "RedAire_FanPanel"
+                                              and getattr(o, "TipoCuadro", "") == "bomberos"))
 
 
 def _no2(f):
@@ -320,9 +366,17 @@ def _per_floor(doc):
             fs = getattr(res, "fan_selection", None)
             model = (getattr(fs, "model", "") if fs is not None else "") or getattr(src, "ModeloVentilador", "")
             ub = str(getattr(src, "Ubicacion", "") or "")
-            fans.append(gar.Fan(src.Label, n.Label, sysk, res.q_total or 0.0, model, src.ClasificacionHumos,
-                                inmerso=None if not ub else ub.startswith("inmerso")))
+            from . import garage_outlet as gout
+            k = objects.parallel(src)                 # n ventiladores iguales en paralelo: n extractores de Q/n
+            for i in range(k):
+                fans.append(gar.Fan(src.Label if k == 1 else f"{src.Label} ({i + 1}/{k})", n.Label, sysk,
+                                    (res.q_total or 0.0) / k, model, src.ClasificacionHumos,
+                                    inmerso=None if not ub else ub.startswith("inmerso"),
+                                    outlet=gout.outlet(src, res.q_total or 0.0) if i == 0 else None, twin=i > 0))
         for t in res.terminals.values():
+            nt = net.terminals.get(t.id) if hasattr(net, "terminals") and hasattr(t, "id") else None
+            if getattr(nt, "kind", "") == "salida exterior":
+                continue                       # boca de expulsión en cubierta: no es abertura del garaje
             nd = net.nodes.get(t.node) if hasattr(net.nodes, "get") else None
             if nd is None:
                 continue
@@ -438,16 +492,17 @@ def _natural_objects(doc) -> dict:
     return out
 
 
-def _size_naturals(nat, q_each: float) -> None:
+def _size_naturals(nat, q_each: float, k: float = 1.0) -> None:
     """Caudal en cada rejilla natural y, en las 210-TA sin medida, una sola medida para todas: la menor
-    del catálogo con v frontal ≤ 2,5 m/s (``terminals.select``), como en los planos."""
+    del catálogo con v frontal ≤ 2,5 m/s (``terminals.select``), como en los planos. ``k`` = 2 en aberturas
+    mixtas (8·q cm² de la tabla 4.1 del HS 3, el doble que la admisión: se elige la medida con 2·q)."""
     from ..core import terminals as tcat
     sel = None
     for o in nat:
         o.Caudal = q_each
         if getattr(o, "ModeloRejilla", "") == "KOOLAIR 210-TA" and not (o.Medida or "").strip():
             if sel is None:
-                sel = tcat.select("KOOLAIR 210-TA", q_each)
+                sel = tcat.select("KOOLAIR 210-TA", q_each * k)
             if sel is not None:
                 o.Medida = sel.size
         if hasattr(o, "touch"):
@@ -465,7 +520,10 @@ def natural_openings(doc) -> dict:
         f = fl.floor_for_z(doc, b.z)
         if f is None:
             continue
-        out.setdefault(f.Label, []).append(gar.NaturalOpening(o.Label, b.x, b.y, o.Proxy.area(o)))
+        out.setdefault(f.Label, []).append(gar.NaturalOpening(
+            o.Label, b.x, b.y, o.Proxy.area(o), b.z, float(getattr(o.Alto, "Value", o.Alto) or 0.0),
+            str(getattr(o, "Funcion", "admisión") or "admisión"),
+            "" if str(getattr(o, "Fachada", "")) == "sin decir" else str(getattr(o, "Fachada", "") or "")))
     return out
 
 
@@ -479,6 +537,8 @@ def natural_hint(doc, z: float) -> str:
         return ""
     fd = _floor_data(f)
     have = natural_openings(doc).get(f.Label, [])
+    if fd.ventilacion == "natural":
+        return natural_floor_hint(f.Label, fd, have)
     parts = [f"{f.Label}: {len(have)} rejilla(s) de admisión natural"]
     if fd.area_m2:
         need = math.ceil(fd.area_m2 / gar.AREA_POR_ABERTURA)
@@ -492,13 +552,118 @@ def natural_hint(doc, z: float) -> str:
     return "; ".join(parts) + "."
 
 
+def _side_heights(terms) -> dict:
+    """{etiqueta de rejilla: alto (mm) del conducto rectangular en cuya cara va}, de las redes ya calculadas
+    (en línea: el conducto que llega; en un cuello corto: el conducto del que sale). Sin cálculo, vacío."""
+    labels = {getattr(t, "Label", "") for t in terms}
+    out = {}
+    for net, res in list(objects.RESULTS.values()):
+        try:
+            by_end = {sg.n_to: sg for sg in res.segments.values()}
+            for tr in res.terminals.values():
+                if tr.name not in labels or not tr.route:
+                    continue
+                sg = res.segments.get(tr.route[-1])
+                if sg is not None and "cuello de rejilla" in (sg.size_src or ""):
+                    sg = by_end.get(sg.n_from)
+                if sg is not None and sg.section is not None and sg.section.shape == "rectangular":
+                    out[tr.name] = min(out.get(tr.name, 1e9), float(sg.section.b))
+        except Exception:
+            continue
+    return out
+
+
+def natural_choice_dialog(doc, f, z: float):
+    """Planta con ventilación natural: antes del clic, pregunta la función de la abertura (mixta, o admisión /
+    extracción en garajes de ≤ 5 plazas y ≤ 100 m²), su fachada y la altura de su centro. (función, fachada,
+    altura mm) o None si se cancela."""
+    import FreeCADGui as Gui
+    from .qt import QtWidgets
+    from ..core import garage_natural as gn
+    fd = _floor_data(f)
+    small = gn.small_garage(fd.plazas, fd.area_m2)
+    dlg = QtWidgets.QDialog(Gui.getMainWindow())
+    dlg.setWindowTitle("RedAire · Abertura de ventilación natural")
+    lay = QtWidgets.QVBoxLayout(dlg)
+    info = QtWidgets.QLabel()
+    info.setWordWrap(True)
+    info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
+    lay.addWidget(info)
+    form = QtWidgets.QFormLayout()
+    lay.addLayout(form)
+    fn = QtWidgets.QComboBox()
+    fn.addItems(["mixta"] + (["admisión", "extracción"] if small else []))
+    form.addRow("Función", fn)
+    fa = QtWidgets.QComboBox()
+    fa.addItems(list(gn.FACHADAS))
+    form.addRow("Fachada", fa)
+    h = QtWidgets.QDoubleSpinBox()
+    h.setRange(0.0, 20000.0)
+    h.setDecimals(0)
+    h.setSuffix(" mm")
+    h.setValue(max(0.0, z - float(f.Cota)))
+    form.addRow("Altura del centro sobre el suelo", h)
+
+    def update(*_):
+        txt = natural_floor_hint(f.Label, fd, natural_openings(doc).get(f.Label, []))
+        if fn.currentText() == "mixta":
+            txt += (" Mixta: entra y sale el aire por ella. Pon la mitad en la fachada A y la otra en la opuesta B; "
+                    "si A y B distan más de 30 m, otra «equidistante» de las dos (± 5 %).")
+        else:
+            txt += (" Admisión abajo y extracción arriba del mismo cerramiento (misma fachada), separadas 1,5 m "
+                    "entre bordes.")
+        info.setText(txt)
+    fn.currentIndexChanged.connect(update)
+    update()
+    bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    from .whatsthis import add_help
+    add_help(bb, "RedAire_GarageNatural")
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    lay.addWidget(bb)
+    if not (dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()):
+        return None
+    return fn.currentText(), fa.currentText(), float(h.value())
+
+
+def natural_floor_hint(label: str, fd, have) -> str:
+    """Frase en vivo de una planta con ventilación natural (HS 3 3.1.4.1): aberturas por función y fachada, área
+    que pide cada fachada (8·qv, tabla 4.1) y la distancia máxima a la abertura mixta más próxima (25 m)."""
+    from ..core import garage_natural as gn
+    from ..core import cobertura
+    mix = [n for n in have if n.funcion == "mixta"]
+    by = {}
+    for n in mix:
+        by[n.fachada or "sin fachada"] = by.get(n.fachada or "sin fachada", 0) + 1
+    parts = [f"{label} (ventilación natural): " + (", ".join(f"{k}: {v}" for k, v in by.items()) or "sin mixtas")]
+    qv = gar.admission_flow(fd)
+    small = gn.small_garage(fd.plazas, fd.area_m2)
+    if qv is not None:
+        parts.append(f"mixtas en las fachadas A y B (opuestas), ≥ {8 * qv / 1e4:.2f} m² útiles en cada una (8·qv)")
+    if small:
+        parts.append("por ser de ≤ 5 plazas y ≤ 100 m² vale también admisión abajo y extracción arriba del mismo "
+                     "cerramiento, separadas 1,5 m")
+    if mix and fd.zonas:
+        d, _p = cobertura.farthest_many(fd.zonas, [(n.x / 1000.0, n.y / 1000.0) for n in mix])
+        parts.append(f"punto más lejano a {d:.1f} m de una mixta " + ("✓ (≤ 25 m)" if d <= gn.DIST_MAX_M else
+                                                                       "✗ ¡más de 25 m!"))
+    elif not fd.zonas:
+        parts.append("marca la zona de garaje para medir los 25 m")
+    return "; ".join(parts) + "."
+
+
 def _same_size(terms, q, k41: float = 1.0) -> None:
     """Una sola medida de rejilla para el mismo modelo y caudal (como en los planos: «18 rejillas 1200x200»):
-    la más pequeña del catálogo que cumple su LwA máx. y el área efectiva de la tabla 4.1 del HS 3
-    (Ak ≥ 4·qve cm², qve = q/3,6 × ``k41``, que equivale a vk ≤ 2,5 / k41 m/s). Solo en las que no tienen
-    medida puesta por el usuario."""
+    la fila más pequeña del catálogo que cumple su LwA máx. y el área efectiva de la tabla 4.1 del HS 3
+    (Ak ≥ 4·qve cm², qve = q/3,6 × ``k41``, que equivale a vk ≤ 2,5 / k41 m/s) y, de esa fila, **la medida
+    más baja y alargada** (pedido de Juancar, 2026-12-08). Si las redes ya están calculadas, además cabe con
+    su marco en el conducto: alto exterior ≤ alto del conducto − holgura (criterio RedAire); si en esa fila
+    no cabe ninguna, se ALARGA con la misma área efectiva (Juancar, 2026-12-19: «no cumpliría el barrido,
+    aumenta el largo»; ``terminals.longer``). Solo en las que no tienen medida puesta por el usuario."""
     from ..core import terminals as tcat
+    from ..core.solver import GRILLE_SIDE_MARGIN_MM
     need = 4.0 * q / 3.6 * k41                       # cm²
+    heights = _side_heights(terms)
     for model in {getattr(t, "Modelo", "") for t in terms}:
         if not model or model not in tcat.catalogs():
             continue
@@ -506,45 +671,165 @@ def _same_size(terms, q, k41: float = 1.0) -> None:
         if not group:
             continue
         lwa = min(float(getattr(t, "LwAMax", 35.0) or 35.0) for t in group)
-        sel, vmax = None, 2.5 / max(k41, 1e-6)
-        for _ in range(20):                          # Ak es la media de la ficha: afina vk máx. si hace falta
+        hs = [heights[t.Label] for t in group if t.Label in heights]
+        max_h = min(hs) - GRILLE_SIDE_MARGIN_MM if hs else None
+        size, vmax = None, 2.5 / max(k41, 1e-6)
+        for _ in range(40):                          # Ak es la media de la ficha: afina vk máx. si hace falta
             try:
                 sel = tcat.select(model, q, None, lwa, vk_max=vmax)
             except Exception:
                 sel = None
-            ak = tcat.effective_area_cm2(model, sel.size) if sel is not None and sel.size else None
-            if sel is None or ak is None or ak >= need - 1e-6:
+            if sel is None or not sel.size:
                 break
-            vmax *= 0.97
-        if sel is not None and sel.size:
+            ak = tcat.effective_area_cm2(model, sel.size)
+            if ak is not None and ak < need - 1e-6:
+                vmax *= 0.97
+                continue
+            low = tcat.lowest(model, sel.size, max_h)
+            if low is None and max_h is not None:
+                # Juancar (2026-12-19): no cabe en el alto → se ALARGA, con la misma área efectiva (barrido); nunca
+                # una más pequeña. Medida especial marcada para verificar con el fabricante.
+                lg = tcat.longer(model, q, lwa, max_h, min_ak=max(need, ak or 0.0))
+                if lg is not None:
+                    size = lg.size
+                    break
+                vmax = (sel.vk or vmax) * 0.97 if sel.vk else vmax * 0.97   # fila más grande
+                continue
+            size = low or sel.size
+            break
+        if size is None:
+            try:
+                sel = tcat.select(model, q, None, lwa, vk_max=2.5 / max(k41, 1e-6))
+                size = tcat.lowest(model, sel.size) if sel and sel.size else None   # no cabe: avisa el cálculo
+            except Exception:
+                size = None
+        if size:
             for t in group:
-                t.Medida = sel.size
+                t.Medida = size
 
 
-def distribute_garage(doc) -> dict:
-    """Pone en cada terminal de extracción de cada planta el caudal exigido repartido por igual, y en las
-    rejillas de admisión natural su caudal (``natural_admission_flow``) con su medida 210-TA."""
+def _net_objects(doc):
+    return {n.Label: n for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network"}
+
+
+def _net_q(n) -> float:
+    """CaudalRed (m³/h) que puso el técnico en la red; 0 = sin dato."""
+    return float(getattr(n, "CaudalRed", 0.0) or 0.0)
+
+
+def ensure_net_flow_prop(n) -> None:
+    if not hasattr(n, "CaudalRed"):
+        n.addProperty("App::PropertyFloat", "CaudalRed", "Garaje",
+                      "Caudal (m³/h) que lleva esta red de extracción con el reparto manual de su planta "
+                      "(RepartoRedes); 0 = sin dato")
+
+
+def network_shares(doc, f, net_labels) -> dict:
+    """{red: fracción del caudal de la planta} en automático: por la superficie de la zona de garaje que sirve
+    cada red (Voronoi de sus conductos, ``grille_layout.network_areas``); sin zona dibujada, {} (por rejilla)."""
+    from ..core import grille_layout as gl
+    from ..core.plantas import same_level
+    from . import floors as fl
+    zones = [[(x * 1000.0, y * 1000.0) for x, y in z] for z in _zone_polys(f)]
+    if not zones or len(net_labels) < 2:
+        return {}
+    cotas = [float(g.Cota) for g in fl.floors(doc)]
+    z0 = float(f.Cota) + 1000.0
+    nets = _net_objects(doc)
+    runs = {}
+    for lab in net_labels:
+        n = nets.get(lab)
+        if n is None or n.Name not in objects.RESULTS:
+            continue
+        net, res = objects.RESULTS[n.Name]
+        lines = []
+        for sg in res.segments.values():
+            a, b = net.nodes[sg.n_from].xyz, net.nodes[sg.n_to].xyz
+            if abs(a[2] - b[2]) < 1.0 and same_level(cotas, a[2], z0) and sg.length > 1.0:
+                lines.append([a, b])
+        runs[lab] = lines
+    xs = [v[0] for z in zones for v in z]
+    ys = [v[1] for z in zones for v in z]
+    box = (min(xs) - 1000, min(ys) - 1000, max(xs) + 1000, max(ys) + 1000)
+    areas = gl.network_areas(runs, box, zones)
+    tot = sum(areas.values())
+    return {k: v / tot for k, v in areas.items()} if tot > 0 else {}
+
+
+def distribute_garage(doc, manual=None) -> dict:
+    """Pone en cada terminal de extracción de cada planta el caudal exigido y en las rejillas de admisión
+    natural su caudal (``natural_admission_flow``) con su medida 210-TA.
+
+    Con una red de extracción en la planta, por igual en sus rejillas. Con varias, según *RepartoRedes* de la
+    planta: automático = por la superficie de la zona que sirve cada red (sin zona dibujada, por igual en todas
+    las rejillas, como siempre); manual = el *CaudalRed* de cada red (``manual`` = {red: m³/h} lo cambia antes).
+    Dentro de cada red, por igual en sus rejillas."""
     out = {}
     nat_objs = _natural_objects(doc)
+    nets_by_label = _net_objects(doc)
+    for lab, q in (manual or {}).items():
+        n = nets_by_label.get(lab)
+        if n is not None:
+            ensure_net_flow_prop(n)
+            n.CaudalRed = float(q)
     for name, (f, ops, fans, nets, terms) in _per_floor(doc).items():
         ensure_garage_props(f)
         fd = _floor_data(f)
         q, _, _ = gar.required_flow(fd)
+        net_of = {o.name: o.network for o in ops if o.system == "extraccion"}
         ext = [t for t in terms if getattr(t, "Tipo", "") in ("rejilla", "boca", "difusor", "difusor lineal")
-               and any(o.name == t.Label and o.system == "extraccion" for o in ops)]
+               and t.Label in net_of]
         nat = nat_objs.get(name, [])
         qa = gar.natural_admission_flow(fd)
+        if fd.ventilacion == "natural":            # HS 3 3.1.4.1: qv por cada fachada (mixtas) o por función
+            qv = gar.admission_flow(fd)
+            if qv is not None and nat:
+                groups = {}
+                for o in nat:
+                    fn = str(getattr(o, "Funcion", "admisión") or "admisión")
+                    key = (fn, str(getattr(o, "Fachada", "") or "")) if fn == "mixta" else (fn, "")
+                    key = (key[0], "" if key[1] == "sin decir" else key[1])
+                    groups.setdefault(key, []).append(o)
+                for (fn, fa), objs in groups.items():
+                    each_n = math.ceil(gar.distribute(qv, len(objs)) / 10.0) * 10.0
+                    _size_naturals(objs, each_n, 2.0 if fn == "mixta" else 1.0)
+                    out[f"{name} · {fn}{' ' + fa if fa else ''}"] = (len(objs), each_n, qv)
+            continue
         if qa is not None and nat:                 # admisión natural: caudal y medida 210-TA de cada rejilla
             each_n = math.ceil(gar.distribute(qa, len(nat)) / 10.0) * 10.0
             _size_naturals(nat, each_n)
             out[f"{name} · admisión natural"] = (len(nat), each_n, qa)
         if q is None or not ext:
             continue
-        each = math.ceil(gar.distribute(q, len(ext)) / 10.0) * 10.0      # m³/h, redondeado a 10 por arriba
-        for t in ext:
-            t.Caudal = each
-        _same_size(ext, each, gar.table41_factor(fd, each * len(ext) / 3.6))
-        out[name] = (len(ext), each, q)
+        labels = sorted({net_of[t.Label] for t in ext})
+        mode = str(getattr(f, "RepartoRedes", REPARTO[0]) or REPARTO[0])
+        q_net = None                               # {red: m³/h}; None = por igual en todas las rejillas
+        if len(labels) > 1 and mode == "manual":
+            q_net = {lab: _net_q(nets_by_label[lab]) if lab in nets_by_label else 0.0 for lab in labels}
+            if not all(v > 0 for v in q_net.values()):
+                q_net = None                       # falta algún caudal: como en automático (lo avisa el cuadro)
+        if q_net is None and len(labels) > 1:
+            sh = network_shares(doc, f, labels)
+            if sh:
+                q_net = {lab: gar.ls_to_m3h(q) * sh.get(lab, 0.0) for lab in labels}
+        k41 = gar.table41_factor(fd, (sum(q_net.values()) / 3.6) if q_net else q)
+        if q_net is None:
+            each = math.ceil(gar.distribute(q, len(ext)) / 10.0) * 10.0      # m³/h, redondeado a 10 por arriba
+            for t in ext:
+                t.Caudal = each
+            _same_size(ext, each, gar.table41_factor(fd, each * len(ext) / 3.6))
+            out[name] = (len(ext), each, q)
+            continue
+        top = 0.0
+        for lab in labels:
+            grp = [t for t in ext if net_of[t.Label] == lab]
+            e = math.ceil(q_net[lab] / len(grp) / 10.0) * 10.0 if grp else 0.0
+            for t in grp:
+                t.Caudal = e
+            _same_size(grp, e, k41)
+            out[f"{name} · {lab}"] = (len(grp), e, q_net[lab] / 3.6)
+            top = max(top, e)
+        out[name] = (len(ext), top, q)
     if out:
         doc.recompute()
         from .commands import auto_calculate
@@ -636,7 +921,7 @@ def dialog(doc):
     cur = current(doc)
     opts = [f"{v[0]}" + ("" if v[2] else " (próximamente)") for v in AMBIENTES.values()]
     keys = list(AMBIENTES)
-    if cur == "garaje":
+    if cur in GARAJES:
         opts = ["Garaje: repartir caudal exigido en las aberturas", "Garaje: comprobar CTE (HS 3 / SI 3)"] + opts
         keys = ["_repartir", "_comprobar"] + keys
     item, ok = QtWidgets.QInputDialog.getItem(mw, "RedAire · Ambiente del proyecto",
@@ -653,20 +938,31 @@ def dialog(doc):
         return None
     name = apply(doc, k)
     _wt_message(mw, "RedAire · Ambiente", applied_message(doc, k), "")
-    if k == "garaje":                                # modo guiado: datos del garaje y panel de pasos
+    if k in GARAJES:                                 # modo guiado: panel de pasos (y datos del garaje nuevo)
         try:
             from . import guide_panel
             guide_panel.start()
         except Exception:
             pass
-        setup_dialog(doc)
+        if k == "garaje":
+            setup_dialog(doc)
     return name
 
 
 SETUP_COLS = [("Plazas", "Plazas", int), ("SuperficieUtil", "Superficie útil (m²)", float),
               ("AlturaLibre", "Altura libre (mm)", float), ("TrasterosM2", "Trasteros (m²)", float),
               ("ControlHumo", "Control de humo", bool),
-              ("Trabajadores", "Trabajadores (CO a 50 ppm)", bool), ("Municipio", "Municipio (detección CO/NO₂)", str)]
+              ("Trabajadores", "Trabajadores (CO a 50 ppm)", bool), ("Municipio", "Municipio (detección CO/NO₂)", str),
+              ("Ventilacion", "Ventilación (mecánica o natural)", str),
+              ("AparcamientoAbierto", "Natural: aparcamiento abierto (DB-SI)", str),
+              ("Robotizado", "Robotizado", bool)]
+
+
+def setup_choices(prop: str) -> list:
+    """Opciones de las columnas de lista del cuadro «Datos del garaje»."""
+    from ..core.gas_detection import MUNICIPIOS
+    from ..core.garage_natural import VENTILACION
+    return list({"Municipio": MUNICIPIOS, "Ventilacion": VENTILACION, "AparcamientoAbierto": ABIERTO}[prop])
 
 
 def garage_rows(doc) -> dict:
@@ -719,7 +1015,9 @@ def setup_dialog(doc):
     lay = QtWidgets.QVBoxLayout(dlg)
     info = QtWidgets.QLabel("Rellena cada planta. Con esto se calcula el caudal exigido (HS 3 / SI 3-8), el "
                             "reparto en las rejillas y la comprobación del CTE. El municipio fija la detección de "
-                            "gases: Madrid y Alcobendas, detectores de CO + NO₂.")
+                            "gases: Madrid y Alcobendas, detectores de CO + NO₂. Ventilación natural (HS 3 3.1.4.1): "
+                            "aberturas mixtas en dos fachadas opuestas, ningún punto a más de 25 m; sin extractores. "
+                            "Robotizado: 3 ren/h de extracción de humo y cuadro de mandos fuera.")
     info.setWordWrap(True)
     info.setStyleSheet("QLabel { background: #fff4d6; border: 1px solid #e0b44c; border-radius: 4px; padding: 6px; }")
     lay.addWidget(info)
@@ -728,11 +1026,10 @@ def setup_dialog(doc):
     t.setVerticalHeaderLabels(list(rows))
     for i, row in enumerate(rows.values()):
         for j, (prop, _, typ) in enumerate(SETUP_COLS):
-            if typ is str:                          # lista: municipio
-                from ..core.gas_detection import MUNICIPIOS
+            if typ is str:                          # lista: municipio, ventilación, aparcamiento abierto
                 cb = QtWidgets.QComboBox()
-                cb.addItems(list(MUNICIPIOS))
-                cb.setCurrentText(row[prop] or "otro")
+                cb.addItems(setup_choices(prop))
+                cb.setCurrentText(row[prop] or setup_choices(prop)[0])
                 t.setCellWidget(i, j, cb)
                 continue
             it = QtWidgets.QTableWidgetItem("" if typ is bool else f"{row[prop]:g}")
@@ -783,7 +1080,8 @@ def extraction_points(doc, z: float, exclude=()) -> list:
     f = fl.floor_for_z(doc, z)
     out = []
     for o in doc.Objects:
-        if objects.proxy_type(o) != "RedAire_Terminal" or o in exclude:
+        if objects.proxy_type(o) != "RedAire_Terminal" or o in exclude or \
+                getattr(o, "Tipo", "") == "salida exterior":
             continue
         if (tcat.catalogs().get(getattr(o, "Modelo", "")) or {}).get("system") == "impulsion":
             continue
@@ -800,7 +1098,7 @@ def spacing_hint(doc, p) -> str:
     if doc is None or p is None:
         return ""
     amb = current(doc)
-    if amb == "garaje":
+    if amb in GARAJES:
         return gar.spacing_hint(p, extraction_points(doc, p[2]))
     if amb == "zonas_comunes":
         from . import zonas
@@ -871,7 +1169,7 @@ def zones(doc, draw: bool = True) -> dict:
         o.RedAirePlantilla = True
         o.Shape = Part.makeCompound(wires)
         try:
-            bad = any(a > gar.CELL_MAX_M2 or d >= gar.SEP_MAX / 1000 for _, a, d in rep)
+            bad = any(a > gar.CELL_MAX_M2 for _, a, d in rep)      # solo la norma (100 m²)
             o.ViewObject.LineColor = (0.85, 0.15, 0.1) if bad else (0.15, 0.65, 0.3)
             o.ViewObject.LineWidth = 2.0
         except Exception:
@@ -883,11 +1181,12 @@ def zones(doc, draw: bool = True) -> dict:
 def zones_text(out: dict) -> str:
     """Resumen de las zonas por planta para el aviso."""
     lines = ["Zona de cada rejilla de extracción = la parte de la planta más cercana a ella (Voronoi).",
-             "Criterio: ≤ 100 m² por rejilla (1 cada 100 m², HS 3 3.1.4.2-3 a) y ningún punto de la zona a 10 m "
-             "o más (orientativo; lo exigido es la separación < 10 m entre rejillas, 3.1.4.2-3 b).",
+             "Comprueba: ≤ 100 m² por rejilla (1 cada 100 m², HS 3 3.1.4.2-3 a). El punto más lejano de cada zona "
+             "es solo un dato (ninguna norma lo limita; la separación < 10 m entre rejillas, 3.1.4.2-3 b, la mira "
+             "«Comprobar CTE»).",
              "Contorno: la zona de garaje de cada planta (o, sin ella, el rectángulo de la plantilla DXF).", ""]
     for fl_name, rep in out.items():
-        bad = [(n, a, d) for n, a, d in rep if a > gar.CELL_MAX_M2 or d >= 10.0]
+        bad = [(n, a, d) for n, a, d in rep if a > gar.CELL_MAX_M2]
         lines.append(f"{fl_name}: {len(rep)} rejillas, zona máx. {max(a for _, a, _ in rep):.0f} m², "
                      f"punto más lejano {max(d for _, _, d in rep):.1f} m")
         for n, a, d in bad[:8]:
@@ -911,6 +1210,14 @@ def applied_message(doc, key: str) -> str:
         else:
             msg += ("\nSiguiente: crea las plantas (R, P) con su DXF; luego, los datos del garaje (plazas, "
                     "superficie útil, altura libre…) en un solo cuadro.")
+    elif key == "asbuilt_garaje":
+        msg += ("\n\n· Para un proyecto de garaje ya hecho: sacas de su DWG los conductos (con su medida) y las "
+                "rejillas (con su caudal) como red de RedAire, y con ella mides chapa y rejillas, la calculas tal cual "
+                "está, compruebas la normativa y el barrido del aire (CFD), y haces modificados."
+                "\n· Barra «RedAire · As-built»: Capas de la instalación, Reconstruir conductos y rejillas y Medición."
+                "\n\nTe acompaña el panel «Pasos» de la derecha: pulsa el paso resaltado.")
+        msg += ("\nSiguiente: «Capas de la instalación» en la planta que tiene la instalación." if fl.floors(doc) else
+                "\nSiguiente: crea las plantas (R, P) con el DWG de cada una.")
     elif key == "zonas_comunes":
         msg += ("\n\n· Las plantas y sus DXF se aprovechan tal cual (no se borra nada)."
                 "\n· Circuito de trazado: extracción, conducto circular (helicoidal: bocas de TD, CAB y CVAB); "
@@ -935,17 +1242,118 @@ def applied_message(doc, key: str) -> str:
     elif key.startswith("clima_"):
         msg += ("\n\n· Circuito de trazado: impulsión."
                 "\n· Barra «RedAire · Climatización»: difusores, flexibles, fancoils, recuperadores, «Simular con el "
-                "ventilador real» (R, 7) y «Pérdidas térmicas del conducto» (R, 8)."
-                "\n\nSiguiente: dibuja la red con su ventilador o UTA (panel «Pasos») y pulsa «Calcular».")
+                "ventilador real» (R, 7) y «Pérdidas térmicas del conducto» (R, 8).")
+        from ..core import usos
+        reglas = usos.reglas_texto(key)
+        if reglas:
+            msg += "\n\nReglas de este uso:" + "".join("\n· " + r for r in reglas)
+        msg += "\n\nSiguiente: dibuja la red con su ventilador o UTA (panel «Pasos») y pulsa «Calcular»."
     return msg
+
+
+def split_rows(doc):
+    """[(planta, objeto planta, exigido l/s, [(red, propuesta automática m³/h, CaudalRed m³/h)])] de las plantas
+    con varias redes de extracción (las que pregunta Repartir caudal)."""
+    out = []
+    nets_by_label = _net_objects(doc)
+    for name, (f, ops, _fans, _nets, _terms) in _per_floor(doc).items():
+        labels = sorted({o.network for o in ops if o.system == "extraccion"})
+        if len(labels) < 2:
+            continue
+        ensure_garage_props(f)
+        q, _, _ = gar.required_flow(_floor_data(f))
+        if q is None:
+            continue
+        sh = network_shares(doc, f, labels)
+        cnt = {lab: sum(1 for o in ops if o.system == "extraccion" and o.network == lab) for lab in labels}
+        tot = sum(cnt.values()) or 1
+        rows = []
+        for lab in labels:
+            auto = gar.ls_to_m3h(q) * (sh[lab] if sh else cnt[lab] / tot)
+            rows.append((lab, auto, _net_q(nets_by_label[lab]) if lab in nets_by_label else 0.0))
+        out.append((name, f, q, rows))
+    return out
+
+
+def ask_network_split(doc, parent):
+    """Cuadro de Repartir caudal con varias redes en una planta: automático (por superficie) o manual (caudal
+    de cada red). Devuelve {red: m³/h} del manual, None si no hay nada que preguntar y False si se cancela."""
+    rows = split_rows(doc)
+    if not rows:
+        return None
+    from .qt import QtWidgets
+    dlg = QtWidgets.QDialog(parent)
+    dlg.setWindowTitle("RedAire · Reparto del caudal entre redes")
+    lay = QtWidgets.QVBoxLayout(dlg)
+    lay.addWidget(QtWidgets.QLabel(
+        "Hay plantas con varias redes de extracción. Automático: cada red lleva el caudal de la superficie de "
+        "la zona de garaje que sirve (sin zona dibujada, por su número de rejillas). Manual: pon tú el caudal de "
+        "cada red. Dentro de cada red, por igual en sus rejillas."))
+    widgets = []
+    for name, f, q, rr in rows:
+        box = QtWidgets.QGroupBox(f"{name}: exigido {q:.0f} l/s ({gar.ls_to_m3h(q):.0f} m³/h)")
+        form = QtWidgets.QFormLayout(box)
+        mode = QtWidgets.QComboBox()
+        mode.addItems(list(REPARTO))
+        mode.setCurrentText(str(getattr(f, "RepartoRedes", REPARTO[0])))
+        form.addRow("Reparto", mode)
+        spins = []
+        for lab, auto, cur in rr:
+            sp = QtWidgets.QDoubleSpinBox()
+            sp.setRange(0, 1e6)
+            sp.setDecimals(0)
+            sp.setSuffix(" m³/h")
+            sp.setValue(cur if cur > 0 else round(auto, -1))
+            sp.setProperty("auto", round(auto, -1))
+            form.addRow(f"{lab} (auto {auto:.0f} m³/h)", sp)
+            spins.append((lab, sp))
+        total = QtWidgets.QLabel("")
+        form.addRow(total)
+
+        def upd(*_a, mode=mode, spins=spins, total=total, q=q):
+            man = mode.currentText() == "manual"
+            for _lab, sp in spins:
+                sp.setEnabled(man)
+                if not man:
+                    sp.blockSignals(True)
+                    sp.setValue(sp.property("auto"))
+                    sp.blockSignals(False)
+            s_ = sum(sp.value() for _l, sp in spins)
+            need = gar.ls_to_m3h(q)
+            total.setText(f"Suma {s_:.0f} m³/h de {need:.0f} exigidos"
+                          + ("" if s_ >= need - 10 else " — ¡no llega! Comprobar CTE dirá NO CUMPLE"))
+        mode.currentIndexChanged.connect(upd)
+        for _lab, sp in spins:
+            sp.valueChanged.connect(upd)
+        upd()
+        lay.addWidget(box)
+        widgets.append((f, mode, spins))
+    bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+    from .whatsthis import add_help
+    add_help(bb, "RedAire_GarageDistribute")
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    lay.addWidget(bb)
+    if not (dlg.exec_() if hasattr(dlg, "exec_") else dlg.exec()):
+        return False
+    manual = {}
+    for f, mode, spins in widgets:
+        f.RepartoRedes = mode.currentText()
+        if mode.currentText() == "manual":
+            manual.update({lab: sp.value() for lab, sp in spins})
+    return manual
 
 
 @objects.undoable("Repartir caudal")
 def run_distribute(doc):
     """Botón Repartir caudal: reparte y enseña el resumen por planta."""
     import FreeCADGui as Gui
-    out = distribute_garage(doc)
-    msg = "\n".join(f"{p}: {n} aberturas × {q:.0f} m³/h (exigido {t:.0f} l/s)" for p, (n, q, t) in out.items())
+    manual = ask_network_split(doc, Gui.getMainWindow())
+    if manual is False:
+        return {}
+    out = distribute_garage(doc, manual)
+    msg = "\n".join(f"{p}: {n} aberturas × {q:.0f} m³/h (exigido {t:.0f} l/s)" if " · " not in p or
+                    "admisión" in p else f"  {p}: {n} × {q:.0f} m³/h ({t:.0f} l/s)" for p, (n, q, t) in out.items())
     _wt_message(Gui.getMainWindow(), "RedAire · Garaje", msg or "Pon plazas en las plantas y "
                                       "dibuja las rejillas de extracción.", "")
     return out

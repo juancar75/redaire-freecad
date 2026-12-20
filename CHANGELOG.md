@@ -1,6 +1,8 @@
 # Cambios de RedAire
 
-## 0.163.0 — 2026-12-07
+## 0.182.0 — 2026-12-20
+
+Llega a main el **banco RedAire VMC** (doble flujo con recuperador), hecho en tres partes:
 
 **RedAire VMC: recuperador, colectores y bocas** de la vivienda de doble flujo, con el catálogo de **S&P**
 (`catalogs/vmc_doble_flujo/sp.json`, con la fuente de cada dato):
@@ -17,7 +19,6 @@
 - VERIFICAR: la curva V3 del DOMEO da ~194 m³/h a 100 Pa frente a los 210 de la tabla; disposición de toberas del
   DOMEO 210 3V E tomada del manual de la versión FL.
 
-## 0.162.0 — 2026-12-07
 
 **RedAire VMC: caudales del CTE DB-HS 3** de la vivienda de doble flujo, con el motor del ambiente de viviendas
 (tabla 2.1 y equilibrio de la vivienda). Cada recinto seco lleva su **impulsión** y cada húmedo su **extracción**
@@ -25,7 +26,6 @@
 cocina de 50 l/s aparte. Botón **Caudales HS 3 de la vivienda** con la tabla y sus fuentes, y su paso en Pasos.
 Los caudales salen también en el DXF y en el IFC de cada recinto.
 
-## 0.161.0 — 2026-12-07
 
 **Nuevo banco de trabajo «RedAire VMC»** (lista de bancos de FreeCAD), como EasyVMC: vivienda individual con
 ventilación mecánica de **doble flujo y recuperación de calor**. Banco aparte, con su barra «RedAire VMC · Vivienda»
@@ -36,6 +36,505 @@ y su panel **RedAire VMC · Pasos**; RedAire y sus ambientes siguen igual. Prime
 - **Datos de la vivienda**: tabla de recintos (nombre, tipo, función, área, altura libre) con avisos de lo que
   falta. Sin cálculo de caudales todavía (siguiente funcionalidad).
 - Los recintos salen en el DXF de la planta y como IfcSpace (con su altura libre) en el IFC.
+
+## 0.181.0 — 2026-12-20
+
+- **Embocadura del fancoil y te en fibra** (Juancar: oficina de 20 m² con un fancoil, dos difusores de 16 ranuras
+  y conducto de fibra, «haz el enviquillado del fancoil y la te»):
+  - El fancoil de catálogo se dibuja (ancho × fondo × alto del catálogo) detrás de su boca.
+  - **Embocadura a máquina** (solver._machine_mouth): de la boca de impulsión al primer tramo, reducción a dos
+    caras del manual de montaje CLIMAVER (2.5.2) con cada cara a 15° como máximo (3.1). ΔP con la tabla de
+    transiciones de SMACNA sumada a la que pide el fancoil; medición UNE 92315 (CLIMAVER) o UNE 100716 (chapa);
+    BC3 con el perfil PERFIVER H del perímetro de la boca (3.1); IFC como TRANSITION «Embocadura a máquina».
+    La boca sale de la propiedad nueva BocaImpulsion; sin ella, la cara del aparato como HIPÓTESIS (el catálogo
+    Daikin cargado no trae la boca). Aviso si el tramo recto tras la embocadura es menor que 1,5 veces el lado
+    mayor de la boca (recomendación del manual 3.1).
+  - **Te al final del principal en CLIMAVER**: cada ramal sale con su zapato (como con paso recto) y el principal
+    sigue pasado el último zapato y acaba en tapa (medida por UNE 92315; el largo es criterio RedAire).
+  - **Sin registro automático a la salida del fancoil**: el registro «salida del equipo» era una lectura de
+    RedAire del 4.3 de la UNE-EN 12097 (que habla de compuertas, baterías, filtros, recuperadores y atenuadores);
+    en el fancoil la batería y el filtro se registran por el propio aparato. Con ventiladores y recuperadores
+    sigue igual. Los registros del 4.4 (cambios de sección y dirección, 7,5 m) no cambian.
+
+## 0.180.1 — 2026-12-20
+
+- Los **locales climatizados**, las **zonas de garaje** y los **locales de zonas comunes** no se veían en la vista
+  (sin view provider, FreeCAD los dejaba sin modo de dibujo). Ahora salen con su color y su icono. Salió al sacar
+  el ejemplo de oficina que pidió Juancar.
+
+## 0.180.0 — 2026-12-20
+
+- **Climatización más fácil** (Juancar: «¿este ambiente es fácil de usar?», eligió «1 y 2»):
+  - **Flexible a los difusores puesto por defecto** en los ambientes de climatización, con su botón en la barra
+    «Trazado climatización» y su paso (opcional) en Pasos.
+  - **Local climatizado** y **Caudal por local** (core/clima_locales.py, gui/clima_local.py): cada local saca su
+    ocupación del CTE DB-SI (SI 3, tabla 2.1) o la que escribas, el aire exterior del RITE (IDA del uso, IT 1.1.4.2.3
+    método A) y el caudal del local (el mayor entre aire exterior y carga térmica, si la escribes), y lo reparte a
+    partes iguales en los difusores de impulsión que caen dentro. Pasos nuevos «Dibuja los locales climatizados» y
+    «Caudal de cada local en sus difusores». Reparto a partes iguales y redondeo a 10 m³/h: criterio RedAire.
+
+## 0.179.1 — 2026-12-20
+
+- **Las transformaciones entran en la medición** (Juancar: «hazlas entrar en mediciones, para eso tienes las
+  UNE»): la transformación excéntrica de cuadrado a redondo tras el zapato y la del final del principal que sigue
+  en circular se miden por la UNE 100716 3.13, S = (C + C)·2·L con L = 2,20 (excéntrica; 2,00 concéntrica). En
+  CLIMAVER salen en la medición y en el BC3 como chapa galvanizada aunque el resto se mida por la UNE 92315. H es
+  el largo de reducción de la configuración (0,30 m), como en el resto de transformaciones.
+- BC3: el flexible que sale de chapa (transformación o conducto circular) lleva «Manguito para flexible»; el
+  «Manguito corona» queda para el que sale de la tapa de un zapato o del propio conducto CLIMAVER.
+
+## 0.179.0 — 2026-12-19
+
+- **Flexible a la boca del difusor, probado con clics reales** (Juancar: «¿hacemos pruebas con el conducto
+  flexible conectando con la boca de un difusor?»). Recorrido nuevo en FreeCAD real (oficina con DF-RA, lineal
+  DF-LIT y boca KVE; tests/freecad_real/clics_real.py, REDAIRE_CLICS=flexible_difusor, también en la CI): el
+  flexible llega a la boca de cada difusor sin hueco, cálculo, BC3 e IFC. Arreglado lo que salió:
+  - La cara de las **bocas** y de los **difusores lineales** quedaba 165-280 mm por debajo de la altura pinchada:
+    la bajada ya descuenta su cuello o su plenum (termgeo.face_drop).
+  - Aviso del **RITE IT 1.3.4.2.10.3** cuando una curva del flexible tiene radio menor que su Ø (no cabe entre
+    los nudos) y cuando el flexible llega **en horizontal** a una boca que mira hacia arriba (lineal, boca,
+    difusor sin plenum lateral): falta la curva; baja la cara bajo el conducto.
+  - Red **CLIMAVER**: el tramo circular hasta la boca Ø del plenum salía como «helicoidal panel_lana_vidrio» sin
+    espesor; ahora es helicoidal de chapa galvanizada, con su espesor y su rozamiento. El injerto de la
+    derivación al flexible, en el BC3, es de chapa (antes «helicoidal flexible»).
+  - IFC: la curva del flexible sale como «Curva de flexible» (material flexible, radio mínimo del RITE).
+  - **Zapato en CLIMAVER** (Juancar: «la derivación no se hace así, tienes que sacar un zapato»): del conducto
+    CLIMAVER, el ramal circular al difusor sale con un zapato (salida a 45°), tapa y manguito corona (manual de
+    montaje CLIMAVER 3.3, pp. 81-83), no con un injerto de chapa. Se dibuja (zapato de lado Ø + 50 mm, criterio
+    RedAire a VERIFICAR, y como mucho del alto del principal; con el manguito), calcula con la K del zapato, se mide por la UNE 92315 y va al BC3 como
+    «Manguito corona». En chapa sigue el injerto.
+  - **Transformación excéntrica de cuadrado a redondo** (Juancar: «tiene que reducir de cuadrado a circular
+    excéntrica y hacer un zapato»): donde el CLIMAVER sigue en circular, con eje centrado, la transformación queda
+    con la cara de arriba recta (criterio RedAire: conducto colgado del forjado) y el circular rígido que sigue sube
+    (alto − Ø)/2 hasta los flexibles. Con eje guía arriba o abajo, como siempre.
+  - Zapato también cuando el Ø del difusor es mayor que el alto del principal (Juancar: «no has hecho la
+    excéntrica»): zapato de Ø × alto del principal (no sobresale) y, tras él, transformación excéntrica de cuadrado
+    a Ø con la cara de arriba recta; el flexible sale de ella. Igual en toda derivación donde el zapato cuadrado
+    con manguito corona (Ø + 50) no cabe en el alto del principal; en el BC3 va «Manguito para flexible».
+
+## 0.178.0 — 2026-12-19
+
+- **RedAire Conductos y elegir el uso al entrar** (Juancar: «que aparezca RedAire Conductos y luego elegir el
+  ambiente: garaje, oficinas, gimnasio, colegio, viviendas»): el banco se llama **RedAire Conductos** en el selector
+  de FreeCAD. «¿Qué vas a hacer?» pregunta primero el uso (Garaje, Oficinas, Gimnasio, Colegio, Viviendas,
+  Residencias) y, si tiene varios proyectos, cuál (garaje nuevo o as-built; viviendas: ventilación HS 3,
+  climatización o zonas comunes), con «← Volver». Lista en core/usos.py.
+- Ambientes nuevos **Climatización de gimnasios** (IDA 3, 8 l/s·persona) y **Climatización de colegios** (IDA 2,
+  12,5 l/s·persona), con las barras y los Pasos de climatización. Cada climatización carga sus reglas: categoría IDA
+  (RITE IT 1.1.4.2.2), aire exterior por persona (tabla 1.4.2.1, método A) y ocupación de partida del DB-SI (SI 3,
+  tabla 2.1: aulas 1,5 m²/persona, gimnasio con aparatos 5, oficinas 10, alojamiento 20), avisada como estimada.
+  Se ven en el aviso al empezar; core/usos.aire_exterior las calcula (aún no hay comprobación por local en
+  climatización).
+
+## 0.177.1 — 2026-12-19
+
+- Arreglo: un texto de la sala-plenum usaba comillas anidadas en un f-string, que Python 3.11 no admite (RedAire no
+  cargaba con Python 3.11). Comprobado compilando con 3.11.
+
+## 0.177.0 — 2026-12-19
+
+- **Vertical del extractor hasta cubierta en el garaje** (Juancar: «¿tenemos resueltas las verticales?»): el botón
+  «Vertical hasta cubierta» ya está en la barra Trazado garaje y en Pasos. Con clic en el extractor, la vertical
+  sale de la boca de descarga de su caja (antes salía de la boca de aspiración, atravesando la caja); con cajas en
+  paralelo, de un colector que junta sus bocas (dibujado, y en el IFC como pieza de unión). El tramo que cruza la
+  caja no roza, no lleva pieza, no se dibuja ni se mide; el codo que sube, sí. Probado con una sala-plenum con dos
+  cajas: la red se corta en el muro y la vertical sale del colector.
+- Sala-plenum: «n ≥ 1,5» con coma.
+
+## 0.176.0 — 2026-12-19
+
+- **Reconocer el cuarto de extracción** (Juancar: «hay que reconocer el cuarto de extracción», «acompaña al técnico
+  en el proceso»): al colocar un extractor o impulsor dentro de un recinto cerrado del plano (hasta 200 m²,
+  criterio RedAire), RedAire saca el contorno de los muros y pregunta si es la sala de ventiladores; con rótulos
+  del plano como «a plenum» o «extracción forzada» dentro o junto al cuarto, lo dice y propone sala-plenum (y el
+  ventilador inmerso). Pide la altura libre y si es sector, como «Sala de ventiladores». As-built: la
+  reconstrucción dice qué tramo acaba en «a plenum».
+
+## 0.175.0 — 2026-12-19
+
+- **Sala-plenum, criterio de diseño n** (Juancar: «la velocidad de entrada tiene que ser n veces menor que la
+  salida»): la sala tiene la propiedad NEntrada (n = 1,5 por defecto, elegido por Juancar; sustituye a PctEntrada, que valía 100 % = n 1).
+  Aviso si el conducto que descarga en la sala no va n veces más lento que la boca del ventilador, con la pérdida de
+  la descarga en % de la presión dinámica de la boca (1/n²). Ninguna norma ni guía fija n: es criterio RedAire.
+- Si el chorro de entrada apunta a la boca, el aviso dice a qué velocidad le llega (chorro libre, ASHRAE
+  Fundamentals cap. 20, K = 6) y qué n haría falta para que llegue con ≤ 25 % de la velocidad de la boca.
+- **Ventiladores iguales en paralelo** (propiedad EnParalelo del ventilador, 1 por defecto), como las salas-plenum
+  con dos cajas «E-1 (x2)»: cada caja se selecciona a Q/n a la misma presión, la sala-plenum comprueba cada boca con
+  Q/n, el BC3 cuenta n ud (ventilador, montaje y accesorios), el cuadro de mando n ventiladores, Comprobar CTE n
+  extractores (la salida del aire, una vez). En 3D se dibujan las n cajas una al lado de otra (500 mm libres,
+  criterio RedAire; lado con LadoParalelo) y el IFC lleva un IfcFan por caja con Q/n.
+
+## 0.174.0 — 2026-12-19
+
+- **Suelo en pendiente** (barra Garaje y Pasos, opcional): marcas una zona donde el suelo no está a la cota de la
+  planta (rampa, zona inclinada), su punto más bajo y el más alto con su altura. Al calcular, RedAire mira el suelo
+  bajo cada tramo (cada 25 cm y en el borde de la zona) y **avisa** del tramo bajo el que no queda la altura libre de
+  paso de la planta (CTE DB-SUA 2, 1.1), con la zona y su pendiente. Solo avisa: no cambia el conducto (Juancar:
+  «lo que quiero es que avises»).
+- Ficha KOOLAIR 20-45-H: marco L + 28 × H + 28 comprobado. La serie 20 no da largo máximo (fabrican medidas
+  especiales bajo demanda y refuerzan la aleta pasados 490 mm): la medida especial lo dice; el tope de 2 m sigue
+  siendo hipótesis de RedAire.
+
+## 0.173.3 — 2026-12-19
+
+- El conducto sigue hasta su tapa pasada la última rejilla (regla de Juancar): la punta sin caudal de hasta 1,5 m
+  que sale de un nudo con rejilla lleva la medida del tramo que llega, se dibuja, se mide y va al IFC (sin cambiar
+  el cálculo). Así una rejilla cerca del final queda entera sobre la chapa, sin codo ni transformación colgando.
+
+## 0.173.2 — 2026-12-19
+
+- Regla de Juancar: una rejilla de alto H no va en un conducto más bajo (con marco y 50 mm de holgura). Si no cabe,
+  **se alarga** con la misma área efectiva, nunca una más pequeña (no cumpliría el barrido): en «Repartir caudal», en
+  el cálculo y en el aviso de una rejilla con medida fija (que propone la medida alargada). Si la ficha no tiene esa
+  medida, sale como **medida especial** con los datos de la del mismo alto escalados por área, marcada para verificar
+  con el fabricante (largo máximo 2 m, hipótesis).
+
+## 0.173.1 — 2026-12-18
+
+- **Rejillas laterales y de abajo puestas con cuello** (imán y «Rejillas a lo largo del conducto») en conducto
+  rectangular: se dibujan siempre ENTERAS sobre la chapa de la cara, apoyadas por fuera y centradas en su cuello.
+  Antes el cuello salía de la medida del conducto al ponerlas y, si el cálculo lo ensanchaba, la rejilla quedaba
+  dentro del conducto. El cuello ya no lleva codo ni embocadura (piezas que no están en la UNE para una rejilla
+  sobre la chapa) y la reducción del nudo queda pasada la rejilla.
+- **Garaje: las redes nacen rectangulares** (también en climatización con fibra). Antes la red nacía circular y
+  solo era rectangular la primera línea dibujada: cuellos, verticales y a veces la red entera salían circulares.
+- Rejillas en línea sobre el lateral: apoyadas por fuera de la chapa (antes el marco entraba 30 mm).
+
+## 0.173.0 — 2026-12-18
+
+- **Clasificación GuBIMClass v1.2** en el IFC: cada elemento lleva su código de la tabla oficial de GuBIMCat
+  (IfcClassification e IfcClassificationReference). Conductos y piezas según su red (aportación, extracción,
+  impulsión, retorno; «Extracción de humos» si su ventilador tiene clase de humos), ventiladores, recuperadores,
+  silenciadores, compuertas, difusores, rejillas, detectores, cuadros, vigas y pilares. Las clases y tipos
+  predefinidos IFC4 (buildingSMART) siguen como estaban.
+
+## 0.172.2 — 2026-12-18
+
+- Comprobar CTE (garaje): la boca de expulsión de la vertical en cubierta ya no cuenta como abertura de extracción
+  del garaje. Antes entraba en la separación entre aberturas y en el recuento, y podía dar una separación falsa
+  de más de 10 m.
+
+## 0.172.1 — 2026-12-18
+
+- En los ambientes de climatización (oficinas, residencias, viviendas: también gimnasios, colegios…) las redes nuevas
+  nacen con conducto de fibra CLIMAVER y sección rectangular, lo más común en esas obras. Se cambia en la propiedad
+  TipoConducto de la red.
+
+## 0.172.0 — 2026-12-18
+
+- Cálculo de fibra (CLIMAVER) con el **Manual de conductos CLIMAVER** de Isover (nov. 2021):
+  - **Rozamiento** de CLIMAVER Plus R y Neto como chapa galvanizada: el manual dice que sus pérdidas ensayadas son
+    prácticamente las del gráfico de ASHRAE de chapa (Plus R hasta 15 m/s, Neto hasta 10 m/s). Antes se tomaba la
+    rugosidad de panel de lana de vidrio de ASHRAE (0,9 mm), que daba más pérdida. Por encima de la velocidad ensayada,
+    aviso. El resto de productos (APTA, A2, STAR), sin ensayo publicado, siguen con 0,9 mm.
+  - **Derivación de 1 a 2** (te sin paso recto en dos ramales rectangulares): coeficiente de la «Y simétrica de
+    sección rectangular» del manual (6.3.1.2). Antes quedaba PENDIENTE porque la te de SMACNA no tiene dato. En chapa se
+    usa solo cuando SMACNA no lo tiene.
+  - **Zapato**: coeficiente de la «derivación a bisel» de 45° del manual, como hipótesis marcada (el manual no da
+    el zapato), sobre la mayor presión dinámica de entrada y ramal.
+  - Te, reducciones y demás piezas siguen con los coeficientes de chapa, como dice el manual (6.3.1.2: en Plus R y
+    Neto son los de la chapa galvanizada de ASHRAE).
+
+## 0.171.0 — 2026-12-18
+
+- **Ambiente nuevo «As-built de garaje»** (Ambiente del proyecto): para un proyecto de garaje ya hecho. Del DWG de
+  cada planta saca los conductos (con su medida, bloqueada) y las rejillas (con su caudal) como red de RedAire de
+  verdad: con ella mides chapa (UNE 100716/100717) y rejillas, la calculas tal cual está, compruebas la normativa
+  (Comprobar CTE) y el barrido del aire (CFD), y haces modificados con los botones de siempre. Botones nuevos:
+  **Capas de la instalación**, **Reconstruir conductos y rejillas**, **Alinear la red con la planta** y
+  **Medición de chapa y rejillas**, con su propio panel Pasos.
+- Al reconstruir avisa si la red llega en trozos sin unir (en el plano suele faltar cómo se juntan en la sala de
+  ventiladores), para que los unas con «Ramal» o pongas un ventilador en cada uno. Las rejillas quedan en la cara del
+  conducto, como en el plano. La escala que confirmas se guarda en la planta. La medición añade, para cada red ya
+  calculada, la medición UNE por piezas (codos, tes y reducciones), con los modificados que hayas hecho.
+- Rejillas del as-built montadas como en el plano: en la cara de abajo del conducto (o en el lateral), sobre la
+  chapa (por fuera, con la trasera apoyada en ella), con su largo a lo largo del conducto, sin cuello ni ramal. El conducto sigue hasta su tapa pasada la última
+  rejilla: una punta sin caudal con medida fijada se dibuja y se mide con esa medida. Las rejillas abajo colgadas de
+  un cuello también ponen su largo a lo largo del conducto.
+- Te sin paso recto (el tronco llega de frente y se abre a izquierda y derecha, como en los ramales del garaje):
+  el cuerpo de la te llegaba solo hasta el eje de los ramales y dejaba un hueco en la mitad de su boca; ahora pasa
+  hasta la pared del otro lado y los ramales nacen enteros.
+- Bifurcación rectangular dibujada como la UNE 100716 (3.9), que ya era como se medía: cada ramal a 90° sale del
+  tronco con un codo de 90° de radio, con la pared interior en la del tronco, en vez de una caja. Va en el 3D, en
+  el IFC (una sola pieza «Derivación») y en los puertos.
+- Piezas como las figuras de la UNE 100716 (subida por Juancar): la bifurcación se mide como se dibuja, 3.9 con
+  paso recto y un ramal, 3.10 «bifurcación doble» (el tronco se abre a los dos lados: los dos codos, sin tramo de
+  tronco) y 3.11 «bifurcación triple» (paso recto y dos ramales), sin contar el tronco dos veces. El codo que no
+  cabe con radio es en chapa el «codo recto» de 3.4 (fig. 3, en escuadra), dibujado y medido con S = 2(A+B)·(C+D+UT);
+  el talón achaflanado queda solo para CLIMAVER.
+- Resto de piezas repasadas contra la UNE 100716 y la UNE 100717, una a una: donde la norma define una sola pieza,
+  RedAire ya no pone dos sueltas.
+  - **Codo reducción** (100716 3.5): el codo de radio que cambia de medida es una pieza curva que pasa de una boca a
+    la otra (antes, codo y reducción aparte); se mide con el desarrollo exterior y la boca de mayor perímetro.
+  - **Pantalón** (100716 3.12): se dibuja con cada mitad de la boca común pasando a su pierna, con la separación
+    abierta como en la figura (antes, una caja), y se mide como una pieza, S = 2(A+B)·(L+UT) con la boca común.
+  - **Cuello** de rejilla (100716 3.17) en vez de «injerto».
+  - **Te cónica y cruz cónica** (100717 4.6 y 4.9): el cono del paso recto va en la pieza, no como reducción aparte.
+  - **Derivación en Y** (100717 4.10 y 4.11, cónica si las piernas son menores): L = L1 + L2 + L3, sin sumar el Ø.
+  - **Injerto rectangular sobre circular** (100717 4.16): ØE = 2(A+B)/π, 1 ml.
+- Fibra de vidrio (CLIMAVER) según su manual de montaje 2026 (Método del Tramo Recto) y la UNE 92315:2022: el
+  codo por defecto es el MTR de tres piezas (dos cambios de 45°; el «redondo» por tapas sigue a elegir); el ramal a
+  90° sale del tronco a 45° y gira otros 45° (derivación 2.4.1, pantalón 2.4.2 y triple 2.4.3); el codo que cambia
+  de medida sigue siendo codo y reducción aparte (el codo reducción es solo de chapa). Aislamiento de un pantalón de
+  chapa con el recargo del 40 % de la UNE 92315 4.6.
+- **Zapato** de CLIMAVER (manual de montaje 2.4.4, ramificación lateral): el ramal más bajo que el principal sale a
+  90° con su cara de aguas arriba unida al principal a 45° (10 cm, la separación de los cortes del manual); el de su
+  misma altura sigue con la derivación MTR. Se dibuja, se mide por la cara exterior (UNE 92315) y el IFC dice qué
+  pieza lleva cada ramal de la derivación (`Ramal1_pieza`: codo o zapato).
+- **Eje guía** del trazado (propiedad EjeGuia de la red, pestaña Conducto): centrado (como hasta ahora), cara de
+  arriba (enrasado al techo) o cara de abajo. Con una cara como guía, todos los tramos horizontales la mantienen a la
+  cota del trazado, las reducciones salen excéntricas con esa cara recta (en circular, con el largo de la UNE-EN 1506
+  para la excéntrica) y los montantes, rejillas y registros se ajustan. En el IFC la reducción (TRANSITION) lleva
+  `Forma_reduccion` (concéntrica o excéntrica) y `Cara_recta`.
+- IFC: las propiedades numéricas negativas (lo que una derivación de CLIMAVER descuenta por la UNE 92315) salían como
+  0 por el exportador de FreeCAD; ahora salen con su valor.
+- m² de CLIMAVER por la UNE 92315 con cada pieza como se dibuja: el codo MTR mide L1 + L2 + L3 por la cara exterior
+  de sus tres tramos (3.2.2), el redondo su arco exterior (3.2.1) y la reducción su largo real de 7 a 1 del manual
+  (antes, siempre codo en escuadra y reducción de 0,30 m).
+- IFC: cada tramo y cada pieza llevan su material como IfcMaterial (acero galvanizado, panel de lana de vidrio…) y
+  su medición UNE como propiedades (norma, piezas, m² de la UNE 100716 o ml de la UNE 100717; en CLIMAVER, lo que la
+  pieza añade por la UNE 92315); la suma de todo el IFC da la medición de la red. Las tapas de los extremos cerrados
+  van como IfcDuctFitting OBSTRUCTION y el pantalón como JUNCTION (antes, TRANSITION).
+- Núcleo `redaire/core/asbuilt.py`: propone las capas de cada sistema, deduce la escala del dibujo de instalación
+  comparando anchos dibujados con las etiquetas «A x B mm» (el técnico la confirma), saca el eje de cada tramo de sus
+  dos caras, codos, reducciones y tes, lee medida, caudal y nº de tramo de las etiquetas, y las rejillas con su
+  nombre y caudal («RR-03 (1193 m3/h)»). Lo que no entiende (tramo sin alto, extremo suelto) lo dice en avisos.
+
+## 0.170.0 — 2026-12-12
+
+- **Conversor de DWG propio, en Rust** (`tools/redaire-dwg2dxf`, con la librería acadrust, MPL-2.0): RedAire ya
+  no necesita el ODA File Converter. La primera vez que cargas un DWG, el cuadro ofrece **Descargar el conversor
+  de RedAire** (unos 6 MB, una sola vez, de las versiones de GitHub; se guarda fuera de la carpeta del banco y
+  las actualizaciones no lo borran). Va antes que el ODA y LibreDWG, que siguen valiendo. Probado con los DWG de
+  un garaje real de tres sótanos (export de Revit, 2018) y con DWG de R14, 2000, 2004, 2007, 2010, 2013 y 2018:
+  lo que lee RedAire es idéntico a lo que da LibreDWG, en menos de un segundo por plano.
+- La CI compila el conversor para Windows, Linux y macOS, lo prueba y lo publica en la pre-release
+  «conversor-dwg-1.0.0».
+- **Actualizaciones del conversor**: cada lunes GitHub mira si hay una versión nueva de acadrust; si la hay, la
+  prueba y abre una PR (o un aviso si falla). Cuando RedAire trae un conversor nuevo, al cargar el siguiente DWG
+  lo descarga solo y borra el viejo; sin red, sigue con el que tenías y te lo dice.
+
+## 0.169.1 — 2026-12-12
+
+Probado con los DWG de un garaje real de tres sótanos (export de Revit) y FreeCAD real: cada plano entra a su cota,
+«Pinchar dentro» saca la zona de garaje y «Contar plazas» da lo que dice el plano en cada sótano.
+- **DWG sin reconvertir**: el DXF convertido (ODA File Converter o LibreDWG) se guarda en una caché por archivo y
+  fecha. Cambiar de planta, contar plazas o pinchar dentro ya no vuelve a convertir el plano, y no se acumulan
+  copias en la carpeta temporal (antes, unos 260 MB tras una sesión con tres sótanos); se guardan los 8 últimos.
+- **Zona de garaje**: si otra herramienta cierra su panel a medias, deja de escuchar la vista (antes daba errores
+  de Qt en cada clic o tecla).
+
+## 0.169.0 — 2026-12-08
+
+**Garaje más rápido** (menos clics y cuadros; medido con el recorrido de clics reales en FreeCAD).
+- **Toda la documentación** (barra Documentos y paso de Pasos del garaje): un solo cuadro con la carpeta; saca el
+  informe, el BC3, un DXF por planta y el IFC, y dice qué ha salido y qué no.
+- **Encadenar pasos** (casilla del panel Pasos, marcada): al terminar un paso y cerrar su herramienta, se abre la
+  del siguiente.
+- **Igual para los siguientes extractores** (cuadro del extractor o impulsor, marcado): los siguientes de la misma
+  función, en plantas con el mismo control de humo, copian catálogo, clase de humos, montaje y ubicación sin volver
+  a preguntar (lo dicen en la barra de estado; *RepetirAjuste* para que pregunte).
+- **Salida del aire**: botón «Igual para los extractores que faltan».
+- Arreglado: la marca rosa de «Conducto EI» contaba como eje al calcular y creaba una red vacía «RedConductos»
+  (y lo mismo podía pasar con las marcas provisionales de otras herramientas).
+- La CI recorre el garaje completo con clics de verdad en FreeCAD real y publica la tabla de tiempos por paso.
+
+## 0.168.0 — 2026-12-08
+
+Lo que pide la **guía de comprobación de ventilación del Ayuntamiento de Madrid** (uso residencial, enero de 2026)
+y RedAire aún no comprobaba. Cada cosa pregunta lo que necesita, dice en vivo si cumple y tiene su paso en Pasos.
+- **Garaje con ventilación natural** (HS 3 3.1.4.1): columna *Ventilación* en Datos del garaje. Sin extractores:
+  la rejilla natural pregunta función (mixta; o admisión y extracción en garajes de ≤ 5 plazas y ≤ 100 m²), fachada
+  (A, B opuesta, equidistante) y altura. Comprobar mira 8·qv por fachada, 25 m a la mixta más próxima, la
+  equidistante si A y B distan más de 30 m (± 5 %), la separación de 1,5 m y si es aparcamiento abierto (DB-SI).
+- **Aparcamiento robotizado**: 3 ren/h de extracción de humo (SI 5-2.2), 1 ren/h permanente, admisión abajo y
+  cuadro de mandos de bomberos (ordenanza de robotizados de Madrid, 2011).
+- **Salida del aire** (botón nuevo en la barra Garaje y paso de Pasos): cubierta (3 m a tomas; en Madrid 1 m sobre
+  los edificios de 15 m y obstáculos, OCAS anexo I), zona pisable (2,5 m, 15 m al hueco, protección de 2,5 m) o
+  calzada por rejilla (bajo rasante, ≤ 4 m/s), OCAS art. 20.
+- **Basuras y trasteros**: aberturas mixtas (nueva *Posición*), 15 m a la más próxima, 1,5 m entre admisión y
+  extracción y entre las aberturas de paso de cada trastero (HS 3 3.1.2 y 3.1.3).
+- **Escalera protegida y vestíbulo de independencia** (tipos de local nuevos, DB-SI anejo A): ventanas de 1 m²,
+  conductos de 50 cm²/m³ con rejillas a < 1 m y > 1,80 m, o presión diferencial (UNE-EN 12101-6, fuera de RedAire).
+- **Boca de expulsión en cubierta**: con ventilación híbrida pide la altura mínima (1 m, 2 m transitable, obstáculos
+  y 1,3 veces los cercanos, HS 3 3.2.1.5); con mecánica dice que el HS 3 no fija altura (RedAire deja 1 m).
+
+## 0.167.0 — 2026-12-08
+
+**⚠ Cambia lo que pone «Sectorización» en las redes de humos de garaje: ya no pone compuertas cortafuegos.** Una
+compuerta cerraría la extracción de humos. El CTE DB-SI SI 3, apartado 8, punto 2 c) pide que los conductos de humos
+que atraviesan elementos separadores de otros sectores sean **EI 60** (y E300 60 los que van por un único sector).
+Ahora el tramo que cruza el sector queda marcado con **conducto EI** de 60 minutos, o los del elemento si son más
+(SI 1 3.2 b), foseado de placa rosa por defecto. En las demás redes (zonas comunes, climatización) sigue la
+compuerta KOOLAIR como antes. Ejemplo: garaje con un muro «SECTOR EI90» que cruza la red de extracción: antes, CF-01
+KOOLAIR EI 90 con su ΔP; ahora, el tramo con «EI 90 placa rosa», sin compuerta ni su ΔP. Lo comprueban
+tests/test_fire_duct.py y build_example (sala de ventiladores EI 90).
+
+**Conducto EI (foseado)**, botón nuevo en «Trazado garaje» y «Editar red», con paso en Pasos del garaje. Pincha el
+tramo y elige:
+- **motivo**: paso de sector, vertical por fachada cerca de huecos u otro;
+- **dónde va**:
+  - **interior**: foseado de placa de yeso resistente al fuego («placa rosa»). Escribes las capas y la clasificación
+    del sistema de tu fabricante; RedAire no tiene ficha de un sistema ensayado, así que quedan PENDIENTE.
+  - **exterior**: conducto de doble pared **Jeremias SV-FT**, solo circular de Ø 130 a 800. EI 60 con 50 mm de
+    aislamiento, clasificado i→o; o EI 120-240 con 100 mm. Datos de la ficha y la memoria técnica del fabricante.
+
+**Vertical por fachada:** «📍 Medir hasta el hueco» y pincha la ventana. A menos de 1,50 m pide EI 30 (Ayuntamiento
+de Madrid, consulta urbanística CU 58/13, por analogía con los conductos de cocina del DB-SI SI 1, tabla 2.1).
+
+El panel dice qué EI pide la norma y si lo elegido la cubre:
+- verde: la cubre;
+- ámbar: falta un dato o hay que confirmarlo con el fabricante (sentido i↔o, Ø fuera de gama, conducto
+  rectangular);
+- rojo: no llega a los minutos que pide la norma.
+
+Sale en el BC3 (ml), en el plano DXF (capa RA_PROTECCION_EI, marca EI-01…) y en el IFC (FireRating del tramo). La
+compuerta con imán avisa en ámbar si la pones en una red de humos.
+
+**Sala de ventiladores sector de incendio.** Si marcas la sala como sector (EI t), «Sectorización» toma sus muros
+como muros de sector. En la red de humos el paso pide conducto EI; en otras, compuerta. La revisión de la sala dice
+si el paso ya está protegido. Por el DB-SI, una sala de ventiladores de extracción no es local de riesgo especial (no
+está en la tabla 2.1 del SI 1) y suele quedar dentro del sector del aparcamiento. Por eso, por defecto, «No es
+sector».
+
+**⚠ Sala-plenum: cambia el cálculo de las redes cuyo ventilador aspira de la sala** (solo si marcas la casilla
+«Sala-plenum» de la sala de ventiladores; sin marcarla, nada cambia). El conducto descarga en la sala y el
+ventilador aspira de ella. Entonces:
+- la red se corta en el muro: los tramos de dentro de la sala no suman rozamiento ni piezas y salen del BC3, del 3D
+  y del DXF, porque no son conducto;
+- en el muro se suma la descarga a un recinto, ζ = 1 (se pierde la presión dinámica; ASHRAE Fundamentals, cap. 21).
+
+Ejemplo (tests/test_plenum.py): conducto de 1000×700 con 20.000 m³/h que entra en la sala a 7,9 m/s. Antes se
+sumaban el tramo de dentro de la sala y sus piezas como conducto. Ahora no se suman, y se suman 37,8 Pa de descarga
+(½·1,2·7,94²).
+
+La revisión de la sala comprueba, solo como aviso en ámbar (nunca rojo, no son norma):
+- **velocidad del conducto de entrada** ≤ 100 % de la velocidad en la boca;
+- **aire en la sala** ≤ 25 %, con v = Q / la sección libre mínima de 7 cortes entre el hueco y la boca. Ambos son
+  criterios RedAire, editables en la sala (PctEntrada, PctSala);
+- **delante de la boca**, 1 diámetro libre (AMCA; Aerovent FE-3500). Con menos, dice la curva de efecto de sistema
+  de la AMCA 201 (V-W, U, T, S), con la ΔP PENDIENTE;
+- **chorro enfrentado** a la boca (Aerovent: el aire debe llegar a ≤ 45°).
+
+Como datos da el ventilador inmerso F300 60, con aviso si su «Ubicacion» no es inmerso, y la sala E300 60, o EI 60
+si es sector (DB-SI SI 3-8). Ningún documento fija los m³ de la sala: por eso se miran velocidades y holguras.
+
+**🌀 CFD de la sala**: el mismo OpenFOAM del barrido del garaje calcula el aire dentro de la sala. Al terminar abre
+una imagen con la planta a la altura de la entrada, la planta a la de la boca y un corte por la boca. Da la
+velocidad mediana, el p90 y la velocidad a 1 D delante de la boca.
+
+La sala-plenum sale en el DXF («Sala-plenum de humos E300 60») y en el IFC (SalaPlenum, FireRating).
+
+## 0.166.0 — 2026-12-08
+
+**Repaso «Acompaña siempre al técnico»** en todos los ambientes (sin cambios de cálculo):
+
+- **Planta de trabajo preguntada.** Ventilador, extractor, impulsor, rejilla natural, detección de CO, cuadros de
+  mando y bomberos, zona de garaje, locales, locales de vivienda, vigas y pilares, reconocer plano, CFD,
+  recuperador y todo lo que pide «pincha en el conducto» cogían la **primera planta** en silencio si la planta
+  activa no era de este archivo. Ahora, con varias plantas, te pregunta en cuál trabajas y la deja activa.
+- **Ventilador / UTA pregunta qué es** (fuera del garaje y de zonas comunes, que ya tenían su cuadro): equipo
+  (UTA, ventilador, extractor o el nombre que escribas, propuesto según el ambiente), fabricante y serie
+  (multifabricante, o «ninguno» con curva a mano), montaje y pérdidas internas de la ficha. Antes quedaba como
+  «UTA» sin catálogo.
+- **Terminales en conducto** (R, R): ya no dice «selecciona primero el conducto»; pide el clic en el conducto y
+  abre el panel con ese tramo.
+- **Flexible a difusores** (R, J): con varias redes pregunta en cuál (o en todas); antes iba a todas.
+- **Pasos**: nuevos pasos opcionales para lo que estaba en la barra sin paso: impulsor (garaje), recuperador y
+  fancoil (climatización), recuperador, vigas y pilares y compuertas cortafuegos (ventilación de viviendas),
+  vigas y pilares (zonas comunes) y láminas con cajetín (todos).
+- **«? Ayuda»** también en los avisos del CFD, del DXF, del ambiente elegido al empezar y de la Sala de
+  ventiladores, que además pregunta la planta como las demás.
+
+## 0.165.0 — 2026-12-08
+
+**Sala de ventiladores** (botón nuevo en «Trazado garaje» y «Editar red», y paso en Pasos del garaje). Para salas
+pequeñas con las piezas especiales muy juntas. Pinchas las esquinas de la sala (o dentro, con el plano; o una
+polilínea cerrada) y RedAire te pregunta su altura libre y si es sector de incendio. Luego saca cada pieza a su
+medida real: ventilador con sus accesorios, codos, reducciones, tes, compuertas y silenciadores. Las lista en el
+orden del aire:
+- rojo si se mete en un muro, el techo o el suelo, o choca con otra pieza, un pilar o una viga (choque físico, no
+  norma);
+- ámbar si RedAire la tuvo que achicar (radio reducido, codo de tacón, tramo más corto que sus piezas);
+- el recto libre entre piezas, como dato.
+
+Pincha una fila para verla en 3D, «Pieza especial aquí» para cambiarla y «Repasar» para volver a mirar.
+
+**Pasos por los muros y el techo de la sala**: dónde cruza cada conducto, con su hueco (conducto con aislamiento +
+50 mm por lado, criterio RedAire, VERIFICAR). Si la sala es sector EI t, el DB-SI (SI 1, 3.2) pide compuerta
+cortafuegos EI t (i↔o) o conducto EI t; RedAire lo dice y lo marca en rojo si falta, salvo pasos de 50 cm² o
+menos. Los huecos se ven en azul, van al BC3 (una partida por hueco) y al detalle.
+
+**Detalle DXF de la sala**: planta con el contorno de la sala, cortes A-A (por el ventilador) y B-B con suelo, techo
+y muros, y una marca por pieza y por paso con su leyenda. La sala va también al DXF del plano y al IFC (IfcSpace).
+En cualquier detalle DXF, la leyenda baja bajo los cortes si estos bajan más (antes podía pisarlos).
+
+## 0.164.0 — 2026-12-08
+
+**Rejillas a lo largo del conducto: cara automática** (por defecto). Cada rejilla mira al lado con más zona de su
+Voronoi; si el conducto va por el centro (los dos lados con 35 % o más de su zona), dos enfrentadas en la misma te
+con la mitad de caudal cada una. Nunca mirando a un muro (borde de la zona de garaje), un pilar o el canto de una
+viga a menos de 1 m; si los dos lados están tapados, abajo. Son criterios RedAire (no de norma) y el panel dice por
+qué ha elegido cada cara; en la vista, una flecha por rejilla. Con la cara elegida a mano avisa de las que quedan
+tapadas, y el imán lo avisa en vivo al colocarlas. También avisa si el conducto sigue más allá de la última rejilla
+(fondo de saco). El Libro Blanco (AEDICI) no fija la cara: pide evitar el estancamiento y comprobarlo con CFD.
+
+**Rejillas laterales que caben en el conducto, con su marco** (cambia la medida de algunas rejillas). Al alto se
+le cuenta el marco: KOOLAIR da la medida exterior L + 28 × H + 28 (fichas 20-SH/21-SH, 22-5 y 25-H; en 20-DH,
+22-5-I y 25-H-MI es HIPÓTESIS, a verificar en su ficha). La rejilla con marco debe cumplir H ≤ alto del conducto
+− 50 mm (criterio RedAire) y, a lo largo, no salirse de la cara recta: hasta el extremo, el codo o la te (menos
+medio ancho del conducto que llega) o la mitad de la distancia a la rejilla en línea de al lado. Ejemplo: rejilla
+en línea a 300 mm de la tapa del final → cara de 600 mm → una 22-5 con marco de largo ≤ 600. Sin medida fija, el
+cálculo elige una que cabe; con medida fija (a mano o de «Repartir caudal»), avisa. La propuesta «Rejillas a lo
+largo del conducto» ya no fija la medida: antes podía poner una más alta que el conducto si aún no estaba calculado.
+
+**Repartir caudal: medida más baja y alargada** (cambia la medida de algunas rejillas). De la fila de la ficha
+que cumple caudal, ruido y Ak ≥ 4·q (mismo caudal y Ak en toda la fila), coge la más baja: p. ej. KOOLAIR 22-5
+1200x300 en vez de 600x600. Si las redes ya están calculadas, la medida única del grupo cabe con marco en el
+conducto más bajo donde va cualquiera de sus rejillas (alto exterior ≤ alto − 50 mm); si en esa fila no cabe
+ninguna, sube de fila. El garaje de referencia sigue con 1000x200.
+
+**Zonas de extracción (Voronoi): solo la norma.** Rojo solo si una zona pasa de 100 m² (HS 3 3.1.4.2-3 a). El
+punto más lejano de cada zona sigue saliendo, como dato: ninguna norma lo limita (lo exigido es la separación
+< 10 m entre rejillas, 3.1.4.2-3 b, que mira «Comprobar CTE»).
+
+**CFD: fuente de cómo se modelan las rejillas de extracción** (sin cambio de cálculo). Salida con su caudal por su
+Ak, sin alcance: la aspiración solo mueve el aire a una longitud de la rejilla (Krueger págs. a1-6 y a1-14, Titus
+pág. B22, Price pág. EG-4). Sale en la ficha «?» del botón CFD.
+
+## 0.163.0 — 2026-12-07
+
+**Rejillas a lo largo del conducto** (garaje, barra Trazado garaje y paso «Pon las rejillas de extracción»): pinchas
+el conducto y RedAire propone cuántas rejillas y dónde, el mayor de 1 cada 100 m² de la zona que sirve el
+conducto, menos de 10 m entre ellas (HS 3 3.1.4.2-3) y una medida de catálogo con 4·q cm² (tabla 4.1). Las
+reparte a partes iguales de superficie y lo comprueba con el Voronoi (si alguna zona pasa de 100 m², añade una).
+Ves la propuesta en la vista, cambias el número, el modelo o la cara si quieres, y Aceptar las pone y las conecta.
+El imán sigue para ponerlas a mano. Después, Repartir caudal y el barrido con el CFD.
+
+**Repartir caudal con varias redes en una planta**: cuadro con el reparto entre redes, **automático** (cada red, el
+caudal de la superficie de la zona de garaje que sirve; sin zona dibujada, por su número de rejillas, como hasta
+ahora) o **manual** (el caudal de cada red). **Cambia resultados** en plantas con varias redes de extracción y zona
+de garaje dibujada: antes iba el mismo caudal a todas las rejillas de la planta. Ejemplo: dos redes a 5 y 18 m del
+borde de una zona de 25 m: la primera sirve 11,5 m (46 %) y la segunda 13,5 m (54 %). Con una red o sin zona,
+igual que antes (el garaje de referencia no cambia: 18 rejillas × 900 m³/h).
+
+## 0.162.0 — 2026-12-07
+
+**Reconocer el plano de arquitectura** (garaje y viviendas): RedAire lee del DXF, DWG o PDF también textos,
+atributos y bloques, y propone; el técnico confirma.
+- **Reconocer plano**: qué es cada capa (muros, pilares, puertas, ventanas, rótulos, contornos de superficie,
+  plazas, coches, mobiliario, cotas) y por qué. Se corrige en una tabla, se guarda en la planta y se recuerda para
+  el siguiente plano con las mismas capas.
+- **Contar plazas** (garaje): bloques de plaza o coche, recintos con tamaño de plaza (aunque cada lado sea una
+  línea suelta cortada por el número) y huecos entre rayas; marca cada plaza en la vista y propone el número de la
+  planta. Probado con los planos de un garaje real de tres sótanos: sale el número de plazas del plano en cada uno.
+- **Pinchar dentro** (tecla I) en Zona de garaje, Local de vivienda y Local de zonas comunes: el contorno cerrado
+  sale de muros, pilares, puertas y ventanas (las puertas abiertas se cierran por su hoja) y se ve su área. En el
+  garaje pregunta si se descuentan los núcleos y pilares que quedan dentro (propiedad Descuento de la zona).
+- **Locales desde el plano** (viviendas): dos esquinas que abarquen la vivienda; lee los rótulos (DORMITORIO,
+  SALÓN, COCINA, BAÑO…) y la superficie escrita, saca el contorno de cada local y propone la tabla con tipo y área;
+  al aceptar crea los locales y cuenta los dormitorios.
+- Pasos de garaje y de viviendas con los pasos nuevos (opcionales).
 
 ## 0.160.0 — 2026-12-07
 

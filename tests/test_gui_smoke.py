@@ -1179,9 +1179,20 @@ def test_inicio_que_vas_a_hacer(monkeypatch):
     assert start.needs_ask(d2)
     start.start(d2, start.LIBRE)
     assert ambientes.current(d2) == "libre" and not start.needs_ask(d2)
-    dlg = start.StartDialog()
-    names = [b.text() for b in dlg.findChildren(QtWidgets.QPushButton)]
-    assert any(n.startswith("Ventilación de garajes") for n in names)
+    dlg = start.StartDialog()                      # 1.ª pregunta: el uso; 2.ª, el proyecto de ese uso
+    names = [b.text() for b in dlg.box.findChildren(QtWidgets.QPushButton)]
+    for uso in ("Garaje", "Oficinas", "Gimnasio", "Colegio", "Viviendas", "Residencias"):
+        assert uso in names
+    from redaire.core import usos
+    dlg._pick_uso(next(u for u in usos.USOS if u.key == "viviendas"))
+    assert dlg.choice is None
+    names = [b.text() for b in dlg.box.findChildren(QtWidgets.QPushButton) if b.parent() is not None]
+    assert any(n.startswith("Ventilación de cada vivienda") for n in names) and "← Volver" in names
+    dlg._pick_uso(next(u for u in usos.USOS if u.key == "gimnasio"))
+    assert dlg.choice == "clima_gimnasio"
+    doc = start.start(None, "clima_colegio")
+    assert ambientes.current(doc) == "clima_colegio"
+    assert "IDA 2" in ambientes.applied_message(doc, "clima_colegio")
 
 
 def test_route_tool_guided_branch_and_steps_panel():
@@ -1311,9 +1322,10 @@ def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
     assert st["equipos"] == 1 and st["admision"] == 1
     from redaire.gui import commands
     cmds = [x.command for x in guide.steps_for("garaje")]
-    assert cmds[:4] == ["RedAire_GarageSetup", "RedAire_GarageArea", "RedAire_Structure", "RedAire_GarageExtractor"]
+    assert cmds[:6] == ["RedAire_GarageSetup", "RedAire_ReadPlan", "RedAire_CountParking", "RedAire_GarageArea",
+                        "RedAire_Structure", "RedAire_GarageExtractor"]
     for c in ("RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_Silencer",
-              "RedAire_FanAccessories", "RedAire_GarageCheck", "RedAire_Report", "RedAire_ExportBC3"):
+              "RedAire_FanAccessories", "RedAire_GarageCheck", "RedAire_AllDocs", "RedAire_ExportBC3"):
         assert c in cmds and c in commands.COMMANDS
     commands.apply_fan_setup(ex, "S&P CHGT", "400ºC/2h", "apoyado en el suelo")
     assert ex.Ubicacion == "inmerso en la zona de riesgo"           # por defecto: le alcanzan los humos
@@ -1463,10 +1475,23 @@ def test_dialogos_guiados_de_garaje(monkeypatch):
     out = ambientes.setup_dialog(doc)
     assert "Sótano 1" in out and out["Sótano 1"]["ControlHumo"] is True
     ex = objects.make_source(Vector(0, 0, -500), doc, "extractor")
+    ex2 = objects.make_source(Vector(9000, 0, -500), doc, "extractor")
+    imp = objects.make_source(Vector(0, 9000, -500), doc, "impulsor")
+    ex3 = objects.make_source(Vector(0, 5000, -500), doc, "extractor")
     monkeypatch.setattr(commands.App, "GuiUp", True, raising=False)
     monkeypatch.setattr(doc, "recompute", lambda: None, raising=False)
     assert commands.fan_setup_dialog(ex)
     assert "CHGT" in ex.Catalogo and ex.TemperaturaHumos == "300ºC/2h" and ex.Montaje == "colgado del techo"
+    assert ex.RepetirAjuste                              # «igual para los siguientes», marcado por defecto
+    monkeypatch.setattr(commands, "fan_setup_dialog", lambda s: pytest.fail("no debe volver a preguntar"))
+    assert commands.fan_setup(ex2)
+    assert (ex2.Catalogo, ex2.TemperaturaHumos, ex2.Montaje) == (ex.Catalogo, ex.TemperaturaHumos, ex.Montaje)
+    asked = []
+    monkeypatch.setattr(commands, "fan_setup_dialog", lambda s: asked.append(s.Label) or True)
+    commands.fan_setup(imp)                              # otra función: sí pregunta
+    ex.RepetirAjuste = ex2.RepetirAjuste = False
+    commands.fan_setup(ex3)
+    assert len(asked) == 2                               # desmarcado: vuelve a preguntar
 
 
 def test_iman_en_extraccion_solo_modelos_de_extraccion():
@@ -2293,3 +2318,84 @@ def test_biblioteca_propia_guiada(monkeypatch, tmp_path):
         assert done == ["Mi rejilla RX"] and len(bad) == 1 and dlg.glist.count() == 1
     finally:
         userlib.reload()
+
+
+def test_temporary_tool_marks_are_not_duct_axes():
+    """La marca rosa de «Conducto EI» (y las de otras herramientas) no es eje: calcular con ella puesta no crea una
+    red vacía «RedConductos» (lo encontró el recorrido de clics reales del garaje)."""
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects
+    doc = _route_doc()
+    for p in [(8000, 0, 2800), (4000, 3000, 2800)]:
+        objects.make_terminal(Vector(*p), 400, doc)
+    commands.auto_calculate(doc, show=False)
+    before = [n.Name for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network"]
+    for name in objects.TEMP_MARKS:
+        m = doc.addObject("Part::Feature", name)
+        m.Shape = Part.LineSegment(Vector(0, 9000, 2800), Vector(3000, 9000, 2800)).toShape()
+    commands.auto_calculate(doc, show=False)
+    after = [n.Name for n in doc.Objects if objects.proxy_type(n) == "RedAire_Network"]
+    assert after == before
+    assert not [o for o in objects.auto_lines(doc) if o.Name.startswith(objects.TEMP_MARKS)]
+
+
+def test_toda_la_documentacion_de_una_vez(demo, tmp_path, monkeypatch):
+    """«Toda la documentación»: informe, BC3 y DXF en la carpeta sin un cuadro por documento; lo que falla (aquí el
+    IFC, sin exportador en el FreeCAD simulado) se dice en el resumen y lo demás sale igual."""
+    from redaire.gui import all_docs, guide_panel
+    doc = demo[0] if isinstance(demo, tuple) else demo
+    monkeypatch.setattr(guide_panel, "_MARKS", {})
+    out = all_docs.export_all(doc, str(tmp_path))
+    assert out["informe"][0].endswith("_informe.html") and os.path.exists(out["informe"][0])
+    assert out["bc3"][0].endswith(".bc3") and os.path.exists(out["bc3"][0])
+    assert out["dxf"][0] and all(os.path.exists(p) for p in out["dxf"][0])
+    txt = all_docs.summary(out)
+    assert "✓ Informe de cálculo" in txt and "✓ Mediciones BC3" in txt
+    all_docs.mark_done(doc, out)
+    assert {"informe", "bc3", "planos"} <= guide_panel._MARKS[doc.Name]
+
+
+def test_climatizacion_fibra_por_defecto():
+    """Juancar: en climatización (oficinas, gimnasios, colegios…) lo común es el conducto de fibra: las redes nuevas
+    de los ambientes clima_* nacen CLIMAVER; en garaje, sin aislar."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import ambientes, objects
+    for key, want in (("clima_oficinas", "climaver"), ("garaje", "sin_aislar")):
+        doc = App.newDocument(key)
+        ambientes.set_current(doc, key)
+        o = doc.addObject("Part::Feature", "L")
+        o.Shape = Part.LineSegment(Vector(0, 0, 2600), Vector(5000, 0, 2600)).toShape()
+        net = objects.make_network([o], doc)
+        assert net.TipoConducto == want
+        assert net.Forma == "rectangular"           # Juancar: en garaje (y en fibra) los conductos son rectangulares
+
+
+def test_ventiladores_en_paralelo(tmp_path):
+    """Dos cajas iguales en paralelo (EnParalelo = 2, como las salas-plenum con «E-1 (x2)»): cada una se
+    selecciona a Q/2 y el BC3 cuenta 2 ud."""
+    import FreeCAD as App
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import commands, objects, panels
+    doc = App.newDocument("paralelo")
+    o = doc.addObject("Part::Feature", "L")
+    o.Shape = Part.LineSegment(Vector(0, 0, 2500), Vector(20000, 0, 2500)).toShape()
+    t = objects.make_terminal(Vector(20000, 0, 2500), 20000, doc)
+    t.PerdidaPropia = 30.0
+    src = objects.make_source(Vector(0, 0, 2500), doc)
+    src.Catalogo = "S&P CHGT"
+    src.TemperaturaHumos = "400ºC/2h"
+    net = objects.make_network([o], doc)
+    net.TipoRed = "extraccion"
+    commands.auto_calculate(doc, show=False)
+    uno = objects.RESULTS[net.Name][1].fan_selection
+    src.EnParalelo = 2
+    commands.auto_calculate(doc, show=False)
+    fs = objects.RESULTS[net.Name][1].fan_selection
+    assert fs is not None and fs.q == pytest.approx(uno.q / 2, rel=1e-6) and fs.qty == 2.0
+    path = panels.export_bc3_dialog([net], path=str(tmp_path / "p.bc3"))
+    text = open(path, encoding="cp1252").read()
+    assert "Ventilador S&P CHGT" in text and "RA5.001\\1\\2\\" in text      # 2 ud del ventilador

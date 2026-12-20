@@ -148,6 +148,131 @@ def test_dwg_convierte_con_dwg2dxf_falso(tmp_path):
         dwg.convert(str(plano), str(bad), str(tmp_path / "sal2"))
 
 
+def test_dwg_conversor_de_redaire_primero(tmp_path, monkeypatch):
+    """El conversor de RedAire (Rust, acadrust) va antes que el ODA y LibreDWG; el elegido a mano, antes que todo.
+    Vive fuera del banco de trabajo (las actualizaciones no lo borran) y su versión es la de Cargo.toml."""
+    monkeypatch.setattr(dwg, "data_dir", lambda: str(tmp_path / "datos"))
+    oda = tmp_path / "ODAFileConverter"
+    oda.write_text("")
+    assert dwg.find("", str(oda)) == str(oda)
+    own = dwg.own_path()
+    os.makedirs(os.path.dirname(own))
+    open(own, "w").close()
+    assert dwg.candidates("", str(oda))[:2] == [own, str(oda)]
+    assert dwg.find(str(oda), "") == str(oda)                  # lo elegido por el técnico manda
+    assert dwg.is_own(own) and not dwg.is_oda(own) and dwg.label(own) == "conversor de RedAire"
+    assert dwg.command(own, "/obra/p.dwg", "/s") == [own, "/obra/p.dwg", os.path.join("/s", "p.dxf")]
+    assert dwg.asset_name("windows-x86_64") == "redaire-dwg2dxf-windows-x86_64.exe"
+    assert dwg.own_url("linux-x86_64").endswith(f"/releases/download/{dwg.OWN_TAG}/redaire-dwg2dxf-linux-x86_64")
+    cargo = open(os.path.join(ROOT, "tools", "redaire-dwg2dxf", "Cargo.toml"), encoding="utf-8").read()
+    assert f'version = "{dwg.OWN_VERSION}"' in cargo
+    from redaire import updater
+    assert dwg.REPO == updater.REPO
+    assert not os.path.abspath(dwg.data_dir()).startswith(updater.install_root())
+
+
+@pytest.mark.skipif(sys.platform.startswith("win"), reason="conversor falso en shell")
+def test_dwg_descarga_del_conversor(tmp_path, monkeypatch):
+    """Descargar el conversor: se comprueba que arranca antes de dejarlo; si no, no queda nada a medias."""
+    monkeypatch.setattr(dwg, "data_dir", lambda: str(tmp_path / "datos"))
+    bueno = tmp_path / "bueno"
+    bueno.write_text("#!/bin/sh\necho 'redaire-dwg2dxf 1.0.0 (acadrust)'\n")
+    exe = dwg.download_own("file://" + str(bueno))
+    assert exe == dwg.own_path() and os.access(exe, os.X_OK) and dwg.find() == exe
+    malo = tmp_path / "malo"
+    malo.write_text("<html>no es un programa</html>")
+    os.remove(exe)
+    with pytest.raises(ValueError, match="no arranca"):
+        dwg.download_own("file://" + str(malo))
+    assert os.listdir(os.path.dirname(dwg.own_path())) == []
+    with pytest.raises(ValueError, match="no se pudo descargar"):
+        dwg.download_own("file://" + str(tmp_path / "no_existe"))
+
+
+def test_dwg_conversor_de_redaire_se_actualiza(tmp_path, monkeypatch):
+    """Con un conversor de RedAire de otra versión, se trae el de esta y se borra el viejo; sin red, sigue el viejo."""
+    monkeypatch.setattr(dwg, "data_dir", lambda: str(tmp_path / "datos"))
+    assert dwg.update_own() == ("", "")                        # nunca descargado: lo ofrece el cuadro
+    os.makedirs(dwg.data_dir())
+    viejo = os.path.join(dwg.data_dir(), "redaire-dwg2dxf-0.9.0")
+    open(viejo, "w").close()
+    assert dwg.find() == viejo
+
+    def falla():
+        raise ValueError("sin red")
+    exe, msg = dwg.update_own(falla)
+    assert exe == viejo and "sigo con la que tenías" in msg and os.path.exists(viejo)
+
+    def bien():
+        open(dwg.own_path(), "w").close()
+        return dwg.own_path()
+    exe, msg = dwg.update_own(bien)
+    assert exe == dwg.own_path() and "actualizado" in msg and not os.path.exists(viejo)
+    assert dwg.update_own() == (dwg.own_path(), "") and dwg.find() == dwg.own_path()
+
+def _conversor_compilado():
+    exe = os.environ.get("REDAIRE_DWG2DXF") or os.path.join(ROOT, "tools", "redaire-dwg2dxf", "target", "release",
+                                                             "redaire-dwg2dxf" + (".exe" if os.name == "nt" else ""))
+    return exe if os.path.isfile(exe) else ""
+
+
+@pytest.mark.skipif(not _conversor_compilado(), reason="sin el conversor de RedAire compilado (cargo build --release)")
+def test_dwg_conversor_de_redaire_de_verdad(tmp_path):
+    """El conversor de Rust de verdad: un DXF de prueba → DWG (acadrust) → DXF → lo que lee RedAire es lo mismo."""
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    import subprocess
+    from test_dxf import ent, make
+    from redaire.core import dxf
+    exe = _conversor_compilado()
+    src = tmp_path / "fuente.dxf"
+    txt = make(ent("LINE", (8, "MUROS"), (10, 0), (20, 0), (11, 12), (21, 0))
+               + ent("LINE", (8, "MUROS"), (10, 12), (20, 0), (11, 12), (21, 8))
+               + ent("CIRCLE", (8, "PILARES"), (10, 6), (20, 4), (40, 0.2)), units=6)
+    capas = "".join(ent("LAYER", (2, n), (70, 0), (62, 7), (6, "CONTINUOUS")) for n in ("0", "MUROS", "PILARES"))
+    tablas = "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n3\n" + capas + "0\nENDTAB\n0\nENDSEC\n"
+    src.write_text(txt.replace("0\nSECTION\n2\nENTITIES", tablas + "0\nSECTION\n2\nENTITIES", 1))
+    plano = tmp_path / "planta.dwg"
+    r = subprocess.run([exe, str(src), str(plano)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert plano.read_bytes()[:4] == b"AC10"
+    d = dxf.read(dwg.convert(str(plano), exe, str(tmp_path / "sal")))
+    assert sorted(d.layers) == ["MUROS", "PILARES"] and len(d.layers["MUROS"]) == 2
+    assert d.bbox(["MUROS"]) == pytest.approx((0, 0, 12000, 8000), abs=1)
+    r = subprocess.run([exe, str(tmp_path / "no_existe.dwg"), str(tmp_path / "x.dxf")], capture_output=True, text=True)
+    assert r.returncode == 2 and "no se pudo leer" in r.stderr
+
+@pytest.mark.skipif(sys.platform.startswith("win"), reason="conversor falso en shell")
+def test_dwg_cache_no_reconvierte(tmp_path, monkeypatch):
+    """Sin carpeta de salida, el DXF va a la caché: el mismo DWG no se vuelve a convertir (cambiar de planta,
+    contar plazas o pinchar dentro releen el plano), uno cambiado sí, un fallo no deja nada y solo se guardan
+    los CACHE_MAX últimos."""
+    monkeypatch.setattr(dwg.tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
+    cuenta = tmp_path / "veces"
+    exe = tmp_path / "dwg2dxf"
+    exe.write_text(f"#!/bin/sh\necho x >> '{cuenta}'\necho DXF > \"$3\"\n")
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    plano = tmp_path / "planta.dwg"
+    plano.write_bytes(b"AC1032")
+    a = dwg.convert(str(plano), str(exe))
+    b = dwg.convert(str(plano), str(exe))
+    assert a == b and a.startswith(dwg.cache_root()) and cuenta.read_text().count("x") == 1
+    plano.write_bytes(b"AC1032 cambiado")
+    os.utime(plano, ns=(1, 2_000_000_000_000_000_000))
+    c = dwg.convert(str(plano), str(exe))
+    assert c != a and cuenta.read_text().count("x") == 2
+    bad = tmp_path / "malo"
+    bad.write_text("#!/bin/sh\nexit 1\n")
+    bad.chmod(bad.stat().st_mode | stat.S_IEXEC)
+    with pytest.raises(ValueError):
+        dwg.convert(str(plano), str(bad))
+    assert not os.path.exists(dwg.cache_dir(str(plano), str(bad)))
+    for i in range(dwg.CACHE_MAX + 3):
+        p = tmp_path / f"p{i}.dwg"
+        p.write_bytes(b"AC1032")
+        dwg.convert(str(p), str(exe))
+    assert len(os.listdir(dwg.cache_root())) == dwg.CACHE_MAX
+
+
 # ---------------------------------------------------------------- IFC: corte de mallas (sin ifcopenshell)
 def box(x0, y0, z0, x1, y1, z1):
     v = [(x, y, z) for z in (z0, z1) for y in (y0, y1) for x in (x0, x1)]
@@ -314,9 +439,48 @@ def test_cuadros_pdf_ifc_y_dwg(gui, tmp_path, monkeypatch):
     assert floors.ask_plan_options(str(tmp_path / "a.dwg"), f) is None
     monkeypatch.setattr(floors, "dwg_converter", lambda: "/opt/ODAFileConverter")
     assert floors.ask_plan_options(str(tmp_path / "a.dwg"), f) == {"conversor": "/opt/ODAFileConverter"}
+    # sin conversor: «Descargar el conversor de RedAire» lo trae con un clic y el cuadro se cierra con él
+    monkeypatch.setattr(floors, "dwg_converter", lambda: "")
+    monkeypatch.setattr(floors, "download_own_converter", lambda: "/datos/RedAire/bin/redaire-dwg2dxf-1.0.0")
+
+    def pulsa_descargar(self):
+        b = next(b for b in self.findChildren(QW.QPushButton) if "conversor de RedAire" in b.text())
+        b.click()
+        return self.result()
+    monkeypatch.setattr(QW.QDialog, "exec", pulsa_descargar)
+    assert floors.ask_plan_options(str(tmp_path / "a.dwg"), f) == {"conversor": "/datos/RedAire/bin/redaire-dwg2dxf-1.0.0"}
     pytest.importorskip("ifcopenshell")
     ip = make_ifc(tmp_path / "e.ifc")
     monkeypatch.setattr(QW.QDialog, "exec", lambda self: 1)
     sot = floors.make_floor(doc, "Sótano 1", -3200)
     o = floors.ask_plan_options(str(ip), sot)
     assert o["planta"] == "Sotano -1" and o["corte"] == 1000 and o["vigas"] and o["locales"]
+
+
+def test_actualizar_acadrust(tmp_path, monkeypatch):
+    """El script de la revisión semanal sube acadrust, el conversor y RedAire, y lo anota (sobre una copia)."""
+    import importlib.util
+    import shutil
+    for rel in ("tools/redaire-dwg2dxf/Cargo.toml", "tools/redaire-dwg2dxf/src/main.rs", "redaire/core/dwg.py",
+                "package.xml", "redaire/__init__.py", "CHANGELOG.md"):
+        os.makedirs(tmp_path / os.path.dirname(rel), exist_ok=True)
+        shutil.copy(os.path.join(ROOT, rel), tmp_path / rel)
+    spec = importlib.util.spec_from_file_location("act", os.path.join(ROOT, "tools", "redaire-dwg2dxf",
+                                                                       "actualizar_acadrust.py"))
+    act = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(act)
+    monkeypatch.setattr(act, "ROOT", str(tmp_path))
+    old = act.current_acadrust()
+    assert act.update(old) == ""
+    conv = act.update("9.9.9", "2030-01-01")
+    assert conv and act.current_acadrust() == "9.9.9"
+    assert f'version = "{conv}"' in (tmp_path / "tools/redaire-dwg2dxf/Cargo.toml").read_text(encoding="utf-8")
+    assert "(acadrust 9.9.9)" in (tmp_path / "tools/redaire-dwg2dxf/src/main.rs").read_text(encoding="utf-8")
+    assert f'OWN_VERSION = "{conv}"' in (tmp_path / "redaire/core/dwg.py").read_text(encoding="utf-8")
+    pkg = (tmp_path / "package.xml").read_text(encoding="utf-8")
+    v = pkg.split("<version>")[1].split("<")[0]
+    from redaire import __version__
+    assert v != __version__
+    assert f'__version__ = "{v}"' in (tmp_path / "redaire/__init__.py").read_text(encoding="utf-8")
+    assert (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8").startswith(f"# Cambios de RedAire\n\n## {v} — 2030-01-01")
+    assert "(acadrust " + old + ")" in open(os.path.join(ROOT, "tools/redaire-dwg2dxf/src/main.rs"), encoding="utf-8").read()

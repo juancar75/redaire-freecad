@@ -24,6 +24,9 @@ OUTF = os.path.join(ROOT, "clics_real_result.txt")
 LOG, FAIL, SEEN = [], [], []
 SAVED_DIR = []       # carpeta de las salidas (BC3, IFC, DXF)
 CHOICE = []          # botón que se pulsa en el siguiente cuadro de opciones
+HOOKS = {}           # parte del título del cuadro → función que rellena el cuadro como el técnico
+METER = []           # por botón pulsado, segundos de máquina, clics, teclas, cuadros y campos
+FIELDS = [0]         # campos (combos, números, textos, casillas) de los cuadros que se han abierto
 
 
 def check(ok, msg):
@@ -46,6 +49,12 @@ def patch_dialogs(tmp):
 
     def ex(self, *a):
         SEEN.append(("cuadro", self.windowTitle(), _texts(self)))
+        FIELDS[0] += sum(len(self.findChildren(k)) for k in (W.QComboBox, W.QAbstractSpinBox, W.QLineEdit,
+                                                              W.QCheckBox))
+        FIELDS[0] += sum(t.rowCount() * t.columnCount() for t in self.findChildren(W.QTableWidget))
+        for key in [k for k in HOOKS if k in self.windowTitle()]:
+            HOOKS.pop(key)(self)
+            SEEN.append(("cuadro rellenado", self.windowTitle(), _texts(self)))
         want = CHOICE.pop(0) if CHOICE else ""
         if want:                                   # cuadros de botones (p. ej. detección de CO): pulsa ese
             b = next((b for b in self.findChildren(W.QPushButton) if b.text().startswith(want)), None)
@@ -98,6 +107,15 @@ class Mouse:
         mw = Gui.getMainWindow()
         gls = [g for g in mw.findChildren(QtOpenGLWidgets.QOpenGLWidget) if g.isVisible()]
         self.gl = max(gls, key=lambda g: g.width() * g.height())
+        if self.gl.width() < 900:
+            # paneles anchos (Pasos, tareas…): la vista se queda en ~550 px y cada píxel son 40 cm, y los clics se
+            # enganchan a lo que no toca (fallo intermitente del garaje en la CI). Se estrechan los paneles.
+            from PySide6 import QtCore, QtWidgets
+            docks = [d for d in mw.findChildren(QtWidgets.QDockWidget) if d.isVisible() and not d.isFloating()
+                     and mw.dockWidgetArea(d) in (QtCore.Qt.LeftDockWidgetArea, QtCore.Qt.RightDockWidgetArea)]
+            if docks:
+                mw.resizeDocks(docks, [320] * len(docks), QtCore.Qt.Horizontal)
+                pump(200)
         a, b = self.view.getPoint(0, 0), self.view.getPoint(100, 0)
         LOG.append(f"  vista 3D: {self.gl.width()}×{self.gl.height()} px, {(b - a).Length / 100:.0f} mm/px")
 
@@ -123,12 +141,14 @@ class Mouse:
 
     def click(self, x, y, z=0.0):
         from PySide6 import QtCore, QtTest
+        _count("clics")
         self.move(x, y, z)
         QtTest.QTest.mouseClick(self.gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, self.px(x, y, z))
         pump(80)
 
     def key(self, k):
         from PySide6 import QtCore, QtTest
+        _count("teclas")
         QtTest.QTest.keyClick(self.gl, getattr(QtCore.Qt, k))
         pump(80)
 
@@ -162,8 +182,75 @@ def todo(doc, amb):
     return [s.key for s in guide.steps_for(amb) if not s.optional and not d.get(s.key)]
 
 
+def _count(what, n=1):
+    """Suma un clic o una tecla al último botón pulsado (medición de tiempos)."""
+    if METER:
+        METER[-1][what] += n
+
+
+def meter_close():
+    """Cierra la medida del último botón: segundos de máquina hasta ahora y cuadros vistos desde que se pulsó."""
+    if METER and METER[-1]["s"] is None:
+        e = METER[-1]
+        e["s"] = time.time() - e["t0"]
+        e["cuadros"] = len(SEEN) - e["n0"]
+        e["campos"] = FIELDS[0] - e["f0"]
+
+
+#: tiempo del técnico, HIPÓTESIS de la medición (s): pulsar un botón, pinchar un punto sobre el plano, una tecla,
+#: leer un cuadro o mensaje, y revisar un campo de un cuadro (cota alta: no todos se tocan)
+HUMANO = {"boton": 2.0, "clic": 4.0, "tecla": 1.0, "cuadro": 4.0, "campo": 3.0}
+
+
+def meter_report(ambiente, title):
+    """Tabla por paso de Pasos: botones, clics, teclas, cuadros, campos, segundos de máquina y tiempo estimado del
+    técnico (HUMANO). Va al LOG y a artefactos/tiempos_<ambiente>.md."""
+    from redaire.core import guide
+    meter_close()
+    step_of = {}
+    for st in guide.steps_for(ambiente):
+        step_of.setdefault(st.command, st.title)
+    rows, order = {}, []
+    for e in METER:
+        k = step_of.get(e["boton"], "Fuera de Pasos: " + e["boton"].replace("RedAire_", ""))
+        if k not in rows:
+            rows[k] = dict(botones=0, clics=0, teclas=0, cuadros=0, campos=0, s=0.0)
+            order.append(k)
+        r = rows[k]
+        r["botones"] += 1
+        for f in ("clics", "teclas", "cuadros", "campos"):
+            r[f] += e[f]
+        r["s"] += e["s"] or 0.0
+
+    def human(r):
+        return (HUMANO["boton"] * r["botones"] + HUMANO["clic"] * r["clics"] + HUMANO["tecla"] * r["teclas"]
+                + HUMANO["cuadro"] * r["cuadros"] + HUMANO["campo"] * r["campos"])
+    out = [f"# Tiempos: {title}", "",
+           "| Paso | Botones | Clics | Teclas | Cuadros | Campos | Máquina (s) | Técnico estimado (s) |",
+           "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    tot = dict(botones=0, clics=0, teclas=0, cuadros=0, campos=0, s=0.0)
+    for k in order:
+        r = rows[k]
+        for f in tot:
+            tot[f] += r[f]
+        out.append(f"| {k} | {r['botones']} | {r['clics']} | {r['teclas']} | {r['cuadros']} | {r['campos']} | "
+                   f"{r['s']:.0f} | {human(r):.0f} |")
+    out.append(f"| **Total** | {tot['botones']} | {tot['clics']} | {tot['teclas']} | {tot['cuadros']} | "
+               f"{tot['campos']} | {tot['s']:.0f} | {human(tot):.0f} |")
+    out += ["", f"Técnico estimado = hipótesis {HUMANO} (s por acción). Máquina = lo que tarda RedAire en FreeCAD "
+            "real con xvfb, sin el tiempo de pensar."]
+    LOG.extend("  " + x for x in out)
+    os.makedirs(os.path.join(ROOT, "artefactos"), exist_ok=True)
+    with open(os.path.join(ROOT, "artefactos", f"tiempos_{ambiente}.md"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(out) + "\n")
+    METER.clear()
+
+
 def press(name):
     from redaire.gui import commands
+    meter_close()
+    METER.append({"boton": name, "t0": time.time(), "n0": len(SEEN), "f0": FIELDS[0], "s": None, "clics": 0,
+                  "teclas": 0, "cuadros": 0, "campos": 0})
     n0 = len(SEEN)
     cmd = commands.COMMANDS[name]
     if not cmd.IsActive():
@@ -430,8 +517,9 @@ def _fans(doc):
     return [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Source"]
 
 
-def _draw_net(doc, m, z, y, xs, place_dy=500, fan="RedAire_GarageExtractor"):
-    """Equipo con clic, conducto desde su boca y rejillas a clic a lo largo de y."""
+def _draw_net(doc, m, z, y, xs, place_dy=500, fan="RedAire_GarageExtractor", auto=False):
+    """Equipo con clic, conducto desde su boca y rejillas a clic a lo largo de y (``auto``: con el botón
+    «Rejillas a lo largo del conducto», que las propone)."""
     from redaire.gui import place_tool, route_tool
     press(fan)
     m.click(500, y, z)
@@ -444,6 +532,25 @@ def _draw_net(doc, m, z, y, xs, place_dy=500, fan="RedAire_GarageExtractor"):
     m.key("Key_Escape")
     if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
         t.finish()
+    if auto:
+        from redaire.gui import grille_layout_tool as glt, objects
+        n0 = len([o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"])
+        glt.ACTIVE.clear()
+        press("RedAire_GrilleLayout")
+        m.click((xs[0] + xs[-1]) / 2, y, z)
+        pump(200)
+        check(bool(glt.ACTIVE), "rejillas propuestas: el clic en el conducto abre la propuesta")
+        if glt.ACTIVE:
+            t = glt.ACTIVE[-1]
+            LOG.append(f"    propuesta: {t.panel.step.text()[:220]} | {t.panel.info.text()[:400]}")
+            n = t.layout.count
+            t.panel.accept()
+            pump(300)
+            n1 = len([o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"])
+            check(n1 - n0 > 0, f"rejillas propuestas puestas: {n1 - n0} de {n}")
+            if n1 - n0 < n:                          # RedAire lo dice («no cabían en su sitio… ponlas con el imán»)
+                LOG.append(f"  AVISO: {n - (n1 - n0)} rejilla(s) propuestas no cabían en su sitio")
+        return
     press("RedAire_Place")
     t = place_tool.ACTIVE[-1]
     for x in xs:
@@ -454,14 +561,35 @@ def _draw_net(doc, m, z, y, xs, place_dy=500, fan="RedAire_GarageExtractor"):
     pump(200)
 
 
+def _outlets_to_roof(dlg):
+    """Como el técnico en «Salida del aire»: cada extractor a cubierta, 1,2 m sobre los edificios y 5 m al
+    hueco más próximo (datos de la prueba)."""
+    from PySide6 import QtWidgets as W
+    cb, tipo = dlg.findChildren(W.QComboBox)[:2]
+    spins = dlg.findChildren(W.QDoubleSpinBox)    # orden de PROPS: sobre edificios, …, distancia al hueco
+    cb.setCurrentIndex(0)                         # el primero, y «Igual para los extractores que faltan»
+    tipo.setCurrentText("cubierta")
+    spins[0].setValue(1.2)
+    spins[4].setValue(5.0)
+    dlg.redaire_copy_to_rest()
+    _count("clics", 4)                            # combo, dos números y el botón
+
+
+def _set_folder(dlg, folder):
+    """Carpeta del cuadro «Toda la documentación» (la prueba la deja en artefactos)."""
+    from PySide6 import QtWidgets as W
+    dlg.findChildren(W.QLineEdit)[0].setText(folder)
+
+
 def garaje_completo():
     """Garaje de dos sótanos de principio a fin: Madrid con control de humo y admisión natural en el -1; otro
-    municipio, con trabajadores y admisión mecánica (impulsor) en el -2. Silenciador, accesorios, compuerta con
-    imán, CO/NO₂, cuadros, Voronoi, comprobación, informe, BC3, DXF e IFC con IDS."""
+    municipio, con trabajadores y admisión mecánica (impulsor) en el -2. Silenciador, accesorios, conducto EI
+    (sin compuertas), CO/NO₂, cuadros, Voronoi, comprobación, informe, BC3, DXF e IFC con IDS."""
     import FreeCAD as App
     from redaire.core import plantas
     from redaire.gui import ambientes, commands, floor_wizard, floors, objects, start
     LOG.append("== Garaje completo: dos sótanos (lo mismo en el mismo sitio en planta)")
+    METER.clear()
     doc = start.start(None, "garaje")
     App.setActiveDocument(doc.Name)
     floor_wizard.apply_plan(doc, plantas.plan(2, 0, baja=False, libre=2900.0))
@@ -487,8 +615,9 @@ def garaje_completo():
         m.key("Key_Return")
         LOG.append(f"  superficie {float(f.SuperficieUtil):.0f} m²; pasos: {todo(doc, 'garaje')}")
         n0 = len(_fans(doc))
-        _draw_net(doc, m, z, 7500, (5000, 13000, 21000, 29000, 37000))
-        _draw_net(doc, m, z, 17500, (5000, 13000, 21000, 29000, 37000))
+        # rejillas de extracción con «Rejillas a lo largo del conducto» (el camino normal; a mano, el impulsor)
+        _draw_net(doc, m, z, 7500, (5000, 13000, 21000, 29000, 37000), auto=True)
+        _draw_net(doc, m, z, 17500, (5000, 13000, 21000, 29000, 37000), auto=True)
         if natural:
             for x in (2000, 10000, 18000, 26000, 34000):
                 for y in (0, 25000):
@@ -505,14 +634,18 @@ def garaje_completo():
                and getattr(o, "Silenciador", "no") not in ("no", "")]
         check(bool(sil), f"silenciador puesto: {[(o.Label, getattr(o, 'Modelo', '')) for o in sil]}")
         press("RedAire_FanAccessories")
-        press("RedAire_FireDamper")
-        from redaire.gui import damper_tool
-        if damper_tool.ACTIVE:
-            t = damper_tool.ACTIVE[-1]
-            m.move(9000, 7500, z)
-            LOG.append(f"    compuerta imán: {t.panel.step.text()[-220:] if hasattr(t, 'panel') else '?'}")
+        from redaire.gui import fire_duct_tool             # en garajes no hay compuertas: conducto EI
+        fire_duct_tool.ACTIVE.clear()
+        press("RedAire_FireDuct")
+        if fire_duct_tool.ACTIVE:
+            t = fire_duct_tool.ACTIVE[-1]
             m.click(9000, 7500, z)
+            done = t.apply()
+            check(bool(done), f"conducto EI en el tramo pinchado: {done}")
+            LOG.append(f"    conducto EI: {t.panel.step.text()[-220:]}")
             t.finish()
+        else:
+            check(False, "conducto EI: no se abre la herramienta")
         CHOICE.append("Repartir detectores")
         press("RedAire_GarageCO")
         CHOICE.append("Central de detección")
@@ -538,6 +671,12 @@ def garaje_completo():
               f"{n.Label}: un solo ventilador")
         LOG.append(f"    {n.Label} [{getattr(n, 'Circuito', '')}]: {n.Estado[:50]}; avisos {r.warnings[:4] if r else '-'}")
     press("RedAire_GarageZones")
+    HOOKS["Salida del aire"] = _outlets_to_roof
+    press("RedAire_GarageOutlet")
+    from redaire.gui import garage_outlet as gout
+    exs = gout.extractors(doc)
+    check(exs and all(gout.is_set(s) for s in exs), f"salida del aire dicha en los {len(exs)} extractores")
+    LOG.append(f"  salida: {[(s.Label, s.SalidaAire) for s in exs]}; pasos: {todo(doc, 'garaje')}")
     press("RedAire_GarageCheck")
     for rep in ambientes.check_garage(doc):
         bad = [(c.item, c.required, c.actual) for c in rep.checks if c.ok is False]
@@ -556,12 +695,20 @@ def garaje_completo():
                 tf.write(f"{time.time() - t0:7.2f} s  {el.ifc_type}  {el.name}  caras {len(shape.Faces)}\n")
             return r
         _bim._component = _timed
-    for b in [] if os.environ.get("REDAIRE_SIN_SALIDAS") else ("RedAire_Report", "RedAire_ExportBC3", "RedAire_Labels", "RedAire_IFC"):
+    if not os.environ.get("REDAIRE_SIN_SALIDAS"):      # «Toda la documentación»: un cuadro, todo de una vez
         t0 = time.time()
-        press(b)
-        LOG.append(f"    {b}: {time.time() - t0:.0f} s")
+        import tempfile
+        docs_dir = tempfile.mkdtemp(prefix="redaire_docs_")     # fuera de artefactos (la CI sube solo ficheros)
+        HOOKS["Toda la documentación"] = lambda dlg: _set_folder(dlg, docs_dir)
+        press("RedAire_AllDocs")
+        LOG.append(f"    RedAire_AllDocs: {time.time() - t0:.0f} s")
+        got = sorted(os.listdir(docs_dir)) if os.path.isdir(docs_dir) else []
+        LOG.append(f"  documentación: {got}")
+        for ext in (".html", ".bc3", ".dxf", ".ifc"):
+            check(any(f.endswith(ext) for f in got), f"toda la documentación: sale el {ext}")
     LOG.append(f"  pasos pendientes al final: {todo(doc, 'garaje')}")
-    out = SAVED_DIR[0] if SAVED_DIR else ""
+    meter_report("garaje", "garaje completo, dos sótanos de 1000 m² (40 y 30 plazas)")
+    out = docs_dir if not os.environ.get("REDAIRE_SIN_SALIDAS") else ""
     for fn in sorted(os.listdir(out)) if out else []:
         LOG.append(f"  salida: {fn} ({os.path.getsize(os.path.join(out, fn))} B)")
         if fn.endswith(".bc3"):
@@ -609,6 +756,226 @@ def oficina():
         t.finish()
     LOG.append(f"  pasos pendientes: {todo(doc, '')}")
     doc.saveAs(os.path.join(ROOT, "artefactos", "oficina_clics_real.FCStd"))
+    App.closeDocument(doc.Name)
+
+
+def flexible_difusor():
+    """Oficina: conducto, difusores DF-RA (plenum con boca lateral), un lineal DF-LIT y una boca BEAK, colocados
+    con clics; «Flexible a difusores», cálculo, documentación (BC3, IFC) y el flexible llegando a cada boca."""
+    import math
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    from redaire.core import geom3d, plantas, termgeo
+    from redaire.gui import commands, floor_wizard, floors, objects, place_tool, route_tool, start
+    LOG.append("== Oficina: flexible a la boca de los difusores")
+    doc = start.start(None, "clima_oficinas")
+    App.setActiveDocument(doc.Name)
+    floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=2700.0))
+    f = floors.floors(doc)[0]
+    floors.activate(f)
+    z = float(f.Cota)
+    frame(doc, -1000, -1000, 11000, 7000, z)
+    m = Mouse()
+    press("RedAire_Source")
+    m.click(500, 3000, z)
+    press("RedAire_Route")
+    t = route_tool.ACTIVE[-1]
+    m.move(500, 3000, z)
+    m.click(500, 3000, z)
+    m.click(9500, 3000, z)
+    m.key("Key_Escape")
+    if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
+        t.finish()
+    lines = [o for o in doc.Objects if o.TypeId == "Part::Feature" and hasattr(o.Shape, "Edges") and
+             len(o.Shape.Edges) == 1 and not objects.proxy_type(o)]
+    zd = [round(o.Shape.Edges[0].Vertexes[0].Point.z) for o in lines]
+    LOG.append(f"  conducto a la cota {zd}")
+    press("RedAire_Place")
+    pt = place_tool.ACTIVE[-1]
+    pn = pt.panel
+    zc = (max(zd) if zd else z + 2450.0) - z            # eje del conducto sobre el suelo
+    # cara del DF-RA a la cota de su boca lateral (llega en horizontal); lineal y boca, 450 mm bajo el eje (bajada)
+    puestos = (("difusor", "KOOLAIR DF-RA", 300, [(3000, 4800), (6000, 4800)], zc - 150.0),
+               ("difusor", "KOOLAIR DF-LIT-E-4.0", 200, [(4500, 1300)], zc - 450.0),
+               ("boca", "KOOLAIR KVE (impulsión)", 100, [(8000, 1300)], zc - 450.0))
+    CARAS = {}
+    for kind, model, q, pts, cara in puestos:
+        CARAS[model] = cara
+        pn.kind.setCurrentIndex(max(pn.kind.findText(kind), 0))
+        i = pn.model.findText(model)
+        check(i >= 0, f"modelo {model} en la lista de impulsión")
+        pn.model.setCurrentIndex(max(i, 0))
+        pn.flow.setValue(q)
+        pn.height.setValue(cara)
+        for x, y in pts:
+            m.move(x, y, z)
+            m.click(x, y, z)
+    LOG.append(f"    colocar: {pn.step.text()[-200:]} | {pn.status.text()[:300]}")
+    pt.finish()
+    pump(200)
+    terms = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]
+    check(len(terms) == 4, f"terminales colocados: {[(o.Label, o.Modelo) for o in terms]}")
+    nets = commands._networks(doc)
+    check(len(nets) == 1, f"una red: {[n.Label for n in nets]}")
+    if not nets:
+        return
+    Gui.Selection.clearSelection()
+    # Juancar (0.180.0): en climatización el flexible viene puesto y el botón está en la barra de trazado
+    from redaire.gui import clima_local, toolbars
+    barra = dict(toolbars._CLIMA).get("RedAire · Trazado climatización", [])
+    check(all(c in barra for c in ("RedAire_Flex", "RedAire_ClimaLocal", "RedAire_ClimaReparto")),
+          f"barra de trazado de climatización con flexible y locales: {barra}")
+    check(bool(getattr(nets[0], "FlexibleDifusores", False)), "Flexible a difusores puesto por defecto en la red")
+    # local climatizado de 60 m² con clics: 6 personas (DB-SI) × 12,5 l/s (IDA 2) = 270 m³/h en sus 4 difusores
+    press("RedAire_ClimaLocal")
+    for x, y in [(0, 0), (10000, 0), (10000, 6000), (0, 6000)]:
+        m.click(x, y, z)
+    m.key("Key_Return")
+    pump(200)
+    lcs = clima_local.locales(doc)
+    check(len(lcs) == 1, f"local climatizado con 4 clics: {[(o.Label, round(o.Area, 1)) for o in lcs]}")
+    if lcs:
+        lc = lcs[0]
+        LOG.append(f"  {lc.Label}: {lc.Area:.1f} m², {lc.PersonasCalculo} personas, aire exterior "
+                   f"{lc.AireExterior:.0f} m³/h, caudal {lc.CaudalLocal:.0f} m³/h; {lc.Criterio[:160]}")
+        check(str(lc.ViewObject.DisplayMode) not in ("", "-1"), f"{lc.Label} se ve en el modelo "
+              f"(DisplayMode {lc.ViewObject.DisplayMode!r})")
+        pers = math.ceil(round(lc.Area, 2) / 10.0)           # el clic engancha a ±40 mm: 60 m² o un poco más
+        q = pers * 12.5 * 3.6
+        each = math.ceil(q / 4 / 10.0) * 10
+        check(abs(lc.Area - 60.0) < 1.0 and lc.PersonasCalculo == pers and abs(lc.CaudalLocal - q) < 1,
+              f"local de {lc.Area:.1f} m²: {pers} personas (DB-SI 10 m²/p) y {q:.0f} m³/h (RITE IDA 2)")
+        qs = sorted(round(float(o.Caudal)) for o in terms)
+        LOG.append(f"  caudal de los difusores tras cerrar el local: {qs}")
+        check(qs == [each] * 4, f"{q:.0f} m³/h repartidos en los 4 difusores a {each} m³/h: {qs}")
+        LOG.append(f"  pasos: {todo(doc, 'clima_oficinas')}")
+    press("RedAire_Calculate")
+    net, res = objects.RESULTS.get(nets[0].Name, (None, None))
+    check(res is not None, f"red calculada: {nets[0].Estado[:80]}")
+    if res is None:
+        return
+    LOG.append(f"  flexibles: {res.flex}")
+    ders = [(f.node, f.subtype, f.detail) for f in res.fittings.values() if f.kind == "derivacion" and f.path == "ramal"]
+    LOG.append(f"  derivaciones a los difusores: {ders}")
+    LOG.append(f"  avisos: {res.warnings}")
+    from redaire.core.data import load_config
+    pl = geom3d.plan(net, res, load_config())
+    rc = []
+    if getattr(nets[0], "TipoConducto", "") == "climaver":   # Juancar: cuadrado a redondo excéntrica, cara recta
+        rc = [(g.node, g.subtype) for g in pl.fittings if g.kind == "reduccion" and g.section_out is not None
+              and g.section_in.shape == "rectangular" and g.section_out.shape == "circular"]
+        LOG.append(f"  paso de rectangular a circular: {rc}")
+        mal = [nd for nd, sub in rc if not sub.startswith("excéntrica")]
+        check(not mal, f"CLIMAVER: el paso a circular es una transformación excéntrica ({mal})")
+        trm = [p.ref for p in res.une.pieces if p.kind == "transformacion"]
+        LOG.append(f"  transformaciones medidas (UNE 100716 3.13): {trm}")
+        check(len(trm) == len(rc), f"CLIMAVER: cada transformación entra en la medición ({len(trm)} de {len(rc)})")
+        check(all(sub == "zapato" for _, sub, _ in ders), "CLIMAVER: cada salida circular al difusor es un zapato")
+    tgs = {g.tid: g for g in termgeo.plan_terminals(net, res, pl)}
+    for tid, tt in net.terminals.items():
+        tr = res.terminals[tid]
+        flex = [sid for sid in tr.route if res.segments[sid].material == "flexible"]
+        last = tr.route[-1] if tr.route else None
+        sg = pl.segments.get(last)
+        g = tgs.get(tid)
+        face = min(p.origin[2] for p in g.prims) if g and g.prims else None
+        # dónde acaba el flexible y dónde está la boca del terminal (cuello más alto o boca lateral)
+        end = sg.end if sg else None
+        boca = max((p for p in g.prims if p.kind == "cyl"), key=lambda p: p.origin[2] + p.params[1] + p.params[2],
+                   default=None) if g else None
+        LOG.append(f"  {tr.name} {tr.model} {tr.size}: flexible {[(s, res.segments[s].section.label(), round(res.segments[s].length, 2)) for s in flex]}; "
+                   f"fin del flexible {tuple(round(c) for c in end) if end else '-'}; cara a {face and round(face - z)} mm; "
+                   f"{g.note[:120] if g else ''}")
+        check(bool(flex), f"{tr.name}: le llega flexible")
+        cara = CARAS.get(tr.model, 0.0)
+        import re
+        if tr.model == "KOOLAIR DF-RA" and g and "PDL-RE" in g.note:   # boca lateral centrada en D, al eje
+            dd = re.search(r"×D(\d+)", g.note)
+            cara = zc - float(dd.group(1)) / 2 if dd else cara
+        check(face is not None and abs(face - z - cara) < 2, f"{tr.name}: cara a {cara:.0f} mm (pinchada)")
+        if end and boca is not None:
+            top = boca.origin[2] + boca.params[1] + boca.params[2] if abs(boca.frame[2][2]) > 0.9 else boca.origin[2]
+            gap = math.dist(end, (boca.origin[0], boca.origin[1], top)) if abs(boca.frame[2][2]) > 0.9 else \
+                math.dist(end, boca.origin)
+            LOG.append(f"    flexible → boca: {gap:.0f} mm; Ø flexible {res.segments[last].section.a:.0f}, "
+                       f"Ø boca {2 * boca.params[0]:.0f}")
+            check(gap < 5, f"{tr.name}: el flexible llega a la boca ({gap:.0f} mm)")
+    import tempfile
+    docs_dir = tempfile.mkdtemp(prefix="redaire_docs_")
+    HOOKS["Toda la documentación"] = lambda dlg: _set_folder(dlg, docs_dir)
+    press("RedAire_AllDocs")
+    got = sorted(os.listdir(docs_dir)) if os.path.isdir(docs_dir) else []
+    LOG.append(f"  documentación: {got}")
+    import shutil
+    for fn in got:
+        path = os.path.join(docs_dir, fn)
+        if fn.endswith(".bc3"):
+            txt = open(path, encoding="cp1252", errors="replace").read()
+            lin = [x for x in txt.splitlines() if "lexible" in x]
+            LOG.append(f"  BC3 flexible: {lin[:6]}")
+            check(any("Conducto flexible" in x for x in lin), "BC3: partida de conducto flexible")
+            shutil.copy(path, os.path.join(ROOT, "artefactos", "flexible_difusor.bc3"))
+        if fn.endswith(".ifc"):
+            try:
+                import ifcopenshell
+                ifc = ifcopenshell.open(path)
+                segs = ifc.by_type("IfcDuctSegment")
+                flx = [s for s in segs if str(getattr(s, "PredefinedType", "")) == "FLEXIBLESEGMENT"]
+                fits = [s for s in ifc.by_type("IfcDuctFitting") if "flexible" in (s.Name or "")]
+                ats = ifc.by_type("IfcAirTerminal")
+                LOG.append(f"  IFC: {len(segs)} tramos, {len(flx)} flexibles, curvas de flexible {len(fits)}, "
+                           f"{len(ats)} difusores; piezas {sorted({(x.Name or '')[:40] for x in ifc.by_type('IfcDuctFitting')})[:12]}")
+                check(len(flx) >= 4, "IFC: tramos flexibles (FLEXIBLESEGMENT)")
+                check(len(ats) == 4, "IFC: los 4 difusores")
+            except Exception as e:   # noqa: BLE001
+                FAIL.append(f"IFC del flexible: {e}")
+            shutil.copy(path, os.path.join(ROOT, "artefactos", "flexible_difusor.ifc"))
+    v = Gui.ActiveDocument.ActiveView
+    v.viewIsometric()
+    Gui.Selection.clearSelection()                    # encuadre: la red, sus difusores y el equipo
+    for o in doc.Objects:
+        if objects.proxy_type(o) in ("RedAire_Network", "RedAire_Terminal", "RedAire_Source"):
+            Gui.Selection.addSelection(o)
+    Gui.SendMsgToActiveView("ViewSelection")
+    Gui.Selection.clearSelection()
+    pump(300)
+    v.saveImage(os.path.join(ROOT, "artefactos", "flexible_difusor_3d.png"), 1800, 1100, "White")
+    for tid, tt in net.terminals.items():             # detalle de cada difusor con su flexible
+        p = net.nodes[tt.node].xyz
+        b = doc.addObject("Part::Feature", "Zoom")
+        import Part
+        b.Shape = Part.makeBox(1400, 1400, 900, App.Vector(p[0] - 700, p[1] - 700, z + 2400))
+        doc.recompute()
+        b.Visibility = True
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(b)
+        Gui.SendMsgToActiveView("ViewSelection")
+        Gui.Selection.clearSelection()
+        doc.removeObject(b.Name)
+        doc.recompute()
+        v.viewAxonometric() if hasattr(v, "viewAxonometric") else None
+        pump(300)
+        v.saveImage(os.path.join(ROOT, "artefactos", f"flexible_{res.terminals[tid].name}.png"), 1200, 900, "White")
+    import Part
+    cerca = [(nd, "zapato") for nd, sub, _ in ders if sub == "zapato"]
+    if getattr(nets[0], "TipoConducto", "") == "climaver":
+        cerca += [(nd, "transformacion") for nd, _ in rc]
+    for nd, que in cerca:                             # vista de cerca de cada pieza (zapato, tapa con manguito)
+        p = net.nodes[nd].xyz
+        for vista, nombre in (("viewIsometric", "iso"), ("viewTop", "planta"), ("viewFront", "alzado")):
+            b = doc.addObject("Part::Feature", "Zoom")
+            b.Shape = Part.makeBox(900, 900, 600, App.Vector(p[0] - 450, p[1] - 450, p[2] - 300))
+            doc.recompute()
+            getattr(v, vista)()
+            Gui.Selection.clearSelection()
+            Gui.Selection.addSelection(b)
+            Gui.SendMsgToActiveView("ViewSelection")
+            Gui.Selection.clearSelection()
+            doc.removeObject(b.Name)
+            doc.recompute()
+            pump(300)
+            v.saveImage(os.path.join(ROOT, "artefactos", f"cerca_{que}_{nd}_{nombre}.png"), 1600, 1200, "White")
+    doc.saveAs(os.path.join(ROOT, "artefactos", "flexible_difusor.FCStd"))
     App.closeDocument(doc.Name)
 
 
@@ -847,19 +1214,229 @@ def vmc_doble_flujo():
     except Exception as e:   # noqa: BLE001
         FAIL.append(f"IFC de RedAire VMC: {e!r}")
     App.closeDocument(d2.Name)
+def plano():
+    """Reconocer plano (planos inventados de tests/planos_sinteticos.py): capas, contar plazas, zona de garaje
+    pinchando dentro con clics de verdad y locales de vivienda desde sus rótulos."""
+    import tempfile
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    import planos_sinteticos as P
+    from redaire.gui import arq_tool, floors, start, viviendas, zone_tool
+    LOG.append("== Reconocer plano: garaje 40 × 20 m (24 plazas, una moto, un pilar) y vivienda de 3 locales")
+    tmp = tempfile.mkdtemp(prefix="redaire_plano_")
+    doc = start.start(None, "garaje")
+    App.setActiveDocument(doc.Name)
+    f = floors.make_floor(doc, "Sótano 1", -3000.0)
+    path = os.path.join(tmp, "garaje.dxf")
+    open(path, "w").write(P.garaje())
+    floors.load_plan(f, path, "mm")
+    floors.activate(f)
+    z = float(f.Cota)
+    frame(doc, -1000, -1000, 41000, 21000, z)
+    m = Mouse()
+    press("RedAire_ReadPlan")
+    check(arq_tool.saved_roles(f).get("PLAZAS") == "plazas", f"capas: {arq_tool.saved_roles(f)}")
+    press("RedAire_CountParking")
+    panel = arq_tool.LAST[-1] if arq_tool.LAST else None
+    check(panel is not None and panel.n.value() == 24, f"plazas propuestas: {panel and panel.n.value()}")
+    LOG.append(f"    panel: {panel and panel.step.text()[:300]}")
+    if panel is not None:
+        panel.accept()
+        pump(150)
+    check(int(f.Plazas) == 24, f"plazas de la planta: {f.Plazas}")
+    press("RedAire_GarageArea")
+    m.key("Key_I")
+    m.click(15000, 14000, z)
+    m.key("Key_Return")
+    pump(200)
+    zs = zone_tool.zones_of(doc, f)
+    check(len(zs) == 1 and abs(float(f.SuperficieUtil) - 799.8) < 1.0,
+          f"zona pinchando dentro: {float(f.SuperficieUtil):.2f} m², descuento {zs and zs[0].Descuento}")
+    check(doc.getObject("ContornoPropuesto") is None and doc.getObject("PlazasReconocidas") is None,
+          "sin dibujos provisionales al terminar")
+    App.closeDocument(doc.Name)
+
+    doc = start.start(None, "ventilacion_viviendas")
+    App.setActiveDocument(doc.Name)
+    f = floors.make_floor(doc, "Planta 1", 3000.0)
+    path = os.path.join(tmp, "vivienda.dxf")
+    open(path, "w").write(P.vivienda())
+    floors.load_plan(f, path, "mm")
+    floors.activate(f)
+    z = float(f.Cota)
+    frame(doc, -1000, -1000, 11000, 9000, z)
+    m = Mouse()
+    press("RedAire_ReadPlan")
+    press("RedAire_DwFromPlan")
+    m.click(-500, -500, z)
+    m.click(10500, 9000, z)
+    pump(300)
+    rs = viviendas.rooms(doc)
+    check(len(rs) == 3, f"locales desde el plano: {[(o.Label, o.Vivienda, round(o.Area, 2)) for o in rs]}")
+    Gui.Control.closeDialog()
+    App.closeDocument(doc.Name)
+
+
+def oficina_fancoil():
+    """Juancar (2026-12-20): local de oficina de 20 m² con un fancoil, conducto de fibra (CLIMAVER), una te y dos
+    difusores rotacionales de 16 ranuras (KOOLAIR DF-RA 16) con flexible. Planta, 3D, detalles, BC3 e IFC."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    from redaire.core import geom3d, plantas
+    from redaire.core.data import load_config
+    from redaire.gui import clima_local, commands, floor_wizard, floors, objects, place_tool, route_tool, start
+    LOG.append("== Oficina de 20 m² con fancoil, CLIMAVER, te y dos DF-RA 16")
+    doc = start.start(None, "clima_oficinas")
+    App.setActiveDocument(doc.Name)
+    floor_wizard.apply_plan(doc, plantas.plan(0, 1, baja=True, libre=2700.0))
+    f = floors.floors(doc)[0]
+    floors.activate(f)
+    z = float(f.Cota)
+    frame(doc, -1000, -1000, 6000, 5000, z)
+    m = Mouse()
+    QFC = 534.0                    # Daikin FWD04AT a velocidad baja (catálogo): caudal que mueve el fancoil
+    HOOKS["Local 1"] = lambda dlg: [w.setValue(QFC) for w in dlg.findChildren(__import__("PySide6").QtWidgets.QDoubleSpinBox)]
+    press("RedAire_ClimaLocal")
+    for x, y in [(0, 0), (5000, 0), (5000, 4000), (0, 4000)]:
+        m.click(x, y, z)
+    m.key("Key_Return")
+    pump(200)
+    lcs = clima_local.locales(doc)
+    check(len(lcs) == 1, f"local de 20 m²: {[(o.Label, round(o.Area, 1), o.CaudalLocal) for o in lcs]}")
+    press("RedAire_Route")
+    t = route_tool.ACTIVE[-1]
+    for x, y in [(600, 2000), (2500, 2000)]:
+        m.move(x, y, z)
+        m.click(x, y, z)
+    m.key("Key_Escape")
+    if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
+        t.finish()
+    for yb in (900, 3100):                         # la te: dos ramales opuestos desde el final del principal
+        press("RedAire_Route")
+        t = route_tool.ACTIVE[-1]
+        for x, y in [(2500, 2000), (2500, yb)]:
+            m.move(x, y, z)
+            m.click(x, y, z)
+        m.key("Key_Escape")
+        if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
+            t.finish()
+    press("RedAire_Fancoil")
+    m.click(600, 2000, z)
+    pump(200)
+    fcs = [o for o in doc.Objects if getattr(o, "TipoEquipo", "") == "fancoil"]
+    check(len(fcs) == 1, f"fancoil colocado: {[o.Label for o in fcs]}")
+    if fcs:
+        fcs[0].CatalogoFancoil = "FWD04AT"
+    lines = [o for o in doc.Objects if o.TypeId == "Part::Feature" and hasattr(o.Shape, "Edges") and
+             len(o.Shape.Edges) == 1 and not objects.proxy_type(o)]
+    zc = max(round(o.Shape.Edges[0].Vertexes[0].Point.z) for o in lines) - z if lines else 2450.0
+    press("RedAire_Place")
+    pt = place_tool.ACTIVE[-1]
+    pn = pt.panel
+    pn.kind.setCurrentIndex(max(pn.kind.findText("difusor"), 0))
+    pn.model.setCurrentIndex(max(pn.model.findText("KOOLAIR DF-RA"), 0))
+    pn.flow.setValue(QFC / 2)
+    pn.height.setValue(zc - 150.0)
+    for x, y in [(2500, 900), (2500, 3100)]:
+        m.move(x, y, z)
+        m.click(x, y, z)
+    pt.finish()
+    pump(200)
+    terms = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]
+    for o in terms:
+        o.Medida = "16"                            # 16 ranuras, como pide Juancar
+    check(len(terms) == 2, f"dos difusores: {[(o.Label, o.Modelo, o.Medida) for o in terms]}")
+    press("RedAire_ClimaReparto")
+    nets = commands._networks(doc)
+    check(len(nets) == 1, f"una red: {[n.Label for n in nets]}")
+    if not nets:
+        return
+    LOG.append(f"  red: TipoConducto {getattr(nets[0], 'TipoConducto', '?')}, flexible {nets[0].FlexibleDifusores}")
+    press("RedAire_Calculate")
+    net, res = objects.RESULTS.get(nets[0].Name, (None, None))
+    check(res is not None, f"red calculada: {nets[0].Estado[:80]}")
+    if res is None:
+        return
+    LOG.append(f"  fancoil: {getattr(res.fancoil, 'text', '-')}")
+    for sid, sg in res.segments.items():
+        LOG.append(f"  {sid}: {sg.section.label()} {sg.q:.0f} m³/h {sg.length:.2f} m {getattr(sg, 'material', '')}")
+    for k, fi in res.fittings.items():
+        LOG.append(f"  pieza {k}: {fi.kind} {getattr(fi, 'subtype', '')} {getattr(fi, 'path', '')} {str(getattr(fi, 'detail', ''))[:120]}")
+    pl = geom3d.plan(net, res, load_config())
+    for g in pl.fittings:
+        LOG.append(f"  3D {g.node}: {g.kind} {g.subtype} {getattr(g, 'note', '')[:120]}")
+    LOG.append(f"  avisos: {res.warnings}")
+    mm = getattr(res, "machine_mouth", None)
+    LOG.append(f"  embocadura a máquina: {mm}")
+    ders = [f for f in res.fittings.values() if f.kind == "derivacion"]
+    check(len(ders) == 2 and all(f.subtype == "zapato" for f in ders), "la te: un zapato a cada lado del final")
+    LOG.append(f"  registros: {[(g.id, g.seg, g.reason) for g in res.registros]}")
+    check(not any("salida del equipo" in g.reason for g in res.registros), "sin registro a la salida del fancoil")
+    check(mm is not None and any(g.kind == "embocadura" and g.subtype == "máquina" for g in pl.fittings),
+          "embocadura del fancoil al conducto (calculada y dibujada)")
+    fc = fcs[0] if fcs else None
+    check(fc is not None and fc.Shape.Volume > 1e6, f"fancoil dibujado ({fc.Shape.Volume / 1e9 if fc else 0:.3f} m³)")
+    LOG.append(f"  medición: {[(p.ref, p.kind, p.size, round(p.s, 2), p.unit, p.note[:60]) for p in res.une.pieces][:30]}")
+    for o in terms:
+        LOG.append(f"  {o.Label}: {o.Modelo} {o.Medida} {o.Caudal:.0f} m³/h")
+    import shutil
+    import tempfile
+    docs_dir = tempfile.mkdtemp(prefix="redaire_docs_")
+    HOOKS["Toda la documentación"] = lambda dlg: _set_folder(dlg, docs_dir)
+    press("RedAire_AllDocs")
+    for fn in sorted(os.listdir(docs_dir)):
+        shutil.copy(os.path.join(docs_dir, fn), os.path.join(ROOT, "artefactos", "oficina_fancoil_" + fn))
+        if fn.endswith(".bc3"):
+            txt = open(os.path.join(docs_dir, fn), encoding="cp1252", errors="replace").read()
+            LOG.append("  BC3: " + " | ".join(x[:110] for x in txt.splitlines() if x.startswith("~C"))[:3000])
+    v = Gui.ActiveDocument.ActiveView
+    Gui.Selection.clearSelection()
+    for o in doc.Objects:
+        if objects.proxy_type(o) in ("RedAire_Network", "RedAire_Terminal", "RedAire_Source", "RedAire_ClimaLocal"):
+            Gui.Selection.addSelection(o)
+    for vista, nombre in (("viewIsometric", "3d"), ("viewTop", "planta")):
+        getattr(v, vista)()
+        Gui.SendMsgToActiveView("ViewSelection")
+        pump(300)
+        if nombre == "3d":
+            Gui.Selection.clearSelection()
+            pump(100)
+        v.saveImage(os.path.join(ROOT, "artefactos", f"oficina_fancoil_{nombre}.png"), 1800, 1200, "White")
+    Gui.Selection.clearSelection()
+    import Part
+    for que, (x0, y0) in (("fancoil", (500, 2000)), ("te", (2500, 2000))):
+        for vista, nombre in (("viewIsometric", "iso"), ("viewTop", "planta"), ("viewFront", "alzado")):
+            b = doc.addObject("Part::Feature", "Zoom")
+            b.Shape = Part.makeBox(1400, 1400, 700, App.Vector(x0 - 700, y0 - 700, z + zc - 350))
+            doc.recompute()
+            getattr(v, vista)()
+            Gui.Selection.clearSelection()
+            Gui.Selection.addSelection(b)
+            Gui.SendMsgToActiveView("ViewSelection")
+            Gui.Selection.clearSelection()
+            doc.removeObject(b.Name)
+            doc.recompute()
+            pump(300)
+            v.saveImage(os.path.join(ROOT, "artefactos", f"oficina_fancoil_cerca_{que}_{nombre}.png"), 1600, 1200,
+                        "White")
+    doc.recompute()
+    doc.saveAs(os.path.join(ROOT, "artefactos", "oficina_fancoil.FCStd"))
 
 
 def run():
     import tempfile
     import FreeCADGui as Gui
     patch_dialogs(tempfile.mkdtemp(prefix="redaire_clics_"))   # antes: el cuadro de inicio sale al activar
+    import FreeCAD as App
+    App.ParamGet("User parameter:BaseApp/Preferences/Mod/RedAire").SetBool("EncadenarPasos", False)  # la prueba pulsa
     exec(open(os.path.join(ROOT, "InitGui.py"), encoding="utf-8").read(), {"__name__": "InitGui"})
     Gui.activateWorkbench("RedAireWorkbench")
     mw = Gui.getMainWindow()
     mw.showMaximized()
     pump(400)
     os.makedirs(os.path.join(ROOT, "artefactos"), exist_ok=True)
-    todos = (oficina, sala, basuras, garaje, garaje_completo, vivienda, vmc_doble_flujo)
+    todos = (oficina, sala, basuras, garaje, garaje_completo, flexible_difusor, vivienda, plano, oficina_fancoil, vmc_doble_flujo)
     pedidos = [x for x in os.environ.get("REDAIRE_CLICS", "").split(",") if x]
     for f in [f for f in todos if not pedidos or f.__name__ in pedidos]:
         try:

@@ -178,9 +178,13 @@ class Settings:
     double_wall: str = "galva_galva"     # pared doble: core.insulation.DOUBLE_WALL
     union: str = "manguitos"             # preaislados: core.insulation.UNIONS
     climaver: str = "neto"               # producto CLIMAVER: core.climaver.PRODUCTS
-    climaver_elbow: str = "redondo"      # codo MTR: "redondo" o "tres piezas" (core.climaver.ELBOW_K90)
+    guide: str = "centro"                # eje guía del trazado: centro | arriba | abajo (cara que se mantiene)
+    climaver_elbow: str = "tres piezas"      # codo MTR: "redondo" o "tres piezas" (core.climaver.ELBOW_K90)
     ins_measure: str = "une92315"        # medición de aislamiento/CLIMAVER: une92315 (con piezas) | ejes (CYPE)
     panel_waste_pct: float = 10.0        # % de merma del panel CLIMAVER (al rendimiento, no a la medición)
+    source_kind: str = ""                # «fancoil» si el origen es un fancoil (sin registro a su salida)
+    machine_mouth: str = ""              # boca de impulsión del equipo (fancoil) «ancho x alto» mm: embocadura
+    machine_mouth_src: str = ""          # de dónde sale esa medida (catálogo, plano, VERIFICAR)
 
     @property
     def signed_pressure(self) -> float:

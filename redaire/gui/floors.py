@@ -80,7 +80,7 @@ def make_floor(doc, name: str, cota: float = 0.0, instalacion: float = 2800.0, t
     ensure_props(g)
     try:                                           # proyecto de garaje: la planta nace con su grupo «Garaje»
         from . import ambientes
-        if ambientes.current(doc) == "garaje":
+        if ambientes.is_garage(doc):
             ambientes.ensure_garage_props(g)
     except Exception:
         pass
@@ -248,7 +248,8 @@ def plan_options(floor) -> dict:
 
 
 def dwg_converter() -> str:
-    """Conversor DWG → DXF: el elegido en RedAire, el ODA que tenga FreeCAD o el primero que se encuentre."""
+    """Conversor DWG → DXF: el elegido en RedAire, el de RedAire (renovado solo si hay versión nueva), el ODA que
+    tenga FreeCAD o el primero que se encuentre."""
     from ..core import dwg
     chosen = ""
     oda = ""
@@ -257,7 +258,24 @@ def dwg_converter() -> str:
         oda = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft").GetString("TeighaFileConverter", "")
     except Exception:
         pass
+    if not chosen:
+        _, msg = dwg.update_own()          # ¿hay un conversor de RedAire más nuevo? se trae solo
+        if msg:
+            App.Console.PrintMessage("RedAire: " + msg + "\n")
+            try:
+                import FreeCADGui as Gui
+                Gui.getMainWindow().statusBar().showMessage("RedAire: " + msg, 15000)
+            except Exception:
+                pass
     return dwg.find(chosen, oda) or ""
+
+
+def download_own_converter() -> str:
+    """Descarga el conversor de RedAire (core/dwg.download_own) y lo apunta en la consola. ValueError si falla."""
+    from ..core import dwg
+    exe = dwg.download_own()
+    App.Console.PrintMessage(f"RedAire: conversor de DWG descargado en {exe}.\n")
+    return exe
 
 
 def set_dwg_converter(path: str) -> None:
@@ -562,7 +580,7 @@ def _mm_box(lo, hi, val):
 def _is_garage(doc) -> bool:
     try:
         from . import ambientes
-        return ambientes.current(doc) == "garaje"
+        return ambientes.is_garage(doc)
     except Exception:
         return False
 
@@ -655,17 +673,26 @@ def _exec(dlg):
 
 
 def dwg_dialog(parent=None) -> str:
-    """Sin conversor DWG → DXF: explica las salidas (ODA File Converter gratuito o «Guardar como» DXF desde
-    GstarCAD/AutoCAD) y deja buscar el ejecutable. Devuelve la ruta del conversor o "" si se cancela."""
+    """Sin conversor DWG → DXF: ofrece descargar el de RedAire con un clic (recomendado) y explica las otras salidas
+    (ODA File Converter gratuito o «Guardar como» DXF desde GstarCAD/AutoCAD), y deja buscar el ejecutable.
+    Devuelve la ruta del conversor o "" si se cancela."""
     from .qt import QtWidgets
     from ..core import dwg
     dlg = QtWidgets.QDialog(parent)
     dlg.setWindowTitle("RedAire · Cargar plano DWG")
     lay = QtWidgets.QVBoxLayout(dlg)
-    lay.addWidget(_info("No encuentro en este equipo un conversor de DWG a DXF (el DWG es un formato cerrado; "
-                        "RedAire lo pasa a DXF y lo lee).\n\n" + dwg.HOW_TO))
-    row = QtWidgets.QHBoxLayout()
+    lay.addWidget(_info("Para leer un DWG, RedAire lo pasa a DXF con un conversor. Todavía no tienes el de RedAire "
+                        "en este equipo: pulsa «Descargar el conversor de RedAire» (se descarga una sola vez de "
+                        "GitHub, unos pocos MB, sin instalar nada).\n\n" + dwg.HOW_TO))
     found = {"exe": ""}
+    b_own = QtWidgets.QPushButton("⬇ Descargar el conversor de RedAire (recomendado)")
+    b_own.setMinimumHeight(32)
+    b_own.setDefault(True)
+    lay.addWidget(b_own)
+    status = QtWidgets.QLabel("")
+    status.setWordWrap(True)
+    lay.addWidget(status)
+    row = QtWidgets.QHBoxLayout()
     b_find = QtWidgets.QPushButton("Buscar el conversor…")
     b_web = QtWidgets.QPushButton("Descargar ODA File Converter")
     row.addWidget(b_find)
@@ -673,7 +700,8 @@ def dwg_dialog(parent=None) -> str:
     lay.addLayout(row)
 
     def pick():
-        path, _ = QtWidgets.QFileDialog.getOpenFileName(dlg, "ODAFileConverter o dwg2dxf", "", "Programas (*)")
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(dlg, "redaire-dwg2dxf, ODAFileConverter o dwg2dxf", "",
+                                                        "Programas (*)")
         if path:
             found["exe"] = path
             set_dwg_converter(path)
@@ -686,6 +714,21 @@ def dwg_dialog(parent=None) -> str:
         except Exception:
             pass
 
+    def own():
+        from .qt import QtCore
+        status.setText("Descargando el conversor de RedAire…")
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        QtWidgets.QApplication.processEvents()
+        try:
+            found["exe"] = download_own_converter()
+        except ValueError as e:
+            status.setText(f"No se pudo: {e}".split("\n")[0] + " Prueba con el ODA o guarda el plano como DXF.")
+            return
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        dlg.accept()
+
+    b_own.clicked.connect(own)
     b_find.clicked.connect(pick)
     b_web.clicked.connect(web)
     bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Cancel)
@@ -1269,6 +1312,44 @@ def _set_active_label(name: str) -> None:
         App.ParamGet(PARAMS).SetString("PlantaActiva", name)
     except Exception:
         pass
+
+
+def work_floor(doc, ask: bool = True, what: str = ""):
+    """Planta en la que trabaja la herramienta: la activa si es de este documento; con una sola planta, esa.
+
+    Si la planta activa no es de este documento (p. ej. quedó de otro archivo) y hay varias, **pregunta** cuál
+    («Acompaña siempre al técnico»: nada de coger la primera en silencio) y la deja activa. ``what``: para qué
+    se pide (sale en la pregunta). None si no hay plantas o el técnico cancela. Sin preguntar (``ask=False`` o sin
+    interfaz) devuelve la primera, como antes, y lo dice en la consola."""
+    fls = floors(doc)
+    if not fls:
+        return None
+    lab = _active_label()
+    f = next((x for x in fls if x.Label == lab), None)
+    if f is not None:
+        return f
+    if len(fls) == 1:
+        return fls[0]
+    if not ask or not getattr(App, "GuiUp", False):
+        App.Console.PrintMessage(f"RedAire: no hay planta activa en este documento; uso {fls[0].Label}. "
+                                 "Elígela en «Plantas» (R, P).\n")
+        return fls[0]
+    import FreeCADGui as Gui
+    from .qt import QtWidgets
+    items = [f"{x.Label} (cota {float(x.Cota):.0f} mm)" for x in fls]
+    txt = ("¿En qué planta trabajas" + (f" ({what})" if what else "") + "?\n"
+           "No hay planta activa en este documento. La que elijas queda activa (se cambia en «Plantas», R, P).")
+    item, ok = QtWidgets.QInputDialog.getItem(Gui.getMainWindow(), "RedAire · Planta de trabajo", txt, items, 0,
+                                              False)
+    if not ok or item not in items:
+        return None
+    f = fls[items.index(item)]
+    activate(f)
+    try:
+        Gui.getMainWindow().statusBar().showMessage(f"RedAire: planta activa {f.Label}", 8000)
+    except Exception:
+        pass
+    return f
 
 
 _DOCK = None          # (QDockWidget, FloorsPanel, QTimer)

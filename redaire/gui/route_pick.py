@@ -99,5 +99,8 @@ def pick(prompt: str, done, endpoint: bool = False):
     old = STATE["active"]
     if old is not None:
         old.stop()
+    from .commands import _ask_floor
+    if not _ask_floor(App.ActiveDocument):            # planta de trabajo clara antes del clic
+        return None
     STATE["active"] = RoutePick(prompt, done, endpoint)
     return STATE["active"]

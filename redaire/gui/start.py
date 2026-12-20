@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Inicio de RedAire: «¿Qué vas a hacer?».
+"""Inicio de RedAire Conductos: «¿Qué vas a hacer?».
 
-Al activar el banco sin documento, o con un documento vacío sin ambiente, se pregunta qué
-proyecto se va a hacer (ventilación de garajes, viviendas, climatización…) y se prepara: documento
-nuevo, ambiente (circuito, sección, datos de planta, barras) y el siguiente paso.
+Al activar el banco sin documento, o con un documento vacío sin ambiente, se pregunta el uso del edificio
+(garaje, oficinas, gimnasio, colegio, viviendas, residencias; lista en core/usos.py) y, si el uso tiene varios
+tipos de proyecto, cuál (viviendas: ventilación, climatización o zonas comunes; garaje: nuevo o as-built). Se
+prepara: documento nuevo, ambiente (normas, circuito, sección, datos de planta, barras y Pasos) y el siguiente paso.
 Elegir «Red de conductos libre» guarda el ambiente «libre» y no se vuelve a preguntar en ese
 documento. La pregunta se puede quitar (casilla) y siempre está en el menú: Nuevo proyecto.
 """
@@ -69,30 +70,69 @@ def start(doc, key: str):
 
 
 class StartDialog(QtWidgets.QDialog):
-    """Botones grandes, uno por tipo de proyecto (los que faltan, en preparación)."""
+    """Dos preguntas: primero el uso del edificio (garaje, oficinas, gimnasio, colegio, viviendas…) y, si ese uso
+    tiene varios tipos de proyecto, cuál (con «← Volver»). Un uso con uno solo se prepara directamente."""
 
     def __init__(self, parent=None):
         super().__init__(parent or Gui.getMainWindow())
-        self.setWindowTitle("RedAire · ¿Qué vas a hacer?")
+        self.setWindowTitle("RedAire Conductos · ¿Qué vas a hacer?")
         self.choice = None
+        self.uso = None
         lay = QtWidgets.QVBoxLayout(self)
-        lay.addWidget(QtWidgets.QLabel("<b>¿Qué vas a hacer?</b>"))
-        for key, (name, norma, ready) in ambientes.AMBIENTES.items():
-            b = QtWidgets.QPushButton(f"{name}   ·   {norma}" + ("" if ready else "   (en preparación)"))
-            b.setEnabled(ready)
-            b.setMinimumHeight(36)
-            b.clicked.connect(lambda _=False, k=key: self._pick(k))
-            lay.addWidget(b)
-        b = QtWidgets.QPushButton("Red de conductos libre (sin ambiente)")
-        b.setMinimumHeight(36)
-        b.clicked.connect(lambda _=False: self._pick(LIBRE))
-        lay.addWidget(b)
+        self.title = QtWidgets.QLabel("")
+        self.title.setWordWrap(True)
+        lay.addWidget(self.title)
+        self.box = QtWidgets.QWidget(self)
+        self.box_lay = QtWidgets.QVBoxLayout(self.box)
+        self.box_lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(self.box)
         self.ask = QtWidgets.QCheckBox("Preguntar al empezar")
         self.ask.setChecked(ask_enabled())
         lay.addWidget(self.ask)
         close = QtWidgets.QPushButton("Ahora no")
         close.clicked.connect(self.reject)
         lay.addWidget(close)
+        self.show_usos()
+
+    def _clear(self):
+        while self.box_lay.count():
+            w = self.box_lay.takeAt(0).widget()
+            if w is not None:
+                w.setParent(None)
+                w.deleteLater()
+
+    def _button(self, text, slot, enabled=True):
+        b = QtWidgets.QPushButton(text)
+        b.setEnabled(enabled)
+        b.setMinimumHeight(36)
+        b.clicked.connect(slot)
+        self.box_lay.addWidget(b)
+        return b
+
+    def show_usos(self):
+        """Primera pregunta: el uso del edificio."""
+        from ..core import usos
+        self.uso = None
+        self._clear()
+        self.title.setText("<b>¿Qué edificio o local vas a hacer?</b><br>Elige el uso: RedAire carga sus normas, "
+                           "sus barras y la forma de hacer las redes.")
+        for u in usos.USOS:
+            ok = [k for k, _ in u.ambientes if ambientes.AMBIENTES.get(k, ("", "", False))[2]]
+            self._button(u.nombre + ("" if ok else "   (en preparación)"),
+                         lambda _=False, x=u: self._pick_uso(x), bool(ok))
+        self._button("Red de conductos libre (sin uso: sin normas ni barras propias)",
+                     lambda _=False: self._pick(LIBRE))
+
+    def _pick_uso(self, u):
+        opts = [(k, t) for k, t in u.ambientes if ambientes.AMBIENTES.get(k, ("", "", False))[2]]
+        if len(opts) == 1:
+            return self._pick(opts[0][0])
+        self.uso = u
+        self._clear()
+        self.title.setText(f"<b>{u.nombre}: ¿qué proyecto?</b>")
+        for k, t in opts:
+            self._button(f"{t}   ·   {ambientes.AMBIENTES[k][1]}", lambda _=False, x=k: self._pick(x))
+        self._button("← Volver", lambda _=False: self.show_usos())
 
     def _pick(self, key):
         self.choice = key
@@ -117,8 +157,8 @@ def show(force: bool = True):
         doc = None                                   # proyecto nuevo, no tocar el abierto
     doc = start(doc, d.choice)
     if d.choice != LIBRE:
-        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire",
-                                          ambientes.applied_message(doc, d.choice))
+        from .whatsthis import message               # con «? Ayuda» del ambiente
+        message(Gui.getMainWindow(), "RedAire", ambientes.applied_message(doc, d.choice), "RedAire_Ambiente")
     return doc
 
 

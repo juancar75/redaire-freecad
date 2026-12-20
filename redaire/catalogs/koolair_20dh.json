@@ -1,5 +1,6 @@
 {
  "model": "KOOLAIR 20-DH",
+ "marco": {"dL": 28, "dH": 28, "source": "HIPÓTESIS: L + 28 × H + 28 como el resto de la serie 20 de KOOLAIR (fichas 20-SH/21-SH, 22-5, 25-H) — VERIFICAR en la ficha 20-DH"},
  "type": "rejilla",
  "system": "impulsion",
  "source": "KOOLAIR, ficha 20-DH/21-DH (doble deflexión), tabla de selección",

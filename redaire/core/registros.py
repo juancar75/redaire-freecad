@@ -118,9 +118,11 @@ def _same(s1, s2) -> bool:
     return s1.shape == s2.shape and abs(s1.a - s2.a) < 1 and abs((s1.b or 0) - (s2.b or 0)) < 1
 
 
-def place(net, res, components: Optional[Dict[str, str]] = None) -> tuple:
+def place(net, res, components: Optional[Dict[str, str]] = None, equipment_outlet: bool = True) -> tuple:
     """Registros de la red calculada ``res``. ``components``: {nudo: descripción} de compuertas y
-    pérdidas fijas en línea (4.3). Devuelve (registros, avisos)."""
+    pérdidas fijas en línea (4.3). ``equipment_outlet``: registro a la salida del equipo (lectura RedAire del 4.3;
+    no con fancoil: batería y filtro se registran por el propio aparato, regla de Juancar «solo normas»).
+    Devuelve (registros, avisos)."""
     segs = {sid: s for sid, s in res.segments.items() if s.section is not None}
     out: List[Registro] = []
     warn: List[str] = []
@@ -171,7 +173,7 @@ def place(net, res, components: Optional[Dict[str, str]] = None) -> tuple:
                     why = "cambio de sección" if chg > MAX_CHANGES else "cambio de dirección > 45°"
                     reset_at = min(OFFSET_M, L / 2)
                     add(s, reset_at, f"segundo {why} desde el registro anterior (4.4)")
-        else:
+        elif equipment_outlet:
             reset_at = min(OFFSET_M, L / 2)
             add(s, reset_at, "salida del equipo (4.3)")
         if reset_at is not None:

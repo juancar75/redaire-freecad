@@ -43,13 +43,31 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                    ["Fuera de la zona de riesgo, la UNE no exige clase de humos."]),
         "RedAire_GarageNatural": (_src("garage", "SRC_T41", "SRC_ADM_NAT"), []),
         "RedAire_GarageDistribute": (_src("garage", "SRC_T22", "SRC_SI3", "SRC_REBT", "SRC_OCAS"),
-                                     ["Reparto a partes iguales entre las rejillas de extracción de la planta."]),
+                                     ["Varias redes en la planta: automático por la superficie de la zona que "
+                                      "sirve cada red (Voronoi de sus conductos; sin zona, por n.º de rejillas) "
+                                      "o manual (caudal de cada red). Dentro de cada red, a partes iguales."]),
+        "RedAire_GrilleLayout": (_src("grille_layout", "SRC", "SRC_FACE"),
+                                 ["Rejillas a partes iguales de superficie a lo largo del conducto; caudal del "
+                                  "conducto por su superficie (criterios RedAire)."]),
+        "RedAire_FanRoom": (_src("fan_room", "SRC") + _src("plenum", "SRC_NORMA", "SRC_EXIT", "SRC_AMCA",
+                                                          "SRC_AEROVENT", "SRC_ASHRAE", "SRC_N", "SRC_JET"),
+                            ["Rojo = choque físico (no cabe), no norma; ámbar = pieza achicada por RedAire al "
+                             "dibujarla; el recto libre entre piezas, solo dato.",
+                             "Sala-plenum: conducto de entrada n veces más lento que la boca (n = 1,5) y aire en la sala "
+                             "≤ 25 % de la velocidad en la boca (criterios RedAire, editables en la sala: NEntrada y "
+                             "PctSala), solo aviso. "
+                             "v en la sala = Q / sección libre mínima entre el hueco y la boca. Ningún documento "
+                             "fija los m³ de la sala."]),
+        "RedAire_FireDuct": (_src("fire_duct", "SRC_HUMOS", "SRC_PASO", "SRC_FACHADA"),
+                             ["Foseado de placa rosa: capas y clasificación del sistema del fabricante (PENDIENTE "
+                              "en RedAire). Jeremias SV-FT: datos de su ficha y su memoria técnica. Sentido i→o "
+                              "frente a i↔o: dato a confirmar con el fabricante, en ámbar."]),
         "RedAire_GarageZones": (_src("garage", "SRC_3142"),
                                 ["Zonas de Voronoi: el área que «barre» cada rejilla (criterio RedAire)."]),
         "RedAire_GarageCO": (_src("gas_detection", "SRC_HS3", "SRC_OCAS", "SRC_UNE", "SRC_ALCO"),
                              ["Reparto en malla de 14,1 m, cobertura con Voronoi (radio 11 m) y cable de bus: "
                               "árbol mínimo por techo + bajadas + 10 % (criterios RedAire)."]),
-        "RedAire_GarageCFD": (_src("cfd_case", "SRC_LB", "SRC"),
+        "RedAire_GarageCFD": (_src("cfd_case", "SRC_LB", "SRC", "SRC_RETORNO"),
                               ["Rojo < 0,10 m/s, ámbar 0,10-0,25, verde > 0,25 a 1,7 m del suelo; malla de 0,5 m. "
                                "Orientativo: el CTE no pide CFD con conductos y rejillas."]),
         "RedAire_GarageCheck": (_src("garage", "SRC_T22", "SRC_3142", "SRC_SI3", "SRC_T41", "SRC_OCAS_CO",
@@ -115,6 +133,14 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                "derivaciones, reflexión final E.4); codos: UFC 3-450-01 tabla 7-6; tramos rectos 0 dB.",
                                "Absorción del local: UNE-EN 12354-6:2004, tablas B.1 (materiales), C.1 (personas) "
                                "y 1 (aire)."]),
+        "RedAire_ReadPlan": ([], ["Rol de cada capa propuesto por su nombre (español e inglés, AIA) o por lo que "
+                                  "contiene; siempre lo confirma el técnico (criterio RedAire)."]),
+        "RedAire_CountParking": ([], ["Reconocimiento (no son exigencias): coche o plaza de 1,5-3,6 × 3,5-6,0 m, "
+                                      "rayas de 4,0-6,0 m separadas 2,0-3,6 m; una plaza vista por dos vías cuenta "
+                                      "una vez (criterio RedAire). El número lo confirma el técnico."]),
+        "RedAire_DwFromPlan": (_src("viviendas", "SRC_T21"),
+                               ["Contorno del local desde muros, pilares, puertas y ventanas; la puerta abierta se "
+                                "cierra por su hoja (criterio RedAire)."]),
         "RedAire_Silencer": ([], ["ΔP de la ficha del fabricante al caudal (S&P SIL-CZ / SIL-CZO)."]),
         "RedAire_Calculate": ([], ["Pérdidas de las piezas con las tablas SMACNA; pantalón: K de la Y como "
                                    "HIPÓTESIS."]),

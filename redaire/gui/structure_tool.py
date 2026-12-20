@@ -357,5 +357,7 @@ def start(doc=None, view=None, kind: str = "viga"):
     from . import floors as fl
     doc = doc or App.ActiveDocument
     fls = fl.floors(doc)
-    floor = next((x for x in fls if x.Label == fl._active_label()), fls[0] if fls else None)
+    floor = fl.work_floor(doc, what="vigas y pilares")
+    if fls and floor is None:
+        return None
     return StructTool(doc, floor, view, kind)

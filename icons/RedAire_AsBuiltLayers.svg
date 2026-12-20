@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs>
+<linearGradient id="st" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe7ee"/><stop offset="1" stop-color="#8ea2b4"/></linearGradient>
+<linearGradient id="stv" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#dfe7ee"/><stop offset="1" stop-color="#8ea2b4"/></linearGradient>
+<linearGradient id="air" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7cc9ff"/><stop offset="1" stop-color="#1f97e8"/></linearGradient>
+<linearGradient id="or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc06b"/><stop offset="1" stop-color="#d96a00"/></linearGradient>
+<linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ff0aa"/><stop offset="1" stop-color="#1f9a55"/></linearGradient>
+<linearGradient id="pa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9eef3"/></linearGradient>
+<linearGradient id="bl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb8ff"/><stop offset="1" stop-color="#1667b8"/></linearGradient>
+<linearGradient id="rd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7d70"/><stop offset="1" stop-color="#b8281d"/></linearGradient>
+<linearGradient id="pu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b79cff"/><stop offset="1" stop-color="#5b3cc4"/></linearGradient>
+</defs><path d="M8 6h26l10 10v38h-36z" fill="url(#pa)" stroke="#263340" stroke-width="2" stroke-linejoin="round"/><path d="M34 6v10h10" fill="#cfd8e0" stroke="#263340" stroke-width="2" stroke-linejoin="round"/><path d="M14 18h24" stroke="#e8483b" stroke-width="3" stroke-linecap="round"/><path d="M14 26h24" stroke="#1f97e8" stroke-width="3" stroke-linecap="round"/><path d="M14 34h24" stroke="#263340" stroke-width="3" stroke-linecap="round"/><path d="M14 42h24" stroke="#3ccf7a" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="50" r="11" fill="url(#bl)" stroke="#fff" stroke-width="2.5"/><path d="M46.5 47a3.5 3.5 0 1 1 4.5 3.3c-1 .4-1 1.2-1 2.2" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="50" cy="56" r="1.6" fill="#fff"/></svg>
