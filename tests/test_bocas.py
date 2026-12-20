@@ -311,3 +311,38 @@ def test_transformacion_excentrica_l_220():
     con = transformation_piece("A1", a, b, 0.20)
     exc = transformation_piece("A1", a, b, 0.20, eccentric=True)
     assert abs(con.length - 2.00) < 1e-9 and abs(exc.length - 2.20) < 1e-9    # UNE 100716 3.13
+
+
+def test_embocadura_a_maquina_del_fancoil():
+    """Juancar (2026-12-20, oficina con fancoil): embocadura de la boca del equipo al conducto, reducción a dos caras
+    del manual CLIMAVER (2.5.2) con cada cara a 15° como máximo (3.1); ΔP sumada a la que pide el equipo, medida
+    por UNE 92315 y PERFIVER H en el BC3."""
+    from redaire.core import bc3
+    from redaire.core.geom3d import plan
+    from redaire.core.data import load_config
+    from redaire.core.model import Network, Settings
+    from redaire.core.solver import solve
+
+    def red(mouth):
+        net = Network.from_lines([((0, 0, 2500), (2500, 0, 2500)), ((2500, 0, 2500), (2500, -1100, 2500)),
+                                  ((2500, 0, 2500), (2500, 1100, 2500))],
+                                 Settings(duct_type="climaver", shape="rectangular", machine_mouth=mouth,
+                                          machine_mouth_src="prueba"))
+        net.set_source((0, 0, 2500), "FC-01")
+        net.add_terminal((2500, -1100, 2500), 267.0, name="D1")
+        net.add_terminal((2500, 1100, 2500), 267.0, name="D2")
+        return net, solve(net)
+    net0, r0 = red("")
+    net, r = red("600x200")
+    mm = r.machine_mouth
+    assert r0.machine_mouth is None and mm is not None and mm["size"] == "600x200"
+    a, b = r.segments[mm["seg"]].section.a, r.segments[mm["seg"]].section.b
+    assert math.isclose(mm["len"], max(100.0, max(abs(600 - a), abs(200 - b)) / 2 / math.tan(math.radians(15))))
+    assert mm["dp"] is not None and math.isclose(r.fan_dp_required, r0.fan_dp_required + mm["dp"], rel_tol=1e-6)
+    assert any(ln.kind == "embocadura" for ln in r.ins_lines)
+    pl = plan(net, r, load_config())
+    em = [g for g in pl.fittings if g.kind == "embocadura" and g.subtype == "máquina"]
+    assert len(em) == 1 and em[0].section_in.label() == "600x200"
+    assert math.isclose(pl.segments[mm["seg"]].trim_start, mm["len"], abs_tol=1.0)
+    parts = bc3.build_partidas(r, net.settings)
+    assert any("PERFIVER H" in p.summary for ps in parts.values() for p in ps)

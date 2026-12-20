@@ -808,6 +808,9 @@ class DuctNetwork(_Proxy):
             p = s.Placement.Base
             curve = list(zip(s.CurvaCaudal, s.CurvaPresion))
             net.set_source((p.x, p.y, p.z), s.Nombre or s.Label, curve, s.PerdidasInternas)
+            if getattr(s, "TipoEquipo", "") == "fancoil":    # boca de impulsión → embocadura a máquina
+                add_fancoil_props(s)
+                net.settings.machine_mouth, net.settings.machine_mouth_src = fancoil_mouth(s)
             try:                                     # ventilador en una sala-plenum (core/plenum.py)
                 from .fan_room_tool import plenum_of
                 net.plenum = plenum_of(doc, net, (p.x, p.y, p.z))
@@ -974,6 +977,8 @@ class DuctNetwork(_Proxy):
                 obj.purgeTouched()
             except Exception:
                 pass
+        elif src is not None:
+            fancoil_body(src)
         obj.Estado = res.status
         obj.CaudalTotal = res.q_total
         obj.PresionCritica = res.dp_critical or 0.0
@@ -1871,6 +1876,53 @@ def fan_body(src):
         pass
 
 
+def fancoil_mouth(src):
+    """(«ancho x alto», fuente) de la boca de impulsión del fancoil: la escrita en BocaImpulsion o, si no, la cara
+    del aparato (ancho × alto del catálogo) como HIPÓTESIS a VERIFICAR con el plano del fabricante. ("", "") si no
+    hay ni una ni otra."""
+    txt = (getattr(src, "BocaImpulsion", "") or "").lower().replace(" ", "").replace("×", "x")
+    try:
+        w, h = (float(x) for x in txt.split("x"))
+        if w > 0 and h > 0:
+            return f"{w:.0f}x{h:.0f}", "boca escrita por el técnico (BocaImpulsion)"
+    except ValueError:
+        pass
+    from ..core import equipment as eq
+    dims = (eq.fancoil_catalogs().get(getattr(src, "CatalogoFancoil", "manual"), {}) or {}).get("medidas_mm")
+    if not dims:
+        return "", ""
+    return (f"{float(dims['ancho']):.0f}x{float(dims['alto']):.0f}",
+            "HIPÓTESIS: cara del aparato (ancho × alto del catálogo); VERIFICAR la boca con el plano del fabricante "
+            "y escribirla en BocaImpulsion")
+
+
+def fancoil_body(src):
+    """Cuerpo del fancoil de catálogo (ancho × fondo × alto) detrás de su boca de impulsión, que está en el punto de
+    arranque de la red; el aire sale por la cara de delante."""
+    try:
+        from .commands import fancoil_frame
+        fr = fancoil_frame(src)
+    except Exception:
+        fr = None
+    if fr is None:
+        return
+    try:
+        cat, c, ux, _side = fr
+        d = cat["medidas_mm"]
+        Lf, Wf, Hf = float(d["fondo"]), float(d["ancho"]), float(d["alto"])
+        b = src.Placement.Base
+        s = Part.makeBox(Lf, Wf, Hf, App.Vector(-Lf / 2, -Wf / 2, -Hf / 2))
+        m = App.Matrix()
+        m.rotateZ(math.atan2(ux[1], ux[0]))
+        m.move(App.Vector(c[0] - b.x, c[1] - b.y, c[2] - b.z))
+        s = s.transformGeometry(m)
+        s.Placement = App.Placement(b, App.Rotation())
+        src.Shape = s
+        src.purgeTouched()
+    except Exception:
+        pass
+
+
 #: función del ventilador en un garaje → (nombre del objeto, circuito de la red que sale de él)
 GARAGE_FANS = {"extractor": ("Extractor", "extraccion"), "impulsor": ("Impulsor", "admision")}
 
@@ -2251,6 +2303,10 @@ def add_fancoil_props(obj):
         cur = obj.VelocidadFancoil
         obj.VelocidadFancoil = FANCOIL_SPEED_NAMES
         obj.VelocidadFancoil = cur if cur in FANCOIL_SPEED_NAMES else "auto"
+    if not hasattr(obj, "BocaImpulsion"):
+        obj.addProperty("App::PropertyString", "BocaImpulsion", GROUP,
+                        "Boca de impulsión del fancoil «ancho x alto» (mm) del plano del fabricante; vacío = la cara "
+                        "del aparato (HIPÓTESIS). La embocadura a máquina va de ella al primer tramo")
     if not hasattr(obj, "AireFancoil"):
         from ..core import equipment as eq
         obj.addProperty("App::PropertyEnumeration", "AireFancoil", GROUP,

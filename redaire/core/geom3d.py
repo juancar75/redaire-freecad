@@ -493,6 +493,24 @@ def plan(net, res, cfg: dict) -> Plan3D:
                                    Section("rectangular", w, h), end=end, frame_out=frames[sid],
                                    name=f"embocadura {tr.name}"))
         trim_e[sid] += L
+    # 2c) embocadura a máquina (solver._machine_mouth): de la boca del equipo al primer tramo, al principio de él
+    mm = getattr(res, "machine_mouth", None)
+    if mm and mm.get("seg") in segs:
+        sid = mm["seg"]
+        w, h = (float(x) for x in mm["size"].split("x"))
+        free = length[sid] - trim_s[sid] - trim_e[sid]
+        L = min(float(mm["len"]), 0.9 * free)
+        if L < 1.0:
+            out.notes.append(f"Embocadura a máquina: no cabe en el tramo {sid}")
+        else:
+            u = unit[sid]
+            a0 = _add(pos[segs[sid].n_from], u, trim_s[sid])
+            out.fittings.append(FitGeo("embocadura", segs[sid].n_from, a0, frames[sid], Section("rectangular", w, h),
+                                       segs[sid].section, end=_add(a0, u, L), frame_out=frames[sid],
+                                       name="embocadura a máquina", subtype="máquina", climaver=is_cv,
+                                       note=f"embocadura a máquina {mm['size']} → {mm['face']}"
+                                            f"{' (reducción a dos caras, manual CLIMAVER 2.5.2)' if is_cv else ''}"))
+            trim_s[sid] += L
     # 3) tramos recortados
     for sid, s in segs.items():
         a, b = pos[s.n_from], pos[s.n_to]

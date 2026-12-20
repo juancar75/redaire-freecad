@@ -1218,13 +1218,19 @@ def oficina_fancoil():
         return
     LOG.append(f"  fancoil: {getattr(res.fancoil, 'text', '-')}")
     for sid, sg in res.segments.items():
-        LOG.append(f"  {sid}: {sg.section.label()} {sg.q:.0f} m³/h {sg.length:.2f} m {getattr(sg, "material", "")}")
+        LOG.append(f"  {sid}: {sg.section.label()} {sg.q:.0f} m³/h {sg.length:.2f} m {getattr(sg, 'material', '')}")
     for k, fi in res.fittings.items():
-        LOG.append(f"  pieza {k}: {fi.kind} {getattr(fi, "subtype", "")} {getattr(fi, "path", "")} {str(getattr(fi, "detail", ""))[:120]}")
+        LOG.append(f"  pieza {k}: {fi.kind} {getattr(fi, 'subtype', '')} {getattr(fi, 'path', '')} {str(getattr(fi, 'detail', ''))[:120]}")
     pl = geom3d.plan(net, res, load_config())
     for g in pl.fittings:
         LOG.append(f"  3D {g.node}: {g.kind} {g.subtype} {getattr(g, 'note', '')[:120]}")
     LOG.append(f"  avisos: {res.warnings}")
+    mm = getattr(res, "machine_mouth", None)
+    LOG.append(f"  embocadura a máquina: {mm}")
+    check(mm is not None and any(g.kind == "embocadura" and g.subtype == "máquina" for g in pl.fittings),
+          "embocadura del fancoil al conducto (calculada y dibujada)")
+    fc = fcs[0] if fcs else None
+    check(fc is not None and fc.Shape.Volume > 1e6, f"fancoil dibujado ({fc.Shape.Volume / 1e9 if fc else 0:.3f} m³)")
     LOG.append(f"  medición: {[(p.ref, p.kind, p.size, round(p.s, 2), p.unit, p.note[:60]) for p in res.une.pieces][:30]}")
     for o in terms:
         LOG.append(f"  {o.Label}: {o.Modelo} {o.Medida} {o.Caudal:.0f} m³/h")

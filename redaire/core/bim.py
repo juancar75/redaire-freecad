@@ -217,6 +217,18 @@ def network_elements(net, res, plan3d, settings) -> List[BimElement]:
         if kind == "compuerta":
             out.append(_damper_element(i, g, calc, settings))
             continue
+        if kind == "embocadura" and g.subtype == "máquina":
+            mm = getattr(res, "machine_mouth", None) or {}
+            props = _common(settings, "Embocadura a máquina")
+            props.update({"Nudo": ("IfcLabel", g.node), "Pieza": ("IfcLabel", f"fit{i}"),
+                          "Entrada": ("IfcLabel", g.section_in.label()), "Salida": ("IfcLabel", g.section_out.label()),
+                          "Largo_mm": _num(round(mm["len"]) if mm else None), "K": _num(mm.get("k")),
+                          "DP_Pa": _num(mm.get("dp")), "Fuente_K": ("IfcLabel", mm.get("src") or "-"),
+                          "Fuente_boca": ("IfcLabel", mm.get("boca_src") or "-")})
+            name = f"Embocadura a máquina {g.section_in.label()}→{g.section_out.label()}"
+            out.append(BimElement(("fit", i), "Duct Fitting", name, "TRANSITION", [circ], props))
+            _fit_cover(out, i, name, settings, res, circ)
+            continue
         if kind == "embocadura":
             tr = next((t for t in res.terminals.values() if t.node == g.node and t.emb_size), None)
             props = _common(settings, "Embocadura de rejilla")

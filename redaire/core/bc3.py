@@ -460,6 +460,16 @@ def _add_network(res, settings, chapters, index, tarifa=None, recursos=None) -> 
                    tarifa.piece("manguito_flexible", d))
         pm.lines.append((circ, f"{fx['terminal']}", 1.0))
 
+    # --- conexión a máquina (manual de montaje CLIMAVER 3.1): marco de PERFIVER H atornillado al bastidor
+    mm = getattr(res, "machine_mouth", None)
+    if mm and dtype == "climaver":
+        pp = partida("RA2", ("PERFH", 0), "ml", "Perfil PERFIVER H en conexión a máquina",
+                     "Perfil de aluminio PERFIVER H en el perímetro de la boca del equipo para la conexión del "
+                     "conducto CLIMAVER, fijado al bastidor con tornillos rosca chapa o remaches (dos junto a los "
+                     "extremos y el resto cada 15-20 cm) y sellado con cinta CLIMAVER (manual de montaje CLIMAVER, "
+                     "3.1), incluso pequeño material.")
+        pp.lines.append((circ, f"boca {mm['size']}", round(mm["perimetro_m"], 2)))
+
     # --- registros de inspección y limpieza (core/registros.py, UNE-EN 12097): ud por medida y aislamiento
     for rg in getattr(res, "registros", []) or []:
         if not rg.a:

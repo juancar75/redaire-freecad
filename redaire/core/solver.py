@@ -130,6 +130,7 @@ class Result:
     une: object = None
     ins_lines: list = field(default_factory=list)   # UNE 92315: piezas sobre la medición por ejes
     registros: list = field(default_factory=list)   # core/registros.py (UNE-EN 12097)
+    machine_mouth: Optional[dict] = None    # embocadura de la boca del equipo al primer tramo (_machine_mouth)
     flex: list = field(default_factory=list)        # conexiones flexibles: {terminal, d, m, tramos}                      # medición UNE 100716 / 100717
     settings: object = None
     system: str = ""
@@ -682,6 +683,52 @@ def _embocadura(tr, t, feed, lib, st):
     k, src = lib.k(f)
     tr.emb_k, tr.emb_src = k, f"embocadura (criterio RedAire: θ {theta:.0f}°, L ≥ {emb.MIN_MM:.0f} mm): {src}"
     tr.emb_dp = None if k is None else k * dynamic_pressure(q / a_out, st.air_temp)
+
+
+MOUTH_ANGLE_DEG = 15.0     # manual de montaje CLIMAVER 3.1: reducciones tras la salida, inclinación máxima 15°
+MOUTH_STRAIGHT = 1.5       # manual de montaje CLIMAVER 3.1: tramo recto de 1,5 a 2,5 veces el lado mayor de la boca
+
+
+def _machine_mouth(net, res, segs, first, lib, st):
+    """Embocadura de la boca de impulsión del equipo (fancoil) al primer tramo: reducción a dos caras (manual de
+    montaje CLIMAVER 2.5.2 «embocaduras y salidas de máquina»; en chapa, transformación UNE 100716). Largo con
+    cada cara a 15° como máximo (manual 3.1), y al menos el mínimo de las embocaduras. ΔP con la tabla de
+    transiciones de la librería (de la boca al conducto, en el sentido del aire) sumada a la que pide el equipo.
+    None si el equipo no da su boca o la boca ya es la del conducto."""
+    from . import embocadura as emb
+    if not getattr(st, "machine_mouth", "") or len(first) != 1:
+        return None
+    sg = segs.get(first[0])
+    if sg is None or sg.section is None:
+        return None
+    try:
+        W, H = (float(x) for x in st.machine_mouth.lower().split("x"))
+    except ValueError:
+        return None
+    a, b = emb.face_dims(sg.section)
+    if sg.section.shape == "rectangular" and abs(a - W) <= emb.TOL_MM and abs(b - H) <= emb.TOL_MM:
+        return None
+    L = emb.length_mm(sg.section, W, H, 2 * MOUTH_ANGLE_DEG)
+    a_in, a_out = W * H / 1e6, sg.section.area_m2
+    q = sg.q / 3600.0
+    f = Fitting("EM", "reduccion", sg.n_from, sg.id, sg.id, "rectangular", q_in=sg.q, q_out=sg.q,
+                v_in=q / a_in, v_out=q / a_out, size_in=f"{W:.0f}x{H:.0f}", size_out=sg.section.label(),
+                shape_in="rectangular", a_in=a_in, a_out=a_out)
+    k, src = lib.k(f)
+    dp = None if k is None else k * dynamic_pressure(q / a_out, st.air_temp)     # K referido a la salida
+    avisos = []
+    if dp is None:
+        avisos.append(f"Embocadura del equipo ({W:.0f}x{H:.0f} → {sg.section.label()}): ΔP PENDIENTE ({src})")
+    big = max(W, H)
+    recto = sg.length * 1000.0 - L
+    if recto < MOUTH_STRAIGHT * big:
+        avisos.append(f"Salida del equipo: {max(recto, 0):.0f} mm de tramo recto tras la embocadura; el manual de "
+                      f"montaje CLIMAVER (3.1) recomienda de 1,5 a 2,5 veces el lado mayor de la boca "
+                      f"({MOUTH_STRAIGHT * big:.0f} mm) antes de codos o derivaciones (recomendación del fabricante)")
+    return {"seg": sg.id, "node": sg.n_from, "size": f"{W:.0f}x{H:.0f}", "face": sg.section.label(), "len": L,
+            "k": k, "dp": dp, "src": f"embocadura a máquina (cada cara a {MOUTH_ANGLE_DEG:.0f}° como máximo, manual "
+            f"de montaje CLIMAVER 3.1): {src}", "boca_src": getattr(st, "machine_mouth_src", ""),
+            "perimetro_m": 2 * (W + H) / 1000.0, "avisos": avisos}
 
 
 def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
@@ -1508,6 +1555,13 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             t.imbalance = crit.dp_total - t.dp_total
         dp_out = max((terms[i].dp_total for i in out_ids), default=0.0)
         res.fan_dp_required = crit.dp_total + dp_out + net.source.extra_dp
+        mm = _machine_mouth(net, res, segs, children.get(root, []), lib, st)
+        if mm is not None:
+            res.machine_mouth = mm
+            if mm["dp"] is not None:
+                res.fan_dp_required += mm["dp"]
+            for w in mm["avisos"]:
+                warnings.append(w)
         if net.source.fan_curve:
             res.fan_point = fan_operating_point(net.source.fan_curve, res.q_total, res.fan_dp_required)
             if res.fan_point is None:
@@ -1529,6 +1583,25 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
     if st.duct_type == "climaver":       # la UNE 100716 es de chapa: CLIMAVER se mide por UNE 92315
         # salvo las transformaciones de cuadrado a redondo, que son de chapa (UNE 100716 3.13)
         res.une.pieces = [p for p in res.une.pieces if p.unit != "m2" or p.kind == "transformacion"]
+    mm = res.machine_mouth
+    if mm is not None:                   # embocadura a máquina: se mide como reducción
+        sg = res.segments[mm["seg"]]
+        if st.duct_type == "climaver" and st.ins_measure == "une92315":
+            from .une92315 import Line, UNE, ext_perimeter_m
+            e = sg.insulation_mm or 25.0
+            W, H = (float(x) for x in mm["size"].split("x"))
+            Pi, P = ext_perimeter_m(Section("rectangular", W, H), e), ext_perimeter_m(sg.section, e)
+            Lm = mm["len"] / 1000.0
+            c = lambda x: f"{x:.2f}".replace(".", ",")      # noqa: E731
+            res.ins_lines.append(Line("EM", sg.id, "embocadura", abs(Pi - P) * Lm / 2,
+                                      f"{UNE} 3.3: embocadura a máquina (reducción a dos caras, manual de montaje "
+                                      f"CLIMAVER 2.5.2) {mm['size']} → {mm['face']}, sección mayor en L = {c(Lm)} m"))
+        elif res.une is not None:
+            from .measure_une import grille_transformation
+            pc = grille_transformation(sg.id, sg.section, mm["size"], cfg, mm["len"] / 1000.0)
+            pc.size = f"{mm['size']}→{sg.section.label()} (embocadura a máquina)"
+            pc.note = pc.note.replace("embocadura de rejilla", "embocadura a máquina")
+            res.une.pieces.append(pc)
     res.warnings.extend(res.une.warnings)
     if getattr(st, "access_panels", True):          # UNE-EN 12097: registros de inspección y limpieza
         from . import registros as rg
