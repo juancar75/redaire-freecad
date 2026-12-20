@@ -344,5 +344,8 @@ def test_embocadura_a_maquina_del_fancoil():
     em = [g for g in pl.fittings if g.kind == "embocadura" and g.subtype == "máquina"]
     assert len(em) == 1 and em[0].section_in.label() == "600x200"
     assert math.isclose(pl.segments[mm["seg"]].trim_start, mm["len"], abs_tol=1.0)
+    zap = [f for f in r.fittings.values() if f.kind == "derivacion"]
+    assert len(zap) == 2 and all(f.subtype == "zapato" for f in zap)        # te al final: zapato a cada lado
+    assert any(ln.kind == "tapa" for ln in r.ins_lines)
     parts = bc3.build_partidas(r, net.settings)
     assert any("PERFIVER H" in p.summary for ps in parts.values() for p in ps)

@@ -1,5 +1,20 @@
 # Cambios de RedAire
 
+## 0.181.0 — 2026-12-20
+
+- **Embocadura del fancoil y te en fibra** (Juancar: oficina de 20 m² con un fancoil, dos difusores de 16 ranuras
+  y conducto de fibra, «haz el enviquillado del fancoil y la te»):
+  - El fancoil de catálogo se dibuja (ancho × fondo × alto del catálogo) detrás de su boca.
+  - **Embocadura a máquina** (solver._machine_mouth): de la boca de impulsión al primer tramo, reducción a dos
+    caras del manual de montaje CLIMAVER (2.5.2) con cada cara a 15° como máximo (3.1). ΔP con la tabla de
+    transiciones de SMACNA sumada a la que pide el fancoil; medición UNE 92315 (CLIMAVER) o UNE 100716 (chapa);
+    BC3 con el perfil PERFIVER H del perímetro de la boca (3.1); IFC como TRANSITION «Embocadura a máquina».
+    La boca sale de la propiedad nueva BocaImpulsion; sin ella, la cara del aparato como HIPÓTESIS (el catálogo
+    Daikin cargado no trae la boca). Aviso si el tramo recto tras la embocadura es menor que 1,5 veces el lado
+    mayor de la boca (recomendación del manual 3.1).
+  - **Te al final del principal en CLIMAVER**: cada ramal sale con su zapato (como con paso recto) y el principal
+    sigue pasado el último zapato y acaba en tapa (medida por UNE 92315; el largo es criterio RedAire).
+
 ## 0.180.1 — 2026-12-20
 
 - Los **locales climatizados**, las **zonas de garaje** y los **locales de zonas comunes** no se veían en la vista

@@ -1227,6 +1227,8 @@ def oficina_fancoil():
     LOG.append(f"  avisos: {res.warnings}")
     mm = getattr(res, "machine_mouth", None)
     LOG.append(f"  embocadura a máquina: {mm}")
+    ders = [f for f in res.fittings.values() if f.kind == "derivacion"]
+    check(len(ders) == 2 and all(f.subtype == "zapato" for f in ders), "la te: un zapato a cada lado del final")
     check(mm is not None and any(g.kind == "embocadura" and g.subtype == "máquina" for g in pl.fittings),
           "embocadura del fancoil al conducto (calculada y dibujada)")
     fc = fcs[0] if fcs else None
@@ -1259,21 +1261,21 @@ def oficina_fancoil():
         v.saveImage(os.path.join(ROOT, "artefactos", f"oficina_fancoil_{nombre}.png"), 1800, 1200, "White")
     Gui.Selection.clearSelection()
     import Part
-    for que, (x0, y0) in (("fancoil", (600, 2000)), ("te", (2500, 2000))):
-        b = doc.addObject("Part::Feature", "Zoom")
-        b.Shape = Part.makeBox(1600, 1600, 900, App.Vector(x0 - 800, y0 - 800, z + 1900))
-        doc.recompute()
-        Gui.Selection.addSelection(b)
+    for que, (x0, y0) in (("fancoil", (500, 2000)), ("te", (2500, 2000))):
         for vista, nombre in (("viewIsometric", "iso"), ("viewTop", "planta"), ("viewFront", "alzado")):
+            b = doc.addObject("Part::Feature", "Zoom")
+            b.Shape = Part.makeBox(1400, 1400, 700, App.Vector(x0 - 700, y0 - 700, z + zc - 350))
+            doc.recompute()
             getattr(v, vista)()
+            Gui.Selection.clearSelection()
+            Gui.Selection.addSelection(b)
             Gui.SendMsgToActiveView("ViewSelection")
-            b.ViewObject.Visibility = False
-            pump(200)
+            Gui.Selection.clearSelection()
+            doc.removeObject(b.Name)
+            doc.recompute()
+            pump(300)
             v.saveImage(os.path.join(ROOT, "artefactos", f"oficina_fancoil_cerca_{que}_{nombre}.png"), 1600, 1200,
                         "White")
-            b.ViewObject.Visibility = True
-        Gui.Selection.clearSelection()
-        doc.removeObject(b.Name)
     doc.recompute()
     doc.saveAs(os.path.join(ROOT, "artefactos", "oficina_fancoil.FCStd"))
 

@@ -1345,8 +1345,8 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                         size_out=o.section.label(), a_out=o.flow_section.area_m2, **base, **extra)
             if straight is None and len(branches) == 2:
                 _y_symmetric(n, branches, angs)
-            if straight is not None and st.duct_type == "climaver":
-                _zapatos(n, u, branches)
+            if st.duct_type == "climaver" and (straight is not None or len(branches) > 1):
+                _zapatos(n, u, branches)          # también en la te al final del principal (acaba en tapa)
 
     # pantalón: bifurcación y unión de las piernas (cargan en el propio tramo, sobre la Pv de cada pierna)
     supply = not getattr(lib, "converging", st.system not in POSITIVE_SYSTEMS)

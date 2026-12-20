@@ -56,8 +56,9 @@ def _zapato(net, res, f, si, so):
     """(ancho, alto) del ramal si la derivación es un zapato de CLIMAVER (como lo dibuja core/geom3d)."""
     if net is None:
         return None
-    if not any(x.node == f.node and x.kind == "derivacion" and x.path == "recto" for x in res.fittings.values()):
-        return None
+    at = [x for x in res.fittings.values() if x.node == f.node and x.kind == "derivacion"]
+    if not any(x.path == "recto" for x in at) and len(at) < 2:
+        return None              # zapato con paso recto, o te al final del principal (dos ramales o más)
     from .climaver import zapato_dims
     pos = {nid: n.xyz for nid, n in net.nodes.items()}
 
@@ -176,4 +177,24 @@ def fitting_lines(res, duct_type: str, cfg: dict, net=None) -> List[Line]:
                 out.append(Line(f.id, so.id, "zapato", extra,
                                 f"{UNE} 3.4 por la cara exterior: zapato MTR (manual CLIMAVER 2.4.4), cara a 45° en "
                                 f"L = {c(lz)} m: + {c(extra)} m²"))
+    if m == "aislante":                  # te al final del principal con zapatos: el principal sigue y acaba en tapa
+        tee_extra = cfg.get("une100717", {}).get("tee_body_extra", 0.10)
+        nodes = {}
+        for f in res.fittings.values():
+            if f.kind == "derivacion":
+                nodes.setdefault(f.node, []).append(f)
+        for node, fs in nodes.items():
+            if len(fs) < 2 or any(x.path == "recto" for x in fs) or not any(x.subtype == "zapato" for x in fs):
+                continue
+            si = segs.get(fs[0].seg_in)
+            if si is None or si.section is None:
+                continue
+            zds = [_zapato(net, res, x, si, segs[x.seg_out]) for x in fs if x.subtype == "zapato"]
+            half = max(zd[0] for zd in zds if zd) / 2000 + tee_extra / 2
+            e = si.insulation_mm or 25.0
+            P = ext_perimeter_m(si.section, e)
+            w, h = (si.section.a + 2 * e) / 1000, ((si.section.b or si.section.a) + 2 * e) / 1000
+            out.append(Line(fs[0].id, si.id, "tapa", P * half + w * h,
+                            f"{UNE} 3.4: te al final del principal con zapatos: el principal sigue {c(half)} m pasado el "
+                            f"eje de los ramales y acaba en tapa {c(w)}·{c(h)} (largo: criterio RedAire)"))
     return out

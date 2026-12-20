@@ -224,6 +224,15 @@ red» siguen en el menú RedAire. En climatización las redes nacen con **flexib
 lo quita o lo pone en una red). **Ventilación de viviendas** (HS 3): lo mismo sin fancoil, difusores, flexible ni
 pérdidas térmicas. En un garaje estas barras no salen.
 
+**Fancoil y su embocadura**: el fancoil de catálogo (Daikin FWD) se dibuja con su ancho, fondo y alto detrás de
+la boca de impulsión, y de la boca al primer tramo va la **embocadura a máquina**: reducción a dos caras (manual
+de montaje CLIMAVER 2.5.2) con cada cara a 15° como máximo (3.1). Su ΔP se suma a la que pide el fancoil, se mide
+(UNE 92315 en CLIMAVER; UNE 100716 en chapa) y en CLIMAVER el BC3 lleva el perfil PERFIVER H del perímetro de la
+boca. Escribe la boca del plano del fabricante en la propiedad **BocaImpulsion** («ancho x alto»); si no, se toma
+la cara del aparato y sale marcada como HIPÓTESIS. Si tras la embocadura hay menos tramo recto que 1,5 veces el
+lado mayor de la boca, avisa (recomendación del manual 3.1). La **te al final del principal** en CLIMAVER sale con
+un zapato a cada lado y el principal acaba en tapa.
+
 **Local climatizado** (barra Trazado climatización; paso de Pasos tras las plantas): pincha las esquinas del local
 (o I y un clic dentro, y el contorno sale del plano) o selecciona su polilínea cerrada. Al cerrarlo eliges la zona
 de ocupación (CTE DB-SI, SI 3, tabla 2.1) y, si las tienes, las **personas** y el **caudal por carga térmica**.

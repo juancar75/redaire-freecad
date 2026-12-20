@@ -346,7 +346,9 @@ def plan(net, res, cfg: dict) -> Plan3D:
             # zapato (manual CLIMAVER 2.4.4): con paso recto, el ramal más bajo que el principal sale a 90° con su
             # cara de aguas arriba a 45° (core/climaver.zapato_dims)
             shoes = {}
-            if is_cv and straight:
+            # sin paso recto (te al final del principal, Juancar 2026-12-20: «haz la te»): el principal acaba en
+            # tapa pasado el último zapato y cada ramal sale con su zapato
+            if is_cv and (straight or len(branches) > 1):
                 from .climaver import CORONA_LARGO_MM, ZAPATO_MM, zapato_dims, zapato_transforma
                 for b in branches:
                     if b in face_necks:
@@ -398,7 +400,8 @@ def plan(net, res, cfg: dict) -> Plan3D:
                 half_in = max(half_in, min(max(wb / 2 + lz for wb, _, lz, _ in shoes.values()) + tee_extra / 2,
                                            0.9 * (length[sin] - trim_s[sin])))
                 half_out = max(half_out, min(max(wb / 2 for wb, *_ in shoes.values()) + tee_extra / 2,
-                                             0.9 * length[straight]))
+                                             0.9 * length[straight]) if straight else
+                               max(wb / 2 for wb, *_ in shoes.values()) + tee_extra / 2)
             body = FitGeo("derivacion", node, _add(p, u_in, -half_in), f_in, s_in.section, s_in.section,
                           end=_add(p, u_in, half_out), frame_out=f_in)
             body.branch_starts = []
