@@ -107,6 +107,7 @@ def make_local(points, floor=None, doc=None):
     obj.Puntos = [App.Vector(x, y, z) for x, y in points]
     obj.Planta = floor.Label if floor is not None else ""
     obj.Label = f"Local {len(locales(doc))}" + (f" {obj.Planta}" if obj.Planta else "")
+    objects._view(obj, "RedAire_ClimaLocal.svg", (0.6, 0.85, 0.65))     # sin view provider no se ve (DisplayMode -1)
     try:
         obj.ViewObject.ShapeColor = (0.6, 0.85, 0.65)
         obj.ViewObject.Transparency = 75

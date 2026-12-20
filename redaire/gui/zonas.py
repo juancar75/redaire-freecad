@@ -273,6 +273,7 @@ def make_room(points, floor=None, doc=None, kind: str = "generico"):
     if floor is not None and fl.altura_libre(floor) > 0:
         obj.Altura = round(fl.altura_libre(floor) / 1000.0, 2)
     auto_label(doc, obj)
+    objects._view(obj, "RedAire_Room.svg", (0.55, 0.75, 0.95))     # sin view provider no se ve (DisplayMode -1)
     try:
         obj.ViewObject.ShapeColor = (0.55, 0.75, 0.95)
         obj.ViewObject.Transparency = 70

@@ -65,6 +65,7 @@ def make_zone(points, floor=None, doc=None, discount: float = 0.0):
     if discount:
         _discount_prop(obj)
         obj.Descuento = float(discount)
+    objects._view(obj, "RedAire_GarageZones.svg", (0.95, 0.85, 0.35))     # sin view provider no se ve (DisplayMode -1)
     try:
         obj.ViewObject.ShapeColor = (0.95, 0.85, 0.35)
         obj.ViewObject.Transparency = 75

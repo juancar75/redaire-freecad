@@ -838,6 +838,8 @@ def flexible_difusor():
         lc = lcs[0]
         LOG.append(f"  {lc.Label}: {lc.Area:.1f} m², {lc.PersonasCalculo} personas, aire exterior "
                    f"{lc.AireExterior:.0f} m³/h, caudal {lc.CaudalLocal:.0f} m³/h; {lc.Criterio[:160]}")
+        check(str(lc.ViewObject.DisplayMode) not in ("", "-1"), f"{lc.Label} se ve en el modelo "
+              f"(DisplayMode {lc.ViewObject.DisplayMode!r})")
         pers = math.ceil(round(lc.Area, 2) / 10.0)           # el clic engancha a ±40 mm: 60 m² o un poco más
         q = pers * 12.5 * 3.6
         each = math.ceil(q / 4 / 10.0) * 10

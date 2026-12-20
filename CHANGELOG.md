@@ -1,5 +1,11 @@
 # Cambios de RedAire
 
+## 0.180.1 — 2026-12-20
+
+- Los **locales climatizados**, las **zonas de garaje** y los **locales de zonas comunes** no se veían en la vista
+  (sin view provider, FreeCAD los dejaba sin modo de dibujo). Ahora salen con su color y su icono. Salió al sacar
+  el ejemplo de oficina que pidió Juancar.
+
 ## 0.180.0 — 2026-12-20
 
 - **Climatización más fácil** (Juancar: «¿este ambiente es fácil de usar?», eligió «1 y 2»):
