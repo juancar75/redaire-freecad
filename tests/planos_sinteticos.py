@@ -81,3 +81,15 @@ def garaje() -> str:
     e += poly("PLAZAS", [(30000, 9000), (31000, 9000), (31000, 11200), (30000, 11200)])
     e += poly("S-COLS", [(20000, 7000), (20400, 7000), (20400, 7400), (20000, 7400)])
     return make(e, blocks)
+
+
+def garaje_con_sala() -> str:
+    """El garaje de :func:`garaje` con una sala de ventiladores cerrada en la esquina de arriba a la derecha
+    (interior 34000-40000 × 14000-20000, muro de 200 mm, rótulo «SALA DE VENTILADORES A PLENUM»), para el
+    recorrido del garaje desde el menú (tests/freecad_real/clics_real.py, ``garaje_menu``)."""
+    base = garaje()
+    head, body = base.split("2\nENTITIES\n", 1)
+    e = poly("MUROS", [(33800, 13800), (40000, 13800), (40000, 20000), (33800, 20000)])
+    e += poly("MUROS", [(34000, 14000), (40000, 14000), (40000, 20000), (34000, 20000)])
+    e += text("A-ROTULOS", (34500, 18800), "SALA DE VENTILADORES A PLENUM", 200)
+    return head + "2\nENTITIES\n" + e + body

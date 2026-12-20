@@ -1515,6 +1515,10 @@ class CmdStart(_Cmd):
     TIP = ("¿Qué vas a hacer? Elige el tipo de proyecto (ventilación de garajes, viviendas, climatización…) "
            "o una red libre: crea el documento y prepara circuito, sección, datos de planta y barras.")
 
+    def IsActive(self):
+        """Siempre activo: es como se empieza, también con FreeCAD recién abierto y sin documento."""
+        return True
+
     def Activated(self):
         from . import start
         start.show(force=True)

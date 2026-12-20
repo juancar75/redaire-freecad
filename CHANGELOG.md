@@ -1,5 +1,15 @@
 # Cambios de RedAire
 
+## 0.181.1 — 2026-12-20
+
+- **«Nuevo proyecto…» activo sin documento** (Juancar: «prueba el ambiente garaje en FreeCAD»): con FreeCAD recién
+  abierto, sin ningún documento, el botón salía en gris y no se podía empezar desde el menú «RedAire Conductos».
+- Prueba nueva con FreeCAD real y clics de verdad en la CI (``garaje_menu``): desde el menú, Garaje → Proyecto
+  nuevo, asistente de plantas con el DXF, reconocer plano, contar plazas, zona pinchando dentro, dos extractores en
+  la sala de ventiladores del plano (sala-plenum propuesta al colocarlos), rejillas propuestas, admisión natural,
+  CO, cuadro, Repartir, revisión y detalle DXF de la sala, vertical a cubierta, salida del aire, Voronoi, CTE y toda
+  la documentación. Plano inventado ``planos_sinteticos.garaje_con_sala``.
+
 ## 0.181.0 — 2026-12-20
 
 - **Embocadura del fancoil y te en fibra** (Juancar: oficina de 20 m² con un fancoil, dos difusores de 16 ranuras

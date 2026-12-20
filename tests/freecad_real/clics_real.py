@@ -202,7 +202,7 @@ def meter_close():
 HUMANO = {"boton": 2.0, "clic": 4.0, "tecla": 1.0, "cuadro": 4.0, "campo": 3.0}
 
 
-def meter_report(ambiente, title):
+def meter_report(ambiente, title, name=None):
     """Tabla por paso de Pasos: botones, clics, teclas, cuadros, campos, segundos de máquina y tiempo estimado del
     técnico (HUMANO). Va al LOG y a artefactos/tiempos_<ambiente>.md."""
     from redaire.core import guide
@@ -241,7 +241,7 @@ def meter_report(ambiente, title):
             "real con xvfb, sin el tiempo de pensar."]
     LOG.extend("  " + x for x in out)
     os.makedirs(os.path.join(ROOT, "artefactos"), exist_ok=True)
-    with open(os.path.join(ROOT, "artefactos", f"tiempos_{ambiente}.md"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(ROOT, "artefactos", f"tiempos_{name or ambiente}.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(out) + "\n")
     METER.clear()
 
@@ -718,6 +718,199 @@ def garaje_completo():
             import shutil
             shutil.copy(os.path.join(out, fn), os.path.join(ROOT, "artefactos", "garaje_completo.ifc"))
     doc.saveAs(os.path.join(ROOT, "artefactos", "garaje_completo.FCStd"))
+    App.closeDocument(doc.Name)
+
+
+def _pick_start(uso, proyecto):
+    """Cuadro de inicio «RedAire Conductos»: el uso y luego el tipo de proyecto, pulsando sus botones."""
+    def hook(dlg):
+        from PySide6 import QtWidgets as W
+        for want in (uso, proyecto):
+            b = next((b for b in dlg.findChildren(W.QPushButton) if b.text().startswith(want)), None)
+            check(b is not None, f"inicio: botón «{want}»")
+            if b is None:
+                return
+            b.click()
+            pump(50)
+            _count("clics")
+    return hook
+
+
+def _floor_wizard(path):
+    """Asistente de plantas como el técnico: 1 sótano, siguiente, siguiente, «Elegir plano…» y Terminar."""
+    def hook(dlg):
+        from PySide6 import QtWidgets as W
+        W.QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (path, ""))
+        btn = {b.text(): b for b in dlg.findChildren(W.QPushButton)}
+        nxt = btn.get("Siguiente >")
+        nxt.click()
+        pump(50)
+        nxt.click()
+        pump(50)
+        pick = next(b for b in dlg.findChildren(W.QPushButton) if b.text().startswith("Elegir plano"))
+        pick.click()
+        pump(50)
+        nxt.click()                                   # «Terminar»
+        _count("clics", 4)
+    return hook
+
+
+def garaje_menu():
+    """Juancar (2026-12-20): «prueba el ambiente garaje en FreeCAD». Desde el menú, como el técnico: «Nuevo
+    proyecto» → Garaje → Proyecto nuevo; asistente de plantas con el DXF; Reconoce el plano, Cuenta las plazas, zona
+    pinchando dentro; dos extractores en la sala de ventiladores del plano (sala-plenum propuesta al colocarlos),
+    conductos, rejillas propuestas, admisión natural, CO, cuadros, Repartir, sala de ventiladores (revisión y
+    detalle DXF), vertical a cubierta, salida del aire, Voronoi, Comprobar CTE y toda la documentación."""
+    import tempfile
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    import planos_sinteticos as P
+    from redaire.gui import (ambientes, arq_tool, commands, fan_room_tool, floors, grille_layout_tool as glt,
+                             objects, riser_tool, route_tool, zone_tool)
+    LOG.append("== Garaje desde el menú: DXF de 40 × 20 m con sala de ventiladores a plenum")
+    METER.clear()
+    tmp = tempfile.mkdtemp(prefix="redaire_menu_")
+    path = os.path.join(tmp, "garaje_sala.dxf")
+    with open(path, "w") as fh:
+        fh.write(P.garaje_con_sala())
+    n_docs = len(App.listDocuments())
+    HOOKS["¿Qué vas a hacer?"] = _pick_start("Garaje", "Proyecto nuevo")
+    press("RedAire_Start")
+    doc = App.ActiveDocument
+    check(len(App.listDocuments()) == n_docs + 1 and ambientes.current(doc) == "garaje",
+          f"inicio: documento nuevo de garaje ({doc and doc.Label}, {doc and ambientes.current(doc)})")
+    if doc is None or ambientes.current(doc) != "garaje":
+        return
+    LOG.append(f"  pasos: {todo(doc, 'garaje')}")
+    HOOKS["Asistente de plantas"] = _floor_wizard(path)
+    press("RedAire_GarageSetup")
+    fls = floors.floors(doc)
+    check(len(fls) == 1 and getattr(fls[0], "ArchivoDXF", ""), f"plantas con su DXF: "
+          f"{[(f.Label, float(f.Cota), os.path.basename(getattr(f, 'ArchivoDXF', ''))) for f in fls]}")
+    if not fls:
+        return
+    f = fls[0]
+    floors.activate(f)
+    z = float(f.Cota)
+    frame(doc, -1000, -1000, 41000, 21000, z)
+    m = Mouse()
+    press("RedAire_ReadPlan")
+    LOG.append(f"    capas: {arq_tool.saved_roles(f)}")
+    arq_tool.LAST.clear()
+    press("RedAire_CountParking")
+    panel = arq_tool.LAST[-1] if arq_tool.LAST else None
+    check(panel is not None and panel.n.value() == 24, f"plazas propuestas: {panel and panel.n.value()}")
+    if panel is not None:
+        panel.accept()
+        pump(150)
+    check(int(f.Plazas) == 24, f"plazas de la planta: {f.Plazas}")
+    press("RedAire_GarageArea")
+    m.key("Key_I")
+    m.click(15000, 10000, z)
+    m.key("Key_Return")
+    pump(200)
+    zs = zone_tool.zones_of(doc, f)
+    # 40 × 20 = 800 m² menos la sala (6,2 × 6,2 = 38,4 m² con su muro) y el pilar: ~761 m²
+    check(len(zs) == 1 and 740.0 < float(f.SuperficieUtil) < 800.0,
+          f"zona pinchando dentro: {float(f.SuperficieUtil):.2f} m² (sin la sala de ventiladores)")
+    LOG.append(f"  pasos: {todo(doc, 'garaje')}")
+    # dos extractores dentro de la sala del plano: RedAire propone marcarla (y como plenum por su rótulo)
+    nets_xy = (((37000, 17000), [(5000, 17000)]),
+               ((37000, 15000), [(31000, 15000), (31000, 6000), (5000, 6000)]))
+    for (fx, fy), pts in nets_xy:
+        press("RedAire_GarageExtractor")
+        m.click(fx, fy, z)
+        press("RedAire_Route")
+        t = route_tool.ACTIVE[-1]
+        m.move(fx, fy, z)
+        m.click(fx, fy, z)
+        for x, y in pts:
+            m.click(x, y, z)
+        LOG.append(f"    trazado: circuito {t.system}; {t.panel.step.text()[:200]}")
+        m.key("Key_Escape")
+        if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
+            t.finish()
+        glt.ACTIVE.clear()
+        press("RedAire_GrilleLayout")
+        mx, my = (pts[-1][0] + 20000) / 2, pts[-1][1]
+        m.click(mx, my, z)
+        pump(200)
+        check(bool(glt.ACTIVE), f"rejillas propuestas en el conducto de y={my}")
+        if glt.ACTIVE:
+            g = glt.ACTIVE[-1]
+            LOG.append(f"    propuesta: {g.panel.step.text()[:200]} | {g.panel.info.text()[:300]}")
+            g.panel.accept()
+            pump(300)
+    rooms = fan_room_tool.rooms(doc)
+    check(len(rooms) == 1 and bool(rooms[0].Plenum),
+          f"sala de ventiladores propuesta al colocar el extractor: {[(r.Label, round(r.Area, 1), r.Plenum) for r in rooms]}")
+    fans = _fans(doc)
+    terms = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"]
+    LOG.append(f"  ventiladores: {[(o.Label, getattr(o, 'Catalogo', ''), getattr(o, 'Modelo', ''), getattr(o, 'Ubicacion', '')) for o in fans]}; rejillas {len(terms)}")
+    check(len(fans) == 2, f"dos extractores: {len(fans)}")
+    for x in (2000, 9000, 16000, 23000):
+        for y in (0, 20000):
+            press("RedAire_GarageNatural")
+            m.click(x, y, z)
+    CHOICE.append("Repartir detectores")
+    press("RedAire_GarageCO")
+    CHOICE.append("Central de detección")
+    press("RedAire_GarageCO")
+    m.click(1000, 1000, z)
+    press("RedAire_FanPanel")
+    m.click(1000, 2000, z)
+    LOG.append(f"  pasos: {todo(doc, 'garaje')}")
+    press("RedAire_GarageDistribute")
+    nets = commands._networks(doc)
+    for n in nets:
+        _n, r = objects.RESULTS.get(n.Name, (None, None))
+        LOG.append(f"    {n.Label}: {n.Estado[:80]}; avisos {r.warnings[:5] if r else '-'}")
+        check(r is not None and not [w for w in r.warnings if "fondo de saco" in w or "sin caudal" in w],
+              f"{n.Label}: calculada sin fondo de saco")
+    press("RedAire_FanRoom")
+    if rooms:
+        res = fan_room_tool.analyze(doc, rooms[0])
+        LOG.append(f"    sala: {[fan_room_tool.fr.row_text(x)[:160] for x, _sh in res][:12]}")
+        out = fan_room_tool.export_detail(doc, rooms[0], res, os.path.join(tmp, "sala.dxf"))
+        check(out is not None and os.path.exists(os.path.join(tmp, "sala.dxf")), "detalle DXF de la sala")
+        chk = fan_room_tool.plenum_checks(doc, rooms[0])
+        LOG.append(f"    sala-plenum: {chk}"[:600])
+    Gui.Control.closeDialog()
+    pump(100)
+    # vertical del primer extractor a cubierta (sin plano de cubierta: estimada y avisada)
+    n0 = len(riser_tool.roof_verticals(doc))
+    press("RedAire_RoofRiser")
+    m.click(37000, 17000, z + float(getattr(f, "AlturaInstalacion", 2500.0) or 2500.0))
+    pump(300)
+    vs = riser_tool.roof_verticals(doc)
+    LOG.append(f"    vertical: {Gui.getMainWindow().statusBar().currentMessage()[:500]}")
+    check(len(vs) == n0 + 1, f"vertical a cubierta: {[(v.Label, v.Origen, v.Forjados, round(v.CotaCubierta)) for v in vs]}")
+    press("RedAire_GarageZones")
+    HOOKS["Salida del aire"] = _outlets_to_roof
+    press("RedAire_GarageOutlet")
+    press("RedAire_GarageCheck")
+    for rep in ambientes.check_garage(doc):
+        bad = [(c.item, c.required, c.actual) for c in rep.checks if c.ok is False]
+        pend = [c.item for c in rep.checks if c.ok is None]
+        LOG.append(f"  CTE {getattr(rep, 'floor', '?')}: NO CUMPLE {bad}; PENDIENTE {pend}")
+    docs_dir = tempfile.mkdtemp(prefix="redaire_docs_")
+    HOOKS["Toda la documentación"] = lambda dlg: _set_folder(dlg, docs_dir)
+    t0 = time.time()
+    press("RedAire_AllDocs")
+    got = sorted(os.listdir(docs_dir))
+    LOG.append(f"    RedAire_AllDocs: {time.time() - t0:.0f} s; {got}")
+    for ext in (".html", ".bc3", ".dxf", ".ifc"):
+        check(any(x.endswith(ext) for x in got), f"toda la documentación: sale el {ext}")
+    LOG.append(f"  pasos pendientes al final: {todo(doc, 'garaje')}")
+    meter_report("garaje", "garaje desde el menú, un sótano de 800 m² con sala de ventiladores (24 plazas)", "garaje_menu")
+    import shutil
+    for fn in got:
+        if fn.endswith((".bc3", ".ifc", ".html")):
+            shutil.copy(os.path.join(docs_dir, fn), os.path.join(ROOT, "artefactos", "garaje_menu" + os.path.splitext(fn)[1]))
+    shutil.copy(os.path.join(tmp, "sala.dxf"), os.path.join(ROOT, "artefactos", "garaje_menu_sala.dxf")) \
+        if os.path.exists(os.path.join(tmp, "sala.dxf")) else None
+    doc.saveAs(os.path.join(ROOT, "artefactos", "garaje_menu.FCStd"))
     App.closeDocument(doc.Name)
 
 
@@ -1294,7 +1487,7 @@ def run():
     mw.showMaximized()
     pump(400)
     os.makedirs(os.path.join(ROOT, "artefactos"), exist_ok=True)
-    todos = (oficina, sala, basuras, garaje, garaje_completo, flexible_difusor, vivienda, plano, oficina_fancoil)
+    todos = (oficina, sala, basuras, garaje, garaje_completo, garaje_menu, flexible_difusor, vivienda, plano, oficina_fancoil)
     pedidos = [x for x in os.environ.get("REDAIRE_CLICS", "").split(",") if x]
     for f in [f for f in todos if not pedidos or f.__name__ in pedidos]:
         try:
