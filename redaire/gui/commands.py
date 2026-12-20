@@ -1837,7 +1837,7 @@ class _CmdClima(_Cmd):
 
 class CmdClimaLocal(_CmdClima):
     """Climatización: dibujar un local climatizado; su caudal sale de la ocupación y del IDA del uso."""
-    ICON = "RedAire_Room.svg"
+    ICON = "RedAire_ClimaLocal.svg"
     MENU = "Local climatizado"
     TIP = ("Pincha las esquinas del local (o I y un clic dentro: el contorno sale del plano), o selecciona su "
            "polilínea cerrada. Al cerrarlo eliges la zona de ocupación (CTE DB-SI) y, si las tienes, las personas y "
@@ -1851,7 +1851,7 @@ class CmdClimaLocal(_CmdClima):
 
 class CmdClimaReparto(_CmdClima):
     """Climatización: el caudal de cada local, a partes iguales en sus difusores de impulsión."""
-    ICON = "RedAire_RoomDistribute.svg"
+    ICON = "RedAire_ClimaReparto.svg"
     MENU = "Caudal por local"
     TIP = ("Pone en cada difusor de impulsión el caudal de su local (ocupación × l/s por persona del IDA, o el de "
            "carga térmica si es mayor) a partes iguales, y recalcula. Avisa de los locales sin difusores y de los "

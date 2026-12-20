@@ -521,10 +521,11 @@ def _eccentric_round(out: "Plan3D", segs, frames, children, net) -> None:
                 abs(f.frame_in[2][2]) > 0.99:
             continue
         dz = (2 * _extent(f.frame_in, f.section_in, (0.0, 0.0, 1.0)) - f.section_out.a) / 2
-        if dz <= 0.5:
+        f.subtype = "excéntrica, cara de arriba recta"
+        if dz <= 0.5:                      # Ø = alto: la cara de arriba ya sale recta, sin subir nada
+            f.note = "transformación de cuadrado a redondo, cara de arriba recta (Ø igual al alto)"
             continue
         f.end = up(f.end, dz)
-        f.subtype = "excéntrica, cara de arriba recta"
         f.note = (f"transformación de cuadrado a redondo excéntrica, cara de arriba recta (el circular sube "
                   f"{dz:.0f} mm)")
         sub, stack = set(), [f.seg_out]                           # tramos rígidos aguas abajo

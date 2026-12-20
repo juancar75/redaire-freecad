@@ -838,11 +838,14 @@ def flexible_difusor():
         lc = lcs[0]
         LOG.append(f"  {lc.Label}: {lc.Area:.1f} m², {lc.PersonasCalculo} personas, aire exterior "
                    f"{lc.AireExterior:.0f} m³/h, caudal {lc.CaudalLocal:.0f} m³/h; {lc.Criterio[:160]}")
-        check(abs(lc.Area - 60.0) < 0.5 and lc.PersonasCalculo == 6 and abs(lc.CaudalLocal - 270) < 1,
-              "local de 60 m²: 6 personas y 270 m³/h (RITE IDA 2)")
+        pers = math.ceil(round(lc.Area, 2) / 10.0)           # el clic engancha a ±40 mm: 60 m² o un poco más
+        q = pers * 12.5 * 3.6
+        each = math.ceil(q / 4 / 10.0) * 10
+        check(abs(lc.Area - 60.0) < 1.0 and lc.PersonasCalculo == pers and abs(lc.CaudalLocal - q) < 1,
+              f"local de {lc.Area:.1f} m²: {pers} personas (DB-SI 10 m²/p) y {q:.0f} m³/h (RITE IDA 2)")
         qs = sorted(round(float(o.Caudal)) for o in terms)
         LOG.append(f"  caudal de los difusores tras cerrar el local: {qs}")
-        check(qs == [70, 70, 70, 70], f"270 m³/h repartidos en los 4 difusores a 70 m³/h: {qs}")
+        check(qs == [each] * 4, f"{q:.0f} m³/h repartidos en los 4 difusores a {each} m³/h: {qs}")
         LOG.append(f"  pasos: {todo(doc, 'clima_oficinas')}")
     press("RedAire_Calculate")
     net, res = objects.RESULTS.get(nets[0].Name, (None, None))
@@ -883,6 +886,10 @@ def flexible_difusor():
                    f"{g.note[:120] if g else ''}")
         check(bool(flex), f"{tr.name}: le llega flexible")
         cara = CARAS.get(tr.model, 0.0)
+        import re
+        if tr.model == "KOOLAIR DF-RA" and g and "PDL-RE" in g.note:   # boca lateral centrada en D, al eje
+            dd = re.search(r"×D(\d+)", g.note)
+            cara = zc - float(dd.group(1)) / 2 if dd else cara
         check(face is not None and abs(face - z - cara) < 2, f"{tr.name}: cara a {cara:.0f} mm (pinchada)")
         if end and boca is not None:
             top = boca.origin[2] + boca.params[1] + boca.params[2] if abs(boca.frame[2][2]) > 0.9 else boca.origin[2]
