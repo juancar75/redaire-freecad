@@ -1229,6 +1229,8 @@ def oficina_fancoil():
     LOG.append(f"  embocadura a máquina: {mm}")
     ders = [f for f in res.fittings.values() if f.kind == "derivacion"]
     check(len(ders) == 2 and all(f.subtype == "zapato" for f in ders), "la te: un zapato a cada lado del final")
+    LOG.append(f"  registros: {[(g.id, g.seg, g.reason) for g in res.registros]}")
+    check(not any("salida del equipo" in g.reason for g in res.registros), "sin registro a la salida del fancoil")
     check(mm is not None and any(g.kind == "embocadura" and g.subtype == "máquina" for g in pl.fittings),
           "embocadura del fancoil al conducto (calculada y dibujada)")
     fc = fcs[0] if fcs else None

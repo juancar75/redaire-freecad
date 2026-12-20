@@ -344,6 +344,10 @@ def test_embocadura_a_maquina_del_fancoil():
     em = [g for g in pl.fittings if g.kind == "embocadura" and g.subtype == "máquina"]
     assert len(em) == 1 and em[0].section_in.label() == "600x200"
     assert math.isclose(pl.segments[mm["seg"]].trim_start, mm["len"], abs_tol=1.0)
+    assert any("salida del equipo" in g.reason for g in r.registros)          # ventilador: registro a su salida
+    net.settings.source_kind = "fancoil"
+    r = solve(net)
+    assert not any("salida del equipo" in g.reason for g in r.registros)      # fancoil: no (lo registra el aparato)
     zap = [f for f in r.fittings.values() if f.kind == "derivacion"]
     assert len(zap) == 2 and all(f.subtype == "zapato" for f in zap)        # te al final: zapato a cada lado
     assert any(ln.kind == "tapa" for ln in r.ins_lines)

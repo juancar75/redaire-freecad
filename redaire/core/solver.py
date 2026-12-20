@@ -1605,7 +1605,8 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
     res.warnings.extend(res.une.warnings)
     if getattr(st, "access_panels", True):          # UNE-EN 12097: registros de inspección y limpieza
         from . import registros as rg
-        res.registros, w = rg.place(net, res, rg.components_of(net))
+        res.registros, w = rg.place(net, res, rg.components_of(net),
+                                    equipment_outlet=getattr(st, "source_kind", "") != "fancoil")
         res.warnings.extend(w)
     if getattr(net, "plenum", None) or getattr(net, "fan_body", None):   # sala-plenum, caja: no es conducto (BC3)
         from . import plenum as _plenum

@@ -182,6 +182,7 @@ class Settings:
     climaver_elbow: str = "tres piezas"      # codo MTR: "redondo" o "tres piezas" (core.climaver.ELBOW_K90)
     ins_measure: str = "une92315"        # medición de aislamiento/CLIMAVER: une92315 (con piezas) | ejes (CYPE)
     panel_waste_pct: float = 10.0        # % de merma del panel CLIMAVER (al rendimiento, no a la medición)
+    source_kind: str = ""                # «fancoil» si el origen es un fancoil (sin registro a su salida)
     machine_mouth: str = ""              # boca de impulsión del equipo (fancoil) «ancho x alto» mm: embocadura
     machine_mouth_src: str = ""          # de dónde sale esa medida (catálogo, plano, VERIFICAR)
 

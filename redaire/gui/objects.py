@@ -811,6 +811,7 @@ class DuctNetwork(_Proxy):
             if getattr(s, "TipoEquipo", "") == "fancoil":    # boca de impulsión → embocadura a máquina
                 add_fancoil_props(s)
                 net.settings.machine_mouth, net.settings.machine_mouth_src = fancoil_mouth(s)
+                net.settings.source_kind = "fancoil"
             try:                                     # ventilador en una sala-plenum (core/plenum.py)
                 from .fan_room_tool import plenum_of
                 net.plenum = plenum_of(doc, net, (p.x, p.y, p.z))

@@ -14,6 +14,10 @@
     mayor de la boca (recomendación del manual 3.1).
   - **Te al final del principal en CLIMAVER**: cada ramal sale con su zapato (como con paso recto) y el principal
     sigue pasado el último zapato y acaba en tapa (medida por UNE 92315; el largo es criterio RedAire).
+  - **Sin registro automático a la salida del fancoil**: el registro «salida del equipo» era una lectura de
+    RedAire del 4.3 de la UNE-EN 12097 (que habla de compuertas, baterías, filtros, recuperadores y atenuadores);
+    en el fancoil la batería y el filtro se registran por el propio aparato. Con ventiladores y recuperadores
+    sigue igual. Los registros del 4.4 (cambios de sección y dirección, 7,5 m) no cambian.
 
 ## 0.180.1 — 2026-12-20
 
