@@ -1,0 +1,12 @@
+﻿Interferencias · interferencias y pasos de muro
+
+INTERFERENCIAS
+N.º;Conducto;Medida;Con;Tipo;X;Y;Z;Solape vertical (mm)
+1;Red Extracción T1;Ø250;Red Impulsión T1;conducto;5875;150;2800;250
+2;Red Impulsión T1;Ø300;Planta 1 · PILARES #1;pilar;4198;150;2800;300
+3;Red Impulsión T1;Ø300;Planta 1 · VIGAS #1;viga;12150;150;2800;300
+
+PASOS DE MURO
+Conducto;Medida;Capa del muro;X;Y;Z eje;Hueco (holgura 50 mm por lado)
+Red Impulsión T1;Ø300;MUROS;8000;0;2800;Ø400 (o 400x400)
+
