@@ -1238,3 +1238,16 @@ def test_tramo_sube_de_alto_para_que_quepa_la_rejilla():
     net.settings.fixed_height = 150
     res = solve(net)
     assert any("más alta que el conducto" in w for w in res.warnings)
+
+
+def test_tramo_subido_puede_abrirse_en_pantalon():
+    """El alto subido por la rejilla no es del técnico: bajo la altura libre el tramo aún puede ir en pantalón."""
+    st = Settings(shape="rectangular", system="extraccion", vmax_main=5.0, vmax_branch=4.0)
+    net = Network.from_lines([((0, 0, 2350), (8800, 0, 2350))], st, split_points=[(4000, 0, 2350), (8000, 0, 2350)])
+    for i, x in enumerate((4000, 8000)):
+        net.add_terminal((x, 0, 2350), 3600, name=f"R-{i + 1:02d}", model="KOOLAIR 20-45-H", size="800x200")
+    net.set_source((0, 0, 2350))
+    net.floors_clear = [(0.0, 2200.0)]                    # alto ≤ 300 mm por la altura libre
+    res = solve(net)
+    assert res.segments["T1"].section.n == 2 and res.segments["T1"].section.b == 300
+    assert not [w for w in res.warnings if "ninguna medida cumple" in w]

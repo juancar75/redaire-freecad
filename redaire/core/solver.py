@@ -608,6 +608,7 @@ def solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         net2 = copy.deepcopy(net2)
         for sid, h in raise_h.items():
             net2.segments[sid].fixed_h = h
+            net2.segments[sid].raised = True          # no es del técnico: puede abrirse en pantalón
         res = _solve(net2, cfg, library)
         res.warnings.append("Alto del conducto subido para que quepan las rejillas: " + ", ".join(
             f"{sid} a {h:.0f} mm" for sid, h in sorted(raise_h.items())) +
@@ -1037,7 +1038,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                 else:
                     warnings.append(f"Tramo {sid}: no cabe ninguna medida con alto ≤ {lim[0]:.0f} mm "
                                     f"({lim[1]})")
-            if seg.fixed_h or fw:
+            if (seg.fixed_h and not getattr(seg, "raised", False)) or fw:
                 sr.locked = True                      # una cota fijada por el usuario: la otra la calcula
                 sr.lock = "alto" if seg.fixed_h else "ancho"
             if lining:
