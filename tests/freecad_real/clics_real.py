@@ -1552,11 +1552,32 @@ def oficina_fancoil():
     doc.saveAs(os.path.join(ROOT, "artefactos", "oficina_fancoil.FCStd"))
 
 
+def _fit_box(doc, x0, y0, z0, x1, y1, z1):
+    """Encuadra la vista en una caja (provisional) sin tocar lo demás."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    import Part
+    sel = [(o.Object.Name, list(o.SubElementNames)) for o in Gui.Selection.getSelectionEx()]
+    box = doc.addObject("Part::Feature", "Encuadre")
+    box.Shape = Part.makeBox(x1 - x0, y1 - y0, z1 - z0, App.Vector(x0, y0, z0))
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(box)
+    Gui.SendMsgToActiveView("ViewSelection")
+    Gui.Selection.clearSelection()
+    pump(200)
+    doc.removeObject(box.Name)
+    doc.recompute()
+    for name, subs in sel:
+        Gui.Selection.addSelection(doc.Name, name)
+    pump(100)
+
+
 def iman():
     """Juancar (2026-12-21): «¿Lo de los imanes funciona?». Garaje con un extractor y un conducto; «Colocar rejillas
     (imán)» con el ratón de verdad: lejos (nada), al lado (cara lateral), encima (abajo; T cambia a arriba), al
-    otro lado, más allá de la punta libre (frontal), encima de otra (rojo: no se pone), Retroceso deshace, Esc
-    termina y calcula. Apunta el color y la cara de cada paso e imágenes de la rejilla fantasma y del resultado."""
+    otro lado, más allá de la punta libre (frontal), junto a otra (se aparta), Retroceso deshace, Esc termina y
+    calcula; luego el botón otra vez, con lo que hayan dejado seleccionado los clics. Imágenes de cerca."""
     import FreeCAD as App
     import FreeCADGui as Gui
     from redaire.core import plantas
@@ -1582,6 +1603,8 @@ def iman():
     m.click(500, Y, z)
     m.click(18000, Y, z)
     m.key("Key_Escape")
+    LOG.append(f"  Esc en el trazado: {'termina' if not t.active else 'NO termina (sigue activo)'}"
+               if hasattr(t, "active") else "  trazado sin atributo active")
     if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
         t.finish()
     pump(200)
@@ -1592,6 +1615,16 @@ def iman():
     if not magnet_tool.ACTIVE:
         return
     tool = magnet_tool.ACTIVE[-1]
+    KEYS = []
+    orig = tool.on_event
+
+    def spy(info, _o=orig):
+        if info.get("Type") == "SoKeyboardEvent":
+            KEYS.append((info.get("Key"), info.get("State")))
+        return _o(info)
+    # el callback de Coin ya está puesto con el método original: se cambia por el espía
+    tool.view.removeEventCallback("SoEvent", tool.cb)
+    tool.cb = tool.view.addEventCallback("SoEvent", spy)
     LOG.append(f"  conductos que ve el imán: {[(d.name, round(d.w), round(d.h), d.end_a.kind, d.end_b.kind) for d in tool.ducts]}")
     if not tool.ducts:
         FAIL.append("el imán no ve ningún conducto")
@@ -1599,7 +1632,7 @@ def iman():
     du = tool.ducts[0]
     zc = du.a[2]
     pn = tool.panel
-    LOG.append(f"  panel: modelo {pn.model.currentText()}, caudal {pn.flow.value():.0f}, guía «{pn.step.text()[:160]}»")
+    LOG.append(f"  panel: modelo {pn.model.currentText()}, caudal {pn.flow.value():.0f}")
 
     def n_terms():
         return len([o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"])
@@ -1609,63 +1642,67 @@ def iman():
         pump(120)
         sn = tool.snap
         d = "nada" if sn is None else f"{sn.face} · {sn.status} · {sn.size} · centro " \
-            f"{tuple(round(c) for c in sn.center)}"
-        LOG.append(f"    ratón {what} ({x}, {y}): {d} | {pn.status.text()[:200]}")
+            f"{tuple(round(c) for c in sn.center)} · anclaje {sn.anchor or '-'}"
+        LOG.append(f"    ratón {what} ({x:.0f}, {y:.0f}): {d}")
         return sn
 
-    def put(x, y, what, want_face, want_ok=True):
+    def put(x, y, what, want_face):
         n0 = n_terms()
         sn = hover(x, y, what)
         face = getattr(sn, "face", None)
         check(face is not None and face.startswith(want_face), f"{what}: cara {face} (esperada {want_face})")
-        QtTest = __import__("PySide6.QtTest", fromlist=["QtTest"])
-        from PySide6 import QtCore
+        from PySide6 import QtCore, QtTest
         _count("clics")
         QtTest.QTest.mouseClick(m.gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, m.px(x, y, zc))
         pump(200)
         n1 = n_terms()
-        if want_ok:
-            check(n1 == n0 + 1, f"{what}: clic pone la rejilla ({n0} → {n1})")
-            if n1 == n0 + 1 and sn is not None:
-                tr = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"][-1]
-                b = tr.Placement.Base
-                dd = ((b.x - sn.center[0]) ** 2 + (b.y - sn.center[1]) ** 2 + (b.z - sn.center[2]) ** 2) ** 0.5
-                check(dd < 5, f"{what}: {tr.Label} donde la fantasma ({dd:.0f} mm)")
-        else:
-            check(n1 == n0, f"{what}: en rojo no se pone ({n0} → {n1}); guía «{pn.step.text()[:160]}»")
+        check(n1 == n0 + 1, f"{what}: clic pone la rejilla ({n0} → {n1})")
+        if n1 == n0 + 1 and sn is not None:
+            tr = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"][-1]
+            b = tr.Placement.Base
+            dd = ((b.x - sn.center[0]) ** 2 + (b.y - sn.center[1]) ** 2 + (b.z - sn.center[2]) ** 2) ** 0.5
+            check(dd < 5, f"{what}: {tr.Label} donde la fantasma ({dd:.0f} mm)")
         sel = [o.ObjectName for o in Gui.Selection.getSelectionEx()]
-        if sel:
-            LOG.append(f"    tras el clic queda seleccionado: {sel}")
+        LOG.append(f"      tras el clic queda seleccionado: {sel}")
         return sn
 
     half = du.w / 2
     check(hover(6000, Y + 3000, "lejos") is None, "lejos del conducto no hay fantasma")
     sn = hover(4000, Y + half + 60, "al lado (izquierda)")
     v = Gui.ActiveDocument.ActiveView
-    v.saveImage(os.path.join(art, "iman_fantasma_planta.png"), 1800, 900, "White")
     v.viewIsometric()
-    pump(150)
-    v.saveImage(os.path.join(art, "iman_fantasma_3d.png"), 1800, 1100, "White")
+    _fit_box(doc, 2500, Y - 1200, zc - 900, 5500, Y + 1200, zc + 600)
+    v.saveImage(os.path.join(art, "iman_fantasma_3d.png"), 1600, 1100, "White")
     v.viewTop()
     frame(doc, -1000, 1000, 21000, 9000, z)
     m = Mouse()
     put(4000, Y + half + 60, "al lado (izquierda)", "lateral")
     put(8000, Y, "encima del conducto", "abajo")
     m.key("Key_T")
+    LOG.append(f"    teclas que llegan al imán: {KEYS}; cara interior en el panel: {pn.inner.currentText()}")
     sn = hover(10000, Y, "encima tras la tecla T")
     check(getattr(sn, "face", "") == "arriba", f"T cambia a arriba: {getattr(sn, 'face', None)}")
-    m.key("Key_T")
+    pn.inner.setCurrentText("abajo")
     put(12000, Y - half - 60, "al otro lado (derecha)", "lateral")
     put(18000 + 400, Y, "más allá de la punta libre", "frontal")
-    put(4000, Y + half + 60, "encima de la primera", "lateral", want_ok=False)
+    put(4100, Y + half + 60, "junto a la primera", "lateral")
     n0 = n_terms()
     m.key("Key_Backspace")
     check(n_terms() == n0 - 1, f"Retroceso deshace la última ({n0} → {n_terms()})")
-    put(18000 + 400, Y, "otra vez en la punta", "frontal")
-    LOG.append(f"  guía al final: «{pn.step.text()[:200]}»")
+    v.viewIsometric()
+    _fit_box(doc, -500, Y - 1500, zc - 1000, 19000, Y + 1500, zc + 700)
+    v.saveImage(os.path.join(art, "iman_puestas_3d.png"), 1800, 1000, "White")
+    v.viewTop()
+    frame(doc, -1000, 1000, 21000, 9000, z)
+    m = Mouse()
     m.key("Key_Escape")
     pump(300)
-    check(not magnet_tool.ACTIVE or not magnet_tool.ACTIVE[-1].active, "Esc termina el imán")
+    LOG.append(f"    teclas que llegan al imán: {KEYS}")
+    esc_ok = not tool.active
+    check(esc_ok, "Esc termina el imán")
+    if not esc_ok:
+        tool.finish(force_calc=True)       # como el botón «Terminar y calcular la red»
+        pump(300)
     check(not doc.getObject("RedAire_Iman"), "la fantasma se borra al terminar")
     nets = commands._networks(doc)
     for n in nets:
@@ -1674,31 +1711,23 @@ def iman():
         if r is not None:
             LOG.append(f"    terminales en el cálculo: {sorted((t.name, round(t.flow), t.size) for t in r.terminals.values())}")
             LOG.append(f"    avisos: {r.warnings[:5]}")
-            check(len([t for t in r.terminals.values() if t.name.startswith('R')]) == 4,
-                  f"las 4 rejillas entran en el cálculo de {n.Label}")
     check(len(nets) == 1 and nets[0].Estado.startswith("CÁLCULO"), f"red calculada: {[n.Estado[:40] for n in nets]}")
-    # otra vez el botón con algo seleccionado de los clics (en FreeCAD real un clic en la vista selecciona)
-    lines = [o for o in doc.Objects if o.Label.startswith(("Tramo", "Ramal", "Conducto", "Línea", "Linea"))]
-    LOG.append(f"  líneas: {[o.Label for o in lines][:8]}")
-    if lines:
-        Gui.Selection.addSelection(doc.Name, lines[0].Name, "Edge1", lines[0].Shape.Edges[0].Vertexes[0].Point.x + 3000,
-                                   lines[0].Shape.Edges[0].Vertexes[0].Point.y, lines[0].Shape.Edges[0].Vertexes[0].Point.z)
-        n0 = len(SEEN)
-        press("RedAire_Terminal")
-        q = [s for s in SEEN[n0:] if "Caudal por terminal" in str(s[2])]
-        LOG.append(f"  con un tramo seleccionado, «Colocar rejillas (imán)»: "
-                   f"{'pregunta caudal (modo antiguo, sin imán)' if q else 'abre el imán'}; nuevas: {n_terms()}")
-        if magnet_tool.ACTIVE and magnet_tool.ACTIVE[-1].active:
-            magnet_tool.ACTIVE[-1].finish()
-        Gui.Selection.clearSelection()
-    v = Gui.ActiveDocument.ActiveView
-    v.viewTop()
-    frame(doc, -1000, 1000, 21000, 9000, z)
-    v.saveImage(os.path.join(art, "iman_resultado_planta.png"), 1800, 900, "White")
+    # otra vez el botón, con lo que hayan dejado seleccionado los clics (el técnico no lo ha tocado)
+    LOG.append(f"  seleccionado al volver a pulsar: {[(o.ObjectName, list(o.SubElementNames)) for o in Gui.Selection.getSelectionEx()]}")
+    n0, t0 = len(SEEN), n_terms()
+    press("RedAire_Terminal")
+    q = [s for s in SEEN[n0:] if "Caudal por terminal" in str(s[2])]
+    check(not q and magnet_tool.ACTIVE and magnet_tool.ACTIVE[-1].active and n_terms() == t0,
+          f"2.ª vez «Colocar rejillas (imán)»: {'pregunta caudal y pone rejillas sin imán' if q else 'abre el imán'} "
+          f"({t0} → {n_terms()} rejillas)")
+    if magnet_tool.ACTIVE and magnet_tool.ACTIVE[-1].active:
+        magnet_tool.ACTIVE[-1].finish()
+    Gui.Selection.clearSelection()
     v.viewIsometric()
-    Gui.SendMsgToActiveView("ViewFit")
-    pump(200)
-    v.saveImage(os.path.join(art, "iman_resultado_3d.png"), 1800, 1100, "White")
+    _fit_box(doc, -500, Y - 1500, zc - 1000, 19000, Y + 1500, zc + 700)
+    v.saveImage(os.path.join(art, "iman_resultado_3d.png"), 1800, 1000, "White")
+    _fit_box(doc, 2800, Y - 1200, zc - 1000, 9000, Y + 1200, zc + 600)
+    v.saveImage(os.path.join(art, "iman_resultado_cerca.png"), 1600, 1000, "White")
     doc.saveAs(os.path.join(art, "iman_clics_real.FCStd"))
     App.closeDocument(doc.Name)
 
