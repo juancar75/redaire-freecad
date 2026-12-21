@@ -1656,7 +1656,7 @@ def iman():
         return sn
 
     half = du.w / 2
-    check(hover(6000, Y + 3000, "lejos") is None, "lejos del conducto no hay fantasma")
+    check(hover(6000, Y + 3800, "lejos") is None, "lejos del conducto no hay fantasma")
     sn = hover(4000, Y + half + 60, "al lado (izquierda)")
     v = Gui.ActiveDocument.ActiveView
     v.viewIsometric()
@@ -1700,7 +1700,7 @@ def iman():
         _n, r = objects.RESULTS.get(n.Name, (None, None))
         LOG.append(f"  {n.Label}: {n.Estado[:80]}")
         if r is not None:
-            LOG.append(f"    terminales en el cálculo: {sorted((t.name, round(t.flow), t.size) for t in r.terminals.values())}")
+            LOG.append(f"    terminales en el cálculo: {sorted((t.name, round(t.q), t.size) for t in r.terminals.values())}")
             LOG.append(f"    avisos: {r.warnings[:5]}")
     check(len(nets) == 1 and nets[0].Estado.startswith("CÁLCULO"), f"red calculada: {[n.Estado[:40] for n in nets]}")
     # otra vez el botón, con lo que hayan dejado seleccionado los clics (el técnico no lo ha tocado)

@@ -51,6 +51,13 @@ def key_once(down: set, info: dict) -> str:
     return ""
 
 
+def _clear_selection() -> None:
+    try:
+        Gui.Selection.clearSelection()
+    except Exception:
+        pass
+
+
 # ---------------------------------------------------------------------- tramos
 def build_ducts(doc):
     """Tramos rectos calculados (sin cuellos ni ramales de terminal) como ``magnet.Duct``."""
@@ -404,6 +411,8 @@ class MagnetTool:
             self.mouse = info["Position"]
             self.refresh()
             self.place()
+        elif t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "UP":
+            _clear_selection()                # en FreeCAD real el clic selecciona el conducto o el cuello
         elif t == "SoKeyboardEvent":
             k = key_once(self.keys_down, info)
             if not k:
@@ -432,10 +441,6 @@ class MagnetTool:
         objects.end(self.doc)
         self.placed.append((made, list(self.ducts)))
         self.ducts = magnet.split(self.ducts, sn, getattr(made[-1], "Label", ""))
-        try:                                  # el clic también selecciona (fantasma, cuello o conducto) en
-            Gui.Selection.clearSelection()    # FreeCAD real: la siguiente vez el botón iría sin imán
-        except Exception:
-            pass
         _set_param("ImanCaudal", p.flow.value())
         _set_param("ImanBiflex", p.drop.value())
         _sparam("ImanModelo", p.model.currentText())
@@ -527,7 +532,8 @@ class MagnetTool:
             calc = self.panel.calc.isChecked()
         except RuntimeError:                  # panel ya cerrado por FreeCAD (casilla marcada por defecto)
             calc = True
-        if close:
+        _clear_selection()                    # lo que dejaron seleccionado los clics: la siguiente vez el botón
+        if close:                             # «Colocar rejillas (imán)» lo tomaría por puntos pinchados (sin imán)
             try:
                 Gui.Control.closeDialog()
             except Exception:

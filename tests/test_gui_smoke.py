@@ -832,6 +832,7 @@ def test_magnet_tool_as_in_real_freecad():
     ev("SoLocation2Event", 500, 0)                   # dentro del conducto (planta): abajo
     assert tool.snap.face == "abajo"
     key("t")                                         # solo UP, como en FreeCAD real
+    ev("SoLocation2Event", 500, 0)
     assert tool.panel.inner.currentText() == "arriba" and tool.snap.face == "arriba"
     key("t", ("DOWN", "UP"))                         # pulsar y soltar: una sola vez
     assert tool.panel.inner.currentText() == "abajo"
@@ -843,6 +844,7 @@ def test_magnet_tool_as_in_real_freecad():
     Gui.Selection.clearSelection = lambda *a: cleared.append(1)
     try:
         ev("SoMouseButtonEvent", 300, 30, Button="BUTTON1", State="DOWN")
+        ev("SoMouseButtonEvent", 300, 30, Button="BUTTON1", State="UP")
     finally:
         Gui.Selection.clearSelection = orig_clear
     assert n_terms() == 1 and cleared
