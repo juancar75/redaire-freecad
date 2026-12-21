@@ -1,0 +1,53 @@
+== Rejillas con imán (garaje)
+    [RedAire_GarageSetup] cuadro «RedAire · Datos del garaje»: Rellena cada planta. Con esto se calcula el caudal exigido (HS 3 / SI 3-8), el reparto en las rejillas y la comprobación del CTE. El municipio fija la detección
+  vista 3D: 866×1334 px, 54 mm/px
+  Esc en el trazado: termina
+OK «Colocar rejillas (imán)» abre el imán: 1
+  conductos que ve el imán: [('Conducto (medida provisional)', 400, 300, 'pieza', 'libre')]
+  panel: modelo KOOLAIR 20-45-H, caudal 300
+    ratón lejos (6000, 8000): nada
+OK lejos del conducto no hay fantasma
+    ratón al lado (izquierda) (4000, 5260): lateral izquierda · ok · 400x200 · centro (3960, 5246, -400) · anclaje -
+  vista 3D: 866×1334 px, 42 mm/px
+    ratón al lado (izquierda) (4000, 5260): lateral izquierda · ok · 400x200 · centro (4010, 5246, -400) · anclaje -
+OK al lado (izquierda): cara lateral izquierda (esperada lateral)
+OK al lado (izquierda): clic pone la rejilla (0 → 1)
+OK al lado (izquierda): R-01 donde la fantasma (0 mm)
+      tras el clic queda seleccionado: ['Cuello']
+    ratón encima del conducto (8000, 5000): abajo · ok · 400x200 · centro (7960, 4946, -650) · anclaje -
+OK encima del conducto: cara abajo (esperada abajo)
+OK encima del conducto: clic pone la rejilla (1 → 2)
+OK encima del conducto: R-02 donde la fantasma (0 mm)
+      tras el clic queda seleccionado: ['Conducto']
+    teclas que llegan al imán: [('t', 'UP')]; cara interior en el panel: abajo
+    ratón encima tras la tecla T (10000, 5000): abajo · ok · 400x200 · centro (10010, 4946, -650) · anclaje -
+    ratón al otro lado (derecha) (12000, 4740): lateral derecha · ok · 400x200 · centro (12010, 4646, -400) · anclaje -
+OK al otro lado (derecha): cara lateral derecha (esperada lateral)
+OK al otro lado (derecha): clic pone la rejilla (2 → 3)
+OK al otro lado (derecha): R-03 donde la fantasma (0 mm)
+      tras el clic queda seleccionado: ['Cuello002']
+    ratón más allá de la punta libre (18400, 5000): frontal · ok · 400x200 · centro (18025, 4946, -400) · anclaje -
+OK más allá de la punta libre: cara frontal (esperada frontal)
+OK más allá de la punta libre: clic pone la rejilla (3 → 4)
+OK más allá de la punta libre: R-04 donde la fantasma (0 mm)
+      tras el clic queda seleccionado: []
+    ratón junto a la primera (4100, 5260): lateral izquierda · ok · 400x200 · centro (4510, 5246, -400) · anclaje -
+OK junto a la primera: cara lateral izquierda (esperada lateral)
+OK junto a la primera: clic pone la rejilla (4 → 5)
+OK junto a la primera: R-05 donde la fantasma (0 mm)
+      tras el clic queda seleccionado: ['RedAire_Iman']
+  vista 3D: 866×1334 px, 42 mm/px
+    teclas que llegan al imán: [('t', 'UP'), ('BACKSPACE', 'UP'), ('ESCAPE', 'DOWN')]
+OK Esc termina el imán
+OK la fantasma se borra al terminar
+  Red Extracción: PENDIENTE: aún sin rejillas. Sigue el conducto desde su punta y pon las rejillas
+  seleccionado al volver a pulsar: []
+    [RedAire_Terminal] pregunta «RedAire · Boca libre del ventilador»: Extractor (extracción): la red va por la otra boca.
+¿Qué lleva la descarga?
+
+conducto = acoplamiento elástico a otro conducto; persiana, visera o rejilla = las del catálogo para este modelo.
+OK 2.ª vez «Colocar rejillas (imán)»: abre el imán (5 → 5 rejillas)
+FALLO T cambia a arriba: abajo
+FALLO Retroceso deshace la última (5 → 5)
+FALLO red calculada: ['PENDIENTE: aún sin rejillas. Sigue el co']
+RESULTADO: FALLOS 3
