@@ -411,8 +411,6 @@ class MagnetTool:
             self.mouse = info["Position"]
             self.refresh()
             self.place()
-        elif t == "SoMouseButtonEvent" and info.get("Button") == "BUTTON1" and info.get("State") == "UP":
-            _clear_selection()                # en FreeCAD real el clic selecciona el conducto o el cuello
         elif t == "SoKeyboardEvent":
             k = key_once(self.keys_down, info)
             if not k:

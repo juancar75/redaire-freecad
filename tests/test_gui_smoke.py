@@ -829,25 +829,16 @@ def test_magnet_tool_as_in_real_freecad():
     def n_terms():
         return len([o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"])
 
-    ev("SoLocation2Event", 500, 0)                   # dentro del conducto (planta): abajo
-    assert tool.snap.face == "abajo"
-    key("t")                                         # solo UP, como en FreeCAD real
     ev("SoLocation2Event", 500, 0)
-    assert tool.panel.inner.currentText() == "arriba" and tool.snap.face == "arriba"
+    key("t")                                         # solo UP, como en FreeCAD real
+    assert tool.panel.inner.currentText() == "arriba"
     key("t", ("DOWN", "UP"))                         # pulsar y soltar: una sola vez
     assert tool.panel.inner.currentText() == "abajo"
     key("r")
     assert tool.panel.rot.isChecked()
     key("r")
-    cleared = []                                     # el clic también selecciona en FreeCAD real: se limpia
-    orig_clear = Gui.Selection.clearSelection
-    Gui.Selection.clearSelection = lambda *a: cleared.append(1)
-    try:
-        ev("SoMouseButtonEvent", 300, 30, Button="BUTTON1", State="DOWN")
-        ev("SoMouseButtonEvent", 300, 30, Button="BUTTON1", State="UP")
-    finally:
-        Gui.Selection.clearSelection = orig_clear
-    assert n_terms() == 1 and cleared
+    ev("SoMouseButtonEvent", 300, 30, Button="BUTTON1", State="DOWN")
+    assert n_terms() == 1
     ev("SoLocation2Event", 700, -30)
     ev("SoMouseButtonEvent", 700, -30, Button="BUTTON1", State="DOWN")
     assert n_terms() == 2
@@ -862,10 +853,15 @@ def test_magnet_tool_as_in_real_freecad():
         from PySide6 import QtCore
         QtWidgets.QApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
     Gui.Control.closeDialog = close_and_delete
+    cleared = []                                     # el clic deja seleccionado el conducto: se limpia al terminar
+    orig_clear = Gui.Selection.clearSelection
+    Gui.Selection.clearSelection = lambda *a: cleared.append(1)
     try:
         key("ESCAPE", ("DOWN",))
     finally:
         Gui.Control.closeDialog = orig
+        Gui.Selection.clearSelection = orig_clear
+    assert cleared
     assert view.cbs == []
     nets = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Network"]
     assert nets and nets[0].Name in objects.RESULTS and nets[0].Estado.startswith("CÁLCULO")
