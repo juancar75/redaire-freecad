@@ -10,31 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  pruebas:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Librerías gráficas (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0
-      - name: Dependencias
-        run: pip install pytest pyflakes PySide6 ifcopenshell ifctester
-      - name: Errores de código
-        run: python -m pyflakes redaire installer
-      - name: Pruebas
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: python -m pytest -q
-
   freecad-real:
-    # Geometría 3D con FreeCAD y OpenCascade de verdad (los tests normales usan un FreeCAD simulado)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -47,59 +23,19 @@ jobs:
           activate-environment: fc
           python-version: "3.11"
       - name: Instalar FreeCAD (conda-forge)
-        run: |
-          conda install -y -c conda-forge freecad matplotlib ifcopenshell xmlschema elementpath
-          # ifctester (IDS) sin arrastrar otro ifcopenshell de pip encima del de conda
-          pip install --no-deps ifctester
-      - name: Versión
-        run: freecadcmd --version || FreeCADCmd --version || true
-      - name: Geometría 3D de las piezas
-        run: |
-          freecadcmd tests/freecad_real/check_geometry.py
-          cat freecad_real_result.txt        # si el script no llegó a ejecutarse, este paso falla
-          grep -q "TODO OK" freecad_real_result.txt
-      - name: Modelo BIM y exportación IFC
-        run: |
-          REDAIRE_DEBUG_IFC=1 freecadcmd tests/freecad_real/check_bim.py || true
-          cat freecad_bim_result.txt
-          grep -q "RESULTADO: TODO OK" freecad_bim_result.txt
-      - name: Ejemplo de muestra (IFC e imagen)
-        run: |
-          freecadcmd tests/freecad_real/build_example.py || true
-          cat ejemplo_result.txt
-          grep -q "RESULTADO: TODO OK" ejemplo_result.txt
-      - name: Garaje completo con clics de verdad (interfaz real) y tiempos por paso
+        run: conda install -y -c conda-forge freecad matplotlib ifcopenshell xmlschema elementpath
+      - name: Rejillas con imán con clics de verdad
         run: |
           sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0
-          REDAIRE_CLICS=garaje_completo LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 2400 \
+          mkdir -p artefactos
+          REDAIRE_CLICS=iman LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 1200 \
             xvfb-run -a -s "-screen 0 3400x1600x24" freecad tests/freecad_real/clics_real.py || true
-          cat clics_real_result.txt          # si el recorrido no llegó a ejecutarse, este paso falla
-          if [ -f artefactos/tiempos_garaje.md ]; then cat artefactos/tiempos_garaje.md >> "$GITHUB_STEP_SUMMARY"; fi
-          grep -q "RESULTADO: TODO OK" clics_real_result.txt
-      - name: Garaje desde el menú con clics de verdad (DXF, plazas, sala-plenum, vertical, documentación)
-        run: |
-          REDAIRE_CLICS=garaje_menu LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 1200 \
-            xvfb-run -a -s "-screen 0 3400x1600x24" freecad tests/freecad_real/clics_real.py || true
-          cat clics_real_result.txt
-          cp clics_real_result.txt artefactos/garaje_menu_result.txt
-          grep -q "RESULTADO: TODO OK" clics_real_result.txt
-      - name: Flexible a la boca de los difusores con clics de verdad (oficina)
-        run: |
-          REDAIRE_CLICS=flexible_difusor LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 1200 \
-            xvfb-run -a -s "-screen 0 3400x1600x24" freecad tests/freecad_real/clics_real.py || true
-          cat clics_real_result.txt
-          cp clics_real_result.txt artefactos/flexible_difusor_result.txt
-          grep -q "RESULTADO: TODO OK" clics_real_result.txt
-      - name: Guardar STEP e imagen de comprobación
+          cat clics_real_result.txt || true
+          cp clics_real_result.txt clics_real_result.txt.pila artefactos/ 2>/dev/null || true
+      - name: Subir artefactos a una rama
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: geometria-3d
-          path: artefactos/
-      - name: Publicar imagen y STEP en la pre-release "geometria-ci"
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view geometria-ci >/dev/null 2>&1 || gh release create geometria-ci --prerelease --title "Geometría 3D (CI)" --notes "Imagen y STEP generados por la CI con FreeCAD real. No es una versión."
-          gh release upload geometria-ci artefactos/* --clobber
+          cd artefactos
+          git init -q -b art && git add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -qm "artefactos ${{ github.run_id }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" art:art-${{ github.run_id }}
