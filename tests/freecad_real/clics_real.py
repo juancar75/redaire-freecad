@@ -1712,6 +1712,23 @@ def iman():
             LOG.append(f"    terminales en el cálculo: {sorted((t.name, round(t.flow), t.size) for t in r.terminals.values())}")
             LOG.append(f"    avisos: {r.warnings[:5]}")
     check(len(nets) == 1 and nets[0].Estado.startswith("CÁLCULO"), f"red calculada: {[n.Estado[:40] for n in nets]}")
+    for n in nets:                          # por qué: lo que ve la red
+        LOG.append(f"  {n.Label}: LineasAuto={getattr(n, 'LineasAuto', None)} Lineas={[o.Label for o in (n.Lineas or [])]}")
+        try:
+            net, w = n.Proxy.build_network(n)
+            LOG.append(f"    red: {len(net.nodes)} nudos, {len(net.segments)} tramos, {len(net.terminals)} terminales, "
+                       f"fuente {getattr(net.source, 'node', None)}; avisos {w[:4]}")
+        except Exception as e:  # noqa: BLE001
+            LOG.append(f"    build_network: {type(e).__name__}: {e}")
+    for o in doc.Objects:
+        sh = getattr(o, "Shape", None)
+        if o.TypeId == "Part::Feature" and sh is not None and not sh.isNull() and len(sh.Edges) == 1 \
+                and not objects.proxy_type(o):
+            e = sh.Edges[0]
+            LOG.append(f"    línea {o.Label}: {tuple(round(c) for c in e.Vertexes[0].Point)} → "
+                       f"{tuple(round(c) for c in e.Vertexes[-1].Point)} circuito {objects.line_system(o)!r}")
+        elif objects.proxy_type(o) in ("RedAire_Terminal", "RedAire_Source"):
+            LOG.append(f"    {objects.proxy_type(o)} {o.Label}: {tuple(round(c) for c in o.Placement.Base)}")
     # otra vez el botón, con lo que hayan dejado seleccionado los clics (el técnico no lo ha tocado)
     LOG.append(f"  seleccionado al volver a pulsar: {[(o.ObjectName, list(o.SubElementNames)) for o in Gui.Selection.getSelectionEx()]}")
     n0, t0 = len(SEEN), n_terms()
