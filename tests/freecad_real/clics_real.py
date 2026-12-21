@@ -1551,6 +1551,177 @@ def oficina_fancoil():
     doc.recompute()
     doc.saveAs(os.path.join(ROOT, "artefactos", "oficina_fancoil.FCStd"))
 
+def _fit_box(doc, x0, y0, z0, x1, y1, z1):
+    """Encuadra la vista en una caja (provisional) sin tocar lo demás."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    import Part
+    sel = [(o.Object.Name, list(o.SubElementNames)) for o in Gui.Selection.getSelectionEx()]
+    box = doc.addObject("Part::Feature", "Encuadre")
+    box.Shape = Part.makeBox(x1 - x0, y1 - y0, z1 - z0, App.Vector(x0, y0, z0))
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(box)
+    Gui.SendMsgToActiveView("ViewSelection")
+    Gui.Selection.clearSelection()
+    pump(200)
+    doc.removeObject(box.Name)
+    doc.recompute()
+    for name, subs in sel:
+        Gui.Selection.addSelection(doc.Name, name)
+    pump(100)
+
+
+def iman():
+    """Juancar (2026-12-21): «¿Lo de los imanes funciona?». Garaje con un extractor y un conducto; «Colocar rejillas
+    (imán)» con el ratón de verdad: lejos (nada), al lado (cara lateral), encima (abajo; T cambia a arriba), al
+    otro lado, más allá de la punta libre (frontal), junto a otra (se aparta), Retroceso deshace, Esc termina y
+    calcula; luego el botón otra vez, con lo que hayan dejado seleccionado los clics. Imágenes de cerca."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    from redaire.core import plantas
+    from redaire.gui import ambientes, commands, floor_wizard, floors, magnet_tool, objects, route_tool, start
+    LOG.append("== Rejillas con imán (garaje)")
+    art = os.path.join(ROOT, "artefactos")
+    doc = start.start(None, "garaje")
+    App.setActiveDocument(doc.Name)
+    floor_wizard.apply_plan(doc, plantas.plan(1, 0, baja=False, libre=2900.0))
+    f = floors.floors(doc)[0]
+    floors.activate(f)
+    z = float(f.Cota)
+    press("RedAire_GarageSetup")
+    ambientes.apply_garage_rows(doc, {f.Label: {"Plazas": 20}})
+    frame(doc, -1000, 1000, 21000, 9000, z)
+    m = Mouse()
+    Y = 5000
+    press("RedAire_GarageExtractor")
+    m.click(500, Y, z)
+    press("RedAire_Route")
+    t = route_tool.ACTIVE[-1]
+    m.move(500, Y, z)
+    m.click(500, Y, z)
+    m.click(18000, Y, z)
+    m.key("Key_Escape")
+    LOG.append(f"  Esc en el trazado: {'termina' if not t.active else 'NO termina (sigue activo)'}"
+               if hasattr(t, "active") else "  trazado sin atributo active")
+    if route_tool.ACTIVE and route_tool.ACTIVE[-1] is t:
+        t.finish()
+    pump(200)
+    Gui.Selection.clearSelection()
+    press("RedAire_Terminal")
+    pregunta = [s for s in SEEN if "Caudal por terminal" in str(s[2])]
+    check(bool(magnet_tool.ACTIVE) and not pregunta, f"«Colocar rejillas (imán)» abre el imán: {len(magnet_tool.ACTIVE)}")
+    if not magnet_tool.ACTIVE:
+        return
+    tool = magnet_tool.ACTIVE[-1]
+    LOG.append(f"  conductos que ve el imán: {[(d.name, round(d.w), round(d.h), d.end_a.kind, d.end_b.kind) for d in tool.ducts]}")
+    if not tool.ducts:
+        FAIL.append("el imán no ve ningún conducto")
+        return
+    du = tool.ducts[0]
+    zc = du.a[2]
+    pn = tool.panel
+    LOG.append(f"  panel: modelo {pn.model.currentText()}, caudal {pn.flow.value():.0f}")
+
+    def n_terms():
+        return len([o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"])
+
+    def hover(x, y, what):
+        m.move(x, y, zc)
+        pump(120)
+        sn = tool.snap
+        d = "nada" if sn is None else f"{sn.face} · {sn.status} · {sn.size} · centro " \
+            f"{tuple(round(c) for c in sn.center)} · anclaje {sn.anchor or '-'}"
+        LOG.append(f"    ratón {what} ({x:.0f}, {y:.0f}): {d}")
+        return sn
+
+    def put(x, y, what, want_face):
+        n0 = n_terms()
+        sn = hover(x, y, what)
+        face = getattr(sn, "face", None)
+        check(face is not None and face.startswith(want_face), f"{what}: cara {face} (esperada {want_face})")
+        from PySide6 import QtCore, QtTest
+        _count("clics")
+        QtTest.QTest.mouseClick(m.gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, m.px(x, y, zc))
+        pump(200)
+        n1 = n_terms()
+        check(n1 == n0 + 1, f"{what}: clic pone la rejilla ({n0} → {n1})")
+        if n1 == n0 + 1 and sn is not None:
+            tr = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"][-1]
+            b = tr.Placement.Base
+            dd = ((b.x - sn.center[0]) ** 2 + (b.y - sn.center[1]) ** 2 + (b.z - sn.center[2]) ** 2) ** 0.5
+            check(dd < 5, f"{what}: {tr.Label} donde la fantasma ({dd:.0f} mm)")
+        sel = [o.ObjectName for o in Gui.Selection.getSelectionEx()]
+        LOG.append(f"      tras el clic queda seleccionado: {sel}")
+        return sn
+
+    half = du.w / 2
+    check(hover(6000, Y + 3000, "lejos") is None, "lejos del conducto no hay fantasma")
+    sn = hover(4000, Y + half + 60, "al lado (izquierda)")
+    v = Gui.ActiveDocument.ActiveView
+    v.viewIsometric()
+    _fit_box(doc, 2500, Y - 1200, zc - 900, 5500, Y + 1200, zc + 600)
+    v.saveImage(os.path.join(art, "iman_fantasma_3d.png"), 1600, 1100, "White")
+    v.viewTop()
+    frame(doc, -1000, 1000, 21000, 9000, z)
+    m = Mouse()
+    put(4000, Y + half + 60, "al lado (izquierda)", "lateral")
+    put(8000, Y, "encima del conducto", "abajo")
+    m.key("Key_T")
+    sn = hover(10000, Y, "encima tras la tecla T")
+    check(getattr(sn, "face", "") == "arriba", f"T cambia a arriba: {getattr(sn, 'face', None)}")
+    m.key("Key_T")
+    check(pn.inner.currentText() == "abajo", f"T otra vez vuelve a abajo: {pn.inner.currentText()}")
+    m.key("Key_R")
+    check(pn.rot.isChecked(), "R gira la rejilla 90°")
+    m.key("Key_R")
+    put(12000, Y - half - 60, "al otro lado (derecha)", "lateral")
+    put(18000 + 400, Y, "más allá de la punta libre", "frontal")
+    put(4100, Y + half + 60, "junto a la primera", "lateral")
+    n0 = n_terms()
+    m.key("Key_Backspace")
+    check(n_terms() == n0 - 1, f"Retroceso deshace la última ({n0} → {n_terms()})")
+    v.viewIsometric()
+    _fit_box(doc, -500, Y - 1500, zc - 1000, 19000, Y + 1500, zc + 700)
+    v.saveImage(os.path.join(art, "iman_puestas_3d.png"), 1800, 1000, "White")
+    v.viewTop()
+    frame(doc, -1000, 1000, 21000, 9000, z)
+    m = Mouse()
+    m.key("Key_Escape")
+    pump(300)
+    esc_ok = not tool.active
+    check(esc_ok, "Esc termina el imán")
+    if not esc_ok:
+        tool.finish(force_calc=True)       # como el botón «Terminar y calcular la red»
+        pump(300)
+    check(not doc.getObject("RedAire_Iman"), "la fantasma se borra al terminar")
+    nets = commands._networks(doc)
+    for n in nets:
+        _n, r = objects.RESULTS.get(n.Name, (None, None))
+        LOG.append(f"  {n.Label}: {n.Estado[:80]}")
+        if r is not None:
+            LOG.append(f"    terminales en el cálculo: {sorted((t.name, round(t.flow), t.size) for t in r.terminals.values())}")
+            LOG.append(f"    avisos: {r.warnings[:5]}")
+    check(len(nets) == 1 and nets[0].Estado.startswith("CÁLCULO"), f"red calculada: {[n.Estado[:40] for n in nets]}")
+    # otra vez el botón, con lo que hayan dejado seleccionado los clics (el técnico no lo ha tocado)
+    LOG.append(f"  seleccionado al volver a pulsar: {[(o.ObjectName, list(o.SubElementNames)) for o in Gui.Selection.getSelectionEx()]}")
+    n0, t0 = len(SEEN), n_terms()
+    press("RedAire_Terminal")
+    q = [s for s in SEEN[n0:] if "Caudal por terminal" in str(s[2])]
+    check(not q and magnet_tool.ACTIVE and magnet_tool.ACTIVE[-1].active and n_terms() == t0,
+          f"2.ª vez «Colocar rejillas (imán)»: {'pregunta caudal y pone rejillas sin imán' if q else 'abre el imán'} "
+          f"({t0} → {n_terms()} rejillas)")
+    if magnet_tool.ACTIVE and magnet_tool.ACTIVE[-1].active:
+        magnet_tool.ACTIVE[-1].finish()
+    Gui.Selection.clearSelection()
+    v.viewIsometric()
+    _fit_box(doc, -500, Y - 1500, zc - 1000, 19000, Y + 1500, zc + 700)
+    v.saveImage(os.path.join(art, "iman_resultado_3d.png"), 1800, 1000, "White")
+    _fit_box(doc, 2800, Y - 1200, zc - 1000, 9000, Y + 1200, zc + 600)
+    v.saveImage(os.path.join(art, "iman_resultado_cerca.png"), 1600, 1000, "White")
+    doc.saveAs(os.path.join(art, "iman_clics_real.FCStd"))
+    App.closeDocument(doc.Name)
+
 
 def run():
     import tempfile
@@ -1564,7 +1735,7 @@ def run():
     mw.showMaximized()
     pump(400)
     os.makedirs(os.path.join(ROOT, "artefactos"), exist_ok=True)
-    todos = (oficina, sala, basuras, garaje, garaje_completo, garaje_menu, flexible_difusor, vivienda, plano, oficina_fancoil)
+    todos = (oficina, sala, basuras, garaje, garaje_completo, garaje_menu, flexible_difusor, vivienda, plano, oficina_fancoil, iman)
     pedidos = [x for x in os.environ.get("REDAIRE_CLICS", "").split(",") if x]
     for f in [f for f in todos if not pedidos or f.__name__ in pedidos]:
         try:

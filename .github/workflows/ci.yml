@@ -90,6 +90,13 @@ jobs:
           cat clics_real_result.txt
           cp clics_real_result.txt artefactos/flexible_difusor_result.txt
           grep -q "RESULTADO: TODO OK" clics_real_result.txt
+      - name: Rejillas con imán con clics de verdad (caras, teclas R/T/Retroceso, Esc calcula)
+        run: |
+          REDAIRE_CLICS=iman LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 900 \
+            xvfb-run -a -s "-screen 0 3400x1600x24" freecad tests/freecad_real/clics_real.py || true
+          cat clics_real_result.txt
+          cp clics_real_result.txt artefactos/iman_result.txt
+          grep -q "RESULTADO: TODO OK" clics_real_result.txt
       - name: Guardar STEP e imagen de comprobación
         if: always()
         uses: actions/upload-artifact@v4

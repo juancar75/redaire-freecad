@@ -31,6 +31,26 @@ TOL_PX = 3 * SNAP_PX             # radio del imán en píxeles (además del medi
 TYPES = ("rejilla", "rejilla para conducto circular", "boca", "difusor lineal")
 
 
+# ---------------------------------------------------------------------- teclas
+def key_once(down: set, info: dict) -> str:
+    """Tecla de un SoKeyboardEvent, una sola vez por pulsación (en mayúsculas); "" si no toca hacer nada.
+
+    En FreeCAD real (1.x, comprobado con clics de verdad en la CI) las letras y el Retroceso solo llegan a
+    los callbacks de la vista al SOLTAR la tecla (UP): la pulsación (DOWN) se la queda FreeCAD. Esc sí llega
+    al pulsar. Así que se atiende la tecla al pulsarla si llega, y si no, al soltarla."""
+    k = str(info.get("Key", "")).upper()
+    st = info.get("State")
+    if st == "DOWN":
+        down.add(k)
+        return k
+    if st == "UP":
+        if k in down:
+            down.discard(k)
+            return ""
+        return k
+    return ""
+
+
 # ---------------------------------------------------------------------- tramos
 def build_ducts(doc):
     """Tramos rectos calculados (sin cuellos ni ramales de terminal) como ``magnet.Duct``."""
@@ -328,6 +348,7 @@ class MagnetTool:
         self.snap = None
         self.mouse = None
         self.placed = []                     # [(objetos creados, tramos antes)]
+        self.keys_down = set()               # teclas ya atendidas al pulsarlas (no se repiten al soltarlas)
         self.temp = None
         self.active = True
         self.panel = MagnetPanel(self)
@@ -383,8 +404,10 @@ class MagnetTool:
             self.mouse = info["Position"]
             self.refresh()
             self.place()
-        elif t == "SoKeyboardEvent" and info.get("State") == "DOWN":
-            k = str(info.get("Key", "")).upper()
+        elif t == "SoKeyboardEvent":
+            k = key_once(self.keys_down, info)
+            if not k:
+                return
             if k == "R":
                 self.panel.rot.setChecked(not self.panel.rot.isChecked())
             elif k == "T":
@@ -409,6 +432,10 @@ class MagnetTool:
         objects.end(self.doc)
         self.placed.append((made, list(self.ducts)))
         self.ducts = magnet.split(self.ducts, sn, getattr(made[-1], "Label", ""))
+        try:                                  # el clic también selecciona (fantasma, cuello o conducto) en
+            Gui.Selection.clearSelection()    # FreeCAD real: la siguiente vez el botón iría sin imán
+        except Exception:
+            pass
         _set_param("ImanCaudal", p.flow.value())
         _set_param("ImanBiflex", p.drop.value())
         _sparam("ImanModelo", p.model.currentText())
@@ -475,6 +502,8 @@ class MagnetTool:
                 vo.LineColor = col
                 vo.LineWidth = 3.0
                 vo.Transparency = 25
+                if hasattr(vo, "Selectable"):
+                    vo.Selectable = False         # la fantasma no se selecciona al pinchar
         except Exception:
             pass
 
@@ -494,15 +523,15 @@ class MagnetTool:
             except Exception:
                 pass
             self.temp = None
+        try:                                  # antes de cerrar: al cerrar, FreeCAD borra el panel
+            calc = self.panel.calc.isChecked()
+        except RuntimeError:                  # panel ya cerrado por FreeCAD (casilla marcada por defecto)
+            calc = True
         if close:
             try:
                 Gui.Control.closeDialog()
             except Exception:
                 pass
-        try:
-            calc = self.panel.calc.isChecked()
-        except RuntimeError:                  # panel ya cerrado por FreeCAD
-            calc = False
         try:
             self.panel.form.deleteLater()
         except Exception:

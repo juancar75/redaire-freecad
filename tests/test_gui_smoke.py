@@ -800,6 +800,76 @@ def test_magnet_tool_places_grilles():
     tool.finish()
 
 
+
+def test_magnet_tool_as_in_real_freecad():
+    """Lo que salió con clics de verdad en FreeCAD real (2026-12-21): las letras y el Retroceso llegan solo al
+    soltar la tecla (UP); el clic deja seleccionado lo pinchado; Esc cierra el panel (FreeCAD lo borra) antes
+    de leer «Calcular al terminar». Con todo eso, T cambia la cara, Retroceso deshace y Esc calcula."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    import Part
+    from FreeCAD import Vector
+    from redaire.gui import magnet_tool, objects
+    from redaire.gui.qt import QtWidgets
+    doc = App.newDocument("iman_real")
+    main = doc.addObject("Part::Feature", "Principal")
+    main.Shape = Part.LineSegment(Vector(0, 0, 3000), Vector(10000, 0, 3000)).toShape()
+    objects.make_source(Vector(0, 0, 3000), doc)
+    view = _FakeView()
+    tool = magnet_tool.start(doc, view)
+    tool.panel.model.setCurrentText("KOOLAIR 20-DH")
+
+    def ev(kind, x=0, y=0, **kw):
+        view.cbs[0](dict({"Type": kind, "Position": (x, y)}, **kw))
+
+    def key(k, states=("UP",)):
+        for st in states:
+            view.cbs[0]({"Type": "SoKeyboardEvent", "State": st, "Key": k})
+
+    def n_terms():
+        return len([o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Terminal"])
+
+    ev("SoLocation2Event", 500, 0)                   # dentro del conducto (planta): abajo
+    assert tool.snap.face == "abajo"
+    key("t")                                         # solo UP, como en FreeCAD real
+    assert tool.panel.inner.currentText() == "arriba" and tool.snap.face == "arriba"
+    key("t", ("DOWN", "UP"))                         # pulsar y soltar: una sola vez
+    assert tool.panel.inner.currentText() == "abajo"
+    key("r")
+    assert tool.panel.rot.isChecked()
+    key("r")
+    cleared = []                                     # el clic también selecciona en FreeCAD real: se limpia
+    orig_clear = Gui.Selection.clearSelection
+    Gui.Selection.clearSelection = lambda *a: cleared.append(1)
+    try:
+        ev("SoMouseButtonEvent", 300, 30, Button="BUTTON1", State="DOWN")
+    finally:
+        Gui.Selection.clearSelection = orig_clear
+    assert n_terms() == 1 and cleared
+    ev("SoLocation2Event", 700, -30)
+    ev("SoMouseButtonEvent", 700, -30, Button="BUTTON1", State="DOWN")
+    assert n_terms() == 2
+    key("BACKSPACE")
+    assert n_terms() == 1
+
+    orig = Gui.Control.closeDialog
+
+    def close_and_delete():                          # FreeCAD borra el panel al cerrarlo
+        tool.panel.form.deleteLater()
+        QtWidgets.QApplication.sendPostedEvents(None, 0)
+        from PySide6 import QtCore
+        QtWidgets.QApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+    Gui.Control.closeDialog = close_and_delete
+    try:
+        key("ESCAPE", ("DOWN",))
+    finally:
+        Gui.Control.closeDialog = orig
+    assert view.cbs == []
+    nets = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Network"]
+    assert nets and nets[0].Name in objects.RESULTS and nets[0].Estado.startswith("CÁLCULO")
+    assert len(objects.RESULTS[nets[0].Name][1].terminals) == 1
+
+
 def test_inspect_panel_and_marks(demo):
     """Consultar: pinchar un terminal y un punto de tramo da su ficha; las marcas se ponen y se quitan."""
     from redaire.gui import commands, inspect_tool, objects
