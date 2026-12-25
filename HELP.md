@@ -113,7 +113,8 @@ El equipo se coloca solo en el único extremo libre sin rejilla. Si hay varios e
 
 Son tres bancos en el desplegable de FreeCAD, y se instalan y actualizan juntos. **RedAire Conductos** es la red
 de aire, con sus usos y ambientes. **RedAgua** (tuberías de agua) y **RedGas** (instalaciones receptoras de gas)
-están en preparación: su botón *Inicio* enseña los ambientes previstos y sus normas.
+están en preparación. Al entrar en RedAgua se elige el ambiente (**Clima**, **Fontanería** o **PCI**); se guarda en el
+proyecto y se cambia con su botón *Inicio*.
 
 Los tres trabajan sobre **el mismo proyecto**: las mismas plantas, planos de base, vigas y pilares. Lo dibujado en uno
 se ve en los otros, pero **solo se modifica desde el suyo**: si pinchas un conducto desde RedAgua, no se selecciona y la

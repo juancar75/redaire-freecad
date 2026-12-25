@@ -4,7 +4,8 @@
 
 - **RedAgua y RedGas, bancos propios** (Juancar: «RedAire y los ambientes comentados, y otro programa RedAgua y
   RedGas»; «déjalos estructurados nada más, se deben ver en el desplegable»): salen en el desplegable de bancos de
-  FreeCAD junto a RedAire Conductos. Solo la estructura: su botón *Inicio* enseña los ambientes previstos y sus normas.
+  FreeCAD junto a RedAire Conductos. Solo la estructura, sin herramientas. Al entrar en RedAgua se elige el ambiente: clima,
+  fontanería o PCI (Juancar); se guarda en el proyecto y se cambia con *Inicio*. Los de RedGas, por decidir.
   Se instalan y actualizan con RedAire.
 - **Un solo proyecto para los tres** (Juancar: «que puedan utilizar los mismos planos de base y que se mantenga lo
   dibujado», «solo en cada ambiente se puede modificar lo de ese ambiente»): plantas, planos y estructura son comunes; lo

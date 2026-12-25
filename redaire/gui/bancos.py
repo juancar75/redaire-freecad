@@ -18,7 +18,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from ..core.bancos import resumen_html
+from ..core.bancos import CLAVE_META, ambiente_de, resumen_html
 from .objects import proxy_type
 from .qt import QtCore, QtWidgets
 
@@ -32,23 +32,100 @@ _ICONS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.ab
 _escondidos = []
 
 
+def ambiente(banco, doc=None):
+    """Ambiente elegido para ese banco en el proyecto (cada banco lleva el suyo), o None."""
+    doc = doc or App.ActiveDocument
+    return ambiente_de(getattr(doc, "Meta", None), banco.NOMBRE, banco.AMBIENTES) if doc is not None else None
+
+
+def poner_ambiente(banco, clave: str, doc=None) -> None:
+    """Guarda el ambiente en el proyecto (crea uno si no hay ninguno abierto). No toca lo ya dibujado."""
+    doc = doc or App.ActiveDocument or App.newDocument("Proyecto")
+    meta = dict(getattr(doc, "Meta", None) or {})
+    meta[CLAVE_META.format(banco=banco.NOMBRE)] = clave
+    doc.Meta = meta
+    decir_ambiente(banco)
+
+
+def decir_ambiente(banco) -> None:
+    """Barra de estado: en qué ambiente se está."""
+    a = ambiente(banco)
+    if a is not None:
+        Gui.getMainWindow().statusBar().showMessage(
+            f"{banco.NOMBRE} · ambiente «{a.nombre}»" + ("" if a.listo else " (en preparación)"), 6000)
+
+
+class InicioDialog(QtWidgets.QDialog):
+    """«¿Qué vas a hacer?»: un botón por ambiente del banco."""
+
+    def __init__(self, banco, parent=None):
+        super().__init__(parent or Gui.getMainWindow())
+        self.elegido = ""
+        self.setWindowTitle(banco.NOMBRE)
+        self.setMinimumWidth(420)
+        lay = QtWidgets.QVBoxLayout(self)
+        txt = QtWidgets.QLabel(resumen_html(banco.NOMBRE, banco.DESCRIPCION, banco.AMBIENTES))
+        txt.setWordWrap(True)
+        lay.addWidget(txt)
+        actual = ambiente(banco)
+        for a in banco.AMBIENTES:
+            b = QtWidgets.QPushButton(a.nombre + (" (elegido)" if a is actual else ""))
+            b.setObjectName(f"{banco.NOMBRE}_{a.clave}")
+            b.setToolTip(f"{a.descripcion}. Normas: {a.normas}")
+            b.clicked.connect(lambda _=False, k=a.clave: self._elegir(k))
+            lay.addWidget(b)
+            nota = QtWidgets.QLabel(f"{a.descripcion}. Normas: {a.normas}")
+            nota.setWordWrap(True)
+            lay.addWidget(nota)
+        cerrar = QtWidgets.QPushButton("Ahora no" if banco.AMBIENTES else "Cerrar")
+        cerrar.clicked.connect(self.reject)
+        lay.addWidget(cerrar)
+
+    def _elegir(self, clave):
+        self.elegido = clave
+        self.accept()
+
+
+def inicio(banco):
+    """Abre la ventana de inicio y guarda el ambiente que se elija."""
+    d = InicioDialog(banco)
+    d.exec() if hasattr(d, "exec") else d.exec_()
+    if d.elegido:
+        poner_ambiente(banco, d.elegido)
+    return d.elegido
+
+
+_preguntado = set()
+
+
+def al_entrar(banco):
+    """Al activar el banco: si el proyecto no tiene ambiente, lo pregunta (una vez por proyecto y sesión)."""
+    if activo() != banco.NOMBRE:                      # se ha cambiado de banco mientras tanto
+        return
+    doc = App.ActiveDocument
+    clave = (banco.NOMBRE, doc.Name if doc is not None else "")
+    if ambiente(banco) is not None:
+        decir_ambiente(banco)
+    elif banco.AMBIENTES and clave not in _preguntado:
+        _preguntado.add(clave)
+        inicio(banco)
+
+
 class CmdInicio:
-    """Ventana de inicio del banco: sus ambientes y en qué estado está cada uno."""
+    """Ventana de inicio del banco: elegir o cambiar de ambiente."""
 
     def __init__(self, banco):
         self.banco = banco
 
     def GetResources(self):
         return {"Pixmap": self.banco.ICONO, "MenuText": f"Inicio de {self.banco.NOMBRE}",
-                "ToolTip": f"Qué ambientes tendrá {self.banco.NOMBRE} y con qué normas"}
+                "ToolTip": f"Elige o cambia el ambiente de {self.banco.NOMBRE}"}
 
     def IsActive(self):
         return True
 
     def Activated(self):
-        QtWidgets.QMessageBox.information(
-            Gui.getMainWindow(), self.banco.NOMBRE,
-            resumen_html(self.banco.NOMBRE, self.banco.DESCRIPCION, self.banco.AMBIENTES))
+        inicio(self.banco)
 
 
 class CmdPlantas:

@@ -6,7 +6,7 @@ import pytest
 
 import redagua
 import redgas
-from redaire.core.bancos import resumen_html
+from redaire.core.bancos import ambiente_de, resumen_html
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -14,11 +14,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 @pytest.mark.parametrize("b", [redagua, redgas])
 def test_estructura(b):
     assert os.path.isfile(b.ICONO)
-    claves = [a.clave for a in b.AMBIENTES]
-    assert claves and len(set(claves)) == len(claves)
     assert all(a.nombre and a.descripcion and a.normas and not a.listo for a in b.AMBIENTES)
-    txt = resumen_html(b.NOMBRE, b.DESCRIPCION, b.AMBIENTES)
-    assert txt.count("(en preparación)") == len(claves) and "Todavía no tiene herramientas" in txt
+    assert "En preparación" in resumen_html(b.NOMBRE, b.DESCRIPCION, b.AMBIENTES)
+
+
+def test_ambientes_de_redagua():
+    """Juancar (2026-12-25): «RedAgua va a tener varios ambientes: clima, fontanería, PCI»."""
+    assert [a.clave for a in redagua.AMBIENTES] == ["clima", "fontaneria", "pci"]
+    assert ambiente_de({"RedAgua.ambiente": "pci"}, "RedAgua", redagua.AMBIENTES).nombre == "PCI"
+    assert ambiente_de({"RedAgua.ambiente": "otro"}, "RedAgua", redagua.AMBIENTES) is None
+    assert ambiente_de(None, "RedAgua", redagua.AMBIENTES) is None
 
 
 def test_salen_en_el_desplegable_y_en_el_instalador():

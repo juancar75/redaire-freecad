@@ -99,10 +99,12 @@ class RedAguaWorkbench(Gui.Workbench):
         """Mismo proyecto que RedAire: plantas a la vista y lo de los otros bancos, solo para ver."""
         try:
             from PySide import QtCore
+            import redagua
             from redaire.gui import bancos, floors
             bancos.poner_candado()
             bancos.hide_redaire_docks()
             QtCore.QTimer.singleShot(0, floors.show_if_wanted)
+            QtCore.QTimer.singleShot(300, lambda b=redagua: bancos.al_entrar(b))
         except Exception:
             pass
 
@@ -142,10 +144,12 @@ class RedGasWorkbench(Gui.Workbench):
         """Mismo proyecto que RedAire: plantas a la vista y lo de los otros bancos, solo para ver."""
         try:
             from PySide import QtCore
+            import redgas
             from redaire.gui import bancos, floors
             bancos.poner_candado()
             bancos.hide_redaire_docks()
             QtCore.QTimer.singleShot(0, floors.show_if_wanted)
+            QtCore.QTimer.singleShot(300, lambda b=redgas: bancos.al_entrar(b))
         except Exception:
             pass
 

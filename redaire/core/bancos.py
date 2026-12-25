@@ -16,11 +16,21 @@ class Ambiente:
     listo: bool = False
 
 
+CLAVE_META = "{banco}.ambiente"      # dato del documento de FreeCAD (Document.Meta) con el ambiente elegido
+
+
 def resumen_html(nombre: str, descripcion: str, ambientes) -> str:
-    """Texto de la ventana de inicio de un banco: qué ambientes tendrá y cuáles ya se pueden usar."""
-    filas = "".join(
-        f"<li><b>{escape(a.nombre)}</b>{'' if a.listo else ' (en preparación)'}<br>{escape(a.descripcion)}.<br>"
-        f"<i>Normas: {escape(a.normas)}</i></li>" for a in ambientes)
-    aviso = "" if any(a.listo for a in ambientes) else \
-        "<p>Todavía no tiene herramientas de dibujo ni de cálculo.</p>"
-    return f"<h3>{escape(nombre)}</h3><p>{escape(descripcion)}.</p>{aviso}<p>Ambientes previstos:</p><ul>{filas}</ul>"
+    """Texto de la ventana de inicio de un banco."""
+    if not ambientes:
+        pie = "<p>En preparación: sus ambientes están por decidir.</p>"
+    elif not any(a.listo for a in ambientes):
+        pie = "<p>¿Qué vas a hacer? En preparación: se puede elegir el ambiente, pero todavía no hay herramientas.</p>"
+    else:
+        pie = "<p>¿Qué vas a hacer?</p>"
+    return f"<h3>{escape(nombre)}</h3><p>{escape(descripcion)}.</p>{pie}"
+
+
+def ambiente_de(meta, banco: str, ambientes):
+    """Ambiente elegido en un proyecto (``meta``: Document.Meta), o None si no hay o ya no existe."""
+    clave = (meta or {}).get(CLAVE_META.format(banco=banco), "")
+    return next((a for a in ambientes if a.clave == clave), None)

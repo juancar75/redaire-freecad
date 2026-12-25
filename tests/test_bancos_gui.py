@@ -62,3 +62,19 @@ def test_botones_de_los_bancos(monkeypatch):
     assert names == ["RedAgua_Inicio", "RedAgua_Plantas", "RedAgua_Actualizar"] and list(hechos) == names
     for c in hechos.values():
         assert os.path.isfile(c.GetResources()["Pixmap"])
+
+
+def test_elegir_ambiente(proyecto, monkeypatch):
+    import FreeCAD as App
+    import redagua
+    from redaire.gui import bancos
+    doc, _, _ = proyecto
+    monkeypatch.setattr(App, "ActiveDocument", doc, raising=False)
+    assert bancos.ambiente(redagua) is None
+
+    def pulsa(self):
+        self.findChild(QtWidgets.QPushButton, "RedAgua_pci").click()
+        return 1
+    monkeypatch.setattr(bancos.InicioDialog, "exec", pulsa)
+    assert bancos.inicio(redagua) == "pci"
+    assert bancos.ambiente(redagua).nombre == "PCI"

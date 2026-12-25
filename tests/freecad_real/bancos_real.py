@@ -42,16 +42,27 @@ def run():
     import FreeCADGui as Gui
     import Part
     from PySide import QtWidgets
-    textos = []
-    si = QtWidgets.QMessageBox.StandardButton.Ok
-    QtWidgets.QMessageBox.information = staticmethod(lambda *a, **k: (textos.append(a[2]), si)[1])
-    QtWidgets.QDialog.exec = QtWidgets.QDialog.exec_ = lambda self, *a: 0        # cuadro de inicio de RedAire: cancelar
+    vistos, pulsar = [], []
+
+    def ex(self, *a):
+        """Cuadros: se apuntan y se pulsa el botón pedido; si no hay ninguno, cancelar (inicio de RedAire)."""
+        vistos.append((self.windowTitle(), [b.text() for b in self.findChildren(QtWidgets.QPushButton)]))
+        self.show()
+        pump(200)
+        self.grab().save(os.path.join(ROOT, "artefactos", f"inicio_{self.windowTitle()}.png"))
+        b = self.findChild(QtWidgets.QPushButton, pulsar.pop(0)) if pulsar else None
+        if b is not None:
+            b.click()
+        self.hide()
+        return 1 if b is not None else 0
+    QtWidgets.QDialog.exec = QtWidgets.QDialog.exec_ = ex
     exec(open(os.path.join(ROOT, "InitGui.py"), encoding="utf-8").read(), {"__name__": "InitGui"})
     wbs = Gui.listWorkbenches()
     menu = {k: getattr(v, "MenuText", "") for k, v in wbs.items()}
     for k, t in (("RedAireWorkbench", "RedAire Conductos"), ("RedAguaWorkbench", "RedAgua"), ("RedGasWorkbench", "RedGas")):
         check(menu.get(k) == t, f"desplegable de bancos: {t}")
 
+    import redagua
     from redaire.gui import bancos, floors, objects
     from redaire.gui.demo import build_demo
     mw = Gui.getMainWindow()
@@ -78,8 +89,14 @@ def run():
 
     check(seleccion(red), "en RedAire se selecciona la red de conductos")
     for wb, n in (("RedAguaWorkbench", "RedAgua"), ("RedGasWorkbench", "RedGas")):
+        vistos.clear()
+        pulsar[:] = ["RedAgua_fontaneria"] if n == "RedAgua" else []
         Gui.activateWorkbench(wb)
-        pump(600)
+        pump(1200)
+        if n == "RedAgua":
+            check([v[1][:3] for v in vistos if v[0] == n] == [["Clima", "Fontanería", "PCI"]], "RedAgua pregunta el ambiente")
+            a = bancos.ambiente(redagua, doc)
+            check(a is not None and a.nombre == "Fontanería", "RedAgua: ambiente elegido, guardado en el proyecto")
         vis = barras(mw)
         check(bancos.activo() == n and f"{n} · Inicio" in vis, f"{n} activo, con su barra")
         check(not [b for b in vis if b.startswith("RedAire ·")], f"{n}: sin barras de RedAire")
@@ -95,11 +112,14 @@ def run():
         check(len(doc.Objects) == antes, f"{n}: Suprimir no borra nada de RedAire")
         check(seleccion(planta), f"{n}: la planta (base común) sí se selecciona")
         Gui.runCommand(f"{n}_Inicio", 0)
-        check(bool(textos) and n in textos[-1] and "en preparación" in textos[-1], f"{n}: su botón Inicio")
+        pump(100)
+        check(bool(vistos) and vistos[-1][0] == n, f"{n}: su botón Inicio")
         mw.grab().save(os.path.join(ROOT, "artefactos", f"banco_{n}.png"))
 
+    vistos.clear()
     Gui.activateWorkbench("RedAguaWorkbench")
-    pump(300)
+    pump(900)
+    check(not vistos, "RedAgua: al volver ya no pregunta")
     tubo = doc.addObject("Part::Feature", "Tubo")
     a, b = (e.Point for e in linea.Shape.Edges[0].Vertexes[:2])
     tubo.Shape = Part.makeLine(b, b + App.Vector(0, 0, 900))        # toca la red de aire
@@ -122,6 +142,8 @@ def run():
     red2 = next((o for o in d2.Objects if objects.proxy_type(o) == "RedAire_Network"), None)
     check(bancos.banco_de(d2.getObject("Tubo")) == "RedAgua" and red2 is not None and bancos.banco_de(red2) == "RedAire",
           "guardar y abrir: cada cosa sigue siendo de su banco")
+    a = bancos.ambiente(redagua, d2)
+    check(a is not None and a.clave == "fontaneria", "guardar y abrir: sigue el ambiente de RedAgua")
     Gui.activateWorkbench("PartWorkbench")
     pump()
     check(bancos.activo() == "", "en otro banco de FreeCAD el bloqueo no actúa")
