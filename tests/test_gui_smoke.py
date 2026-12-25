@@ -892,17 +892,20 @@ def test_fancoil_source():
     assert "RedAire_Fancoil" in commands.COMMANDS and commands.COMMANDS["RedAire_Fancoil"].ICON == "RedAire_Fancoil.svg"
 
 
-def test_barras_solo_de_aire():
+def test_barras_solo_de_aire(monkeypatch):
     """RedAire es solo aire: sin desplegable de perfil, y una preferencia antigua de agua o gas se lee como aire."""
     import FreeCAD as App
     from redaire.gui import commands, profiles, toolbars
     v = toolbars.visible(profiles.current())
     assert {"RedAire · Trazado", "RedAire · Edificio", "RedAire · BIM", "RedAire · Inicio"} <= set(v)
     assert not [c for c in commands.COMMANDS if "Profile" in c]
-    p = App.ParamGet(profiles.PARAM)
-    p.SetString("Perfil", "agua")
+
+
+    class Pref:
+        def GetString(self, *a):
+            return "agua"
+    monkeypatch.setattr(App, "ParamGet", lambda *a: Pref(), raising=False)
     assert profiles.current() == "aire"
-    p.SetString("Perfil", "aire")
 
 
 def test_laminas_y_etiquetas_al_dia(demo, tmp_path):

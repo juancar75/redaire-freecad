@@ -49,7 +49,8 @@ def run():
         vistos.append((self.windowTitle(), [b.text() for b in self.findChildren(QtWidgets.QPushButton)]))
         self.show()
         pump(200)
-        self.grab().save(os.path.join(ROOT, "artefactos", f"inicio_{self.windowTitle()}.png"))
+        if self.windowTitle() in ("RedAgua", "RedGas"):
+            self.grab().save(os.path.join(ROOT, "artefactos", f"inicio_{self.windowTitle()}.png"))
         b = self.findChild(QtWidgets.QPushButton, pulsar.pop(0)) if pulsar else None
         if b is not None:
             b.click()
@@ -63,6 +64,7 @@ def run():
         check(menu.get(k) == t, f"desplegable de bancos: {t}")
 
     import redagua
+    import redgas
     from redaire.gui import bancos, floors, objects
     from redaire.gui.demo import build_demo
     mw = Gui.getMainWindow()
@@ -90,13 +92,14 @@ def run():
     check(seleccion(red), "en RedAire se selecciona la red de conductos")
     for wb, n in (("RedAguaWorkbench", "RedAgua"), ("RedGasWorkbench", "RedGas")):
         vistos.clear()
-        pulsar[:] = ["RedAgua_fontaneria"] if n == "RedAgua" else []
+        pulsar[:] = ["RedAgua_fontaneria" if n == "RedAgua" else "RedGas_combustible"]
         Gui.activateWorkbench(wb)
         pump(1200)
-        if n == "RedAgua":
-            check([v[1][:3] for v in vistos if v[0] == n] == [["Clima", "Fontanería", "PCI"]], "RedAgua pregunta el ambiente")
-            a = bancos.ambiente(redagua, doc)
-            check(a is not None and a.nombre == "Fontanería", "RedAgua: ambiente elegido, guardado en el proyecto")
+        banco, nombres, elegido = ((redagua, ["Clima", "Fontanería", "PCI"], "Fontanería") if n == "RedAgua" else
+                                   (redgas, ["Refrigeración", "Combustible"], "Combustible"))
+        check([v[1][:-1] for v in vistos if v[0] == n] == [nombres], f"{n} pregunta el ambiente: {nombres}")
+        a = bancos.ambiente(banco, doc)
+        check(a is not None and a.nombre == elegido, f"{n}: ambiente elegido, guardado en el proyecto")
         vis = barras(mw)
         check(bancos.activo() == n and f"{n} · Inicio" in vis, f"{n} activo, con su barra")
         check(not [b for b in vis if b.startswith("RedAire ·")], f"{n}: sin barras de RedAire")

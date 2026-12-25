@@ -21,9 +21,7 @@ CLAVE_META = "{banco}.ambiente"      # dato del documento de FreeCAD (Document.M
 
 def resumen_html(nombre: str, descripcion: str, ambientes) -> str:
     """Texto de la ventana de inicio de un banco."""
-    if not ambientes:
-        pie = "<p>En preparación: sus ambientes están por decidir.</p>"
-    elif not any(a.listo for a in ambientes):
+    if not any(a.listo for a in ambientes):
         pie = "<p>¿Qué vas a hacer? En preparación: se puede elegir el ambiente, pero todavía no hay herramientas.</p>"
     else:
         pie = "<p>¿Qué vas a hacer?</p>"

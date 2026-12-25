@@ -18,8 +18,9 @@ def test_estructura(b):
     assert "En preparación" in resumen_html(b.NOMBRE, b.DESCRIPCION, b.AMBIENTES)
 
 
-def test_ambientes_de_redagua():
-    """Juancar (2026-12-25): «RedAgua va a tener varios ambientes: clima, fontanería, PCI»."""
+def test_ambientes():
+    """Juancar (2026-12-25): RedAgua, «clima, fontanería, PCI»; RedGas, «refrigeración, combustible»."""
+    assert [a.clave for a in redgas.AMBIENTES] == ["refrigeracion", "combustible"]
     assert [a.clave for a in redagua.AMBIENTES] == ["clima", "fontaneria", "pci"]
     assert ambiente_de({"RedAgua.ambiente": "pci"}, "RedAgua", redagua.AMBIENTES).nombre == "PCI"
     assert ambiente_de({"RedAgua.ambiente": "otro"}, "RedAgua", redagua.AMBIENTES) is None

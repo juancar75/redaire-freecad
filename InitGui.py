@@ -124,9 +124,9 @@ Gui.addWorkbench(RedAguaWorkbench())
 
 
 class RedGasWorkbench(Gui.Workbench):
-    """Banco RedGas: instalaciones receptoras de gas. De momento, solo la estructura (ver ``redgas/``)."""
+    """Banco RedGas: redes de tuberías de gas. De momento, solo la estructura (ver ``redgas/``)."""
     MenuText = "RedGas"
-    ToolTip = "Instalaciones receptoras de gas (en preparación)"
+    ToolTip = "Redes de tuberías de gas: refrigerante y combustible (en preparación)"
 
     def __init__(self):
         import redgas

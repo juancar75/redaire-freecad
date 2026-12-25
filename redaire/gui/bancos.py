@@ -77,7 +77,7 @@ class InicioDialog(QtWidgets.QDialog):
             nota = QtWidgets.QLabel(f"{a.descripcion}. Normas: {a.normas}")
             nota.setWordWrap(True)
             lay.addWidget(nota)
-        cerrar = QtWidgets.QPushButton("Ahora no" if banco.AMBIENTES else "Cerrar")
+        cerrar = QtWidgets.QPushButton("Ahora no")
         cerrar.clicked.connect(self.reject)
         lay.addWidget(cerrar)
 
@@ -106,7 +106,7 @@ def al_entrar(banco):
     clave = (banco.NOMBRE, doc.Name if doc is not None else "")
     if ambiente(banco) is not None:
         decir_ambiente(banco)
-    elif banco.AMBIENTES and clave not in _preguntado:
+    elif clave not in _preguntado:
         _preguntado.add(clave)
         inicio(banco)
 
