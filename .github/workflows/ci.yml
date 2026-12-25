@@ -27,7 +27,7 @@ jobs:
       - name: Dependencias
         run: pip install pytest pyflakes PySide6 ifcopenshell ifctester
       - name: Errores de código
-        run: python -m pyflakes redaire installer
+        run: python -m pyflakes redaire redagua redgas installer
       - name: Pruebas
         env:
           QT_QPA_PLATFORM: offscreen
@@ -68,6 +68,13 @@ jobs:
           freecadcmd tests/freecad_real/build_example.py || true
           cat ejemplo_result.txt
           grep -q "RESULTADO: TODO OK" ejemplo_result.txt
+      - name: RedAire, RedAgua y RedGas en el desplegable y sobre el mismo proyecto (interfaz real)
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0
+          LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 600 \
+            xvfb-run -a -s "-screen 0 1600x1000x24" freecad tests/freecad_real/bancos_real.py || true
+          cat bancos_real_result.txt
+          grep -q "RESULTADO: TODO OK" bancos_real_result.txt
       - name: Garaje completo con clics de verdad (interfaz real) y tiempos por paso
         run: |
           sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0

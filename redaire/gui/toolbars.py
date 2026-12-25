@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Barras de herramientas de RedAire por perfil (aire, agua, gas), agrupadas como la cinta de EasyDuct.
+"""Barras de herramientas de RedAire (red de aire), agrupadas como la cinta de EasyDuct.
+
+El agua y el gas son bancos aparte: ``redagua`` y ``redgas``.
 
 Sin FreeCAD: los nombres de barras y comandos; ``gui/profiles.py`` las enseña u oculta.
 """
@@ -7,18 +9,16 @@ Sin FreeCAD: los nombres de barras y comandos; ``gui/profiles.py`` las enseña u
 #: perfiles: clave → (nombre, descripción)
 PROFILES = {
     "aire": ("Red de aire", "Conductos de impulsión, retorno, extracción y ventilación"),
-    "agua": ("Tuberías de agua", "Agua fría y caliente de climatización: 2 y 4 tubos, fancoils, bombas"),
-    "gas": ("Tuberías de gas", "Instalaciones receptoras de gas"),
 }
 
 #: barras comunes a todos los perfiles (las de cada perfil van entre Edificio y Documentos)
-COMMON_TOP = [("RedAire · Perfil", ["RedAire_WhatsThis", "RedAire_Start", "RedAire_Profile", "RedAire_CheatSheet", "RedAire_Assistant"]), ("RedAire · Edificio", ["RedAire_Ambiente", "RedAire_Floors", "RedAire_Structure", "RedAire_Organizer", "RedAire_Components", "RedAire_Library"])]
+COMMON_TOP = [("RedAire · Inicio", ["RedAire_WhatsThis", "RedAire_Start", "RedAire_CheatSheet", "RedAire_Assistant"]), ("RedAire · Edificio", ["RedAire_Ambiente", "RedAire_Floors", "RedAire_Structure", "RedAire_Organizer", "RedAire_Components", "RedAire_Library"])]
 COMMON_BOTTOM = [
     ("RedAire · Documentos", ["RedAire_AllDocs", "RedAire_Report", "RedAire_Labels", "RedAire_Text", "RedAire_Dimension", "RedAire_Sheet", "RedAire_CutLine", "RedAire_ExportView",
                               "RedAire_Workshop", "RedAire_ExportBC3"]),
     ("RedAire · BIM", ["RedAire_BIM", "RedAire_IFC"]),
 ]
-#: barras propias de cada perfil (agua y gas: en preparación)
+#: barras propias de cada perfil
 BY_PROFILE = {
     "aire": [
         # dibujo, en el orden de trabajo (el panel «Pasos» sigue este orden)
@@ -35,8 +35,6 @@ BY_PROFILE = {
                                "RedAire_Query", "RedAire_Warnings", "RedAire_Balance", "RedAire_Clash", "RedAire_FireDampers", "RedAire_FireDamper",
                                "RedAire_Noise"]),
     ],
-    "agua": [],
-    "gas": [],
 }
 
 #: barras propias de un ambiente del proyecto (solo se ven con ese ambiente)

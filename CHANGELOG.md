@@ -1,5 +1,19 @@
 # Cambios de RedAire
 
+## 0.183.0 — 2026-12-25
+
+- **RedAgua y RedGas, bancos propios** (Juancar: «RedAire y los ambientes comentados, y otro programa RedAgua y
+  RedGas»; «déjalos estructurados nada más, se deben ver en el desplegable»): salen en el desplegable de bancos de
+  FreeCAD junto a RedAire Conductos. Solo la estructura: su botón *Inicio* enseña los ambientes previstos y sus normas.
+  Se instalan y actualizan con RedAire.
+- **Un solo proyecto para los tres** (Juancar: «que puedan utilizar los mismos planos de base y que se mantenga lo
+  dibujado», «solo en cada ambiente se puede modificar lo de ese ambiente»): plantas, planos y estructura son comunes; lo
+  de otro banco se ve pero no se deja seleccionar, así que no se borra, mueve ni cambia por error. Las líneas de RedAgua y
+  RedGas no se toman como eje de conducto.
+- **Fuera el desplegable «Red de aire / Tuberías de agua / Tuberías de gas»** de la barra de RedAire (y el menú
+  RedAire → Perfil): agua y gas estaban vacíos ahí. Quien lo tuviera en agua o gas vuelve a ver las barras de aire. La
+  barra «Perfil» se llama ahora «Inicio». Los proyectos guardados no cambian.
+
 ## 0.181.1 — 2026-12-20
 
 - **«Nuevo proyecto…» activo sin documento** (Juancar: «prueba el ambiente garaje en FreeCAD»): con FreeCAD recién

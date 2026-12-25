@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Cambio de perfil de RedAire: red de aire, tuberías de agua o tuberías de gas.
+"""Barras de RedAire que se ven según el ambiente del proyecto.
 
-El perfil elegido se guarda en las preferencias y enseña sus barras (las comunes siempre).
+RedAire es solo la red de aire: el agua y el gas son los bancos RedAgua y RedGas. Hasta la 0.181 había un
+perfil aire/agua/gas guardado en las preferencias; el que tuviera agua o gas se lee ahora como aire.
 """
 from __future__ import annotations
 
@@ -22,16 +23,10 @@ def current() -> str:
     return p if p in toolbars.PROFILES else "aire"
 
 
-def set_profile(key: str, apply_now: bool = True) -> str:
-    if key not in toolbars.PROFILES:
-        key = "aire"
-    try:
-        App.ParamGet(PARAM).SetString("Perfil", key)
-    except Exception:
-        pass
-    if apply_now:
-        apply(key)
-    return key
+def other_bench() -> bool:
+    """True si el banco activo es RedAgua o RedGas."""
+    from .bancos import activo
+    return activo() in ("RedAgua", "RedGas")
 
 
 def current_ambiente() -> str:
@@ -82,13 +77,10 @@ def apply(key: str = None, ambiente: str = None):
             nm, tx = act.objectName(), act.text().replace("&", "")
             if nm in COMMANDS or tx in off_text or tx in on_text:
                 act.setVisible(not (nm in off or (nm not in COMMANDS and tx in off_text)))
-        name, desc = toolbars.PROFILES[key]
-        msg = f"RedAire: perfil «{name}»"
+        msg = "RedAire: red de aire"
         if amb:
             from . import ambientes
             msg += f" · ambiente «{ambientes.AMBIENTES.get(amb, (amb,))[0]}»"
-        if not toolbars.BY_PROFILE.get(key):
-            msg += " — sus herramientas están en preparación"
         mw.statusBar().showMessage(msg, 6000)
         App.Console.PrintMessage(msg + "\n")
     except Exception:

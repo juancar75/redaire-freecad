@@ -1,6 +1,6 @@
 # Ayuda de RedAire
 
-Resumen de bolsillo: **Hoja de ayuda** (R, U, barra Perfil).
+Resumen de bolsillo: **Hoja de ayuda** (R, U, barra Inicio).
 
 ## Flujo rápido (como EasyDuct)
 
@@ -109,12 +109,15 @@ Atajos: R, P plantas · R, T trazar · R, F despiece · R, R terminales en condu
 
 El equipo se coloca solo en el único extremo libre sin rejilla. Si hay varios extremos libres, usa *Colocar ventilador* (también para meter su curva o pérdidas internas: filtros, baterías…).
 
-## Perfiles: aire, agua y gas
+## RedAire, RedAgua y RedGas
 
-En la barra **Perfil** (desplegable, o menú RedAire → Perfil) eliges con qué trabajas: **Red de
-aire**, **Tuberías de agua** o **Tuberías de gas**. Cada perfil enseña sus barras; Perfil,
-Edificio, Documentos y BIM se ven siempre. El perfil elegido se recuerda. Agua y gas: sus
-herramientas están en preparación.
+Son tres bancos en el desplegable de FreeCAD, y se instalan y actualizan juntos. **RedAire Conductos** es la red
+de aire, con sus usos y ambientes. **RedAgua** (tuberías de agua) y **RedGas** (instalaciones receptoras de gas)
+están en preparación: su botón *Inicio* enseña los ambientes previstos y sus normas.
+
+Los tres trabajan sobre **el mismo proyecto**: las mismas plantas, planos de base, vigas y pilares. Lo dibujado en uno
+se ve en los otros, pero **solo se modifica desde el suyo**: si pinchas un conducto desde RedAgua, no se selecciona y la
+barra de estado te dice de qué banco es.
 
 ## Barras y atajos
 

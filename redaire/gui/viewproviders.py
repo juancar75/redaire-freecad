@@ -41,6 +41,9 @@ class NetworkViewProvider(SimpleViewProvider):
         """Abre el panel de tareas de la red."""
         if mode != 0:
             return None
+        from .bancos import activo
+        if activo() not in ("", "RedAire"):        # desde RedAgua o RedGas la red de aire solo se ve
+            return None
         from .panels import NetworkTaskPanel
         Gui.Control.showDialog(NetworkTaskPanel(vobj.Object))
         return True

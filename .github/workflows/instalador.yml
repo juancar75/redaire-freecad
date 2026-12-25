@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p payload/RedAire
-          cp -r Init.py InitGui.py package.xml README.md HELP.md HOJA_AYUDA.md CHANGELOG.md LICENSE icons redaire examples payload/RedAire/
+          cp -r Init.py InitGui.py package.xml README.md HELP.md HOJA_AYUDA.md CHANGELOG.md LICENSE icons redaire redagua redgas examples payload/RedAire/
           find payload -name __pycache__ -type d -prune -exec rm -rf {} +
 
       - name: Compilar .exe

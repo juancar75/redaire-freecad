@@ -98,6 +98,7 @@ class _Obj:
 
     def addProperty(self, typ, name, group="", doc=""):
         self._props.add(name)
+        self.__dict__.setdefault("_groups", {})[name] = group
         defaults = {"App::PropertyFloat": 0.0, "App::PropertyString": "", "App::PropertyBool": False,
                     "App::PropertyFloatList": [], "App::PropertyLinkList": [],
                     "App::PropertyStringList": []}
@@ -114,6 +115,9 @@ class _Obj:
     @property
     def PropertiesList(self):
         return sorted(self._props)
+
+    def getGroupOfProperty(self, name):
+        return getattr(self, "_groups", {}).get(name, "")
 
     def setEditorMode(self, *a):
         pass

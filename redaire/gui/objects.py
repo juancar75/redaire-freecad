@@ -2425,6 +2425,8 @@ def auto_lines(doc, net_obj=None):
             continue
         if want is not None and line_system(o) not in want:
             continue
+        if getattr(o, "BancoRed", "") not in ("", "RedAire"):
+            continue                                   # tubería de RedAgua o RedGas: no es eje de conducto
         if getattr(o, "RedAirePlantilla", False) or getattr(o, "RedAirePlanta", False):
             continue                                   # plantilla de arquitectura o su planta: no es eje
         if hasattr(o, "Group") or getattr(o, "TypeId", "") in ("App::DocumentObjectGroup", "App::Part"):

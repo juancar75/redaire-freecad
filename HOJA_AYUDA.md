@@ -3,12 +3,12 @@
 Resumen de bolsillo. La ayuda completa está en la pestaña *Ayuda completa*.
 
 ## Ayuda «?» dentro de RedAire
-**? ¿Qué es esto?** (primer botón de la barra Perfil, R, 1): pulsa «?» y luego cualquier botón de RedAire o un paso
+**? ¿Qué es esto?** (primer botón de la barra Inicio, R, 1): pulsa «?» y luego cualquier botón de RedAire o un paso
 del panel Pasos; sale su ficha: qué hace, cómo se usa, dónde está, qué norma aplica (con su apartado) y qué es
 criterio propio de RedAire. La misma ventana tiene buscador y la lista de herramientas por barra. Los cuadros y
 paneles de RedAire llevan su propio botón «?» o «Ayuda» con la ficha de esa herramienta. Esc sale del modo «?».
 
-## Asistente Claude (barra Perfil, R, 0)
+## Asistente Claude (barra Inicio, R, 0)
 **Asistente Claude**: abre a la derecha un chat con Claude que mira el proyecto abierto. Pregúntale en tu idioma:
 «¿qué me falta para terminar?», «¿por qué el tramo T3 da aviso?», «¿cómo pongo un montante entre plantas?». Lee
 el estado (ambiente, plantas, equipos, redes, pasos hechos y pendientes), los resultados y los avisos, y te dice
@@ -84,8 +84,8 @@ Preferencias → Draft → Cuadrícula.
 
 | Barra | Comando | Atajo |
 |---|---|---|
-| Perfil | ? ¿Qué es esto? (ayuda de cualquier botón) | R, 1 |
-| Perfil | Asistente Claude (chat sobre el proyecto) | R, 0 |
+| Inicio | ? ¿Qué es esto? (ayuda de cualquier botón) | R, 1 |
+| Inicio | Asistente Claude (chat sobre el proyecto) | R, 0 |
 | Edificio | Plantas y planos (DXF, DWG, PDF, IFC) | R, P |
 | Edificio | Organizador (plantas, sistemas, etiquetas, escenas) | R, Y |
 | Edificio | Biblioteca propia (rejillas y ventiladores) | R, 5 |
@@ -210,7 +210,7 @@ fuera de gama, conducto rectangular para Jeremias), **rojo** no llega a los minu
 En el selector de bancos de FreeCAD sale **RedAire Conductos**. Al activarlo pregunta **¿Qué vas a hacer?**: primero el
 uso (garaje, oficinas, gimnasio, colegio, viviendas, residencias) y, si ese uso tiene varios proyectos, cuál
 (garaje: nuevo o as-built; viviendas: ventilación, climatización o zonas comunes). Se cargan sus normas, sus barras,
-sus Pasos y la forma de hacer las redes. Otra vez: botón *Nuevo proyecto* (barra Perfil).
+sus Pasos y la forma de hacer las redes. Otra vez: botón *Nuevo proyecto* (barra Inicio).
 
 ## Ambiente climatización (barra Edificio → Ambiente del proyecto)
 
@@ -836,8 +836,8 @@ cada una es un IfcFan. El ventilador va inmerso F300 60 y la sala es E300 60, o 
 **Comprobar CTE del garaje**: informe por planta (HS 3 3.1.4.2 y SI 3-8: caudal, aberturas, separación < 10 m,
 2/3 cerca del techo, dos redes, F300 60, detección) con CUMPLE / NO CUMPLE / PENDIENTE y su fuente.
 
-**Red de aire** · **Tuberías de agua** · **Tuberías de gas**: perfil de trabajo (barra Perfil); cambia las barras
-que se ven. En un garaje no salen las de climatización.
+**RedAgua** y **RedGas**: las tuberías de agua y de gas son bancos aparte, en el desplegable de bancos de FreeCAD
+(en preparación). En RedAire, un garaje no enseña las barras de climatización.
 
 ## Numeración
 

@@ -16,8 +16,8 @@ from PySide6 import QtWidgets  # noqa: E402
 
 APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
-# botones que no son de un paso: ayuda, perfil, ambiente, bibliotecas, consultas y retoques de una red ya dibujada
-_GENERAL = {"RedAire_WhatsThis", "RedAire_Start", "RedAire_Profile", "RedAire_CheatSheet", "RedAire_Assistant",
+# botones que no son de un paso: ayuda, ambiente, bibliotecas, consultas y retoques de una red ya dibujada
+_GENERAL = {"RedAire_WhatsThis", "RedAire_Start", "RedAire_CheatSheet", "RedAire_Assistant",
             "RedAire_Ambiente", "RedAire_Guide", "RedAire_Organizer", "RedAire_Components", "RedAire_Library",
             "RedAire_Calculate", "RedAire_Results", "RedAire_Warnings", "RedAire_BIM"}
 

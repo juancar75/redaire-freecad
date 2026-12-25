@@ -166,15 +166,13 @@ def iso_cube(cx, cy, s, top="#9fd3ff", left="#5aa9e6", right="#2f7fc4"):
 # --- iconos ------------------------------------------------------------------------------
 ICONS = {}
 
-# Perfiles
-ICONS["RedAire_ProfileAir"] = svg(
-    duct_h(4, 22, 56, 20) + arrow(12, 32, 52, 32, AIR, 4))
-ICONS["RedAire_ProfileWater"] = svg(
+# Bancos hermanos
+ICONS["RedAgua"] = svg(
     "".join(f'<rect x="4" y="{y}" width="56" height="10" rx="5" fill="{c}" stroke="{INK}" stroke-width="2"/>'
             for y, c in ((14, "#e8483b"), (40, "#1f97e8")))
     + arrow(14, 19, 50, 19, "#fff", 2.6) + arrow(50, 45, 14, 45, "#fff", 2.6)
     + f'<path d="M32 26c-3 4-5 6.5-5 9a5 5 0 0 0 10 0c0-2.5-2-5-5-9z" fill="url(#bl)" stroke="{INK}" stroke-width="1.6"/>')
-ICONS["RedAire_ProfileGas"] = svg(
+ICONS["RedGas"] = svg(
     f'<rect x="4" y="38" width="56" height="12" rx="6" fill="#ffd400" stroke="{INK}" stroke-width="2"/>'
     + f'<rect x="26" y="30" width="12" height="10" fill="#ffd400" stroke="{INK}" stroke-width="2"/>'
     + f'<path d="M32 4c6 8 12 12 12 19a12 12 0 0 1-24 0c0-5 3-8 5-11 1 4 3 6 5 6-1-5 0-9 2-14z" fill="url(#or)" stroke="{INK}" stroke-width="2" stroke-linejoin="round"/>'

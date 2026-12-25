@@ -84,7 +84,7 @@ def run():
              if d.objectName() == "RedAireAsistenteClaude"]
     check(len(docks) == 1 and docks[0].isVisible(), "el botón abre el panel «RedAire · Asistente Claude»")
     check(any("Asistente Claude" in (tb.windowTitle() + " ".join(a.text() for a in tb.actions()))
-              for tb in Gui.getMainWindow().findChildren(QtWidgets.QToolBar)), "botón en la barra Perfil")
+              for tb in Gui.getMainWindow().findChildren(QtWidgets.QToolBar)), "botón en la barra Inicio")
 
     # 2) herramientas sobre el modelo
     est = assistant.RUN["estado_proyecto"]({})

@@ -892,19 +892,17 @@ def test_fancoil_source():
     assert "RedAire_Fancoil" in commands.COMMANDS and commands.COMMANDS["RedAire_Fancoil"].ICON == "RedAire_Fancoil.svg"
 
 
-def test_profiles():
-    """Perfiles: aire enseña Trazado y Cálculo; agua y gas los ocultan; las comunes siempre."""
+def test_barras_solo_de_aire():
+    """RedAire es solo aire: sin desplegable de perfil, y una preferencia antigua de agua o gas se lee como aire."""
+    import FreeCAD as App
     from redaire.gui import commands, profiles, toolbars
-    assert "RedAire · Trazado" in toolbars.visible("aire") and "RedAire · Trazado" in toolbars.hidden("agua")
-    for k in toolbars.PROFILES:
-        v = toolbars.visible(k)
-        assert "RedAire · Edificio" in v and "RedAire · BIM" in v and "RedAire · Perfil" in v
-    assert profiles.set_profile("gas", apply_now=False) == "gas"
-    assert profiles.set_profile("xx", apply_now=False) == "aire"
-    profiles.apply("agua")
-    cmd = commands.COMMANDS["RedAire_Profile"]
-    assert cmd.GetCommands() == ("RedAire_Profile_aire", "RedAire_Profile_agua", "RedAire_Profile_gas")
-    commands.COMMANDS["RedAire_Profile_aire"].Activated()
+    v = toolbars.visible(profiles.current())
+    assert {"RedAire · Trazado", "RedAire · Edificio", "RedAire · BIM", "RedAire · Inicio"} <= set(v)
+    assert not [c for c in commands.COMMANDS if "Profile" in c]
+    p = App.ParamGet(profiles.PARAM)
+    p.SetString("Perfil", "agua")
+    assert profiles.current() == "aire"
+    p.SetString("Perfil", "aire")
 
 
 def test_laminas_y_etiquetas_al_dia(demo, tmp_path):

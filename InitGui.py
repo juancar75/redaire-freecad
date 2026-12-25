@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Banco de trabajo RedAire para FreeCAD (se carga al arrancar FreeCAD).
+# Bancos de trabajo RedAire, RedAgua y RedGas para FreeCAD (se carga al arrancar FreeCAD).
 import os
 
 import FreeCADGui as Gui
@@ -24,10 +24,8 @@ class RedAireWorkbench(Gui.Workbench):
             if not cmds:
                 continue
             self.appendToolbar(name, cmds)
-            if name != "RedAire · Perfil":
+            if name != "RedAire · Inicio":
                 self.appendMenu(["RedAire", name.split("·")[-1].strip()], cmds)
-        self.appendMenu(["RedAire", "Perfil"], ["RedAire_Profile_aire", "RedAire_Profile_agua",
-                                                "RedAire_Profile_gas"])
         self.appendMenu("RedAire", EXTRA_MENU)
         # Herramientas de dibujo de Draft para trazar los ejes sin cambiar de banco
         try:
@@ -37,7 +35,12 @@ class RedAireWorkbench(Gui.Workbench):
             pass
 
     def Activated(self):
-        """Cada activación: barras del perfil elegido y, en segundo plano, si hay versión nueva."""
+        """Cada activación: barras del ambiente y, en segundo plano, si hay versión nueva."""
+        try:
+            from redaire.gui import bancos                # lo de RedAgua y RedGas se ve, pero no se toca
+            bancos.poner_candado()
+        except Exception:
+            pass
         try:
             from PySide import QtCore
             from redaire.gui import profiles
@@ -73,3 +76,89 @@ class RedAireWorkbench(Gui.Workbench):
 
 
 Gui.addWorkbench(RedAireWorkbench())
+
+
+class RedAguaWorkbench(Gui.Workbench):
+    """Banco RedAgua: redes de tuberías de agua. De momento, solo la estructura (ver ``redagua/``)."""
+    MenuText = "RedAgua"
+    ToolTip = "Redes de tuberías de agua (en preparación)"
+
+    def __init__(self):
+        import redagua
+        self.__class__.Icon = redagua.ICONO
+
+    def Initialize(self):
+        """Una vez, al activarlo por primera vez: su barra y su menú."""
+        import redagua
+        from redaire.gui import bancos
+        cmds = bancos.register(redagua)
+        self.appendToolbar("RedAgua · Inicio", cmds)
+        self.appendMenu("RedAgua", cmds)
+
+    def Activated(self):
+        """Mismo proyecto que RedAire: plantas a la vista y lo de los otros bancos, solo para ver."""
+        try:
+            from PySide import QtCore
+            from redaire.gui import bancos, floors
+            bancos.poner_candado()
+            bancos.hide_redaire_docks()
+            QtCore.QTimer.singleShot(0, floors.show_if_wanted)
+        except Exception:
+            pass
+
+    def Deactivated(self):
+        """Al cambiar de banco: RedAire recupera los paneles que tenía abiertos."""
+        try:
+            from redaire.gui import bancos
+            bancos.restore_redaire_docks()
+        except Exception:
+            pass
+
+    def GetClassName(self):
+        return "Gui::PythonWorkbench"
+
+
+Gui.addWorkbench(RedAguaWorkbench())
+
+
+class RedGasWorkbench(Gui.Workbench):
+    """Banco RedGas: instalaciones receptoras de gas. De momento, solo la estructura (ver ``redgas/``)."""
+    MenuText = "RedGas"
+    ToolTip = "Instalaciones receptoras de gas (en preparación)"
+
+    def __init__(self):
+        import redgas
+        self.__class__.Icon = redgas.ICONO
+
+    def Initialize(self):
+        """Una vez, al activarlo por primera vez: su barra y su menú."""
+        import redgas
+        from redaire.gui import bancos
+        cmds = bancos.register(redgas)
+        self.appendToolbar("RedGas · Inicio", cmds)
+        self.appendMenu("RedGas", cmds)
+
+    def Activated(self):
+        """Mismo proyecto que RedAire: plantas a la vista y lo de los otros bancos, solo para ver."""
+        try:
+            from PySide import QtCore
+            from redaire.gui import bancos, floors
+            bancos.poner_candado()
+            bancos.hide_redaire_docks()
+            QtCore.QTimer.singleShot(0, floors.show_if_wanted)
+        except Exception:
+            pass
+
+    def Deactivated(self):
+        """Al cambiar de banco: RedAire recupera los paneles que tenía abiertos."""
+        try:
+            from redaire.gui import bancos
+            bancos.restore_redaire_docks()
+        except Exception:
+            pass
+
+    def GetClassName(self):
+        return "Gui::PythonWorkbench"
+
+
+Gui.addWorkbench(RedGasWorkbench())

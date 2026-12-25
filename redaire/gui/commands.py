@@ -822,6 +822,8 @@ class AmbienteObserver:
     def slotActivateDocument(self, doc):
         try:
             from . import profiles
+            if profiles.other_bench():      # en RedAgua o RedGas no salen las barras de RedAire
+                return
             profiles.apply()
         except Exception:
             pass
@@ -2922,50 +2924,6 @@ class CmdWarnings(_Cmd):
         _status(msg)
 
 
-class CmdProfile:
-    """Perfil de trabajo: red de aire, tuberías de agua o tuberías de gas (desplegable en la barra)."""
-    KEYS = ["aire", "agua", "gas"]
-    ICONS = {"aire": "RedAire_ProfileAir.svg", "agua": "RedAire_ProfileWater.svg", "gas": "RedAire_ProfileGas.svg"}
-    ICON = "RedAire_ProfileAir.svg"
-    MENU = "Perfil"
-    ACCEL = ""
-
-    def GetCommands(self):
-        return tuple(f"RedAire_Profile_{k}" for k in self.KEYS)
-
-    def GetDefaultCommand(self):
-        from .profiles import current
-        return self.KEYS.index(current())
-
-    def GetResources(self):
-        return {"MenuText": "Perfil", "ToolTip": "Cambia entre red de aire, tuberías de agua y tuberías de gas",
-                "DropDownMenu": True, "Exclusive": True}
-
-    def IsActive(self):
-        return True
-
-    def Activated(self, index=0):
-        from .profiles import set_profile
-        set_profile(self.KEYS[int(index)] if 0 <= int(index) < len(self.KEYS) else "aire")
-
-
-class CmdProfileKey(_Cmd):
-    """Una opción del perfil."""
-
-    def __init__(self, key):
-        from .toolbars import PROFILES
-        self.key = key
-        self.ICON = CmdProfile.ICONS[key]
-        self.MENU, self.TIP = PROFILES[key][0], "Perfil: " + PROFILES[key][1]
-
-    def IsActive(self):
-        return True
-
-    def Activated(self):
-        from .profiles import set_profile
-        set_profile(self.key)
-
-
 class CmdDemo(_Cmd):
     """Ejemplo: oficina (examples/oficina.json) en un documento nuevo, ya calculado."""
     ICON = "RedAire_Demo.svg"
@@ -3538,10 +3496,6 @@ COMMANDS = {
     "RedAire_DwCheck": CmdDwCheck(),
     "RedAire_Assistant": CmdAssistant(),
     "RedAire_Update": CmdUpdate(),
-    "RedAire_Profile": CmdProfile(),
-    "RedAire_Profile_aire": CmdProfileKey("aire"),
-    "RedAire_Profile_agua": CmdProfileKey("agua"),
-    "RedAire_Profile_gas": CmdProfileKey("gas"),
 }
 
 
