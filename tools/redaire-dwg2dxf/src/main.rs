@@ -18,7 +18,7 @@ fn ext(p: &str) -> String {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("--version") {
-        println!("redaire-dwg2dxf {} (acadrust 0.6.9)", env!("CARGO_PKG_VERSION"));
+        println!("redaire-dwg2dxf {} (acadrust 0.7.0)", env!("CARGO_PKG_VERSION"));
         return;
     }
     if args.len() != 2 {

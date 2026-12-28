@@ -1,5 +1,9 @@
 # Cambios de RedAire
 
+## 0.183.1 — 2026-12-28
+
+- **Conversor de DWG 1.0.1** con acadrust 0.7.0 (antes 0.6.9). RedAire lo descarga solo la próxima vez que cargues un DWG.
+
 ## 0.183.0 — 2026-12-25
 
 - **RedAgua y RedGas, bancos propios** (Juancar: «RedAire y los ambientes comentados, y otro programa RedAgua y
