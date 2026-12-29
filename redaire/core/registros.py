@@ -118,10 +118,13 @@ def _same(s1, s2) -> bool:
     return s1.shape == s2.shape and abs(s1.a - s2.a) < 1 and abs((s1.b or 0) - (s2.b or 0)) < 1
 
 
-def place(net, res, components: Optional[Dict[str, str]] = None, equipment_outlet: bool = True) -> tuple:
+def place(net, res, components: Optional[Dict[str, str]] = None, equipment_outlet: bool = True,
+          clear_m: float = 0.0) -> tuple:
     """Registros de la red calculada ``res``. ``components``: {nudo: descripción} de compuertas y
     pérdidas fijas en línea (4.3). ``equipment_outlet``: registro a la salida del equipo (lectura RedAire del 4.3;
     no con fancoil: batería y filtro se registran por el propio aparato, regla de Juancar «solo normas»).
+    ``clear_m``: sin registro a menos de esa distancia por el conducto de una rejilla o difusor (se quita la rejilla y
+    se inspecciona por su hueco), si no hay una compuerta u otro componente por medio; 0 = no se aplica.
     Devuelve (registros, avisos)."""
     segs = {sid: s for sid, s in res.segments.items() if s.section is not None}
     out: List[Registro] = []
@@ -205,9 +208,40 @@ def place(net, res, components: Optional[Dict[str, str]] = None, equipment_outle
         walk(r.id, None, 0.0, 0, 0, 0.0)
     if TERMINAL_ACCESS:
         out = _prune(out, segs, pos, [t.node for t in res.terminals.values()], flex)
+    if clear_m > 0:
+        out = _clear_of_grilles(out, segs, pos, {t.node for t in res.terminals.values()}, set(comps), flex, clear_m)
+    if TERMINAL_ACCESS or clear_m > 0:
         for k, r in enumerate(out, 1):
             r.id = f"RG{k}"
     return out, warn
+
+
+def _clear_of_grilles(regs, segs, pos, term_nodes, comps, flex, clear_m):
+    """Quita los registros con una rejilla desmontable a ``clear_m`` o menos por el conducto, sin componentes (se
+    inspeccionan por sus dos lados, 4.3) ni flexibles por medio. Criterio de Juancar, gimnasios, 29-12-2026."""
+    at: Dict[str, List[str]] = {}
+    for sid, s in segs.items():
+        at.setdefault(s.n_from, []).append(sid)
+        at.setdefault(s.n_to, []).append(sid)
+    largo = {sid: s.length or math.dist(pos[s.n_from], pos[s.n_to]) / 1000.0 for sid, s in segs.items()}
+
+    def cerca(r) -> bool:
+        s = segs[r.seg]
+        cola, vistos = [(s.n_from, r.pos_m), (s.n_to, largo[r.seg] - r.pos_m)], {r.seg}
+        while cola:
+            n, d = cola.pop()
+            if d > clear_m + 1e-6:
+                continue
+            if n in term_nodes:
+                return True
+            if n in comps:
+                continue
+            for k in at.get(n, []):
+                if k not in vistos and not flex(segs[k]):
+                    vistos.add(k)
+                    cola.append((segs[k].n_to if segs[k].n_from == n else segs[k].n_from, d + largo[k]))
+        return False
+    return [r for r in regs if not cerca(r)]
 
 
 def _prune(regs, segs, pos, term_nodes, flex):

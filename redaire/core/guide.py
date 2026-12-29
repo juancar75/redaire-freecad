@@ -398,6 +398,31 @@ _insert_after(STEPS_CLIMA, "terminales", Step(
     "Reparte el caudal de cada local a partes iguales en sus difusores y recalcula. Se hace solo al cerrar un "
     "local; púlsalo si mueves o añades difusores.", "RedAire_ClimaReparto"))
 _insert_after(STEPS_CLIMA, "planos", LAMINAS)
+#: gimnasio (Juancar, 2026-12-29): como climatización, con el tipo de cada sala, las reglas de trazado y su comprobación
+_GYM_HELP = {
+    "locales_clima": ("Dibuja las salas del gimnasio",
+                      "Pincha las esquinas de cada sala (o I y un clic dentro) y elige su tipo: cardio, musculación, clases, "
+                      "vestuario, aseo… De él salen el aire exterior por CO2 y la extracción de los locales de servicio."),
+    "recuperador_equipo": ("Recuperador de calor de cada zona",
+                           "Clic donde va. Elige la serie y la versión de bocas (LH o RH en S&P) que haga cruzarse menos los "
+                           "conductos: es la que se pide al fabricante."),
+    "conducto": ("Dibuja los conductos, pegados a la pared",
+                 "Ventilación: impulsión por una pared y retorno por la de enfrente, desde las bocas del recuperador. Clima: "
+                 "por el centro de la sala. Crúzalos las menos veces posible."),
+    "terminales": ("Pon rejillas hacia dentro y difusores centrados",
+                   "Rejillas de ventilación en el lado del conducto que mira a la sala, o debajo; difusores de clima en el "
+                   "centro. Sin registro junto a una rejilla: se quita la rejilla para inspeccionar."),
+}
+STEPS_GIMNASIO: List[Step] = [Step(s.key, *_GYM_HELP[s.key], s.command, s.optional) if s.key in _GYM_HELP else s
+                              for s in STEPS_CLIMA]
+_insert_after(STEPS_GIMNASIO, "locales_clima", Step(
+    "gimnasio_datos", "Datos del gimnasio",
+    "Todas las salas en un cuadro: tipo, personas a la vez, carga térmica y aire que pasa de una a otra. Y el municipio, "
+    "con la distancia de cada expulsión a las ventanas (vuelve aquí cuando las hayas dibujado).", "RedAire_GymSetup"))
+_insert_after(STEPS_GIMNASIO, "calcular", Step(
+    "gimnasio_comprobar", "Comprueba el gimnasio",
+    "Informe por sala (aire exterior, equilibrio, trazado) y del conjunto (cruces, bocas del recuperador, codos que no se "
+    "pueden fabricar, salidas a la calle).", "RedAire_GymCheck"))
 _insert_after(STEPS_VENT, "viviendas_datos", _BY_KEY["estructura"])
 _insert_after(STEPS_VENT, "equipo", RECUPERADOR)
 _insert_after(STEPS_VENT, "vertical", _BY_KEY["sectorizacion"], _BY_KEY["compuerta_iman"])
@@ -462,6 +487,8 @@ def steps_for(ambiente: str = "") -> List[Step]:
         return STEPS_GARAJE
     if ambiente == "zonas_comunes":
         return STEPS_ZONAS
+    if ambiente == "clima_gimnasio":
+        return STEPS_GIMNASIO
     if ambiente.startswith("clima_"):
         return STEPS_CLIMA
     if ambiente == "ventilacion_viviendas":
@@ -516,6 +543,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "asbuilt_capas": bool(state.get("asbuilt_capas")), "asbuilt_red": n("asbuilt_lineas"),
             "asbuilt_medicion": bool(state.get("asbuilt_medicion")),
             "avisos": bool(state.get("avisos_vistos")),
+            "gimnasio_datos": bool(state.get("gimnasio_datos")), "gimnasio_comprobar": bool(state.get("comprobado")),
             "locales_clima": n("locales_clima"), "flexible": n("redes") and state.get("redes_flex", 0) >= state.get(
                 "redes", 0), "caudal_locales": bool(state.get("caudal_locales")) or not n("locales_clima")}
     if garaje_nat:                                    # sin extractores: ni CO, ni cuadro de mando, ni salida

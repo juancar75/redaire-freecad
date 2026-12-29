@@ -159,14 +159,15 @@ def corona_zapato_mm(d_mm: float) -> float:
     return float(d_mm) + CORONA_HOLGURA_MM
 
 
-def zapato_dims(trunk, branch, u_in, d) -> Optional[Tuple[float, float]]:
+def zapato_dims(trunk, branch, u_in, d, along: bool = False) -> Optional[Tuple[float, float]]:
     """Ramificación lateral «zapato» (manual CLIMAVER 2026, 2.4.4, pp. 60-62; con ramal circular a un difusor, 3.3:
     zapato cuadrado de ``corona_zapato_mm`` con tapa y manguito corona): la derivación de una cara del
     ramal principal cuando el ramal es más bajo que el principal (medido perpendicular al plano del giro). El ramal
     sale a 90° y su cara de aguas arriba se une al principal a 45°. Solo con el principal horizontal (cara lateral
     o de abajo/arriba) y el ramal a 90°. Devuelve (ancho del ramal a lo largo del principal, alto del ramal) en mm,
     o None si no es zapato. Convención de RedAire: tramo horizontal con «a» en horizontal y «b» en vertical; el
-    ramal vertical hereda los ejes del principal (su «a» queda perpendicular al plano del giro)."""
+    ramal vertical hereda los ejes del principal (su «a» queda perpendicular al plano del giro), salvo el cuello de una
+    rejilla (``along``, core/termgeo.neck_along), que lleva su «a» a lo largo del principal."""
     if trunk is None or branch is None or trunk.shape != "rectangular" or getattr(trunk, "n", 1) > 1 \
             or getattr(branch, "n", 1) > 1 or branch.shape not in ("rectangular", "circular"):
         return None
@@ -188,7 +189,7 @@ def zapato_dims(trunk, branch, u_in, d) -> Optional[Tuple[float, float]]:
         if side > ht + 1.0:
             return dc, ht
         return side, side
-    hb, wb = (branch.a, branch.b) if vertical else (branch.b, branch.a)
+    hb, wb = (branch.a, branch.b) if vertical and not along else (branch.b, branch.a)
     ht = trunk.a if vertical else trunk.b                 # lado del principal perpendicular al plano del giro
     if hb >= ht - 1.0:
         return None

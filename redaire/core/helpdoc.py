@@ -99,6 +99,12 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                     "redondeado a 10 m³/h por arriba."]),
         "RedAire_RoomCheck": (_src("locales", "SRC_T22", "SRC_RES", "SRC_TRA", "SRC_HS31", "SRC_SI", "SRC_SI3",
                                    "SRC_HR"), ["Las filas NOTA informan y no cambian el resultado."]),
+        "RedAire_GymSetup": (_src("gimnasio", "SRC_CO2", "SRC_SERV", "SRC_VEST"),
+                             ["Actividad (met) y m² por persona de cada sala: HIPÓTESIS, se cambian en la configuración "
+                              "(gimnasio) o escribiendo las personas."]),
+        "RedAire_GymCheck": (_src("gimnasio", "SRC_CO2", "SRC_SERV", "SRC_TRAZADO"),
+                             ["Las reglas de trazado dan REVISAR, nunca NO CUMPLE: decide el técnico.",
+                              "Salidas a la calle: solo las ordenanzas leídas (hoy, Torrejón de Ardoz); el resto, PENDIENTE."]),
         "RedAire_Structure": (_src("structure", "SRC_SUA"),
                               ["Salto bajo viga: 300 mm antes y después, holgura 50 mm (criterio RedAire)."]),
         "RedAire_RoofRiser": (_src("riser", "SRC_ROOF", "SRC_SHAFT"),

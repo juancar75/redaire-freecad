@@ -224,6 +224,33 @@ red» siguen en el menú RedAire. En climatización las redes nacen con **flexib
 lo quita o lo pone en una red). **Ventilación de viviendas** (HS 3): lo mismo sin fancoil, difusores, flexible ni
 pérdidas térmicas. En un garaje estas barras no salen.
 
+### Gimnasios
+
+**Gimnasio** (inicio → Gimnasio): climatización y ventilación con las salas de un gimnasio. Al dibujar cada sala con
+«Local climatizado» eliges su tipo: cardio, funcional, boxeo, musculación, clases, yoga, recepción, vestuario, aseo o
+almacén. El aire exterior es el mayor de dos: 8 l/s por persona (RITE, IDA 3) y el que diluye el CO2 de la actividad a
+800 ppm (RITE IT 1.1.4.2.3, que lo admite para locales de deporte). Vestuarios y aseos, 2 l/s·m² de extracción (IT
+1.1.4.2.5). La actividad y las personas estimadas de cada sala son HIPÓTESIS: escribe las personas del proyecto.
+
+**Datos del gimnasio** (barra Gimnasio): todas las salas en un cuadro, con tipo, personas a la vez, caudal por carga
+térmica y aire que pasa entre salas (+ entra, - sale). Debajo, el municipio y la distancia de cada expulsión a las ventanas.
+Al aceptar reparte: el aire exterior a las rejillas de ventilación, la carga a los difusores de clima, y el retorno saca
+lo que entra. Una red es de clima si sale de un fancoil; si sale de una unidad de conductos puesta como ventilador, elige
+«clima» en su propiedad **ServicioGimnasio**.
+
+**Comprobar gimnasio** (barra Gimnasio): informe por sala con el aire exterior, el equilibrio entre lo que entra y lo que
+sale, y las reglas de trazado: ventilación pegada a la pared (60 cm), rejillas hacia dentro, impulsión y retorno en paredes
+distintas o a 3 m, clima centrado y rejillas a 1,5 m de los difusores. Y del conjunto: cruces entre conductos, versión de
+bocas del recuperador que menos cruza, codos que girarían la sección (no se pueden fabricar) y salidas a la calle. Las
+reglas de trazado dan REVISAR y decides tú; las distancias se cambian en la configuración (gimnasio). De las ordenanzas de
+salida de aire solo está Torrejón de Ardoz; en otro municipio sale PENDIENTE.
+
+**Versión de bocas** (S&P CADB/T-HE-D PRO-REG): LH o RH, según a qué lado del cuadro eléctrico quedan la impulsión y la
+extracción del local. Se elige al colocar el recuperador o en su propiedad **VersionBocas**, y así se pide.
+
+**Registros junto a rejillas**: en gimnasios no se ponen a menos de 2,5 m de una rejilla sin compuerta por medio, porque se
+quita la rejilla y se inspecciona por ahí. En otra red, con la propiedad **RegistroLejosRejilla** (0 = no se aplica).
+
 **Fancoil y su embocadura**: el fancoil de catálogo (Daikin FWD) se dibuja con su ancho, fondo y alto detrás de
 la boca de impulsión, y de la boca al primer tramo va la **embocadura a máquina**: reducción a dos caras (manual
 de montaje CLIMAVER 2.5.2) con cada cara a 15° como máximo (3.1). Su ΔP se suma a la que pide el fancoil, se mide

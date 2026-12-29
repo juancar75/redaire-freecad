@@ -484,3 +484,18 @@ la nota pide mirar el recorrido en el plano. La separación de 1,5 m es entre bo
 la distancia entre las aberturas opuestas. En robotizados, «parte inferior» = mitad inferior de la altura libre. Con
 ventilación mecánica el HS 3 no fija la altura de la boca: RedAire deja 1 m (2 m transitable) salvo que el técnico
 ponga otra.
+
+## 17. Gimnasios (`gimnasio.py`, `salidas_aire.py`)
+
+| Qué | Valor | Fuente |
+|---|---|---|
+| Aire por persona, método A | 8 l/s (IDA 3) | RITE IT 1.1.4.2.3, tabla 1.4.2.1 |
+| Aire por persona, CO2 | CO2 producido / 800 ppm | RITE IT 1.1.4.2.3 (locales para el deporte) |
+| CO2 producido | 0,00417 l/s por met y persona | HIPÓTESIS (0,005 l/s a 1,2 met) |
+| Actividad y m²/persona de cada sala | tabla `SALAS` | HIPÓTESIS |
+| Vestuarios, aseos, almacenes | extracción ≥ 2 l/s·m² | RITE IT 1.1.4.2.5 |
+| Trazado: pared, cortocircuito, difusor, centro | 0,60 m; 3,0 m; 1,5 m; 20 % del lado | criterio de Juancar; cifras HIPÓTESIS |
+| Expulsión en Torrejón de Ardoz | ≤ 0,2 m³/s: 1 m; ≤ 1 m³/s: 2 m y 3,5 m; más, chimenea | PGOU IV.4.2.10 (la cifra de 1 m³/s, deducida: VERIFICAR) |
+
+Ejemplo a mano: cardio de 100 m², sin personas. DB-SI, 100/5 = 20 personas × 8 = 160 l/s. Entrenando, 100/8 = 13 personas
+× max(8; 0,00417 × 5/0,0008 = 26,06) = 338,8 l/s. Manda el segundo: 338,8 × 3,6 = 1.219,8 m³/h.

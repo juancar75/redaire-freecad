@@ -393,6 +393,12 @@ ICONS["RedAire_ExportView"] = svg(
     + f'<path d="M18 48h18l-4-6h-10z" fill="#c9d6e2" stroke="{INK}" stroke-width="1.6" stroke-linejoin="round"/>'
     + badge("dxf"))
 
+# Gimnasio: mancuerna sobre su sala
+_MANCUERNA = "".join(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="2" fill="url(#bl)" stroke="{INK}" stroke-width="2"/>'
+                     for x, y, w, h in ((14, 28, 36, 7), (10, 20, 8, 23), (46, 20, 8, 23), (5, 25, 5, 13), (54, 25, 5, 13)))
+ICONS["RedAire_GymSetup"] = svg(duct_h(6, 4, 52, 10) + _MANCUERNA + badge("info"))
+ICONS["RedAire_GymCheck"] = svg(duct_h(6, 4, 52, 10) + _MANCUERNA + badge("check"))
+
 # Ayuda y actualización
 ICONS["RedAire_Help"] = svg(
     f'<circle cx="32" cy="32" r="26" fill="url(#bl)" stroke="{INK}" stroke-width="2"/>'

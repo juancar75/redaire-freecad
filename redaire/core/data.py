@@ -115,6 +115,16 @@ DEFAULTS = {
     # del cajetín que no estén en el documento (Empresa y Creado por del documento van primero)
     "lamina": {"papel": "auto", "escala": 0, "texto_mm": 2.5, "escala_max_preferida": 100, "escala_max": 200,
                "entorno_mm": 2000.0, "prefijo": "C", "empresa": "", "autor": "", "titulacion": ""},
+    # Ambiente de gimnasios (core/gimnasio.py): criterios propios, HIPÓTESIS del proyectista, no de norma
+    "gimnasio": {
+        "pared_max_m": 0.60,          # hueco máximo entre el conducto con rejillas y la pared a la que va pegado
+        "cortocircuito_m": 3.0,       # separación mínima entre impulsión y retorno en la misma pared
+        "boca_clima_m": 1.5,          # separación mínima de una rejilla de ventilación a un difusor de clima
+        "clima_centro_rel": 0.20,     # desvío máximo del centro de los difusores de clima, sobre el lado de la sala
+        "equilibrio_rel": 0.05,       # diferencia admitida entre el aire que entra y el que sale de una sala
+        "co2_l_s_met": 0.00417,       # l/s de CO2 por persona y met (0,005 l/s a 1,2 met)
+        "registro_rejilla_m": 2.5,    # sin registro a menos de esta distancia de una rejilla desmontable
+    },
     # Solo dibujo 3D (no entra en cálculo ni mediciones)
     "dibujo": {
         "compuerta_largo": 0.20,      # m, REPRESENTATIVO: largo de compuerta sin dato de catálogo

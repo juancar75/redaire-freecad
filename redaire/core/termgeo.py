@@ -226,8 +226,10 @@ def plan_terminals(net, res, plan3d=None) -> List[TermGeo]:
         sec = res.segments[seg_id].section if (res is not None and seg_id in res.segments) else None
         sg = segs.get(seg_id)
         frame = _face_frame(sg.frame if sg else None, u)
-        if other and abs(u[2]) > 0.99:
+        tee = other and sum(1 for sid, s in net.segments.items() if sid != seg_id and other in (s.n1, s.n2)) > 1
+        if other and abs(u[2]) > 0.99 and (tee or sec is None or sec.shape != "rectangular"):
             # rejilla abajo (o arriba) colgada de un cuello: su largo L a lo largo del conducto del que cuelga
+            # (tras un codo rectangular, no: sigue la sección del cuello, como su embocadura)
             for sid, s in net.segments.items():
                 if sid != seg_id and other in (s.n1, s.n2):
                     far = s.n2 if s.n1 == other else s.n1
@@ -346,6 +348,31 @@ def duct_grille_prims(C: Vec, frame: Frame, R: float, L: float, H: float, g: dic
             y = -w + k * 2 * w / m - REPR_LAMA_GRUESO / 2
             out.append(Prim("box", C, frame, (x0 + 1, y, -Lh / 2, depth - 25.0 - 2, REPR_LAMA_GRUESO, Lh, 0.0)))
     return out
+
+
+def neck_along(net, segs, sid) -> bool:
+    """¿El tramo ``sid`` es un cuello vertical rectangular a una rejilla (o toma) de catálogo? Entonces su lado largo
+    va A LO LARGO del conducto del que cuelga, como la rejilla (así la dibuja plan_terminals); el resto de montantes
+    hereda los ejes del tramo anterior. ``segs``: tramos calculados."""
+    from .embocadura import TYPES
+    s, sg = net.segments.get(sid), segs.get(sid)
+    sec = getattr(sg, "section", None)
+    if s is None or sec is None or sec.shape != "rectangular" or sec.n > 1 or sec.a <= sec.b:
+        return False
+    for t in net.terminals.values():
+        if t.node not in (s.n1, s.n2):
+            continue
+        other = s.n2 if s.n1 == t.node else s.n1
+        a, b = net.nodes[t.node].xyz, net.nodes[other].xyz
+        if math.hypot(a[0] - b[0], a[1] - b[1]) > 1.0 or _catalog(t.model or "").get("type") not in TYPES \
+                or any(t.node in (x.n1, x.n2) for k, x in net.segments.items() if k != sid):
+            return False
+        run = [x for k, x in net.segments.items() if k != sid and other in (x.n1, x.n2)]
+        if len(run) < 2:                                 # tras un codo sigue los ejes del codo: girarlo no se puede fabricar
+            return False
+        far = [net.nodes[x.n2 if x.n1 == other else x.n1].xyz for x in run]
+        return any(abs(f[2] - b[2]) < 1.0 and math.hypot(f[0] - b[0], f[1] - b[1]) > 1.0 for f in far)
+    return False
 
 
 FACE_NECK_EXTRA_MM = 400.0   # cuello de rejilla lateral en conducto rectangular: hasta media anchura + esto

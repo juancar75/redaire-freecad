@@ -184,7 +184,12 @@ def plan(net, res, cfg: dict) -> Plan3D:
                 frames[sid] = transport(frames[parent], unit[sid])
             elif kids:
                 frames[sid] = transport(frames[kids[0]], unit[sid])
+    from .termgeo import neck_along
     for sid in vertical:
+        parent = into.get(segs[sid].n_from)
+        if parent in frames and abs(unit[parent][2]) < 0.99 and neck_along(net, segs, sid):
+            x, y, z = frames[sid]                        # cuello a una rejilla: el lado largo, a lo largo del conducto
+            frames[sid] = (y, (-x[0], -x[1], -x[2]), z)
         frames.setdefault(sid, duct_frame(unit[sid]))
 
     trim_s = {sid: 0.0 for sid in segs}
@@ -353,7 +358,7 @@ def plan(net, res, cfg: dict) -> Plan3D:
                 for b in branches:
                     if b in face_necks:
                         continue
-                    zd = zapato_dims(s_in.section, segs[b].section, u_in, unit[b])
+                    zd = zapato_dims(s_in.section, segs[b].section, u_in, unit[b], neck_along(net, segs, b))
                     o = _extent(f_in, s_in.section, unit[b])
                     corona = CORONA_LARGO_MM if segs[b].section.shape == "circular" else 0.0
                     if zd and o + ZAPATO_MM + corona < 0.9 * length[b]:

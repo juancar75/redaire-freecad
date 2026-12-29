@@ -1356,13 +1356,14 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         """CLIMAVER: el ramal más bajo que el principal es un zapato (manual de montaje 2.4.4, como lo dibuja
         core/geom3d): C de la derivación a bisel de 45° del manual de conductos (climaver.zapato_c)."""
         from . import climaver as cv
+        from .termgeo import neck_along
         for b in branches:
             f = next((x for x in fits.values() if x.node == n and x.seg_out == b and x.kind == "derivacion"), None)
             sb, si = segs[b].section, segs[f.seg_in].section if f is not None else None
             if f is None:
                 continue
             dv = _vec(net, segs[b].n_from, segs[b].n_to)
-            zd = cv.zapato_dims(si, sb, u_in, dv)
+            zd = cv.zapato_dims(si, sb, u_in, dv, neck_along(net, segs, b))
             if zd is None:
                 continue
             c, note = cv.zapato_c(f.v_out / f.v_in if f.v_in else 1.0)
@@ -1676,7 +1677,8 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
     if getattr(st, "access_panels", True):          # UNE-EN 12097: registros de inspección y limpieza
         from . import registros as rg
         res.registros, w = rg.place(net, res, rg.components_of(net),
-                                    equipment_outlet=getattr(st, "source_kind", "") != "fancoil")
+                                    equipment_outlet=getattr(st, "source_kind", "") != "fancoil",
+                                    clear_m=float(getattr(st, "panel_clear_m", 0.0) or 0.0))
         res.warnings.extend(w)
     if getattr(net, "plenum", None) or getattr(net, "fan_body", None):   # sala-plenum, caja: no es conducto (BC3)
         from . import plenum as _plenum

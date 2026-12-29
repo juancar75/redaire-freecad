@@ -72,7 +72,8 @@ def _zapato(net, res, f, si, so):
     u_in, d = unit(si), unit(so)
     if u_in is None or d is None:
         return None
-    return zapato_dims(si.section, so.section, u_in, d)
+    from .termgeo import neck_along
+    return zapato_dims(si.section, so.section, u_in, d, neck_along(net, res.segments, so.id))
 
 
 def fitting_lines(res, duct_type: str, cfg: dict, net=None) -> List[Line]:

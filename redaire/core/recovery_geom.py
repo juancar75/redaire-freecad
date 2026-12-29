@@ -52,8 +52,11 @@ def _rot(p, angle_deg):
 
 
 def ports(size_mm=None, connection: Optional[str] = None, origin=(0.0, 0.0, 0.0),
-          angle_deg: float = 0.0) -> Dict[str, Port]:
-    """Las cuatro bocas en coordenadas absolutas (equipo centrado en ``origin``, girado en Z)."""
+          angle_deg: float = 0.0, layout: Optional[dict] = None, offset_mm: Optional[float] = None) -> Dict[str, Port]:
+    """Las cuatro bocas en coordenadas absolutas (equipo centrado en ``origin``, girado en Z).
+
+    ``layout``: disposición de la versión del catálogo (``layouts`` del JSON: boca -> [cara, lado]); sin ella, la
+    genérica. ``offset_mm``: del eje de la boca al costado del equipo, si el catálogo lo acota."""
     L, W, H = (float(v) for v in (size_mm or DEFAULT_SIZE))
     con = parse_connection(connection) or ("circular", min(W / 2, H) * 0.8)
     if con[0] == "circular":
@@ -63,9 +66,12 @@ def ports(size_mm=None, connection: Optional[str] = None, origin=(0.0, 0.0, 0.0)
         w, h = min(con[1], W / 2 - 20), min(con[2], H - 20)
         d = 0.0
     out = {}
-    for side, (fx, sy) in LAYOUT.items():
-        face = (fx * L / 2, sy * W / 4, 0.0)
-        tip = (fx * (L / 2 + SPIGOT), sy * W / 4, 0.0)
+    y = W / 2 - offset_mm if offset_mm else W / 4
+    lay = layout or LAYOUT
+    for side in LAYOUT:
+        fx, sy = lay[side]
+        face = (fx * L / 2, sy * y, 0.0)
+        tip = (fx * (L / 2 + SPIGOT), sy * y, 0.0)
         f, t = _rot(face, angle_deg), _rot(tip, angle_deg)
         dr = _rot((float(fx), 0.0, 0.0), angle_deg)
         out[side] = Port(side, tuple(o + v for o, v in zip(origin, f)), tuple(o + v for o, v in zip(origin, t)),

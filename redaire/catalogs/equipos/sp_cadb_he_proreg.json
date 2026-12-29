@@ -1,0 +1,1140 @@
+{
+ "family": "S&P CADB/T-HE-D PRO-REG",
+ "kind": "recuperador",
+ "source": "Soler & Palau, catálogo CADB/T-HE PRO-REG (statics.solerpalau.com, ES_CADB-T-HE-PRO-REG.pdf): características p. 52, rendimiento p. 58, configuraciones p. 61, dimensiones p. 62 (04 a 33) y 64 (45 y 60), curvas p. 68-95",
+ "curve_basis": "Presión estática disponible (psf) con el filtro indicado, a velocidad máxima (10 V).",
+ "digitized": "Curvas extraídas del trazado vectorial del PDF, redondeadas a 10 m³/h y 1 Pa. No es una selección de S&P.",
+ "sides": {
+  "impulsion": [
+   "F7"
+  ],
+  "extraccion": [
+   "M5"
+  ]
+ },
+ "sides_note": "Filtros de serie: F7 en impulsión y M5 en extracción (p. 45). El segundo filtro (F9) es accesorio y tiene curva propia en el catálogo: PENDIENTE de cargar.",
+ "notes": "Versiones horizontales. efficiency_pct: eficiencia húmeda a -5 °C y 80 % HR exterior (p. 52); efficiency_5C_pct: a 5 °C y 70 % HR (p. 58). Colgados, del 04 al 33; el 45 y el 60, sobre bancada. Sin cargar: 33HP, 100 y versiones verticales.",
+ "layouts_source": "S&P, catálogo CADB/T-HE PRO-REG p. 62 y 64: con el cuadro eléctrico abajo en planta, en la LH la impulsión y la extracción del local quedan a la izquierda y en la RH a la derecha; la toma exterior y la extracción del local van siempre en el costado contrario al cuadro. Los paneles son intercambiables en obra (p. 45).",
+ "layouts": {
+  "RH": {
+   "admision": [
+    -1,
+    1
+   ],
+   "expulsion": [
+    -1,
+    -1
+   ],
+   "impulsion": [
+    1,
+    -1
+   ],
+   "retorno": [
+    1,
+    1
+   ],
+   "cuadro": -1
+  },
+  "LH": {
+   "admision": [
+    -1,
+    -1
+   ],
+   "expulsion": [
+    -1,
+    1
+   ],
+   "impulsion": [
+    1,
+    1
+   ],
+   "retorno": [
+    1,
+    -1
+   ],
+   "cuadro": 1
+  }
+ },
+ "models": {
+  "CADB-HE-D 04": {
+   "q_nominal": 450,
+   "connection": "Ø200",
+   "size_mm": [
+    1520,
+    760,
+    375
+   ],
+   "port_offset_mm": 167,
+   "weight_kg": 147,
+   "power_max_kw": 0.35,
+   "current_max_a": 2.2,
+   "supply": "1/230 V",
+   "efficiency_pct": 87,
+   "efficiency_5C_pct": 80.9,
+   "mounting": "colgado",
+   "page": 68,
+   "curves": {
+    "F7": [
+     [
+      0,
+      590
+     ],
+     [
+      50,
+      569
+     ],
+     [
+      100,
+      543
+     ],
+     [
+      150,
+      514
+     ],
+     [
+      200,
+      478
+     ],
+     [
+      250,
+      436
+     ],
+     [
+      300,
+      387
+     ],
+     [
+      350,
+      330
+     ],
+     [
+      400,
+      264
+     ],
+     [
+      450,
+      187
+     ],
+     [
+      500,
+      100
+     ],
+     [
+      550,
+      1
+     ]
+    ],
+    "M5": [
+     [
+      0,
+      589
+     ],
+     [
+      50,
+      568
+     ],
+     [
+      100,
+      543
+     ],
+     [
+      150,
+      514
+     ],
+     [
+      200,
+      479
+     ],
+     [
+      250,
+      438
+     ],
+     [
+      300,
+      389
+     ],
+     [
+      350,
+      332
+     ],
+     [
+      400,
+      266
+     ],
+     [
+      450,
+      190
+     ],
+     [
+      500,
+      103
+     ],
+     [
+      560,
+      4
+     ]
+    ]
+   }
+  },
+  "CADB-HE-D 08": {
+   "q_nominal": 800,
+   "connection": "Ø250",
+   "size_mm": [
+    1750,
+    910,
+    425
+   ],
+   "port_offset_mm": 198,
+   "weight_kg": 183,
+   "power_max_kw": 0.53,
+   "current_max_a": 2.9,
+   "supply": "1/230 V",
+   "efficiency_pct": 86.4,
+   "efficiency_5C_pct": 80.2,
+   "mounting": "colgado",
+   "page": 71,
+   "curves": {
+    "F7": [
+     [
+      0,
+      510
+     ],
+     [
+      90,
+      492
+     ],
+     [
+      170,
+      473
+     ],
+     [
+      260,
+      452
+     ],
+     [
+      340,
+      427
+     ],
+     [
+      430,
+      396
+     ],
+     [
+      510,
+      358
+     ],
+     [
+      600,
+      311
+     ],
+     [
+      680,
+      254
+     ],
+     [
+      770,
+      184
+     ],
+     [
+      850,
+      101
+     ],
+     [
+      940,
+      2
+     ]
+    ],
+    "M5": [
+     [
+      0,
+      509
+     ],
+     [
+      90,
+      491
+     ],
+     [
+      170,
+      473
+     ],
+     [
+      260,
+      452
+     ],
+     [
+      340,
+      428
+     ],
+     [
+      430,
+      397
+     ],
+     [
+      520,
+      360
+     ],
+     [
+      600,
+      313
+     ],
+     [
+      690,
+      256
+     ],
+     [
+      770,
+      186
+     ],
+     [
+      860,
+      102
+     ],
+     [
+      950,
+      3
+     ]
+    ]
+   }
+  },
+  "CADB-HE-D 12": {
+   "q_nominal": 1200,
+   "connection": "Ø315",
+   "size_mm": [
+    1700,
+    1050,
+    425
+   ],
+   "port_offset_mm": 225,
+   "weight_kg": 190,
+   "power_max_kw": 1.1,
+   "current_max_a": 3.5,
+   "supply": "1/230 V",
+   "efficiency_pct": 85.3,
+   "efficiency_5C_pct": 78.9,
+   "mounting": "colgado",
+   "page": 74,
+   "curves": {
+    "F7": [
+     [
+      0,
+      588
+     ],
+     [
+      130,
+      573
+     ],
+     [
+      260,
+      550
+     ],
+     [
+      390,
+      519
+     ],
+     [
+      520,
+      480
+     ],
+     [
+      650,
+      434
+     ],
+     [
+      780,
+      381
+     ],
+     [
+      920,
+      320
+     ],
+     [
+      1050,
+      251
+     ],
+     [
+      1180,
+      176
+     ],
+     [
+      1310,
+      93
+     ],
+     [
+      1440,
+      2
+     ]
+    ],
+    "M5": [
+     [
+      0,
+      587
+     ],
+     [
+      130,
+      572
+     ],
+     [
+      260,
+      549
+     ],
+     [
+      400,
+      519
+     ],
+     [
+      530,
+      481
+     ],
+     [
+      660,
+      435
+     ],
+     [
+      790,
+      382
+     ],
+     [
+      930,
+      322
+     ],
+     [
+      1060,
+      254
+     ],
+     [
+      1190,
+      178
+     ],
+     [
+      1320,
+      96
+     ],
+     [
+      1460,
+      6
+     ]
+    ]
+   }
+  },
+  "CADB-HE-D 16": {
+   "q_nominal": 1600,
+   "connection": "Ø315",
+   "size_mm": [
+    1950,
+    1240,
+    450
+   ],
+   "port_offset_mm": 245,
+   "weight_kg": 235,
+   "power_max_kw": 1.1,
+   "current_max_a": 4.3,
+   "supply": "1/230 V",
+   "efficiency_pct": 85.5,
+   "efficiency_5C_pct": 78.8,
+   "mounting": "colgado",
+   "page": 77,
+   "curves": {
+    "F7": [
+     [
+      0,
+      722
+     ],
+     [
+      160,
+      705
+     ],
+     [
+      320,
+      680
+     ],
+     [
+      480,
+      650
+     ],
+     [
+      640,
+      610
+     ],
+     [
+      800,
+      561
+     ],
+     [
+      970,
+      501
+     ],
+     [
+      1130,
+      430
+     ],
+     [
+      1290,
+      346
+     ],
+     [
+      1450,
+      247
+     ],
+     [
+      1610,
+      134
+     ],
+     [
+      1770,
+      4
+     ]
+    ],
+    "M5": [
+     [
+      0,
+      720
+     ],
+     [
+      160,
+      703
+     ],
+     [
+      330,
+      680
+     ],
+     [
+      490,
+      649
+     ],
+     [
+      650,
+      611
+     ],
+     [
+      810,
+      562
+     ],
+     [
+      980,
+      503
+     ],
+     [
+      1140,
+      432
+     ],
+     [
+      1300,
+      347
+     ],
+     [
+      1460,
+      249
+     ],
+     [
+      1630,
+      135
+     ],
+     [
+      1790,
+      4
+     ]
+    ]
+   }
+  },
+  "CADB-HE-D 21": {
+   "q_nominal": 2100,
+   "connection": "Ø400",
+   "size_mm": [
+    2300,
+    1640,
+    550
+   ],
+   "port_offset_mm": 300,
+   "weight_kg": 333,
+   "power_max_kw": 1.13,
+   "current_max_a": 4.7,
+   "supply": "1/230 V",
+   "efficiency_pct": 86.5,
+   "efficiency_5C_pct": 80.3,
+   "mounting": "colgado",
+   "page": 80,
+   "curves": {
+    "F7": [
+     [
+      0,
+      436
+     ],
+     [
+      250,
+      427
+     ],
+     [
+      490,
+      412
+     ],
+     [
+      740,
+      391
+     ],
+     [
+      980,
+      364
+     ],
+     [
+      1230,
+      330
+     ],
+     [
+      1470,
+      291
+     ],
+     [
+      1720,
+      245
+     ],
+     [
+      1960,
+      193
+     ],
+     [
+      2210,
+      136
+     ],
+     [
+      2450,
+      72
+     ],
+     [
+      2700,
+      2
+     ]
+    ],
+    "M5": [
+     [
+      0,
+      435
+     ],
+     [
+      250,
+      426
+     ],
+     [
+      500,
+      412
+     ],
+     [
+      750,
+      391
+     ],
+     [
+      1000,
+      364
+     ],
+     [
+      1250,
+      331
+     ],
+     [
+      1500,
+      291
+     ],
+     [
+      1750,
+      246
+     ],
+     [
+      2000,
+      194
+     ],
+     [
+      2250,
+      136
+     ],
+     [
+      2490,
+      73
+     ],
+     [
+      2740,
+      3
+     ]
+    ]
+   }
+  },
+  "CADB-HE-D 27": {
+   "q_nominal": 2700,
+   "connection": "Ø400",
+   "size_mm": [
+    2300,
+    1640,
+    550
+   ],
+   "port_offset_mm": 300,
+   "weight_kg": 367,
+   "power_max_kw": 1.84,
+   "current_max_a": 7.5,
+   "supply": "1/230 V",
+   "efficiency_pct": 83.8,
+   "efficiency_5C_pct": 80.0,
+   "mounting": "colgado",
+   "page": 83,
+   "curves": {
+    "F7": [
+     [
+      0,
+      832
+     ],
+     [
+      270,
+      832
+     ],
+     [
+      540,
+      814
+     ],
+     [
+      820,
+      779
+     ],
+     [
+      1090,
+      727
+     ],
+     [
+      1360,
+      660
+     ],
+     [
+      1630,
+      579
+     ],
+     [
+      1900,
+      485
+     ],
+     [
+      2170,
+      379
+     ],
+     [
+      2450,
+      263
+     ],
+     [
+      2720,
+      136
+     ],
+     [
+      2990,
+      1
+     ]
+    ],
+    "M5": [
+     [
+      0,
+      832
+     ],
+     [
+      270,
+      832
+     ],
+     [
+      550,
+      815
+     ],
+     [
+      820,
+      780
+     ],
+     [
+      1100,
+      729
+     ],
+     [
+      1370,
+      662
+     ],
+     [
+      1650,
+      582
+     ],
+     [
+      1920,
+      488
+     ],
+     [
+      2200,
+      383
+     ],
+     [
+      2470,
+      267
+     ],
+     [
+      2750,
+      141
+     ],
+     [
+      3020,
+      8
+     ]
+    ]
+   }
+  },
+  "CADB-HE-D 33": {
+   "q_nominal": 3300,
+   "connection": "Ø400",
+   "size_mm": [
+    2300,
+    1640,
+    650
+   ],
+   "port_offset_mm": 300,
+   "weight_kg": 420,
+   "power_max_kw": 2.32,
+   "current_max_a": 9.6,
+   "supply": "1/230 V",
+   "efficiency_pct": 89.9,
+   "efficiency_5C_pct": 82.2,
+   "mounting": "colgado",
+   "page": 86,
+   "curves": {
+    "F7": [
+     [
+      0,
+      878
+     ],
+     [
+      330,
+      878
+     ],
+     [
+      650,
+      863
+     ],
+     [
+      980,
+      831
+     ],
+     [
+      1300,
+      784
+     ],
+     [
+      1630,
+      722
+     ],
+     [
+      1950,
+      643
+     ],
+     [
+      2280,
+      549
+     ],
+     [
+      2600,
+      438
+     ],
+     [
+      2930,
+      312
+     ],
+     [
+      3250,
+      169
+     ],
+     [
+      3580,
+      11
+     ]
+    ],
+    "M5": [
+     [
+      0,
+      876
+     ],
+     [
+      330,
+      876
+     ],
+     [
+      660,
+      862
+     ],
+     [
+      990,
+      831
+     ],
+     [
+      1320,
+      785
+     ],
+     [
+      1640,
+      722
+     ],
+     [
+      1970,
+      643
+     ],
+     [
+      2300,
+      548
+     ],
+     [
+      2630,
+      437
+     ],
+     [
+      2960,
+      310
+     ],
+     [
+      3290,
+      167
+     ],
+     [
+      3620,
+      8
+     ]
+    ]
+   }
+  },
+  "CADT-HE-D 45": {
+   "q_nominal": 4500,
+   "connection": "400x600",
+   "size_mm": [
+    2100,
+    1500,
+    1200
+   ],
+   "port_offset_mm": 364,
+   "weight_kg": 597,
+   "power_max_kw": 4.43,
+   "current_max_a": 6.3,
+   "supply": "3+N/400 V",
+   "efficiency_pct": 88.4,
+   "efficiency_5C_pct": 84.8,
+   "mounting": "bancada",
+   "page": 92,
+   "curves": {
+    "F7": [
+     [
+      0,
+      1118
+     ],
+     [
+      520,
+      1076
+     ],
+     [
+      1040,
+      1033
+     ],
+     [
+      1550,
+      984
+     ],
+     [
+      2070,
+      927
+     ],
+     [
+      2590,
+      858
+     ],
+     [
+      3110,
+      774
+     ],
+     [
+      3630,
+      670
+     ],
+     [
+      4140,
+      545
+     ],
+     [
+      4660,
+      394
+     ],
+     [
+      5180,
+      213
+     ],
+     [
+      5700,
+      1
+     ]
+    ],
+    "M5": [
+     [
+      0,
+      1117
+     ],
+     [
+      520,
+      1075
+     ],
+     [
+      1040,
+      1033
+     ],
+     [
+      1560,
+      985
+     ],
+     [
+      2080,
+      928
+     ],
+     [
+      2600,
+      860
+     ],
+     [
+      3120,
+      776
+     ],
+     [
+      3640,
+      674
+     ],
+     [
+      4160,
+      548
+     ],
+     [
+      4690,
+      397
+     ],
+     [
+      5210,
+      217
+     ],
+     [
+      5730,
+      4
+     ]
+    ]
+   }
+  },
+  "CADT-HE-D 60": {
+   "q_nominal": 6100,
+   "connection": "500x700",
+   "size_mm": [
+    2250,
+    1550,
+    1580
+   ],
+   "port_offset_mm": 375,
+   "weight_kg": 730,
+   "power_max_kw": 4.43,
+   "current_max_a": 6.3,
+   "supply": "3+N/400 V",
+   "efficiency_pct": 89.0,
+   "efficiency_5C_pct": 84.8,
+   "mounting": "bancada",
+   "page": 95,
+   "curves": {
+    "F7": [
+     [
+      0,
+      1123
+     ],
+     [
+      590,
+      1089
+     ],
+     [
+      1180,
+      1049
+     ],
+     [
+      1770,
+      1001
+     ],
+     [
+      2370,
+      943
+     ],
+     [
+      2960,
+      870
+     ],
+     [
+      3550,
+      782
+     ],
+     [
+      4140,
+      675
+     ],
+     [
+      4730,
+      546
+     ],
+     [
+      5320,
+      394
+     ],
+     [
+      5910,
+      215
+     ],
+     [
+      6510,
+      7
+     ]
+    ],
+    "M5": [
+     [
+      0,
+      1125
+     ],
+     [
+      590,
+      1091
+     ],
+     [
+      1190,
+      1052
+     ],
+     [
+      1780,
+      1005
+     ],
+     [
+      2380,
+      947
+     ],
+     [
+      2970,
+      875
+     ],
+     [
+      3570,
+      788
+     ],
+     [
+      4160,
+      682
+     ],
+     [
+      4760,
+      554
+     ],
+     [
+      5350,
+      402
+     ],
+     [
+      5950,
+      224
+     ],
+     [
+      6540,
+      16
+     ]
+    ]
+   }
+  }
+ }
+}

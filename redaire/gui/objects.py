@@ -542,6 +542,8 @@ class DuctNetwork(_Proxy):
             from .ambientes import current
             if str(current(obj.Document) or "").startswith("clima_"):
                 obj.FlexibleDifusores = True
+            if str(current(obj.Document) or "") == "clima_gimnasio":
+                obj.RegistroLejosRejilla = float(cfg["gimnasio"]["registro_rejilla_m"])
         except Exception:
             pass
         add("App::PropertyEnumeration", "Material", GROUP, "Material del conducto")
@@ -680,6 +682,7 @@ class DuctNetwork(_Proxy):
                         flex_terminals=bool(getattr(obj, "FlexibleDifusores", False)),
                         flex_compression=float(getattr(obj, "CompresionFlexible", 4.0)),
                         access_panels=bool(getattr(obj, "RegistrosLimpieza", True)),
+                        panel_clear_m=float(getattr(obj, "RegistroLejosRejilla", 0.0) or 0.0),
                         system=getattr(obj, "TipoRed", "impulsion"),
                         pressure_class=getattr(obj, "ClasePresion", 500.0),
                         hanger_spacing=getattr(obj, "SeparacionCuelgues", 0.0) or None,
@@ -2494,13 +2497,22 @@ def line_components(objs) -> list:
     return list(groups.values())
 
 
-def _source_point(src):
+#: circuito de la red -> boca del recuperador de la que sale
+_BOCA_DE = {"extraccion": "retorno"}
+
+
+def _source_point(src, system: str = ""):
+    """Punto del que sale la red: el del ventilador o, en un recuperador, la boca de ese circuito."""
+    if proxy_type(src) == "RedAire_Recovery":
+        b = recovery_ports(src).get(_BOCA_DE.get(system, system))
+        if b is not None:
+            return tuple(b.tip)
     p = src.Placement.Base
     return (p.x, p.y, p.z)
 
 
-def _component_of(src, comps):
-    p = _source_point(src)
+def _component_of(src, comps, system: str = ""):
+    p = _source_point(src, system)
     for c in comps:
         if any(_on_segment(p, *sg) for o in c for sg in _segments(o)):
             return c
@@ -2517,13 +2529,14 @@ def _own_component(doc, net_obj, lines):
     if mine is None and not others:
         return lines
     comps = line_components(lines)
+    sysk = getattr(net_obj, "SistemaLineas", "") or getattr(net_obj, "TipoRed", "") or ""
     if mine is not None:
-        c = _component_of(mine, comps)
+        c = _component_of(mine, comps, sysk)
         return list(c) if c else []
     taken = set()
     for n in others:
         s = doc.getObject(n.Origen)
-        c = _component_of(s, comps) if s is not None else None
+        c = _component_of(s, comps, sysk) if s is not None else None
         if c:
             taken |= {o.Name for o in c}
     return [o for o in lines if o.Name not in taken]
@@ -2540,11 +2553,15 @@ def split_by_fan(doc, net_obj) -> list:
     if len(comps) < 2:
         return []
     fans = [o for o in doc.Objects if proxy_type(o) in ("RedAire_Source", "RedAire_Recovery")]
+    sysk = getattr(net_obj, "SistemaLineas", "") or getattr(net_obj, "TipoRed", "") or ""
+    # un ventilador es de una sola red; un recuperador, de una por circuito (cada boca, la suya)
     owned = {getattr(n, "Origen", "") for n in doc.Objects
-             if proxy_type(n) == "RedAire_Network" and getattr(n, "Origen", "")}
+             if proxy_type(n) == "RedAire_Network" and getattr(n, "Origen", "")
+             and ((getattr(n, "SistemaLineas", "") or getattr(n, "TipoRed", "") or "") == sysk
+                  or proxy_type(doc.getObject(n.Origen)) != "RedAire_Recovery")}
     with_fan = []
     for c in comps:
-        f = next((s for s in fans if s.Name not in owned and _component_of(s, [c])), None)
+        f = next((s for s in fans if s.Name not in owned and _component_of(s, [c], sysk)), None)
         if f is not None:
             with_fan.append(f)
     if len(with_fan) < 2:
@@ -2750,6 +2767,22 @@ class Recovery(_Proxy):
         obj.setEditorMode("Bocas", 1)
 
     @staticmethod
+    def add_layouts(obj):
+        """Versión de bocas (RH, LH…) si la serie las tiene en su catálogo; también en documentos antiguos."""
+        from ..core import equipment as eq
+        vs = list(eq.families().get(obj.Familia, {}).get("layouts", {}))
+        if not hasattr(obj, "VersionBocas"):
+            if not vs:
+                return
+            obj.addProperty("App::PropertyEnumeration", "VersionBocas", GROUP,
+                            "Versión del catálogo: en qué lado del equipo van las bocas. Se pide así al fabricante")
+        opts = vs or ["única"]
+        if list(obj.getEnumerationsOfProperty("VersionBocas") or []) != opts:
+            cur = str(getattr(obj, "VersionBocas", "") or "")
+            obj.VersionBocas = opts
+            obj.VersionBocas = cur if cur in opts else opts[0]
+
+    @staticmethod
     def add_hours(obj):
         """Horas anuales de funcionamiento (RITE tabla 2.4.5.1); también en documentos antiguos."""
         if not hasattr(obj, "HorasFuncionamiento"):
@@ -2769,6 +2802,7 @@ class Recovery(_Proxy):
             cur = getattr(obj, prop, None)
             setattr(obj, prop, list(opts))
             setattr(obj, prop, cur if cur in opts else opts[-1 if prop == "FiltroImpulsion" else 0])
+        Recovery.add_layouts(obj)
 
     def onChanged(self, obj, prop):
         """Al cambiar de familia, cambian los modelos y filtros posibles."""
@@ -2803,17 +2837,27 @@ def recovery_model_data(obj, model=None) -> dict:
     return cat.get(name, {}) if name else {}
 
 
+def recovery_layout(obj) -> dict:
+    """Disposición de bocas de la versión elegida ({} = la genérica de core/recovery_geom.py)."""
+    from ..core import equipment as eq
+    return eq.families().get(obj.Familia, {}).get("layouts", {}).get(str(getattr(obj, "VersionBocas", "") or ""), {})
+
+
+def placement_angle(obj) -> float:
+    """Giro en planta del objeto (grados)."""
+    rot = getattr(obj.Placement, "Rotation", None)
+    if rot is None or not hasattr(rot, "Angle"):
+        return 0.0
+    return math.degrees(rot.Angle) * (1 if rot.Axis.z >= 0 else -1)
+
+
 def recovery_ports(obj, model=None):
     """Bocas del recuperador en coordenadas del documento (core/recovery_geom.py)."""
     from ..core import recovery_geom as rg
     md = recovery_model_data(obj, model)
-    pl = obj.Placement
-    rot = getattr(pl, "Rotation", None)
-    ang = 0.0
-    if rot is not None and hasattr(rot, "Angle"):
-        ang = math.degrees(rot.Angle) * (1 if rot.Axis.z >= 0 else -1)
-    b = pl.Base
-    return rg.ports(md.get("size_mm"), md.get("connection"), (b.x, b.y, b.z), ang)
+    ang, b = placement_angle(obj), obj.Placement.Base
+    return rg.ports(md.get("size_mm"), md.get("connection"), (b.x, b.y, b.z), ang, recovery_layout(obj) or None,
+                    md.get("port_offset_mm"))
 
 
 def recovery_shape(obj, model=None):
@@ -2822,7 +2866,8 @@ def recovery_shape(obj, model=None):
     md = recovery_model_data(obj, model)
     L, W, H = (float(v) for v in (md.get("size_mm") or rg.DEFAULT_SIZE))
     parts = [Part.makeBox(L, W, H, App.Vector(-L / 2, -W / 2, -H / 2))]
-    for p in rg.ports(md.get("size_mm"), md.get("connection")).values():
+    for p in rg.ports(md.get("size_mm"), md.get("connection"), layout=recovery_layout(obj) or None,
+                      offset_mm=md.get("port_offset_mm")).values():
         sx = 1 if p.direction[0] > 0 else -1
         x0 = p.face[0]
         if p.shape == "circular":
@@ -2880,6 +2925,10 @@ def add_flex_props(obj):
                         "Registros de inspección y limpieza automáticos según UNE-EN 12097 (4.3 y 4.4: "
                         "junto a compuertas y componentes, cada 7,5 m, 2.º cambio de sección o de dirección)")
         obj.RegistrosLimpieza = True
+    if not hasattr(obj, "RegistroLejosRejilla"):
+        obj.addProperty("App::PropertyFloat", "RegistroLejosRejilla", GROUP,
+                        "Sin registro a menos de estos metros de una rejilla (se quita la rejilla para inspeccionar), "
+                        "si no hay una compuerta por medio; 0 = no se aplica. En gimnasios nace en 2,5 m")
 
 
 def equipment_collars(net_obj, lines):
@@ -2938,6 +2987,8 @@ def start_lines(obj, sides=None, length: float = 600.0):
 def _own_fan(net, rec) -> bool:
     """La red ya sale de otro ventilador (p. ej. la extracción exclusiva del basuras): no es del recuperador."""
     o = net.Document.getObject(str(getattr(net, "Origen", "") or "")) if getattr(net, "Origen", "") else None
+    if o is not None and proxy_type(o) == "RedAire_Recovery":
+        return o.Name != rec.Name                   # varias redes del circuito: cada una es de su recuperador
     if o is None:                                   # red automática de un solo ventilador: el de su último cálculo
         o = getattr(getattr(net, "Proxy", None), "_source_obj", None)
     if o is None:                                   # sin calcular: un ventilador del circuito ya colocado

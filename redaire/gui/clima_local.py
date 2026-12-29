@@ -86,10 +86,24 @@ def ensure_props(obj) -> None:
         obj.setEditorMode("Area", 1)
         add("App::PropertyBool", "RedAirePlantilla", "RedAire", "Dibujo auxiliar (no es eje)")
         obj.RedAirePlantilla = True
+    if _ambiente(obj.Document) == "clima_gimnasio":
+        from . import gimnasio
+        gimnasio.ensure_local_props(obj)
+
+
+def area_util(obj) -> float:
+    """m² del local: la superficie útil escrita o, si no, la del contorno."""
+    return float(getattr(obj, "SuperficieUtil", 0) or 0) or float(getattr(obj, "Area", 0) or 0)
 
 
 def result(obj) -> CL.CaudalLocal:
-    area = float(getattr(obj, "SuperficieUtil", 0) or 0) or float(getattr(obj, "Area", 0) or 0)
+    """Caudal del local: en un gimnasio, el de su tipo de sala; si no, el de la ocupación y el IDA del uso."""
+    area = area_util(obj)
+    if hasattr(obj, "Sala"):
+        from ..core import gimnasio as GY
+        if GY.clave(str(obj.Sala)):
+            return GY.caudal_sala(str(obj.Sala), area, int(obj.Personas), float(obj.CaudalCarga),
+                                  objects.load_config(objects.CONFIG_PATH))
     return CL.caudal_local(_ambiente(obj.Document), area, int(getattr(obj, "Personas", 0) or 0),
                            str(getattr(obj, "Zona", "") or ""), float(getattr(obj, "CaudalCarga", 0) or 0))
 
@@ -172,6 +186,13 @@ def ask_data(obj) -> bool:
     zona.addItems(list(obj.getEnumerationsOfProperty("Zona")))
     zona.setCurrentText(str(obj.Zona))
     lay.addRow("Zona (DB-SI, SI 3 tabla 2.1)", zona)
+    sala = transf = None
+    if hasattr(obj, "Sala"):                          # gimnasio: el tipo de sala manda sobre la zona
+        sala = QtWidgets.QComboBox()
+        sala.addItems(list(obj.getEnumerationsOfProperty("Sala")))
+        sala.setCurrentText(str(obj.Sala))
+        lay.insertRow(1, "Tipo de sala", sala)
+        zona.setToolTip("Solo cuenta si no eliges el tipo de sala")
     pers = QtWidgets.QSpinBox()
     pers.setRange(0, 100000)
     pers.setSpecialValueText("la del DB-SI")
@@ -184,6 +205,13 @@ def ask_data(obj) -> bool:
     carga.setSpecialValueText("solo aire exterior")
     carga.setValue(float(obj.CaudalCarga))
     lay.addRow("Caudal por carga térmica", carga)
+    if sala is not None:
+        transf = QtWidgets.QDoubleSpinBox()
+        transf.setRange(-1e6, 1e6)
+        transf.setDecimals(0)
+        transf.setSuffix(" m³/h")
+        transf.setValue(float(obj.Transferencia))
+        lay.addRow("Aire de otras salas (+ entra, - sale)", transf)
     bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
     bb.accepted.connect(dlg.accept)
     bb.rejected.connect(dlg.reject)
@@ -193,6 +221,8 @@ def ask_data(obj) -> bool:
     obj.Zona = zona.currentText()
     obj.Personas = pers.value()
     obj.CaudalCarga = carga.value()
+    if sala is not None:
+        obj.Sala, obj.Transferencia = sala.currentText(), transf.value()
     obj.Proxy.execute(obj)
     return True
 
@@ -254,7 +284,14 @@ def _inside(local, xyz) -> bool:
 
 
 def reparto(doc, show: bool = False) -> dict:
-    """Caudal de cada local en sus difusores de impulsión. {local: (n difusores, m³/h cada uno, caudal del local)}."""
+    """Caudal de cada local en sus difusores de impulsión. {local: (n difusores, m³/h cada uno, caudal del local)}.
+    En un gimnasio, también el retorno y el clima (gui/gimnasio.py): {local: texto}."""
+    from . import gimnasio
+    if gimnasio.is_gym(doc) and locales(doc):
+        out, fuera = gimnasio.reparto(doc)
+        _informa("\n".join([f"{k}: {v}" for k, v in out.items()]
+                           + ([f"Rejillas fuera de toda sala (caudal a mano): {', '.join(fuera[:8])}"] if fuera else [])), show)
+        return out
     terms = _impulsion_terminals(doc)
     out, used = {}, set()
     for lc in locales(doc):
@@ -275,7 +312,12 @@ def reparto(doc, show: bool = False) -> dict:
             pass
         from . import guide_panel
         guide_panel.mark(doc, "caudal_locales")
-    msg = reparto_text(out, fuera)
+    _informa(reparto_text(out, fuera), show)
+    return out
+
+
+def _informa(msg: str, show: bool) -> None:
+    """El reparto, a la consola y, si se pide, en un cuadro."""
     App.Console.PrintMessage(f"RedAire: {msg}\n")
     if show:
         try:
@@ -283,7 +325,6 @@ def reparto(doc, show: bool = False) -> dict:
             QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAire · Caudal por local", msg)
         except Exception:
             pass
-    return out
 
 
 def reparto_text(out: dict, fuera) -> str:

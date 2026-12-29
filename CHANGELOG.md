@@ -1,5 +1,25 @@
 # Cambios de RedAire
 
+## 0.184.0 — 2026-12-29
+
+- **Ambiente de gimnasios** (Juancar: «vamos a crear un ambiente de Gimnasios»): amplía «Climatización de gimnasios», que
+  solo contaba 8 l/s por persona. Barra «Gimnasio», Pasos propios y dos botones:
+  - *Datos del gimnasio*: tipo de cada sala (once tipos), personas, carga térmica, aire entre salas, municipio y
+    distancias de las expulsiones a las ventanas. Aire exterior: el mayor entre 8 l/s·persona y el del CO2 de la
+    actividad (RITE IT 1.1.4.2.3); servicio, 2 l/s·m² (IT 1.1.4.2.5). Met y m²/persona: HIPÓTESIS, configurables.
+  - *Comprobar gimnasio*: informe por sala (aire, equilibrio, trazado) y del conjunto (cruces, bocas, codos que no se
+    pueden fabricar, salidas de aire). Salidas: ordenanza de Torrejón de Ardoz; otros municipios, PENDIENTE.
+  - «Caudal por local» reparte también el retorno (lo que entra es lo que sale) y separa ventilación y clima.
+- **Recuperadores S&P CADB/T-HE-D PRO-REG** horizontales, 04 a 60, con sus curvas, medidas y **versión de bocas LH/RH**
+  (propiedad VersionBocas y cuadro del recuperador). Sin cargar: 33HP, 100, verticales y curva con F9.
+- **Varios recuperadores, o recuperador y fancoil, en el mismo circuito**: antes una sola red automática recogía todos los
+  conductos de impulsión y daba error; ahora cada boca tiene su red y cada recuperador se enlaza con las suyas.
+- **Rejilla de techo con su cuello a lo largo del conducto**: el cuello vertical de una rejilla de catálogo salía cruzado
+  (lado largo a través del conducto). Ahora va como la rejilla, en 3D, medición y zapato. Cambia la medición y el
+  coeficiente de esos cuellos en CLIMAVER en todos los ambientes (needs-engineering-review).
+- **Sin registros junto a rejillas** (Juancar: se quita la rejilla para inspeccionar): propiedad RegistroLejosRejilla, en
+  2,5 m en gimnasios y apagada en el resto.
+
 ## 0.183.0 — 2026-12-25
 
 - **RedAgua y RedGas, bancos propios** (Juancar: «RedAire y los ambientes comentados, y otro programa RedAgua y

@@ -920,6 +920,12 @@ SERVICE_SIDES = {"lado del cuadro eléctrico": None, "lado admisión-impulsión"
 ELECTRIC_SIDES = {"lado expulsión-retorno": "-Y", "lado admisión-impulsión": "+Y"}
 
 
+def electric_side(o) -> str:
+    """Costado del cuadro eléctrico del recuperador: el de su versión de catálogo (LH, RH…) o el de la propiedad."""
+    c = objects.recovery_layout(o).get("cuadro")
+    return ("+Y" if c > 0 else "-Y") if c else ELECTRIC_SIDES.get(getattr(o, "LadoCuadroElectrico", ""), "-Y")
+
+
 def add_service_props(o, kind: str):
     """Propiedades de la zona de mantenimiento: lado de servicio del recuperador, lado de agua y
     válvulas del fancoil, lado del mecanismo de la compuerta cortafuegos."""
@@ -1061,7 +1067,7 @@ def equipment_ports(doc, store=True):
         if proxy_type(o) == "RedAire_Recovery":
             add_service_props(o, "rec")
             fam, mname, c, ux, L, W, H = _recovery_frame(o)
-            side = ELECTRIC_SIDES.get(getattr(o, "LadoCuadroElectrico", ""), "-Y")
+            side = electric_side(o)
             ports = ep.recovery(o.Label, fam, c, ux, L, W, H, side, mname)
         elif getattr(o, "TipoEquipo", "") == "fancoil":
             add_service_props(o, "fc")
@@ -1111,7 +1117,7 @@ def service_zones(doc):
             fam, mname, _, ux, L, W, _ = _recovery_frame(o)
             sides = SERVICE_SIDES.get(getattr(o, "LadoMantenimiento", "lado del cuadro eléctrico"), [])
             if sides is None:                       # puertas del lado de las conexiones eléctricas
-                sides = [ELECTRIC_SIDES.get(getattr(o, "LadoCuadroElectrico", ""), "-Y")]
+                sides = [electric_side(o)]
             new = sv.equipment_zones(o.Label, fam, (b.x, b.y), ux, L, W, sides, model=mname)
         elif getattr(o, "TipoEquipo", "") == "fancoil":
             add_service_props(o, "fc")
@@ -1866,6 +1872,42 @@ class CmdClimaReparto(_CmdClima):
     def Activated(self):
         from . import clima_local
         clima_local.reparto(App.ActiveDocument, show=True)
+
+
+class _CmdGym(_Cmd):
+    """Base de los botones del ambiente de gimnasios."""
+
+    def IsActive(self):
+        """Solo en un proyecto de gimnasio."""
+        from . import gimnasio
+        return gimnasio.is_gym(App.ActiveDocument)
+
+
+class CmdGymSetup(_CmdGym):
+    """Gimnasio: tipo de cada sala, personas, carga, aire entre salas y distancias de las expulsiones."""
+    ICON = "RedAire_GymSetup.svg"
+    MENU = "Datos del gimnasio"
+    TIP = ("Un cuadro con todas las salas: tipo (cardio, musculación, vestuario…), personas a la vez, caudal por carga "
+           "térmica y aire que pasa entre salas. Y el municipio, con la distancia de cada expulsión a las ventanas.")
+
+    def Activated(self):
+        """Abre el cuadro y, si se acepta, reparte y recalcula."""
+        from . import gimnasio
+        gimnasio.ask_setup(App.ActiveDocument)
+
+
+class CmdGymCheck(_CmdGym):
+    """Gimnasio: informe por sala y del conjunto."""
+    ICON = "RedAire_GymCheck.svg"
+    MENU = "Comprobar gimnasio"
+    TIP = ("Reparte, calcula y abre el informe: aire exterior y equilibrio de cada sala, conductos pegados a la pared, "
+           "rejillas hacia dentro, clima centrado, cortocircuitos, cruces, bocas del recuperador, codos que no se pueden "
+           "fabricar y salidas de aire a la calle.")
+
+    def Activated(self):
+        """Reparte, calcula y abre el informe."""
+        from . import gimnasio
+        gimnasio.run_check(App.ActiveDocument)
 
 
 class CmdRoomSetup(_CmdZonas):
@@ -3151,6 +3193,18 @@ class CmdRecovery(_Cmd):
         if lastr in _REC_ORIENT:
             rot.setCurrentIndex(list(_REC_ORIENT).index(lastr))
         form.addRow("Orientación de las bocas", rot)
+        ver = QtWidgets.QComboBox()
+        ver.setToolTip("En qué lado del equipo van las bocas: elige la que haga cruzarse menos los conductos y pídela así")
+
+        def versiones(_i=0):
+            lays = eq.families().get(fam.currentText(), {}).get("layouts", {})
+            ver.clear()
+            ver.addItems([f"{v}: impulsión y extracción del local, a la {'izquierda' if v.startswith('L') else 'derecha'} "
+                          "con el cuadro abajo" for v in lays] or ["única"])
+            ver.setEnabled(len(lays) > 1)
+        fam.currentIndexChanged.connect(versiones)
+        versiones()
+        form.addRow("Versión de bocas", ver)
         bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
         from .whatsthis import add_help
         add_help(bb, "RedAire_Recovery")
@@ -3161,7 +3215,7 @@ class CmdRecovery(_Cmd):
             return
         if cb is not None:
             room, f = cand[cb.currentIndex()]
-        family, orient = fam.currentText(), rot.currentText()
+        family, orient, version = fam.currentText(), rot.currentText(), ver.currentText().split(":")[0]
         prm.SetString("RecuperadorFamilia", family)
         prm.SetString("RecuperadorGiro", orient)
         fls = fl.floors(doc)
@@ -3177,14 +3231,14 @@ class CmdRecovery(_Cmd):
 
         def done(p):
             STATE["pick"] = None
-            self.create(doc, App.Vector(p[0][0], p[0][1], z), room, family, _REC_ORIENT.get(orient, 0.0))
+            self.create(doc, App.Vector(p[0][0], p[0][1], z), room, family, _REC_ORIENT.get(orient, 0.0), version)
 
         bar.showMessage(f"RedAire · Recuperador: clic donde va el equipo {where} (a la altura de los conductos). "
                         "Esc cancela.")
         STATE["pick"] = PickPoints(Gui.ActiveDocument.ActiveView, 1, z, done,
                                    lambda t: bar.showMessage("RedAire · Recuperador: " + t))
 
-    def create(self, doc, point, room=None, family: str = "", angle: float = 0.0):
+    def create(self, doc, point, room=None, family: str = "", angle: float = 0.0, version: str = ""):
         """Crea el recuperador (con la serie y el giro en planta elegidos), enlaza redes por tipo, calcula y
         muestra la pestaña Equipos."""
         objects.begin(doc, "Recuperador")
@@ -3192,6 +3246,8 @@ class CmdRecovery(_Cmd):
         if family and family in (rec.getEnumerationsOfProperty("Familia") or []):
             rec.Familia = family
             rec.Proxy.update_enums(rec)
+        if version and version in (rec.getEnumerationsOfProperty("VersionBocas") if hasattr(rec, "VersionBocas") else ()):
+            rec.VersionBocas = version
         if angle:
             rec.Placement = App.Placement(rec.Placement.Base, App.Rotation(App.Vector(0, 0, 1), angle))
         if room is not None:
@@ -3489,6 +3545,8 @@ COMMANDS = {
     "RedAire_ClimaLocal": CmdClimaLocal(),
     "RedAire_ClimaReparto": CmdClimaReparto(),
     "RedAire_RoomCheck": CmdRoomCheck(),
+    "RedAire_GymSetup": CmdGymSetup(),
+    "RedAire_GymCheck": CmdGymCheck(),
     "RedAire_DwRoom": CmdDwRoom(),
     "RedAire_DwFromPlan": CmdDwFromPlan(),
     "RedAire_DwSetup": CmdDwSetup(),

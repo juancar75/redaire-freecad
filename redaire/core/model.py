@@ -155,6 +155,7 @@ class Settings:
     vmax_branch: float = 4.0             # m/s ramales finales (impulsión)
     nc: float = 0.0                      # ruido admisible en la sala (NC/RC); 0 = sin criterio acústico
     flex_terminals: bool = False         # conexión flexible a los difusores (core/flexible.py)
+    panel_clear_m: float = 0.0           # sin registro a menos de estos m de una rejilla desmontable (0 = no se mira)
     access_panels: bool = True           # registros de inspección y limpieza UNE-EN 12097 (core/registros.py)
     flex_compression: float = 4.0        # % de compresión del flexible (criterio, ASHRAE: máx. 4 %)
     duct_zone: str = "techo_registrable" # dónde va el conducto: core.acoustic.LOCATIONS
