@@ -1896,6 +1896,32 @@ class CmdGymSetup(_CmdGym):
         gimnasio.ask_setup(App.ActiveDocument)
 
 
+class CmdArqLocales(_CmdGym):
+    """Gimnasio: todos los locales del plano de una vez, con sus ventanas, vigas y alturas."""
+    ICON = "RedAire_ArqLocales.svg"
+    MENU = "Locales del plano"
+    TIP = ("Lee el plano de la planta: locales (también las salas abiertas entre sí), ventanas, vigas y cerchas. Pones nombre a "
+           "los que quieras y escribes las alturas, que en una planta no vienen; se crean todos a la vez.")
+
+    def Activated(self):
+        """Lee el plano y crea los locales que se nombren."""
+        from . import plano_locales
+        plano_locales.start(App.ActiveDocument)
+
+
+class CmdTrazarLocal(_CmdGym):
+    """Gimnasio: dibuja los conductos y las rejillas de un local por las paredes que se digan."""
+    ICON = "RedAire_TrazarLocal.svg"
+    MENU = "Trazar local"
+    TIP = ("Di por qué pared va la impulsión y por cuál el retorno, y RedAire dibuja los conductos por el perímetro, pone "
+           "las rejillas, reparte y calcula. El clima, del centro a las paredes. Repítelo para corregir: sustituye lo anterior.")
+
+    def Activated(self):
+        """Pide la orden y traza el local."""
+        from . import trazar
+        trazar.start(App.ActiveDocument)
+
+
 class CmdGymCheck(_CmdGym):
     """Gimnasio: informe por sala y del conjunto."""
     ICON = "RedAire_GymCheck.svg"
@@ -3547,6 +3573,8 @@ COMMANDS = {
     "RedAire_RoomCheck": CmdRoomCheck(),
     "RedAire_GymSetup": CmdGymSetup(),
     "RedAire_GymCheck": CmdGymCheck(),
+    "RedAire_ArqLocales": CmdArqLocales(),
+    "RedAire_TrazarLocal": CmdTrazarLocal(),
     "RedAire_DwRoom": CmdDwRoom(),
     "RedAire_DwFromPlan": CmdDwFromPlan(),
     "RedAire_DwSetup": CmdDwSetup(),

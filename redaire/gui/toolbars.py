@@ -75,7 +75,7 @@ _CLIMA = [("RedAire · Trazado climatización", ["RedAire_Guide", "RedAire_Clima
 CLIMAS = ("clima_oficinas", "clima_residencias", "clima_viviendas", "clima_gimnasio", "clima_colegio")
 for _k in CLIMAS:
     BY_AMBIENTE[_k] = _CLIMA
-BY_AMBIENTE["clima_gimnasio"] = [("RedAire · Gimnasio", ["RedAire_GymSetup", "RedAire_GymCheck"])] + _CLIMA
+BY_AMBIENTE["clima_gimnasio"] = [("RedAire · Gimnasio", ["RedAire_ArqLocales", "RedAire_GymSetup", "RedAire_TrazarLocal", "RedAire_GymCheck"])] + _CLIMA
 BY_AMBIENTE["ventilacion_viviendas"] = [
     ("RedAire · Viviendas", ["RedAire_ReadPlan", "RedAire_DwFromPlan", "RedAire_DwRoom", "RedAire_DwSetup", "RedAire_DwDistribute", "RedAire_DwCheck"]),
     ("RedAire · Trazado ventilación", ["RedAire_Guide", "RedAire_Source", "RedAire_Recovery", "RedAire_Route",

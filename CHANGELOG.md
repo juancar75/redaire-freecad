@@ -1,5 +1,23 @@
 # Cambios de RedAire
 
+## 0.185.0 — 2026-12-30
+
+- **Trazar un local diciéndolo** (Juancar: «No tengo que pintar nada»): botón *Trazar local* (barra Gimnasio) y herramienta del
+  asistente Claude. Se dice la pared de la impulsión, la del retorno, la máquina y la altura; RedAire dibuja los conductos
+  por el perímetro, pone las rejillas soplando hacia dentro, reparte y calcula. El clima, del centro a las paredes.
+  - Las paredes se nombran por el local que tienen al otro lado, «fachada», «ventanas», el lado del plano o su número.
+  - Máquina nueva: elige la versión de bocas (LH/RH) que menos cruza. Lo que falta se pregunta; lo supuesto se dice.
+  - Repetir la orden sustituye lo trazado en ese local; lo dibujado a mano no se toca.
+  - Avisa si toca una viga o cercha del modelo, pero no la esquiva. Una máquina por local; sin toma ni expulsión.
+- **Locales del plano** (Juancar: «que se reconozcan los locales, paredes, alturas, vigas, cerchas, ventanas»): lee el DXF, DWG o
+  PDF y propone todas las salas, también las abiertas entre sí (cierra pasos de hasta 10 m), con ventanas, vigas y cerchas. La
+  altura libre y la altura bajo vigas se preguntan.
+- **Imagen del local** (PNG o JPG), en planta o en 3D, desde el asistente.
+- Capas de vigas y cerchas en «Reconocer plano».
+- La red que sale de una boca de recuperador toma ese equipo como origen: ya no avisa de «único extremo libre» y admite el
+  conducto que sigue hasta su tapa.
+- CLIMAVER, tramo recto a la salida del equipo: suma los tramos que siguen rectos con la misma sección (antes solo el primero).
+
 ## 0.184.0 — 2026-12-29
 
 - **Ambiente de gimnasios** (Juancar: «vamos a crear un ambiente de Gimnasios»): amplía «Climatización de gimnasios», que

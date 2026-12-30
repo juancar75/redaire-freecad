@@ -397,6 +397,15 @@ ICONS["RedAire_ExportView"] = svg(
 _MANCUERNA = "".join(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="2" fill="url(#bl)" stroke="{INK}" stroke-width="2"/>'
                      for x, y, w, h in ((14, 28, 36, 7), (10, 20, 8, 23), (46, 20, 8, 23), (5, 25, 5, 13), (54, 25, 5, 13)))
 ICONS["RedAire_GymSetup"] = svg(duct_h(6, 4, 52, 10) + _MANCUERNA + badge("info"))
+ICONS["RedAire_ArqLocales"] = svg(
+    f'<rect x="5" y="7" width="54" height="50" fill="#f6f9fb" stroke="{INK}" stroke-width="3"/>'
+    + f'<path d="M34 7v18M34 37v20M34 41h25" fill="none" stroke="{INK}" stroke-width="4"/>'
+    + f'<path d="M34 25v12" stroke="{AIR}" stroke-width="3" stroke-dasharray="3 2"/>'
+    + f'<path d="M12 57h12M40 7h12" stroke="{AIR}" stroke-width="6"/>')
+ICONS["RedAire_TrazarLocal"] = svg(
+    f'<rect x="5" y="7" width="54" height="50" fill="#f6f9fb" stroke="{INK}" stroke-width="3"/>'
+    + f'<path d="M22 14H12v36M42 14h10v36" fill="none" stroke="{AIR}" stroke-width="5" stroke-linejoin="round"/>'
+    + arrow(17, 34, 28, 34) + arrow(47, 34, 36, 34))
 ICONS["RedAire_GymCheck"] = svg(duct_h(6, 4, 52, 10) + _MANCUERNA + badge("check"))
 
 # Ayuda y actualización

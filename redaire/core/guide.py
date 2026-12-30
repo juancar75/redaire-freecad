@@ -419,6 +419,15 @@ _insert_after(STEPS_GIMNASIO, "locales_clima", Step(
     "gimnasio_datos", "Datos del gimnasio",
     "Todas las salas en un cuadro: tipo, personas a la vez, carga térmica y aire que pasa de una a otra. Y el municipio, "
     "con la distancia de cada expulsión a las ventanas (vuelve aquí cuando las hayas dibujado).", "RedAire_GymSetup"))
+STEPS_GIMNASIO.insert(next(i for i, s in enumerate(STEPS_GIMNASIO) if s.key == "locales_clima"), Step(
+    "locales_plano", "Saca los locales del plano",
+    "Lee el plano de la planta y propone todas las salas, también las abiertas entre sí, con sus ventanas, vigas y cerchas. "
+    "Pon nombre a las que quieras y escribe la altura libre y la altura bajo vigas. Si alguna no sale, dibújala en el paso "
+    "siguiente.", "RedAire_ArqLocales", optional=True))
+_insert_after(STEPS_GIMNASIO, "gimnasio_datos", Step(
+    "trazar_local", "Traza cada local diciendo por dónde va",
+    "Elige el local, la pared de impulsión, la de retorno y la máquina: salen los conductos por el perímetro, con sus "
+    "rejillas. Si lo haces así, los pasos de dibujar conductos y poner rejillas ya están.", "RedAire_TrazarLocal", optional=True))
 _insert_after(STEPS_GIMNASIO, "calcular", Step(
     "gimnasio_comprobar", "Comprueba el gimnasio",
     "Informe por sala (aire exterior, equilibrio, trazado) y del conjunto (cruces, bocas del recuperador, codos que no se "

@@ -124,6 +124,15 @@ DEFAULTS = {
         "equilibrio_rel": 0.05,       # diferencia admitida entre el aire que entra y el que sale de una sala
         "co2_l_s_met": 0.00417,       # l/s de CO2 por persona y met (0,005 l/s a 1,2 met)
         "registro_rejilla_m": 2.5,    # sin registro a menos de esta distancia de una rejilla desmontable
+        # «Trazar local» (core/trazar_local.py): HIPÓTESIS para la primera propuesta; el cálculo dimensiona después
+        "q_rejilla_imp": 450.0,       # m³/h por rejilla de impulsión: de aquí sale cuántas se ponen
+        "q_rejilla_ret": 650.0,       # m³/h por rejilla de retorno
+        "q_rejilla_clima": 800.0,     # m³/h por rejilla de clima
+        "holgura_pared_m": 0.075,     # hueco entre la cara interior del conducto y la pared (panel y montaje)
+        "v_trazado_ms": 4.0,          # m/s para estimar el ancho antes de calcular
+        "alto_trazado_m": 0.35,       # alto del conducto, el mismo en todo el recorrido; el ancho lo pone el cálculo
+        "margen_esquina_m": 0.80,     # de la esquina a la primera y a la última rejilla, como mínimo
+        "cuello_m": 0.15,             # de la cara del conducto a la rejilla
     },
     # Solo dibujo 3D (no entra en cálculo ni mediciones)
     "dibujo": {

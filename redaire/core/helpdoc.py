@@ -102,6 +102,13 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
         "RedAire_GymSetup": (_src("gimnasio", "SRC_CO2", "SRC_SERV", "SRC_VEST"),
                              ["Actividad (met) y m² por persona de cada sala: HIPÓTESIS, se cambian en la configuración "
                               "(gimnasio) o escribiendo las personas."]),
+        "RedAire_ArqLocales": ([], ["Donde una sala está abierta a otra se cierra con una línea (pasos de hasta 10 m, criterio RedAire): "
+                                    "mira en la vista por dónde.", "La altura libre y la altura bajo vigas o cerchas las escribe el "
+                                    "técnico: una planta 2D no las dice."]),
+        "RedAire_TrazarLocal": (_src("gimnasio", "SRC_TRAZADO"),
+                                ["Caudal por rejilla y ancho de partida: HIPÓTESIS (gimnasio.* de la configuración); las medidas "
+                                 "las pone el cálculo.", "Es una propuesta: avisa si toca una viga o cercha del modelo, pero no la esquiva; no dibuja la "
+                                 "toma ni la expulsión."]),
         "RedAire_GymCheck": (_src("gimnasio", "SRC_CO2", "SRC_SERV", "SRC_TRAZADO"),
                              ["Las reglas de trazado dan REVISAR, nunca NO CUMPLE: decide el técnico.",
                               "Salidas a la calle: solo las ordenanzas leídas (hoy, Torrejón de Ardoz); el resto, PENDIENTE."]),

@@ -106,7 +106,7 @@ def test_peticion_a_la_api():
     assert {t["name"] for t in req["tools"]} == set(core.BY_NAME)
     assert req["extra_body"] == {"fallbacks": "default"} and req["betas"] == [core.FALLBACK_BETA]
     # las que cambian el modelo son exactamente las que piden permiso
-    assert {t.name for t in core.TOOLS if t.modifica} == {"calcular", "lanzar_herramienta"}
+    assert {t.name for t in core.TOOLS if t.modifica} == {"calcular", "crear_locales", "trazar_local", "imagen_local", "lanzar_herramienta"}
 
 
 def test_instrucciones_acompanan_al_tecnico():

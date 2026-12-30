@@ -242,7 +242,78 @@ def tool_lanzar_herramienta(args):
             "cuando termine, mira el estado otra vez.")
 
 
+def _lectura(args):
+    """Lectura del plano de la planta que dice la orden."""
+    from . import floors, plano_locales, trazar
+    doc, p = _doc(), str(args.get("planta", "") or "")
+    return doc, plano_locales.leer(doc, trazar._busca(floors.floors(doc), p, "planta") if p else None, float(args.get("hueco_m", 0) or 0))
+
+
+def tool_leer_plano(args):
+    """leer_plano: locales, ventanas y vigas que se ven en el plano, y lo que hay que preguntar."""
+    from . import plano_locales
+    try:
+        return plano_locales.texto(_lectura(args)[1])
+    except plano_locales.Duda as e:
+        return str(e)
+
+
+def tool_crear_locales(args):
+    """crear_locales: los locales leídos, con el nombre y las alturas que dice el técnico."""
+    from . import plano_locales
+    try:
+        doc, lec = _lectura(args)
+        return plano_locales.crear(doc, lec, plano_locales.numeros(str(args.get("locales", "") or ""), lec),
+                                   float(args.get("altura_libre_m", 0) or 0), float(args.get("altura_vigas_m", 0) or 0),
+                                   str(args.get("capa_vigas", "") or ""))
+    except plano_locales.Duda as e:
+        return f"No se ha creado nada. Pregunta al técnico: {e}"
+
+
+def tool_ver_locales(args):
+    """ver_locales: locales con sus paredes, su aire y las máquinas."""
+    from . import trazar
+    return trazar.texto_locales(_doc())
+
+
+def _orden(args):
+    """Orden de «Trazar local» con lo que ha dicho el técnico (lo que no se conoce se dice, no se ignora)."""
+    from dataclasses import fields
+    from . import trazar
+    tipos = {f.name: type(f.default) for f in fields(trazar.Orden)}
+    malos = [k for k in args if k not in tipos]
+    if malos:
+        raise trazar.Duda(f"No conozco estos datos: {', '.join(malos)}.")
+    return trazar.Orden(**{k: tipos[k](v) for k, v in args.items() if v not in (None, "")})
+
+
+def tool_trazar_local(args):
+    """trazar_local: dibuja el local como dice el técnico; si falta algo, devuelve la pregunta."""
+    from . import trazar
+    try:
+        return trazar.trazar(_doc(), _orden(args))
+    except trazar.Duda as e:
+        return f"No se ha dibujado nada. Pregunta al técnico: {e}"
+
+
+def tool_imagen_local(args):
+    """imagen_local: guarda la imagen y devuelve su ruta."""
+    from . import clima_local, trazar
+    doc = _doc()
+    try:
+        lc = trazar._busca(clima_local.locales(doc), str(args.get("local", "") or ""), "local")
+        return "Imagen guardada en " + trazar.imagen(doc, lc, str(args.get("ruta", "") or ""),
+                                                     str(args.get("vista", "") or "planta"))
+    except trazar.Duda as e:
+        return str(e)
+
+
 RUN = {
+    "leer_plano": tool_leer_plano,
+    "crear_locales": tool_crear_locales,
+    "ver_locales": tool_ver_locales,
+    "trazar_local": tool_trazar_local,
+    "imagen_local": tool_imagen_local,
     "estado_proyecto": tool_estado_proyecto,
     "resultados_red": tool_resultados_red,
     "avisos": tool_avisos,

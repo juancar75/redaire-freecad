@@ -36,6 +36,7 @@ Seg = Tuple[Pt, Pt]
 ROLES: Dict[str, str] = {
     "muros": "Muros y tabiques",
     "estructura": "Pilares y estructura",
+    "vigas": "Vigas y cerchas (vistas en planta)",
     "puertas": "Puertas",
     "ventanas": "Ventanas y carpintería",
     "textos": "Rótulos de locales",
@@ -58,6 +59,7 @@ NAME_RULES: List[Tuple[str, Tuple[str, ...]]] = [
     ("superficies", ("SUPUTIL", "SUPERF", "SUP", "AREA", "AREAS", "SUPERFICIE", "SPACE", "RECINTO")),
     ("plazas", ("PLAZA", "APARC", "PARKING", "ESTACIONAM", "STALL", "BAND", "MARCA", "SENALIZ", "PINTURA")),
     ("coches", ("COCHE", "VEHIC", "AUTOMOV", "TURISMO", "CARS", "CAR", "AUTO", "MOTO")),
+    ("vigas", ("VIGA", "CERCHA", "JACENA", "ZUNCHO", "BEAM", "TRUSS", "JOIST")),
     ("estructura", ("PILAR", "COLUM", "COLS", "ESTRUC", "STRUCT", "HORMIG", "SOPORT", "PANTALLA")),
     ("puertas", ("PUERTA", "DOOR", "PTA", "PTAS", "DOORS")),
     ("ventanas", ("VENTAN", "WINDOW", "GLAZ", "CARPINT", "VIDRI", "ACRIST", "HUECO")),
@@ -171,7 +173,7 @@ def boundary_layers(d, roles: Dict[str, str]) -> Tuple[List[str], str]:
     keep = [n for n in d.layers if roles.get(n) in BOUNDARY]
     if keep:
         return sorted(keep), "capas " + ", ".join(sorted(keep))
-    skip = ("textos", "cotas", "plazas", "coches", "mobiliario", "superficies")
+    skip = ("textos", "cotas", "plazas", "coches", "mobiliario", "superficies", "vigas")
     keep = [n for n in d.layers if roles.get(n) not in skip]
     return sorted(keep), ("no hay capas de muros reconocidas: se usan todas las líneas salvo rótulos, cotas, "
                           "plazas, coches y mobiliario")
@@ -729,7 +731,7 @@ def count_parking(d, roles: Dict[str, str], within: Optional[Sequence[Sequence[P
     res = ParkingCount()
     plaza_layers = [n for n in d.layers if roles.get(n) == "plazas"]
     if not plaza_layers:
-        skip = ("muros", "estructura", "puertas", "ventanas", "cotas", "textos", "mobiliario")
+        skip = ("muros", "estructura", "vigas", "puertas", "ventanas", "cotas", "textos", "mobiliario")
         plaza_layers = [n for n in d.layers if roles.get(n) not in skip]
     res.layers = sorted(plaza_layers)
     named_any = any(name_says(b.name, ("coches", "plazas")) and _car_sized(b.size) for b in d.inserts)

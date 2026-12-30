@@ -725,6 +725,24 @@ def _chosen_k(ch, f, lib):
     return k, src + " — codo a inglete circular como codo de 2 gajos (HIPÓTESIS)", True
 
 
+def _sigue_recto(net, oriented, children, segs, sid: str) -> float:
+    """Metros que el conducto sigue recto y con la misma sección pasado el tramo ``sid`` (un nudo a mitad de una recta no la
+    acaba)."""
+    tot = 0.0
+    while True:
+        a, b = (net.nodes[n].xyz for n in oriented[sid])
+        hijos = children.get(oriented[sid][1], [])
+        if len(hijos) != 1 or segs.get(hijos[0]) is None or segs[hijos[0]].section is None or segs[sid].section is None:
+            return tot
+        c = net.nodes[oriented[hijos[0]][1]].xyz
+        L, M = math.dist(a, b), math.dist(b, c)
+        if L * M == 0 or sum((y - x) * (z - y) for x, y, z in zip(a, b, c)) / (L * M) < 0.9999 or \
+                segs[hijos[0]].section.label() != segs[sid].section.label():
+            return tot
+        sid = hijos[0]
+        tot += segs[sid].length
+
+
 def _embocadura(tr, t, feed, lib, st):
     """Embocadura entre la cara del conducto y la rejilla de frente (core/embocadura.py): medida,
     largo y ΔP con la tabla de transiciones de la librería (como una reducción de la cara a la
@@ -1225,8 +1243,9 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
                     continue
                 sid = sr0.id
                 need_m = cv.FAN_STRAIGHT[0] * max(sr0.section.a, sr0.section.b or 0) / 1000.0
-                if sr0.length + 1e-6 < need_m:
-                    warnings.append(f"AVISO {sid}: CLIMAVER a la salida del equipo con {sr0.length:.2f} m de tramo "
+                recto = sr0.length + _sigue_recto(net, oriented, children, segs, sid)
+                if recto + 1e-6 < need_m:
+                    warnings.append(f"AVISO {sid}: CLIMAVER a la salida del equipo con {recto:.2f} m de tramo "
                                     f"recto; el manual pide de 1,5 a 2,5 veces el lado mayor ({need_m:.2f} m) y "
                                     f"reducciones de 15° como máximo ({cv.SRC} p. 76)")
         if st.system not in POSITIVE_SYSTEMS:

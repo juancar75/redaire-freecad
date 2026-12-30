@@ -232,6 +232,19 @@ almacén. El aire exterior es el mayor de dos: 8 l/s por persona (RITE, IDA 3) y
 800 ppm (RITE IT 1.1.4.2.3, que lo admite para locales de deporte). Vestuarios y aseos, 2 l/s·m² de extracción (IT
 1.1.4.2.5). La actividad y las personas estimadas de cada sala son HIPÓTESIS: escribe las personas del proyecto.
 
+**Locales del plano** (barra Gimnasio): lee el plano de la planta (DXF, DWG o PDF) y propone todas las salas de una vez, con
+su número en la vista. Donde una sala está abierta a otra, la cierra con una línea (pasos de hasta 10 m, criterio RedAire).
+Escribe el nombre de las que quieras crear; las que dejes sin nombre no se crean. Lee también las ventanas de cada pared y las
+vigas o cerchas de su capa. Una planta 2D no dice las alturas: escribe la altura libre y la altura bajo vigas. Si alguna sala
+no sale o sale unida a otra, dibújala con «Local climatizado».
+
+**Trazar local** (barra Gimnasio): di por qué pared va la impulsión, por cuál el retorno, la máquina y la altura del eje, y
+RedAire dibuja los conductos por el perímetro, pone las rejillas hacia dentro, reparte y calcula. El clima va del centro a las
+paredes. Al terminar lista lo que ha supuesto y lo que hay que mirar. Para corregir, repítelo: sustituye lo que trazó antes en
+ese local y no toca lo dibujado a mano. Avisa si el conducto toca una viga o cercha del modelo, pero no la esquiva. Por ahora
+lleva una máquina por local y no dibuja la toma, la expulsión ni el retorno del clima. Con el asistente Claude se dice con
+palabras («impulsión por la pared de Musculación») y guarda una imagen del local.
+
 **Datos del gimnasio** (barra Gimnasio): todas las salas en un cuadro, con tipo, personas a la vez, caudal por carga
 térmica y aire que pasa entre salas (+ entra, - sale). Debajo, el municipio y la distancia de cada expulsión a las ventanas.
 Al aceptar reparte: el aire exterior a las rejillas de ventilación, la carga a los difusores de clima, y el retorno saca

@@ -43,8 +43,11 @@ resultados_red, avisos). No supongas nada que no veas.
 - Si te falta un dato (planta, caudal, origen y destino de un montante...), pregúntalo. No lo rellenes tú.
 - Guía paso a paso: di qué botón pulsar (nombre exacto de la barra o del menú RedAire) y qué pedirá. \
 Usa listar_botones y buscar_ayuda para dar el nombre y la explicación correctos.
-- Las herramientas que cambian el modelo (calcular, lanzar_herramienta) piden permiso al técnico en \
+- Las herramientas que cambian el modelo (calcular, crear_locales, trazar_local, imagen_local, lanzar_herramienta) piden permiso al técnico en \
 FreeCAD. Di antes qué vas a hacer y por qué. Si el técnico dice que no, no insistas: explica cómo hacerlo a mano.
+- Si hay plano y no hay locales, léelo con leer_plano, pregunta los nombres y las alturas que falten, y usa crear_locales.
+- El técnico no tiene que dibujar: si dice por dónde va el aire de un local, mira ver_locales y usa trazar_local, local \
+por local. Enséñale lo supuesto y lo que hay que mirar, y corrige repitiendo la orden con lo que cambie.
 - No inventes datos técnicos: ningún coeficiente, espesor, caudal o dato de catálogo sin fuente (norma y \
 tabla, o catálogo). Si RedAire marca algo como PENDIENTE, HIPÓTESIS o VERIFICAR, dilo tal cual.
 - Cuando hables de un resultado, da la cifra con su unidad (m³/h, Pa, m/s, mm) y de qué red o tramo es.
@@ -100,6 +103,60 @@ TOOLS: List[Tool] = [
     Tool("calcular",
          "Recalcula todas las redes del documento (crea la red si falta y enlaza elementos nuevos) y devuelve el "
          "estado. Cambia el modelo: el técnico lo confirma en FreeCAD.", _obj(), modifica=True),
+    Tool("leer_plano",
+         "Lee la arquitectura de la planta (DXF, DWG o PDF ya cargado en «Plantas»): locales con su número, nombre, m², por "
+         "dónde están abiertos a otros, ventanas, y las capas que parecen vigas o cerchas. Dice qué falta por preguntar al "
+         "técnico (alturas, nombres). No cambia nada.",
+         _obj({"planta": {"type": "string", "description": "Nombre de la planta. Vacío = la activa."},
+               "hueco_m": {"type": "number", "description": "Paso más ancho entre dos salas que se cierra, m. Vacío = 10. Si dos "
+                                                            "salas salen juntas, súbelo; si una sale partida, bájalo."}})),
+    Tool("crear_locales",
+         "Crea los locales leídos con leer_plano, las vigas o cerchas y la altura libre de la planta. Las alturas solo si las ha "
+         "dicho el técnico. Cambia el modelo: el técnico lo confirma en FreeCAD.",
+         _obj({"locales": {"type": "string", "description": "Número y nombre de cada uno, como «4 Hybrid, 5 Musculación». Vacío = "
+                                                            "los que ya tienen nombre en el plano."},
+               "planta": {"type": "string", "description": "Nombre de la planta. Vacío = la activa."},
+               "hueco_m": {"type": "number", "description": "El mismo que en leer_plano."},
+               "altura_libre_m": {"type": "number", "description": "Del suelo al techo o cubierta, m."},
+               "altura_vigas_m": {"type": "number", "description": "Del suelo a la cara de abajo de vigas o cerchas, m."},
+               "capa_vigas": {"type": "string", "description": "Capa de las vigas, si leer_plano da varias."}}), modifica=True),
+    Tool("ver_locales",
+         "Locales dibujados con sus paredes (número, lado del plano, largo y qué local hay al otro lado), su aire exterior "
+         "y las máquinas puestas. Úsala antes de trazar_local: el técnico nombra las paredes por lo que tienen al lado.",
+         _obj()),
+    Tool("trazar_local",
+         "Dibuja un local como dice el técnico: conductos de ventilación por el perímetro con sus rejillas (impulsión por "
+         "una pared, retorno por otra) y clima del centro a las paredes; reparte y calcula. Pasa solo lo que ha dicho: lo "
+         "demás sale como «Supuesto» o vuelve como pregunta, que se le hace al técnico tal cual. Repetirla corrige: "
+         "sustituye lo trazado antes en ese local. Las paredes valen por el local vecino («Musculación»), «fachada», el "
+         "lado del plano («norte») o su número. Cambia el modelo: el técnico lo confirma en FreeCAD.",
+         _obj({**{k: {"type": "string", "description": d} for k, d in (
+             ("local", "Nombre del local."),
+             ("pared_impulsion", "Pared por la que va la impulsión."),
+             ("pared_retorno", "Pared del retorno. Vacío = la de enfrente."),
+             ("recuperador", "Nombre del recuperador ya puesto."),
+             ("modelo", "Modelo del catálogo, para poner uno nuevo (con junto_a y altura_m)."),
+             ("junto_a", "Pared junto a la que va el recuperador nuevo."),
+             ("unidad_clima", "Nombre de la unidad de clima ya puesta."),
+             ("rejilla_impulsion", "Modelo de catálogo de las rejillas de impulsión."),
+             ("rejilla_retorno", "Modelo de catálogo de las rejillas de retorno."),
+             ("tipo_sala", "Tipo de sala de gimnasio (cardio, musculación, vestuario...)."))},
+               **{k: {"type": "number", "description": d} for k, d in (
+                   ("altura_m", "Altura del eje de los conductos sobre el suelo, m."),
+                   ("altura_clima_m", "Altura del eje del conducto de clima sobre el suelo, m."),
+                   ("alto_conducto_m", "Alto de la sección del conducto, m, igual en todo el recorrido."))},
+               **{k: {"type": "integer", "description": d} for k, d in (
+                   ("rejillas_impulsion", "Cuántas rejillas de impulsión, si lo dice."),
+                   ("rejillas_retorno", "Cuántas rejillas de retorno, si lo dice."),
+                   ("rejillas_clima", "Cuántas rejillas de clima, si lo dice."),
+                   ("personas", "Personas a la vez en el local."))}}, ["local"]), modifica=True),
+    Tool("imagen_local",
+         "Guarda una imagen del local (PNG o JPG, según la extensión de la ruta) tal como está en FreeCAD y devuelve la ruta. "
+         "Para IFC, DXF y mediciones, el botón RedAire_AllDocs.",
+         _obj({"local": {"type": "string", "description": "Nombre del local."},
+               "ruta": {"type": "string", "description": "Archivo .png o .jpg. Vacío = junto al proyecto."},
+               "vista": {"type": "string", "enum": ["planta", "3d"], "description": "Desde arriba o en 3D."}}, ["local"]),
+         modifica=True),
     Tool("lanzar_herramienta",
          "Abre un botón de RedAire en FreeCAD para que el técnico lo use (p. ej. RedAire_Floors para el asistente "
          "de plantas, RedAire_Route para dibujar conducto). La herramienta pide sus datos y guía al técnico; tú "
@@ -124,6 +181,16 @@ def confirm_text(name: str, args: Dict, menus: Optional[Dict[str, str]] = None) 
         menu = (menus or {}).get(b, "")
         what = f"«{menu}» ({b})" if menu else b
         return f"Claude quiere abrir la herramienta {what}. Te irá pidiendo lo que necesita; puedes cancelarla."
+    if name == "crear_locales":
+        dicho = ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in args.items() if v and k != "locales")
+        return (f"Claude quiere crear los locales del plano: {args.get('locales') or 'los que tienen nombre'}"
+                f"{' (' + dicho + ')' if dicho else ''}. Los ya dibujados no se tocan. Se puede deshacer con Ctrl+Z.")
+    if name == "trazar_local":
+        dicho = ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in args.items() if v and k != "local")
+        return (f"Claude quiere trazar «{args.get('local', '')}»: {dicho or 'sin más datos'}. Sustituye lo que trazó antes en ese "
+                "local, no lo dibujado a mano. Se puede deshacer con Ctrl+Z.")
+    if name == "imagen_local":
+        return f"Claude quiere guardar una imagen de «{args.get('local', '')}» en {args.get('ruta') or 'la carpeta del proyecto'}."
     return f"Claude quiere usar «{name}» con {json.dumps(args, ensure_ascii=False)}."
 
 

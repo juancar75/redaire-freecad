@@ -89,6 +89,24 @@ def clave(nombre: str) -> str:
     return next((k for k, s in SALAS.items() if s.nombre == nombre or k == nombre), "")
 
 
+#: palabras de un rótulo (en mayúsculas y sin tildes) → sala tipo; la primera que encaja manda
+_ROTULOS = (("vestuario", ("VESTUARIO", "TAQUILLA")), ("aseo", ("ASEO", "DUCHA", "WC", "BANO")),
+            ("almacen", ("ALMACEN", "LIMPIEZA")), ("cardio", ("CARDIO",)),
+            ("funcional", ("HYBRID", "HIBRID", "FUNCIONAL", "CROSS", "FUNCTIONAL")),
+            ("box", ("BOX", "BOXEO", "MARCIAL", "KICK", "TATAMI")),
+            ("suave", ("ABDOMINAL", "ESTIRAMIENTO", "YOGA", "PILATES", "STRETCH")),
+            ("clases", ("DIRIGIDA", "CICLO", "SPINNING", "CYCLING")),
+            ("musculacion", ("MUSCUL", "HAMMER", "PESO", "FUERZA", "PALANCA", "GLUTEO")),
+            ("recepcion", ("RECEPCION", "VESTIBULO", "HALL", "RECIBIDOR", "DESCANSO")))
+
+
+def sala_del_rotulo(texto: str) -> str:
+    """Clave de la sala tipo que sugiere el nombre de un local ("" si no dice nada). Es una propuesta para el técnico."""
+    from .arq import norm
+    pal = norm(texto).split()
+    return next((k for k, ws in _ROTULOS if any(p.startswith(w) for p in pal for w in ws)), "")
+
+
 def _cfg(cfg: Optional[dict]) -> dict:
     """Criterios del gimnasio: los de partida más los de la configuración del proyecto."""
     return {**DEFAULTS["gimnasio"], **((cfg or {}).get("gimnasio") or {})}

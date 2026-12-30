@@ -830,7 +830,10 @@ class DuctNetwork(_Proxy):
         elif net.terminals:
             used = {t.node for t in net.terminals.values()}
             ends = net.free_ends(exclude=used)
-            if len(ends) == 1:
+            boca = _boca_recuperador(doc, net, ends)
+            if boca:                                 # sale de una boca de recuperador: ya se sabe cuál es el equipo
+                net.set_source(net.nodes[boca[0]].xyz, boca[1])
+            elif len(ends) == 1:
                 n = net.nodes[ends[0]]
                 net.set_source(n.xyz, "Equipo (automático)")
                 warnings.append(f"Equipo colocado en el único extremo libre ({n.x:.0f}, {n.y:.0f}, {n.z:.0f}) mm. "
@@ -2858,6 +2861,14 @@ def recovery_ports(obj, model=None):
     ang, b = placement_angle(obj), obj.Placement.Base
     return rg.ports(md.get("size_mm"), md.get("connection"), (b.x, b.y, b.z), ang, recovery_layout(obj) or None,
                     md.get("port_offset_mm"))
+
+
+def _boca_recuperador(doc, net, ends):
+    """(nudo, nombre) del extremo libre que está en una boca de un recuperador; None si no hay uno y solo uno. Los demás
+    extremos libres son tapas tras la última rejilla."""
+    hits = [(n, f"{o.Label} ({side})") for o in doc.Objects if proxy_type(o) == "RedAire_Recovery"
+            for side, p in recovery_ports(o).items() for n in ends if math.dist(net.nodes[n].xyz, p.tip) <= 5.0]
+    return hits[0] if len(hits) == 1 else None
 
 
 def recovery_shape(obj, model=None):

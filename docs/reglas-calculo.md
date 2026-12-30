@@ -497,5 +497,17 @@ ponga otra.
 | Trazado: pared, cortocircuito, difusor, centro | 0,60 m; 3,0 m; 1,5 m; 20 % del lado | criterio de Juancar; cifras HIPÓTESIS |
 | Expulsión en Torrejón de Ardoz | ≤ 0,2 m³/s: 1 m; ≤ 1 m³/s: 2 m y 3,5 m; más, chimenea | PGOU IV.4.2.10 (la cifra de 1 m³/s, deducida: VERIFICAR) |
 
+Trazar local (`trazar_local.py`), propuesta de partida; las medidas las pone después el cálculo:
+
+| Qué | Valor | Fuente |
+|---|---|---|
+| Recorrido | ventilación por el perímetro, clima del centro a las paredes, los menos cruces | Juancar (2026-12-30) |
+| Caudal por rejilla | impulsión 450, retorno 650, clima 800 m³/h | HIPÓTESIS (`gimnasio.*`) |
+| Alto del conducto | 350 mm en todo el recorrido | HIPÓTESIS |
+| Recto a la salida de la máquina | 1,5 × ancho | manual de montaje CLIMAVER 2026, p. 76 |
+| Pasada la última rejilla | 0,70 m y tapa | Juancar (2026-12-09) |
+| Cambio de cota | inclinado a 45°, en la dirección de la boca | criterio: con un vertical, el codo giraría la sección |
+| Pasos entre salas que se cierran al leer el plano | hasta 10 m | criterio RedAire (`plano_locales.HUECO_MM`) |
+
 Ejemplo a mano: cardio de 100 m², sin personas. DB-SI, 100/5 = 20 personas × 8 = 160 l/s. Entrenando, 100/8 = 13 personas
 × max(8; 0,00417 × 5/0,0008 = 26,06) = 338,8 l/s. Manda el segundo: 338,8 × 3,6 = 1.219,8 m³/h.

@@ -102,7 +102,7 @@ def result(obj) -> CL.CaudalLocal:
     if hasattr(obj, "Sala"):
         from ..core import gimnasio as GY
         if GY.clave(str(obj.Sala)):
-            return GY.caudal_sala(str(obj.Sala), area, int(obj.Personas), float(obj.CaudalCarga),
+            return GY.caudal_sala(str(obj.Sala), area, int(obj.Personas or 0), float(obj.CaudalCarga or 0),
                                   objects.load_config(objects.CONFIG_PATH))
     return CL.caudal_local(_ambiente(obj.Document), area, int(getattr(obj, "Personas", 0) or 0),
                            str(getattr(obj, "Zona", "") or ""), float(getattr(obj, "CaudalCarga", 0) or 0))
