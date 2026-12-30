@@ -1,5 +1,10 @@
 # Cambios de RedAire
 
+## 0.185.1 — 2026-12-30
+
+- Corregido: en el ambiente Gimnasios el panel «Pasos» fallaba al abrirse desde la 0.185.0. «Locales del plano» y «Trazar
+  local» se marcan ahora como hechos en Pasos.
+
 ## 0.185.0 — 2026-12-30
 
 - **Trazar un local diciéndolo** (Juancar: «No tengo que pintar nada»): botón *Trazar local* (barra Gimnasio) y herramienta del

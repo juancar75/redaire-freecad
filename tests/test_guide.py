@@ -32,6 +32,13 @@ def test_calculated_without_lines_is_not_done():
     assert not guide.done_steps(st)["calcular"]
 
 
+def test_every_step_of_every_ambient_can_be_marked():
+    """Un paso sin su entrada en done_steps rompía el panel Pasos (0.185.0, gimnasios), aunque fuera opcional."""
+    done = guide.done_steps({})
+    for amb in ("", "garaje", "asbuilt_garaje", "zonas_comunes", "clima_gimnasio", "clima_oficina", "ventilacion_viviendas"):
+        assert [s.key for s in guide.steps_for(amb) if s.key not in done] == [], amb
+
+
 def test_every_step_has_a_command():
     from redaire.gui import toolbars
     cmds = set(toolbars.all_commands())

@@ -66,6 +66,8 @@ def state(doc) -> dict:
         pass
     for o in doc.Objects:
         t = objects.proxy_type(o)
+        if getattr(o, "TrazadoDe", ""):                      # gimnasio: dibujado por «Trazar local»
+            st["trazados"] = st.get("trazados", 0) + 1
         if getattr(o, "RedAireAsBuilt", ""):                 # as-built: tramos y rejillas sacados del plano
             st["asbuilt_lineas"] = st.get("asbuilt_lineas", 0) + 1
         if t == "RedAire_ExtraLoss" and getattr(o, "Silenciador", "no") not in ("no", ""):
@@ -88,6 +90,8 @@ def state(doc) -> dict:
             st["conductos_ei"] = st.get("conductos_ei", 0) + len(o.ConductosEI)
         elif t == "RedAire_ClimaLocal":
             st["locales_clima"] = st.get("locales_clima", 0) + 1
+            if hasattr(o, "Ventanas"):                       # sacado con «Locales del plano»
+                st["locales_del_plano"] = st.get("locales_del_plano", 0) + 1
         elif t == "RedAire_DwellingRoom":
             st["locales_vivienda"] = st.get("locales_vivienda", 0) + 1
         elif t == "RedAire_Room":

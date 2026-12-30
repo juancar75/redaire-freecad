@@ -81,6 +81,10 @@ def test_del_plano_al_local_trazado(doc):
     assert "HIPÓTESIS" in txt and "viga" not in txt and "único extremo" not in txt and "salida del equipo" not in txt
     recs = [o for o in doc.Objects if objects.proxy_type(o) == "RedAire_Recovery"]
     assert len(recs) == 1
+    from redaire.core import guide
+    from redaire.gui import guide_panel
+    done = guide.done_steps(guide_panel.state(doc))
+    assert done["locales_plano"] and done["trazar_local"]
     n = len(doc.Objects)
 
     txt = _run("trazar_local", local="Funcional", pared_impulsion="Pesas", rejillas_impulsion=5, altura_m=3.8)
