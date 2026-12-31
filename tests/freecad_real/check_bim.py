@@ -52,6 +52,19 @@ def run():
     LOG.append(f"oficina IFC: {n} {ex}")
     check(n["IfcAirTerminal"] == 7 and n["IfcFan"] == 1 and n["IfcDuctSegment"] >= 11, "oficina: clases IFC")
     check(n["IfcDistributionSystem"] == 1, "oficina: un sistema")
+    import ifcopenshell.util.element as ue1            # los datos del cálculo llegan al IFC de FreeCAD y cuadran
+    res1 = objects.RESULTS[net.Name][1]
+    calc = {p["Tramo"]: p for p in (ue1.get_psets(e)["RedAire_Calculo"] for e in f.by_type("IfcDuctSegment"))}
+    check(all(abs(p["DP_tramo_Pa"] - res1.segments[s].dp_total) < 0.01 and
+              abs(p["DP_acumulada_Pa"] - res1.segments[s].dp_cum) < 0.01 for s, p in calc.items()),
+          "oficina: ΔP de cada tramo en el IFC = cálculo")
+    tot = ue1.get_psets(f.by_type("IfcDistributionSystem")[0]).get("RedAire_Circuito", {})
+    check(abs(tot.get("DP_critico_Pa", 0) - 48.33) < 0.01 and tot.get("Caudal_total_m3h") == 2450,
+          f"oficina: totales del circuito en el IFC ({tot.get('Caudal_total_m3h')} m³/h, {tot.get('DP_critico_Pa')} Pa)")
+    check(all("RedAire_Circuito" in ue1.get_psets(e) for e in f.by_type("IfcElement")),
+          "oficina: totales del circuito en cada elemento")
+    fan = ue1.get_psets(f.by_type("IfcFan")[0])
+    check(abs(fan["Pset_FanTypeCommon"]["NominalAirFlowRate"] * 3600 - 2450) < 0.1, "oficina: caudal estándar del ventilador")
     bends = [e for e in f.by_type("IfcDuctFitting") if e.PredefinedType == "BEND"]
     check(len(bends) >= 1, "oficina: codos con PredefinedType BEND")
     check(all(e.PredefinedType == "RIGIDSEGMENT" for e in f.by_type("IfcDuctSegment")), "tramos RIGIDSEGMENT")

@@ -21,6 +21,9 @@
         <property dataType="IFCREAL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Caudal_m3h</simpleValue></baseName></property>
         <property dataType="IFCREAL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Velocidad_ms</simpleValue></baseName></property>
         <property dataType="IFCREAL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Friccion_Pa_m</simpleValue></baseName></property>
+        <property dataType="IFCREAL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>DP_friccion_Pa</simpleValue></baseName></property>
+        <property><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>DP_tramo_Pa</simpleValue></baseName></property>
+        <property><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>DP_acumulada_Pa</simpleValue></baseName></property>
         <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Circuito</simpleValue></baseName></property>
         <property dataType="IFCLABEL"><propertySet><simpleValue>RedAire_Calculo</simpleValue></propertySet><baseName><simpleValue>Material</simpleValue></baseName></property>
         <property dataType="IFCLENGTHMEASURE"><propertySet><simpleValue>Qto_DuctSegmentBaseQuantities</simpleValue></propertySet><baseName><simpleValue>Length</simpleValue></baseName></property>
@@ -101,11 +104,13 @@
         <partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue></name></entity></partOf>
       </requirements>
     </specification>
-    <specification name="Circuitos" ifcVersion="IFC4" description="Cada circuito es un IfcDistributionSystem de ventilación o extracción con nombre.">
+    <specification name="Circuitos" ifcVersion="IFC4" description="Cada circuito es un IfcDistributionSystem de ventilación o extracción con nombre y sus totales de cálculo: caudal y pérdida de carga del camino crítico (un número, o PENDIENTE si el cálculo no está completo).">
       <applicability minOccurs="1" maxOccurs="unbounded"><entity><name><simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue></name></entity></applicability>
       <requirements>
         <entity><name><simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue></name><predefinedType><xs:restriction base="xs:string"><xs:enumeration value="VENTILATION"/><xs:enumeration value="EXHAUST"/></xs:restriction></predefinedType></entity>
         <attribute><name><simpleValue>Name</simpleValue></name></attribute>
+        <property><propertySet><xs:restriction base="xs:string"><xs:pattern value="RedAire_Circuito.*"/></xs:restriction></propertySet><baseName><simpleValue>Caudal_total_m3h</simpleValue></baseName></property>
+        <property><propertySet><xs:restriction base="xs:string"><xs:pattern value="RedAire_Circuito.*"/></xs:restriction></propertySet><baseName><simpleValue>DP_critico_Pa</simpleValue></baseName></property>
       </requirements>
     </specification>
     <specification name="Puertos" ifcVersion="IFC4" description="Cada boca es un IfcDistributionPort con su sentido, anidado en su elemento: de conducto (DUCT) en la red; en los equipos, también de tubería (PIPE: agua, condensados, refrigerante) y eléctrico (CABLE).">

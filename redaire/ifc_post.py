@@ -34,15 +34,16 @@ from typing import Dict
 from .core.equip_ports import parse_ifc
 
 PSET = "RedAire_Calculo"
+CALC_PSETS = (PSET, "RedAgua_Calculo")          # el de cálculo de cada banco: se leen igual
 
 
 def _pset(product) -> Dict[str, object]:
-    """Propiedades del Pset RedAire_Calculo de un producto ({} si no lo tiene)."""
+    """Propiedades del Pset de cálculo de un producto (CALC_PSETS; {} si no lo tiene)."""
     out = {}
     for rel in getattr(product, "IsDefinedBy", []) or []:
         if rel.is_a("IfcRelDefinesByProperties"):
             ps = rel.RelatingPropertyDefinition
-            if ps.is_a("IfcPropertySet") and ps.Name == PSET:
+            if ps.is_a("IfcPropertySet") and ps.Name in CALC_PSETS:
                 for p in ps.HasProperties:
                     if p.is_a("IfcPropertySingleValue") and p.NominalValue is not None:
                         out[p.Name] = p.NominalValue.wrappedValue
@@ -85,7 +86,7 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     ``context`` (openBIM, opcional): {"doc": identificador del documento, "plantas": {nombre: {"cota": mm,
     "guid": GlobalId de la planta de arquitectura o None}}, "proyecto" / "emplazamiento" / "edificio":
     {"nombre", "guid"}}: GlobalId estables, plantas con su cota y los mismos nombres y GlobalId que el modelo
-    de arquitectura, para que se federen."""
+    de arquitectura, para que se federen. "circuitos": totales de cálculo de cada red (ver _circuits)."""
     import ifcopenshell
     import ifcopenshell.guid
     context = context or {}
@@ -126,6 +127,9 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
         f.createIfcRelAssignsToGroup(ifcopenshell.guid.new(), owner, f"Elementos de {circ}", None, prods, None, s)
         if buildings:
             f.createIfcRelServicesBuildings(ifcopenshell.guid.new(), owner, None, None, s, buildings[:1])
+    _dbg("circuitos")
+    n_circ = _circuits(f, owner, context)
+    _units(f)
     _dbg("puertos")
     n_ports, n_links = _ports(f, owner, sys_enum)
     _dbg("aux")
@@ -133,7 +137,7 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     _dbg("plantas")
     storeys = _storeys(f, owner, context)
     _dbg("estandar")
-    std = _standard(f)
+    std = _standard(f, owner)
     _dbg("materiales")
     n_mat = _materials(f, owner)
     _dbg("aislamientos")
@@ -147,7 +151,96 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     _dbg("fin")
     return {"sistemas": list(systems), "tipos": typed, "puertos": n_ports, "conexiones": n_links,
             "plantas": storeys, "estandar": std, "colores": painted,
-            "aislamientos": n_cov, "materiales": n_mat, "clasificados": n_cls, "globalid_estables": n_guid}
+            "aislamientos": n_cov, "materiales": n_mat, "clasificados": n_cls, "globalid_estables": n_guid,
+            "circuitos": n_circ}
+
+
+def _add_pset(f, owner, objs, name, properties):
+    """Un IfcPropertySet compartido por varios objetos (un solo IfcRelDefinesByProperties)."""
+    import ifcopenshell.guid
+    ps = f.createIfcPropertySet(ifcopenshell.guid.new(), owner, name, None, properties)
+    f.createIfcRelDefinesByProperties(ifcopenshell.guid.new(), owner, None, None, objs, ps)
+    return ps
+
+
+def _value(f, name, tipo, v):
+    """Valor IFC de una propiedad de circuito (None → «PENDIENTE», nunca un 0), con los decimales de su magnitud."""
+    from .core.bim import number_text
+    if v is None:
+        return f.create_entity("IfcLabel", "PENDIENTE")
+    if tipo == "IfcReal":
+        return f.create_entity("IfcReal", float(number_text(name, v)))
+    if tipo == "IfcInteger":
+        return f.create_entity("IfcInteger", int(v))
+    return f.create_entity(tipo, str(v)[:255] if tipo == "IfcLabel" else str(v))
+
+
+def _circuits(f, owner, context) -> int:
+    """Totales de cálculo de cada circuito (``context["circuitos"]``: lista de {"circuito", "red", "nombre", "pset",
+    "props": {nombre: (tipo IFC, valor)}}).
+
+    El conjunto (RedAire_Circuito) se cuelga una sola vez del IfcDistributionSystem **y de todos sus elementos**: muchos
+    visores no enseñan los datos del sistema, y así se ven al pinchar cualquier tramo. Los equipos que están en varios
+    circuitos (recuperador) no lo llevan: serían varios conjuntos con el mismo nombre. Si dos redes comparten el nombre
+    del circuito, cada una lleva el suyo con el nombre de la red detrás y va a los elementos de esa red (IdRedAire)."""
+    entries: "OrderedDict[str, list]" = OrderedDict()
+    for c in context.get("circuitos") or []:
+        entries.setdefault(str(c.get("circuito") or ""), []).append(c)
+    systems = {s.Name: s for s in f.by_type("IfcDistributionSystem")}
+    members: Dict[str, list] = {}
+    for prod in f.by_type("IfcElement"):
+        props = _pset(prod)
+        if props.get("Circuito"):
+            members.setdefault(str(props["Circuito"]).strip(), []).append((prod, str(props.get("IdRedAire", ""))))
+    n = 0
+    for circ, cs in entries.items():
+        system = systems.get(circ)
+        if system is None:
+            continue
+        for c in cs:
+            name = c.get("pset") or "RedAire_Circuito"
+            objs = [p for p, rid in members.get(circ, []) if len(cs) == 1 or rid.startswith(f"{c.get('red')}:")]
+            if len(cs) > 1:
+                name = f"{name} · {c.get('nombre') or c.get('red')}"
+            _add_pset(f, owner, [system] + objs, name, [
+                f.createIfcPropertySingleValue(k, None, _value(f, k, t, v), None) for k, (t, v) in c["props"].items()])
+            n += 1
+        if system.PredefinedType == "VENTILATION" and len(cs) == 1:     # estándar IFC4
+            pc = c["props"].get("ClasePresion_Pa", (None, None))[1]
+            std = [f.createIfcPropertySingleValue("DesignName", None, f.createIfcLabel(circ[:255]), None)]
+            if pc is not None:
+                std.append(f.createIfcPropertySingleValue("PressureClass", None, f.createIfcPressureMeasure(float(pc)),
+                                                          None))
+            _add_pset(f, owner, [system], "Pset_DistributionSystemTypeVentilation", std)
+    return n
+
+
+def _units(f) -> None:
+    """Unidades del proyecto para los datos estándar (caudal m³/s, presión Pa, velocidad m/s), si no las trae: FreeCAD
+    solo escribe longitud, área, volumen y ángulo, y un visor no sabría en qué están."""
+    ua = (f.by_type("IfcUnitAssignment") or [None])[0]
+    if ua is None:
+        return
+    have = {getattr(u, "UnitType", None) for u in ua.Units}
+    new = []
+    metre = second = None
+
+    def si(kind, name):
+        return f.createIfcSIUnit(None, kind, None, name)
+
+    def derived(kind, parts):
+        new.append(f.createIfcDerivedUnit([f.createIfcDerivedUnitElement(u, e) for u, e in parts], kind, None))
+
+    if "PRESSUREUNIT" not in have:
+        new.append(si("PRESSUREUNIT", "PASCAL"))
+    if not {"VOLUMETRICFLOWRATEUNIT", "LINEARVELOCITYUNIT"} <= have:
+        metre, second = si("LENGTHUNIT", "METRE"), si("TIMEUNIT", "SECOND")
+    if "VOLUMETRICFLOWRATEUNIT" not in have:
+        derived("VOLUMETRICFLOWRATEUNIT", [(metre, 3), (second, -1)])
+    if "LINEARVELOCITYUNIT" not in have:
+        derived("LINEARVELOCITYUNIT", [(metre, 1), (second, -1)])
+    if new:
+        ua.Units = list(ua.Units) + new
 
 
 def _classify(f, owner) -> int:
@@ -273,13 +366,13 @@ def _items(rep):
     return out
 
 
-AUX = ("Puertos", "Conexiones")
+AUX = ("Puertos", "Conexiones", "PuertosCalculo")
 
 
 def _drop_aux(f) -> None:
     """Quita del Pset las propiedades auxiliares ya convertidas en puertos reales."""
     for ps in f.by_type("IfcPropertySet"):
-        if ps.Name != PSET:
+        if ps.Name not in CALC_PSETS:
             continue
         keep = [p for p in ps.HasProperties if p.Name not in AUX]
         gone = [p for p in ps.HasProperties if p.Name in AUX]
@@ -362,7 +455,7 @@ def _airflow_enum(f):
     return f.createIfcPropertyEnumeration("PEnum_AirTerminalAirflowType", [f.createIfcLabel(v) for v in vals], None)
 
 
-def _standard(f) -> dict:
+def _standard(f, owner=None) -> dict:
     """Propiedades y cantidades estándar IFC4 a partir del Pset RedAire_Calculo."""
     import ifcopenshell.api
     import ifcopenshell.util.unit
@@ -382,6 +475,22 @@ def _standard(f) -> dict:
             qto = ifcopenshell.api.run("pset.add_qto", f, product=prod, name="Qto_DuctSegmentBaseQuantities")
             ifcopenshell.api.run("pset.edit_qto", f, qto=qto, properties=q)
             n["qto"] += 1
+            _duct_common(f, owner, prod, props, lscale)
+        num = {k: float(props[k]) for k in ("Caudal_m3h", "DP_Pa", "DP_requerida_Pa", "ClasePresion_Pa", "Alcance_m")
+               if isinstance(props.get(k), (int, float))}         # PENDIENTE es texto: no va como dato estándar
+        std = {}
+        if prod.is_a("IfcDamper"):
+            std = {"NominalAirFlowRate": ("IfcVolumetricFlowRateMeasure", "Caudal_m3h", 1 / 3600.0),
+                   "OpenPressureDrop": ("IfcPressureMeasure", "DP_Pa", 1.0)}
+        elif prod.is_a("IfcFan"):
+            std = {"NominalAirFlowRate": ("IfcVolumetricFlowRateMeasure", "Caudal_m3h", 1 / 3600.0),
+                   "NominalTotalPressure": ("IfcPressureMeasure", "DP_requerida_Pa", 1.0)}
+        elif prod.is_a("IfcAirTerminal"):
+            std = {"ThrowLength": ("IfcLengthMeasure", "Alcance_m", 1 / lscale)}
+        vals = [f.createIfcPropertySingleValue(k, None, f.create_entity(t, num[src] * fac), None)
+                for k, (t, src, fac) in std.items() if src in num]
+        if vals:
+            _add_pset(f, owner, [prod], f"Pset_{prod.is_a()[3:]}TypeCommon", vals)
         if prod.is_a("IfcAirTerminal") and props.get("Caudal_m3h") is not None:
             ps = ifcopenshell.api.run("pset.add_pset", f, product=prod, name="Pset_AirTerminalOccurrence")
             ifcopenshell.api.run("pset.edit_pset", f, pset=ps, properties={
@@ -402,6 +511,31 @@ def _standard(f) -> dict:
             ifcopenshell.api.run("pset.edit_pset", f, pset=ps, properties={"Manufacturer": maker, "ModelLabel": model})
             n["fabricante"] += 1
     return n
+
+
+def _duct_common(f, owner, prod, props, lscale) -> None:
+    """Pset_DuctSegmentTypeCommon: forma, medidas nominales y clase de presión del tramo."""
+    from redaire.core.section import Section, parse_label
+    try:
+        sec = Section(*parse_label(str(props.get("Seccion", "")))).single()
+    except (ValueError, AttributeError):
+        return
+    shape = {"rectangular": "RECTANGULAR", "circular": "ROUND", "oval": "FLATOVAL"}.get(sec.shape, "OTHER")
+    enum = next((e for e in f.by_type("IfcPropertyEnumeration") if e.Name == "PEnum_DuctSegmentShape"), None)
+    if enum is None:
+        enum = f.createIfcPropertyEnumeration("PEnum_DuctSegmentShape", [f.createIfcLabel(v) for v in (
+            "FLATOVAL", "RECTANGULAR", "ROUND", "OTHER", "NOTKNOWN", "UNSET")], None)
+    mm = 0.001 / lscale
+    vals = [f.createIfcPropertyEnumeratedValue("Shape", None, [f.createIfcLabel(shape)], enum),
+            f.createIfcPropertySingleValue("NominalDiameterOrWidth", None,
+                                           f.createIfcPositiveLengthMeasure(sec.a * mm), None)]
+    if sec.shape != "circular":
+        vals.append(f.createIfcPropertySingleValue("NominalHeight", None,
+                                                   f.createIfcPositiveLengthMeasure(sec.b * mm), None))
+    if isinstance(props.get("ClasePresion_Pa"), (int, float)):
+        vals.append(f.createIfcPropertySingleValue("WorkingPressure", None,
+                                                   f.createIfcPressureMeasure(float(props["ClasePresion_Pa"])), None))
+    _add_pset(f, owner, [prod], "Pset_DuctSegmentTypeCommon", vals)
 
 
 #: material de RedAire → nombre y categoría del IfcMaterial
@@ -491,6 +625,16 @@ def _port_guid(f, prod, name):
     return stable(prod.GlobalId, "puerto", name)
 
 
+def _port_flows(props) -> dict:
+    """{boca: (caudal m³/h, velocidad m/s o None)} de la propiedad auxiliar PuertosCalculo (core.bim.port_values)."""
+    out = {}
+    for item in str(props.get("PuertosCalculo") or "").split(";"):
+        parts = item.split(",")
+        if len(parts) == 3:
+            out[parts[0]] = (float(parts[1]), float(parts[2]) if parts[2] else None)
+    return out
+
+
 def _ports(f, owner, sys_enum) -> tuple:
     """Crea puertos y conexiones a partir de las propiedades Puertos/Conexiones."""
     import ifcopenshell.guid
@@ -508,6 +652,7 @@ def _ports(f, owner, sys_enum) -> tuple:
         circ = str(props.get("Circuito", "")).split(" | ")[0].strip()
         stype = sys_enum.get(circ, "VENTILATION")
         made = []
+        flows = _port_flows(props)
         for item in str(props["Puertos"]).split(";"):
             name, direction, (x, y, z), ptype, psys = parse_ifc(item)
             pt = f.createIfcCartesianPoint((x * k, y * k, z * k))
@@ -516,6 +661,14 @@ def _ports(f, owner, sys_enum) -> tuple:
             port = f.createIfcDistributionPort(_port_guid(f, prod, name), owner, name, None, None, plc, None,
                                                direction, ptype if ptype in sys_valid else None,
                                                psys if psys in sys_kinds else stype)
+            if name in flows and ptype == "DUCT":      # caudal y velocidad del cálculo en la boca (estándar IFC4)
+                q, v = flows[name]
+                vals = [f.createIfcPropertyBoundedValue("VolumetricFlowRate", None, None, None, None,
+                                                        f.createIfcVolumetricFlowRateMeasure(q / 3600.0))]
+                if v is not None:
+                    vals.append(f.createIfcPropertyBoundedValue("Velocity", None, None, None, None,
+                                                                f.createIfcLinearVelocityMeasure(v)))
+                _add_pset(f, owner, [port], "Pset_DistributionPortTypeDuct", vals)
             ports[(pid, name)] = port
             made.append(port)
         f.createIfcRelNests(ifcopenshell.guid.new(), owner, "Puertos", None, prod, made)

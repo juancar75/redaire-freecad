@@ -138,7 +138,8 @@ def _full_ifc(path, floor="Planta 1"):
     rows = [
         ("IfcDuctSegment", "T1 Ø250", {"IdRedAire": "x:seg:T1", "TipoPredefinido": "RIGIDSEGMENT",
                                         "Seccion": "Ø250", "Caudal_m3h": 600.0, "Velocidad_ms": 3.4,
-                                        "Friccion_Pa_m": 0.6, "Material": "galvanizado", "Longitud_m": 3.0,
+                                        "Friccion_Pa_m": 0.6, "DP_friccion_Pa": 1.8,
+                                        "DP_tramo_Pa": 1.8, "DP_acumulada_Pa": 1.8, "Material": "galvanizado", "Longitud_m": 3.0,
                                         "Puertos": "a,SINK,0,0,0;b,SOURCE,2900,0,0", "Conexiones": "b>x:fit:0#a"}),
         ("IfcDamper", "Cortafuegos N2", {"IdRedAire": "x:fit:0", "TipoPredefinido": "FIREDAMPER",
                                           "Tipo": "compuerta cortafuegos", "Seccion": "Ø250", "DP_Pa": 25.0,
@@ -146,7 +147,8 @@ def _full_ifc(path, floor="Planta 1"):
                                           "Conexiones": "a>x:seg:T1#b;b>x:seg:T2#a"}),
         ("IfcDuctSegment", "T2 Ø250", {"IdRedAire": "x:seg:T2", "TipoPredefinido": "RIGIDSEGMENT",
                                         "Seccion": "Ø250", "Caudal_m3h": 600.0, "Velocidad_ms": 3.4,
-                                        "Friccion_Pa_m": 0.6, "Material": "galvanizado", "Longitud_m": 2.9,
+                                        "Friccion_Pa_m": 0.6, "DP_friccion_Pa": 1.8,
+                                        "DP_tramo_Pa": 1.8, "DP_acumulada_Pa": 1.8, "Material": "galvanizado", "Longitud_m": 2.9,
                                         "Puertos": "a,SINK,3100,0,0;b,SOURCE,6000,0,0", "Conexiones": "b>x:term:R1#a"}),
         ("IfcAirTerminal", "R1 KOOLAIR 21-SVC", {"IdRedAire": "x:term:R1", "TipoPredefinido": "GRILLE",
                                                   "Caudal_m3h": 600.0, "DP_terminal_Pa": 29.3,
@@ -200,7 +202,8 @@ def test_ids_passes_and_catches_missing_floor(tmp_path):
     ids_path = os.path.join(ROOT, "docs", "ids", "redaire.ids")
     ok = str(tmp_path / "ok.ifc")
     _full_ifc(ok)
-    postprocess(ok)
+    postprocess(ok, context={"circuitos": [{"circuito": "Impulsión · P1", "red": "x", "props": {
+        "Caudal_total_m3h": ("IfcReal", 600.0), "DP_critico_Pa": ("IfcReal", None)}}]})      # PENDIENTE: vale
     spec = ids_mod.open(ids_path, validate=True)
     spec.validate(ifcopenshell.open(ok))
     assert all(s.status is not False for s in spec.specifications), \
@@ -212,6 +215,7 @@ def test_ids_passes_and_catches_missing_floor(tmp_path):
     spec.validate(ifcopenshell.open(bad))
     failed = {s.name for s in spec.specifications if s.status is False}
     assert "Tramos de conducto" in failed and "Compuertas" in failed
+    assert "Circuitos" in failed                                  # sin los totales del circuito
 
 
 def test_color_categories():
