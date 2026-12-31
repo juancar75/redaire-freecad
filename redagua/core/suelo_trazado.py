@@ -293,6 +293,29 @@ def curvado(pts: Sequence, radio: float, minimo: float = 8.0) -> List[Tramo]:
     return out
 
 
+def recorta(tramos: Sequence[Tramo], s0: float, s1: float) -> List[Tramo]:
+    """El trozo de un eje entre las distancias ``s0`` y ``s1`` desde su principio (mm)."""
+    def gira(v, eje, g):
+        c, s = math.cos(g), math.sin(g)
+        e = sum(x * y for x, y in zip(v, eje))
+        x = (eje[1] * v[2] - eje[2] * v[1], eje[2] * v[0] - eje[0] * v[2], eje[0] * v[1] - eje[1] * v[0])
+        return tuple(p * c + q * s + k * e * (1 - c) for p, q, k in zip(v, x, eje))
+    out, s = [], 0.0
+    for t in tramos:
+        L = t.largo
+        a, b = max(0.0, s0 - s), min(L, s1 - s)
+        s += L
+        if b - a < 0.5:
+            continue
+        if t.radio:
+            v = tuple(p - c for p, c in zip(t.a, t.centro))
+            p, q = (tuple(c + x for c, x in zip(t.centro, gira(v, t.eje, d / t.radio))) for d in (a, b))
+            out.append(Tramo(p, q, gira(t.sentido, t.eje, a / t.radio), t.centro, t.eje, math.degrees((b - a) / t.radio), t.radio))
+        else:
+            out.append(Tramo(*(tuple(x + (y - x) * d / L for x, y in zip(t.a, t.b)) for d in (a, b))))
+    return out
+
+
 def circuitos(contorno: Sequence[Pt], entrada: Pt, paso: float, zonas: Sequence[Sequence[Pt]] = (),
               fachada: str = "Ninguna", paso_fachada: float = 0.0, franja: float = 1000.0, n: int = 0,
               longitud_max_m: float = 120.0, separacion: float = DEFAULTS["separacion"]) -> Trazado:

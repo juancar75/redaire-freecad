@@ -4,6 +4,7 @@ from redagua.core import suelo_auto as auto
 from redagua.core import suelo_calculo as calc
 from redagua.core import suelo_codigo as cod
 from redagua.core import suelo_inventario as iv
+from redagua.core import suelo_juntas as jun
 from redagua.core import suelo_medicion as med
 from redaire.core import arq, dxf
 
@@ -22,7 +23,7 @@ def propuesta(plano: str, cargas: str, ruta, modulo=0.0, pasos=(100, 150, 200), 
 
 def inventarios(p: auto.Propuesta, marca="Uponor", reserva=0, **g):
     """Inventario de cada colector de una propuesta."""
-    cat = med.catalogo(marca)
+    cat, paso = med.catalogo(marca), auto.paso_y_puertas(p)
     gs, grupos, por_n = [], [], {s.n: s for s in p.salas}
     for i, (c, filas) in enumerate(zip(p.colectores, auto.traza(p, ((cat or {}).get("colector") or {}).get("medidas"), Z, reserva=reserva)), 1):
         circ, calculos, van = [], [], {}
@@ -41,5 +42,8 @@ def inventarios(p: auto.Propuesta, marca="Uponor", reserva=0, **g):
             "catalogo": cat, "circuitos": [circ[k] for k in orden],
             "salas": [{"id": f"S{s.n}", "nombre": s.nombre.capitalize(), "contorno": s.contorno, "z": 0.0, "carga": s.carga_W, "muebles": s.muebles,
                        "mortero_mm": 45.0, "termostato": {"pos": (*s.termostato[0], 1500.0), "sentido": s.termostato[1]} if s.termostato else None}
-                      for s in (por_n[k] for k in c.salas)], **g})
+                      for s in (por_n[k] for k in c.salas)] + [
+                {"id": f"S{s.n}", "nombre": s.nombre.capitalize(), "contorno": s.contorno, "z": 0.0, "carga": 0.0, "mortero_mm": 45.0, "paso": True} for s in paso[i - 1][0]],
+            "puertas": [{"centro": q.centro, "ancho": q.ancho, "salas": [f"S{n}" for n in q.lados]} for q in paso[i - 1][1]], **g})
+    jun.prepara(gs)
     return [iv.inventario({**x, "resultado": r}) for x, r in zip(gs, calc.calcular_juntos(grupos))]

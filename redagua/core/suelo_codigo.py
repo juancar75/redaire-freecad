@@ -11,6 +11,9 @@ C1.I03    puerto de impulsión 3           T1.02       termostato de esa zona
 C1.R03    puerto de retorno 3             W1.02       su cable hasta la caja
 CX1.A01b  borne 01b de la caja            MX1         módulo que amplía la caja, si hace falta
 A1.03     cabezal del circuito C1.03      PA1.02      panel · BP1.02 banda perimetral · MO1.02 mortero
+AR1       armario del colector            MA1         su marco con puerta · LL1 llaves de corte
+GI1.03    curva guía de la ida            GR1.03      la del retorno
+FI1.03    funda de la ida en una junta    JU1.02      segunda junta de las que lleva el colector C1
 ========  ==============================  ==========  ===========================================
 """
 from __future__ import annotations
@@ -44,6 +47,11 @@ def caja(colector: str) -> str:
 def modulo(colector: str) -> str:
     """MX1"""
     return "MX" + numero(colector)
+
+
+def propio(prefijo: str, colector: str) -> str:
+    """Código de lo que hay uno por colector: («AR», «C1») → AR1"""
+    return prefijo + numero(colector)
 
 
 def puerto(colector: str, clave: str) -> str:

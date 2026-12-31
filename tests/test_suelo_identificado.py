@@ -10,6 +10,7 @@ import suelo_ayuda as ayuda
 from redagua.core import suelo_auto as auto
 from redagua.core import suelo_calculo as calc
 from redagua.core import suelo_inventario as iv
+from redagua.core import suelo_juntas as jun
 from redagua.core import suelo_medicion as med
 from redagua.core import suelo_plano as plano
 from redagua.core import suelo_regulacion as reg
@@ -64,7 +65,7 @@ def test_bornes_y_modulo_de_la_caja(vs):
         assert m.codigo == "MX" + n and m.datos["Referencia"] == "1093134" and m.medicion == 1
         q = {p.codigo: p for x in v.piezas for p in x.puertos}
         assert q[f"CX{n}.M"].conecta == f"MX{n}.E" and sum(bool(p.conecta) for p in m.puertos) == 2
-        for z in v.zonas:
+        for z in (z for z in v.zonas if z.circuitos):
             assert [q[b].conecta for b in z.bornes] == [a + "/X" for a in z.cabezales]
         assert any("lleva el módulo" in a for a in v.avisos) and not any("hace falta otra caja" in a for a in v.avisos)
         assert any(x.tipo == iv.MODULO and x.referencia == "1093134" for x in v.materiales)
@@ -118,7 +119,7 @@ def test_revisa_ve_un_puerto_mal_unido(vs):
 
 def test_termostatos_y_cable(casa, vs):
     for v in vs:
-        for z in v.zonas:
+        for z in (z for z in v.zonas if z.circuitos):
             t, w = v.pieza(z.termostato), v.pieza(z.cable)
             lado = min(tz._dist_seg(t.geo["pos"][:2], a, b) for a, b in tz._lados(z.contorno))
             assert lado < 1 and not any(tz.dentro(t.geo["pos"][:2], m) for m in z.muebles)
@@ -160,12 +161,13 @@ def test_el_criterio_de_medir_se_dice_y_no_se_atribuye_a_la_une(vs):
             assert not m.medicion or med.criterio(m.tipo).startswith("Criterio propio"), m.concepto
     txt = med.bc3([(v.codigo, v.materiales, v.rollos, "") for v in vs])
     assert txt.count("Criterio propio") == len(re.findall(r"~T\|", txt))
-    funda = next(m for m in vs[0].materiales if m.concepto.startswith("Funda"))
+    sin = med.materiales(med.Obra("C1", 1, [("C1.01", 50.0)], [("Sala", 10.0, 13.0)]), None)[0]
+    funda = next(m for m in sin if m.concepto.startswith("Funda"))
     assert not funda.medicion and "plano de juntas" in funda.nota                      # la pide la norma y no se calla
 
 
 def test_planos_y_dxf_con_todo_identificado(casa, vs, tmp_path):
-    for h in (plano.lamina(vs, casa[1]), plano.lamina_panel(vs, casa[1]), plano.esquema(vs[0])):
+    for h in (plano.lamina(vs, casa[1]), plano.lamina_panel(vs, casa[1]), plano.esquema(vs[0]), plano.lamina_juntas(vs, casa[1]), plano.detalle(vs[0])):
         pdf, lam = plano.escribe_lamina(h, str(tmp_path / "s"))
         assert open(pdf, "rb").read(5) == b"%PDF-"
     textos = {t for h in (plano.lamina(vs, casa[1]),) for p in h.prims for t in [p.text] if t}
@@ -174,12 +176,75 @@ def test_planos_y_dxf_con_todo_identificado(casa, vs, tmp_path):
     crudo = open(ruta, "rb").read()
     txt = crudo.decode("cp1252")
     for v in vs:
-        for k in (iv.TUBO, iv.TERMOSTATO, iv.CAJA, iv.MODULO, iv.CABLE, iv.PANEL, iv.BANDA, iv.MORTERO):
+        for k in (iv.TUBO, iv.TERMOSTATO, iv.CAJA, iv.MODULO, iv.CABLE, iv.PANEL, iv.BANDA, iv.MORTERO, iv.JUNTA, iv.FUNDA, iv.CURVA, iv.ARMARIO, iv.MARCO, iv.LLAVES):
             assert all(p.codigo in txt for p in v.de(k)), k
     assert "ATTRIB" in txt and {"RG-ZONAS", "RG-PANEL"} <= set(re.findall(r"RG-[A-Z]+", txt))
     p = vs[0].de(iv.TUBO)[0].geo["partes"][1][0].a
     xs = [q[0] for c, pls in dxf.parse(crudo).layers.items() if c.startswith("RG-C1") for pl in pls for q in pl]
     assert min(abs(x - p[0] - 1000) for x in xs) < 2                                    # en el sitio del plano de arquitectura
+
+
+# ------------------------------------------------------------------ accesorios
+def test_juntas_en_los_huecos_de_paso_y_en_las_losas_grandes(vs):
+    js = [p for v in vs for p in v.de(iv.JUNTA)]
+    puertas = [p for p in js if p.datos["Motivo"] == jun.PUERTA]
+    assert len(puertas) == 10 and all(p.medicion == 0.8 and "PROPUESTA" in p.datos["Estado"] for p in puertas)
+    assert sorted(p.sala for p in js if p.datos["Motivo"] == jun.TAMANO) == ["Pasillo", "Pasillo", "Salón"]       # 54 m² y 22 m de largo
+    espirales = [[t.a[:2] for t in p.geo["partes"][1] + p.geo["partes"][2]] for v in vs for p in v.de(iv.TUBO)]
+    for p in js:                                                                       # ninguna cruza una espiral (UNE-EN 1264-4)
+        assert not any(tz._corta(a, b, p.geo["a"], p.geo["b"]) for e in espirales for a, b in zip(e, e[1:])), p.codigo
+    assert any("propuesta" in a for a in vs[0].avisos)
+
+
+def test_una_funda_por_tubo_y_cruce(vs):
+    for v in vs:
+        for c in v.de(iv.TUBO):
+            fs = [p for p in v.de(iv.FUNDA) if p.datos["Circuito"] == c.codigo]
+            assert len(fs) >= 2 and len(fs) % 2 == 0                                    # ida y retorno, por lo menos al entrar en la sala
+            assert all(sum(t.largo for t in p.geo["solidos"][0][1]) == pytest.approx(300, abs=1) for p in fs)
+    assert jun.cruces([tz.Tramo((0, 0, 0), (1000, 0, 0))], [((300, -1), (300, 1)), ((400, -1), (400, 1)), ((900, -1), (900, 1))]) == [350, 900]
+
+
+def test_banda_sin_los_huecos_con_junta(vs):
+    for v in vs:
+        for z in v.zonas:
+            b = v.pieza("BP" + z.codigo[1:])
+            huecos = sum(p.medicion for w in vs for p in w.de(iv.JUNTA) if p.datos["Motivo"] == jun.PUERTA and z.sala in p.nombre)
+            assert b.medicion == pytest.approx(tz.largo(z.contorno + z.contorno[:1]) / 1000 - huecos, abs=0.02), z.sala
+
+
+def test_curva_guia_armario_y_llaves(casa, vs):
+    for v in vs:
+        assert len(v.de(iv.CURVA)) == 2 * len(v.de(iv.TUBO))
+        ar, ma = v.de(iv.ARMARIO)[0], v.de(iv.MARCO)[0]
+        assert (ar.datos["Referencia"], ma.datos["Referencia"], ar.datos["Ancho_mm"]) == ("1093498", "1093541", 700)     # 9 salidas
+        assert v.de(iv.LLAVES)[0].datos["Referencia"] == "1059132"
+        for c in v.de(iv.TUBO):                                                        # sin esquinas vivas ni codos: curvas
+            for q in c.geo["partes"]:
+                for a, b in zip(q, q[1:]):
+                    assert a.radio or b.radio
+    o = ayuda.inventarios(casa[0], "Orkli")[0]                                          # sin dato del fabricante: PENDIENTE, no inventado
+    assert o.de(iv.ARMARIO)[0].datos["Referencia"] == med.PENDIENTE and not o.de(iv.CURVA) and not o.de(iv.LLAVES)
+
+
+def test_sin_puertas_conocidas_se_avisa():
+    c = [(0, 0), (4000, 0), (4000, 3000), (0, 3000)]
+    assert jun.por_tamano(c) == ([], False)
+    segs, falta = jun.por_tamano([(0, 0), (20000, 0), (20000, 1500), (0, 1500)])
+    assert len(segs) == 2 and not falta
+    assert jun.por_tamano([(0, 0), (9000, 0), (9000, 5000), (0, 5000)], [[(100, 100), (8900, 4900)]])[1]             # la espiral ocupa todo: no se parte
+
+
+def test_lo_pequeno_va_en_el_descompuesto_y_no_dos_veces(vs):
+    txt = med.bc3([(v.codigo, v.materiales, v.rollos, "") for v in vs])
+    con = dict(re.findall(r"~C\|([^|#]+)\|[^|]*\|([^|]*)\|", txt))
+    partidas = {con[c]: c for c in con if c.startswith("SR1.")}
+    assert not [n for n in partidas if "Aditivo" in n or "compresión" in n or "Curvatubos" in n or "Protector" in n or "Marco" in n]
+    desc = {c: d for c, d in re.findall(r"~D\|(SR1\.\d+)\|([^|]*)\|", txt)}
+    dentro = {con[k]: float(r) for k, _, r in re.findall(r"(SRM\.\d+)\\(1)\\([\d.]+)", desc[partidas["Mortero"]])}
+    assert next(r for n, r in dentro.items() if "1038297" in n) == pytest.approx(2.15, abs=0.001)
+    tubo = desc[next(c for n, c in partidas.items() if n.startswith("Comfort"))]
+    assert len(re.findall(r"SRM", tubo)) == 4                                           # tubo, racor, curva guía y funda
 
 
 # ------------------------------------------------------------------ IFC

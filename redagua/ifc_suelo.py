@@ -27,7 +27,7 @@ from .core import suelo_medicion as med
 from .core import suelo_trazado as tz
 
 ROJO, AZUL, LATON, GRIS = (0.86, 0.16, 0.12), (0.10, 0.40, 0.85), (0.80, 0.68, 0.38), (0.55, 0.60, 0.65)
-VERDE, CREMA, NARANJA, MORTERO, BLANCO = (0.10, 0.50, 0.25), (0.96, 0.90, 0.70), (0.90, 0.55, 0.15), (0.72, 0.72, 0.70), (0.95, 0.95, 0.95)
+VERDE, CREMA, MORTERO, BLANCO = (0.10, 0.50, 0.25), (0.96, 0.90, 0.70), (0.72, 0.72, 0.70), (0.95, 0.95, 0.95)
 COLOR = {"gris": GRIS, "laton": LATON, "ida": ROJO, "retorno": AZUL}
 IDENTIDAD, CALCULO, CIRCUITO, MEDICION, PENDIENTE = ("RedAgua_Identificacion", "RedAgua_Calculo", "RedAgua_Circuito", "RedAgua_Medicion", "PENDIENTE")
 AVISO = f"Cálculo según {calc.NORMA}. "
@@ -38,10 +38,14 @@ CLASE = {iv.TUBO: ("IfcPipeSegment", "FLEXIBLESEGMENT", "Circuito de suelo radia
          iv.MODULO: ("IfcController", "USERDEFINED", "Módulo que amplía la caja de conexiones"),
          iv.CABLE: ("IfcCableSegment", "CABLESEGMENT", "Cable de termostato"), iv.PANEL: ("IfcCovering", "INSULATION", "Panel aislante"),
          iv.BANDA: ("IfcCovering", "USERDEFINED", "Banda perimetral"), iv.MORTERO: ("IfcCovering", "USERDEFINED", "Mortero de suelo radiante"),
+         iv.ARMARIO: ("IfcDistributionChamberElement", "USERDEFINED", "Armario del colector"),
+         iv.MARCO: ("IfcDiscreteAccessory", "USERDEFINED", "Marco y puerta del armario"), iv.LLAVES: ("IfcValve", "ISOLATING", "Llaves de corte"),
+         iv.CURVA: ("IfcDiscreteAccessory", "USERDEFINED", "Curva guía del tubo"), iv.FUNDA: ("IfcCovering", "SLEEVING", "Funda del tubo"),
+         iv.JUNTA: ("IfcDiscreteAccessory", "USERDEFINED", "Junta de movimiento"),
          "valvula": ("IfcValve", "REGULATING", "Válvula termostática"), "caudalimetro": ("IfcFlowMeter", "USERDEFINED", "Caudalímetro")}
-EN_SALA = (iv.TUBO, iv.TERMOSTATO, iv.PANEL, iv.BANDA, iv.MORTERO)
-#: HIPÓTESIS de representación (mm): altura de la sala si la planta no la da, panel bajo el tubo, banda y radio del cable
-ALTO_SALA, PANEL_MM, BANDA_MM, R_CABLE = 2500.0, 24.0, (10.0, 130.0), 4.0
+EN_SALA = (iv.TUBO, iv.TERMOSTATO, iv.PANEL, iv.BANDA, iv.MORTERO, iv.JUNTA)
+#: HIPÓTESIS de representación (mm): altura de la sala si la planta no la da y radio del cable
+ALTO_SALA, R_CABLE = 2500.0, 4.0
 SENTIDO = {iv.ENTRADA: "SINK", iv.SALIDA: "SOURCE", iv.AMBOS: "SOURCEANDSINK"}
 
 
@@ -198,6 +202,9 @@ def _geometria(a: _Archivo, p: iv.Pieza) -> list:
     if p.tipo == iv.TUBO:
         return [a.pinta(a.f.create_entity("IfcSweptDiskSolid", _curva(a.f, tr), g["radio"] / 1000), rgb)
                 for tr, rgb in zip(g["partes"], (ROJO, ROJO, AZUL, AZUL)) if tr]
+    if "solidos" in g:
+        return [a.prisma(s[1], s[2], s[3], iv.COLORES[s[4]]) if s[0] == "prisma" else
+                a.pinta(a.f.create_entity("IfcSweptDiskSolid", _curva(a.f, s[1]), s[2] / 1000), iv.COLORES[s[3]]) for s in g["solidos"]]
     if "cilindros" in g:
         return [a.disco([x, y], r, COLOR[c]) for _, c, x, y, r in g["cilindros"]]
     if p.tipo == iv.CABLE:
@@ -209,22 +216,15 @@ def _geometria(a: _Archivo, p: iv.Pieza) -> list:
         return [a.prisma(_caja((g["pos"][0] - s[0] * 30, g["pos"][1] - s[1] * 30), s, iv.ANCHO_CAJA[p.tipo], 60.0), g["pos"][2], 90.0, VERDE)]
     c, bajo = g["contorno"], g["z"] - 63.0               # bajo el tubo (eje a 55 mm)
     if p.tipo == iv.PANEL:
-        return [a.prisma(c, bajo - PANEL_MM, PANEL_MM, CREMA)]
-    if p.tipo == iv.MORTERO:
-        return [a.prisma(c, bajo, g["espesor"], MORTERO)]
-    out = []
-    for x, y in tz._lados(c):
-        n = tz.pared_de(c, ((x[0] + y[0]) / 2, (x[1] + y[1]) / 2))[1]
-        d = BANDA_MM[0]
-        out.append(a.prisma([x, y, (y[0] + n[0] * d, y[1] + n[1] * d), (x[0] + n[0] * d, x[1] + n[1] * d)], bajo, BANDA_MM[1], NARANJA))
-    return out
+        return [a.prisma(c, bajo - g["base"], g["base"], CREMA)]
+    return [a.prisma(c, bajo, g["espesor"], MORTERO)]
 
 
 def _normalizadas(p: iv.Pieza) -> tuple:
     """(nombre del Qto_* normalizado, cantidades) de una pieza, o ``None``."""
     m = p.medicion
     return {iv.TUBO: ("Qto_PipeSegmentBaseQuantities", [("Length", "m", m)]), iv.CABLE: ("Qto_CableSegmentBaseQuantities", [("Length", "m", m)]),
-            iv.PANEL: ("Qto_CoveringBaseQuantities", [("Width", "m", PANEL_MM / 1000), ("GrossArea", "m²", m), ("NetArea", "m²", m)]),
+            iv.PANEL: ("Qto_CoveringBaseQuantities", [("Width", "m", p.geo.get("base", 0) / 1000), ("GrossArea", "m²", m), ("NetArea", "m²", m)]),
             iv.MORTERO: ("Qto_CoveringBaseQuantities", [("Width", "m", p.geo.get("espesor", 0) / 1000), ("GrossArea", "m²", round(
                 tz.area(p.geo["contorno"]) / 1e6, 2) if "contorno" in p.geo else 0.0)])}.get(p.tipo)
 
@@ -252,7 +252,7 @@ def _colector(a: _Archivo, v: iv.Inventario) -> None:
         s = esp[z.codigo] = a.ent("IfcSpace", f"{z.codigo} · {z.sala}", "sala", z.id)
         s.LongName, s.CompositionType, s.PredefinedType = z.sala, "ELEMENT", "INTERNAL"
         a.pone(s, [a.prisma(z.contorno, z.z, ALTO_SALA, None)])
-        a.pset([s], IDENTIDAD, {"Codigo": z.codigo, "Tipo": "Zona", "Sala": z.sala, "Colector": v.codigo, "Planta": v.planta, "Circuitos": ", ".join(z.circuitos),
+        a.pset([s], IDENTIDAD, {"Codigo": z.codigo, "Tipo": "Zona", "Sala": z.sala, "Colector": v.codigo, "Planta": v.planta, "Circuitos": ", ".join(z.circuitos) or "Ninguno: de paso",
                                 "Termostato": z.termostato or "No tiene", "Canal": z.canal or "No tiene", "Carga_W": round(z.carga_W, 1),
                                 "Altura_dibujada": f"HIPÓTESIS: {ALTO_SALA / 1000:.2f} m"}, "sala", z.id)
         a.cantidades(s, "Qto_SpaceBaseQuantities", [("NetFloorArea", "m²", z.area_m2), ("GrossPerimeter", "m", round(tz.largo(z.contorno + z.contorno[:1]) / 1000, 2))],
@@ -323,8 +323,13 @@ def _colector(a: _Archivo, v: iv.Inventario) -> None:
     for k, prods in dentro.items():
         a.api("spatial.assign_container", products=prods, relating_structure=esp[k] if k else st)
     for z in v.zonas:                                    # lo de la sala que no está en ella
-        ref = [e_[p.codigo] for p in v.piezas if p.zona == z.codigo and p.tipo in (iv.CABLE, iv.CABEZAL, iv.RACOR)]
-        a.rel("IfcRelReferencedInSpatialStructure", ref, esp[z.codigo])
+        ref = [e_[p.codigo] for p in v.piezas if p.zona == z.codigo and p.tipo in (iv.CABLE, iv.CABEZAL, iv.RACOR, iv.CURVA, iv.FUNDA)]
+        if ref:
+            a.rel("IfcRelReferencedInSpatialStructure", ref, esp[z.codigo])
+    for p in v.de(iv.TUBO):                              # cada funda cubre su tubo
+        fs = [e_[q.codigo] for q in v.de(iv.FUNDA) if q.rel["circuito"] == p.codigo]
+        if fs:
+            a.rel("IfcRelCoversBldgElements", e_[p.codigo], fs)
     a.api("aggregate.assign_object", products=[e_[p.codigo] for p in v.piezas if p.incluida_en], relating_object=e_[v.codigo])
     # uniones
     racor = {p.rel["puerto"]: e_[p.codigo] for p in v.de(iv.RACOR)}
@@ -350,12 +355,12 @@ def _sistemas(a: _Archivo, v: iv.Inventario, e_) -> None:
     subs = []
     for p in v.de(iv.TUBO):
         i = p.rel["salida"]
-        suyo = [e_[p.codigo]] + [e_[q.codigo] for q in v.piezas if q is not p and q.rel.get("circuito") == p.codigo]
+        suyo = [e_[p.codigo]] + [e_[q.codigo] for q in v.piezas if q is not p and q.rel.get("circuito") == p.codigo and q.tipo not in (iv.CURVA, iv.FUNDA)]
         s = sistema("IfcDistributionCircuit", p.nombre, "HEATING", suyo, v.id, p.id)
         a.pset([e_[p.codigo], s], CIRCUITO, {**datos_circuito(r, p.rel["calculo"], i, v.codigo, p.codigo), "Zona": p.zona, "Sala": p.sala, "Parte": p.datos["Parte"],
                                             "Puerto_impulsion": cod.puerto(v.codigo, f"C{i}-ida"), "Puerto_retorno": cod.puerto(v.codigo, f"C{i}-retorno")}, p.id)
         subs.append(s)
-    s = sistema("IfcDistributionSystem", f"{v.codigo} · Suelo radiante", "HEATING", [e_[v.codigo]] + [e_[p.codigo] for p in v.de(iv.TUBO)], v.id)
+    s = sistema("IfcDistributionSystem", f"{v.codigo} · Suelo radiante", "HEATING", [e_[p.codigo] for p in v.piezas if p.tipo in (iv.COLECTOR, iv.TUBO, iv.LLAVES, iv.ARMARIO)], v.id)
     a.api("aggregate.assign_object", products=subs, relating_object=s)
     a.rel("IfcRelServicesBuildings", s, [a.edif])
     peor = max(r.circuitos, key=lambda c: c.dp_total_mbar)

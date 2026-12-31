@@ -99,8 +99,10 @@ def dibujar(doc, planta, p: auto.Propuesta, fabricante: str = med.SIN_ELEGIR, su
             t = suelo._nuevo(doc, suelo_piezas.Termostato, "RedAgua_SueloTermostato", f"Termostato de {o.Label}")
             t.Sala, t.Posicion = o, V(*m([s.termostato[0]])[0], z)
         salas[s.n] = o
-    out = []
-    for cp in p.colectores:
+    out, de_paso = [], auto.paso_y_puertas(p)
+    # los identificadores de las salas de paso no son objetos: van con su número de sala del plano
+    ids = {**{n: o.Name for n, o in salas.items()}, **{s.n: f"Paso{s.n}" for ps, _ in de_paso for s in ps}}
+    for cp, (pasos, huecos) in zip(p.colectores, de_paso):
         a, b = m([cp.punto, (cp.punto[0] + cp.sentido[0] * 1000, cp.punto[1] + cp.sentido[1] * 1000)])
         L = tz.math.dist(a, b)
         c = suelo._nuevo(doc, suelo.Colector, "RedAgua_Colector", "Colector")
@@ -110,6 +112,8 @@ def dibujar(doc, planta, p: auto.Propuesta, fabricante: str = med.SIN_ELEGIR, su
         t = suelo._nuevo(doc, suelo.Tubos, "RedAgua_SueloTubos", f"Tubos del {c.Label.lower()}")
         t.Muros = [V(x, y, z) for w in p.muros for x, y in m(w)]
         t.Colector, t.Salas = c, c.Salas
+        t.Paso = json.dumps({"salas": [{"id": ids[s.n], "nombre": s.nombre.capitalize(), "contorno": m(s.contorno)} for s in pasos],
+                             "puertas": [{"centro": m([q.centro])[0], "ancho": q.ancho, "salas": [ids[n] for n in q.lados]} for q in huecos]})
         out.append((c, t))
     suelo.enlazar(doc)
     doc.recompute()
@@ -149,6 +153,8 @@ def entregar(doc, carpeta: str, info=None) -> list:
         base = os.path.join(carpeta, "suelo_radiante" + sufijo)
         rutas += plano.escribe_lamina(plano.lamina(ds, arq_, {**(info or {}), "plano": "Suelo radiante" + donde}, notas), base)
         rutas += plano.escribe_lamina(plano.lamina_panel(ds, arq_, info), os.path.join(carpeta, "panel_aislante" + sufijo))
+        rutas += plano.escribe_lamina(plano.lamina_juntas(ds, arq_, info), os.path.join(carpeta, "plano_de_juntas" + sufijo))
+        rutas += plano.escribe_lamina(plano.detalle(ds[0], info), os.path.join(carpeta, "seccion_del_suelo" + sufijo))
         for v in ds:
             rutas += plano.escribe_lamina(plano.esquema(v, info), os.path.join(carpeta, "esquema_" + v.codigo))
         rutas.append(plano.escribe_dxf(ds, base + "_sobre_plano.dxf",

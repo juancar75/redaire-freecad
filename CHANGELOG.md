@@ -26,6 +26,12 @@
   - DXF con bloques, atributos y una capa por colector y tipo; plano del panel aislante y esquema de conexiones por colector.
   - IFC con salas, zonas, circuitos, control, puertos conectados y cantidades. Al exportar se relee y se coteja con la medición.
   - Medición: cada material dice cómo se ha medido. La UNE-EN 1264 no fija un criterio, así que consta como criterio propio.
+  - **Accesorios, los que corresponden** (Juancar: «¿no se representan los codos, grapas, banda perimetral, etc.?»): banda perimetral a
+    la vista y sin los huecos con junta, armario con su marco, llaves de corte, curvas guía, racores, fundas y juntas de movimiento
+    (UNE-EN 1264-4; son una propuesta para quien proyecta el edificio). En FreeCAD, planos, DXF, medición, BC3 e IFC, con referencia
+    de Uponor. Plano de juntas y sección del suelo. En el BC3, lo pequeño va en el descompuesto de su partida, también la parte
+    proporcional de aditivo del mortero. Cada plano dice lo que no lleva y por qué. El pasillo por donde pasan los tubos cuenta en
+    panel, banda y mortero. Los tubos de conexión giran a su radio real (80 mm).
   - **Uponor (Georg Fischer)** (Juancar: «nosotros trabajamos con Uponor» y «todas las tablas de pérdida de carga […] las sacamos de
     Uponor»): catálogo completo con tubo, colector Vario M con sus medidas, panel Nubos PLUS y sus pasos, Smatrix por cable,
     zócalo y aditivo. La pérdida del tubo sale de su gráfica y la del colector, de sus kvs; `fluids` queda para las curvas y como

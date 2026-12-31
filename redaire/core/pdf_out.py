@@ -47,7 +47,14 @@ STYLE: Dict[str, Tuple[float, Tuple[float, float, float], object]] = {
     "RG_CAJA": (0.30, (0.05, 0.45, 0.20), None),
     "RG_PANEL": (0.13, (0.55, 0.45, 0.20), None),
     "RG_PANEL_FONDO": (0.10, (0.99, 0.96, 0.86), None),
-    "RG_BANDA": (0.50, (0.85, 0.50, 0.10), None),
+    "RG_BANDA": (0.13, (0.95, 0.50, 0.05), None),
+    "RG_JUNTA": (0.18, (0.55, 0.15, 0.65), None),
+    "RG_FUNDA": (0.13, (0.25, 0.70, 0.88), None),
+    "RG_ARMARIO": (0.35, (0.45, 0.45, 0.45), None),
+    "RG_FORJADO": (0.13, (0.80, 0.80, 0.80), None),
+    "RG_MORTERO": (0.13, (0.91, 0.90, 0.87), None),
+    "RG_ACABADO": (0.13, (0.78, 0.62, 0.42), None),
+    "RG_TUBO_FONDO": (0.13, (0.72, 0.72, 0.72), None),
     "RG_LIBRE": (0.25, (0.55, 0.55, 0.55), None),
 }
 

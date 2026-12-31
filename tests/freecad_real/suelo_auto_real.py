@@ -85,12 +85,16 @@ def run():
     check(sum(o.Sala == "Salón" for o in tubo.values()) == 5, "el salón, con cinco circuitos por el criterio de Uponor")
     check(sorted(piezas("modulo")) == ["MX1", "MX2"], f"módulo que amplía cada caja: {sorted(piezas('modulo'))}")
     check(len(ters) == 10 and len(cable) == 10 and len(piezas("caja")) == 2, "termostato y cable por sala, y una caja por colector")
+    cuantas = {t: len(piezas(t)) for t in ("banda", "junta", "funda", "curva", "armario", "marco")}
+    check(cuantas["banda"] == 11 and cuantas["curva"] == 36 and cuantas["armario"] == cuantas["marco"] == 2 and cuantas["junta"] >= 11
+          and cuantas["funda"] >= 36, f"banda, juntas, fundas, curvas guía y armarios: {cuantas}")
+    check(all(o.Shape.Solids for t in cuantas for o in piezas(t).values()), "y todos con su forma")
     LOG.append("   " + " | ".join(tubo["C1.03"].Datos))
     LOG.append("   " + " | ".join(tubo["C1.03"].Puertos))
     LOG.append("   " + " | ".join(piezas("caja")["CX1"].Puertos))
     hay = set(os.listdir(OUT))
     for n in ("suelo_radiante_planta_1.pdf", "suelo_radiante_planta_1_lamina.dxf", "suelo_radiante_planta_1_sobre_plano.dxf", "panel_aislante_planta_1.pdf",
-              "esquema_C1.pdf", "esquema_C2.pdf", "circuitos.csv", "zonas.csv", "conexiones.csv", "puertos.csv", "materiales.csv", "mediciones.bc3",
+              "esquema_C1.pdf", "esquema_C2.pdf", "plano_de_juntas_planta_1.pdf", "seccion_del_suelo_planta_1.pdf", "circuitos.csv", "zonas.csv", "conexiones.csv", "puertos.csv", "materiales.csv", "mediciones.bc3",
               "suelo_radiante.ifc", "revision.txt"):
         check(n in hay and os.path.getsize(os.path.join(OUT, n)) > 100, f"entrega {n}")
     rev = open(os.path.join(OUT, "revision.txt"), encoding="utf-8").read()
@@ -141,7 +145,7 @@ def run():
     t0 = time.time()
     vs = suelo_piezas.poner_al_dia(d2)
     n = len(suelo.de_tipo(d2, suelo_piezas.Pieza))
-    check(len(vs) == 2 and n == 18 + 2 + 2 + 10 + 30, f"guardar y abrir: {n} piezas, al día en {time.time() - t0:.1f} s")
+    check(len(vs) == 2 and n == sum(p.tipo in suelo_piezas.TIPOS for v in vs for p in v.piezas) >= 100, f"guardar y abrir: {n} piezas, al día en {time.time() - t0:.1f} s")
     check(not suelo.exportar_ifc(d2, os.path.join(OUT, "otra_vez.ifc"), vs)["fallos"], "y su IFC sigue cuadrando")
     os.remove(os.path.join(OUT, "otra_vez.ifc"))
 

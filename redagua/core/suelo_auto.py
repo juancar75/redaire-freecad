@@ -617,12 +617,33 @@ def traza(p: Propuesta, medidas: Optional[dict] = None, z: float = -55.0, longit
         for x in cs:
             e = ds[x.sala].espirales[x.espiral]
             q, r = [(a, b, z) for a, b in e.puntos], tz.DEFAULTS["radio"]
-            m = len(q) // 2
+            m = max(1, len(q) // 2)                      # se parte a mitad de un tramo recto, no en una esquina: ahí quedaría sin curvar
+            c_ = tuple((u + w) / 2 for u, w in zip(q[m - 1], q[m]))
             ida, ret = (tz.bajante(f"C{x.salida + 1}-{k}", len(cs) + reserva, t[0], z, (*c.punto, 0.0), c.sentido, medidas) + [(a, b, z) for a, b in t]
                         for k, t in (("ida", x.ida), ("retorno", x.retorno)))
-            filas.append((por_n[c.salas[x.sala]], x, e, [tz.curvado(ida, 40, 8), tz.curvado(q[:m + 1], r, 8), tz.curvado(q[m:], r, 8),
-                                                        tz.curvado(ret[::-1], 40, 8)]))
+            filas.append((por_n[c.salas[x.sala]], x, e, [tz.curvado(ida, r, 8), tz.curvado(q[:m] + [c_], r, 8), tz.curvado([c_] + q[m:], r, 8),
+                                                        tz.curvado(ret[::-1], r, 8)]))
         out.append(filas)
+    return out
+
+
+def paso_y_puertas(p: Propuesta) -> List[Tuple[List[SalaPlano], List[Puerta]]]:
+    """Por colector: las salas de paso que llevan panel, banda y mortero aunque no tengan circuito (por ellas van los tubos), cada una con el colector que
+    tiene dentro o el más cercano; y los huecos entre dos salas con suelo radiante o de paso, que piden junta."""
+    out = [([], []) for _ in p.colectores]
+    if not out:
+        return out
+    paso = [s for s in _pasillos(p.salas)]
+    de = {n: i for i, c in enumerate(p.colectores) for n in c.salas}
+    for s in paso:
+        i = min(range(len(out)), key=lambda i: (not tz.dentro(tuple(p.colectores[i].punto[k] + p.colectores[i].sentido[k] * 50 for k in (0, 1)), s.contorno),
+                                                min(tz._dist_seg(p.colectores[i].punto, a, b) for a, b in tz._lados(s.contorno))))
+        de[s.n] = i
+        out[i][0].append(s)
+    for q in _huecos(p.salas):
+        if all(n in de for n in q.lados):
+            con = [n for n in q.lados if n not in {s.n for s in paso}] or list(q.lados)
+            out[de[con[0]]][1].append(q)
     return out
 
 

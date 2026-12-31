@@ -38,12 +38,18 @@ CRITERIOS = {
     "caja": "unidades, una por colector",
     "modulo": "unidades, uno por cada caja en la que no caben todos los cabezales o termostatos",
     "cable": "longitud del recorrido propuesto, de la caja al termostato. Sin puntas ni reserva",
-    "panel": "superficie de la sala entre paramentos, también bajo los muebles. Solo salas con circuitos: el pasillo por el que "
-             "pasan los tubos no está incluido. Sin recortes, que van en la compra",
-    "banda": "perímetro de la sala, sin descontar puertas. Los pilares sueltos dentro de la sala no están incluidos. La UNE-EN 1264-4 (4.2.2.2) pide "
+    "armario": "unidades, uno por colector",
+    "marco": "unidades, uno por armario",
+    "llaves": "juegos de dos (ida y retorno), uno por colector",
+    "curva": "unidades, dos por circuito: ida y retorno al pie del colector",
+    "junta": "longitud del perfil: el ancho del hueco de paso o el de la losa que parte. Propuesta, a falta del plano de juntas del edificio",
+    "funda": "unidades de 0,3 m, una por tubo y por cada muro o junta que cruza (UNE-EN 1264-4, 4.2.2.9.4)",
+    "panel": "superficie de la sala entre paramentos, también bajo los muebles, y la de los pasillos por los que pasan los tubos. Sin recortes ni "
+             "solapes, que van en la compra",
+    "banda": "perímetro de la sala, menos los huecos de paso que llevan junta. Los pilares sueltos dentro de la sala no están incluidos. La UNE-EN 1264-4 (4.2.2.2) pide "
              "banda en paredes, pilares y marcos",
     "aditivo": "volumen de mortero por la dosis del fabricante",
-    "mortero": "superficie de la sala por el espesor total, diámetro del tubo incluido. Solo salas con circuitos. Sin descontar tubo ni tetones",
+    "mortero": "superficie de la sala por el espesor total, diámetro del tubo incluido, también en los pasillos por los que pasan los tubos. Sin descontar tubo ni tetones",
 }
 
 
@@ -207,7 +213,7 @@ def materiales(o: Obra, cat: Optional[dict], ajustes=None) -> Tuple[List[Materia
     n2 = 2 * len(o.circuitos)
     out.append(Material(c["nombre"] if c else "Racor de tubo a colector", "ud", n2, c["ref"] if c else PENDIENTE,
                         f"{n2} ud" if c else PENDIENTE, _pag(c), [(x, 2) for x, _ in o.circuitos], "dos por circuito", "racor"))
-    out += _regulacion(o, cat)
+    out += _accesorios(o, cat) + _regulacion(o, cat)
     c = cat.get("panel")
     m = Material(c["nombre"] if c else "Panel aislante", "m²", area, c["ref"] if c else PENDIENTE, pagina=_pag(c),
                  lineas=[(s[0], s[1]) for s in o.salas], nota="colocado en todo el suelo, también bajo los muebles", tipo="panel")
@@ -231,13 +237,13 @@ def materiales(o: Obra, cat: Optional[dict], ajustes=None) -> Tuple[List[Materia
     c = cat.get("banda")
     out.append(Material(c["nombre"] if c else "Banda perimetral", "m", perim, c["ref"] if c else PENDIENTE,
                         f"{math.ceil(perim / c['m_por_rollo'])} × {c['m_por_rollo']} m" if c and c["m_por_rollo"] else PENDIENTE,
-                        _pag(c), [(s[0], s[2]) for s in o.salas], "perímetro entero, sin descontar puertas"
+                        _pag(c), [(s[0], s[2]) for s in o.salas], "perímetro, menos los huecos con junta"
                         + (f". {c['nota']}" if c and c.get("nota") else ""), "banda"))
     if "mortero" in o.lineas:                            # cada sala con su espesor
         v = sum(q for _, q in o.lineas["mortero"])
         out.append(Material("Mortero", "m³", v, "—", f"{_coma(math.ceil(v * 10 - 1e-9) / 10)} m³", "", list(o.lineas["mortero"]),
                             "con el espesor de cada sala; sin descontar tubo ni tetones", "mortero"))
-        return out + _por_definir(cat, o.lineas["mortero"]), plan
+        return out + _por_definir(cat, o.lineas["mortero"], o.lineas), plan
     e = a["mortero_mm"] + o.d_ext
     out.append(Material("Mortero", "m³", area * e / 1000, "—", f"{_coma(math.ceil(area * e / 100) / 10)} m³", "",
                         [(s[0], s[1] * e / 1000) for s in o.salas], f"espesor supuesto de {e:.0f} mm, {a['mortero_mm']:.0f} sobre "
@@ -245,7 +251,7 @@ def materiales(o: Obra, cat: Optional[dict], ajustes=None) -> Tuple[List[Materia
     return out + _por_definir(cat, out[-1].lineas), plan
 
 
-def _por_definir(cat: dict, mortero: Sequence[Tuple[str, float]]) -> List[Material]:
+def _por_definir(cat: dict, mortero: Sequence[Tuple[str, float]], o_lineas: Optional[dict] = None) -> List[Material]:
     """El aditivo, con la dosis del fabricante si la da, y lo que hace falta y todavía no se puede medir: sale como PENDIENTE, no se calla."""
     c = cat.get("aditivo")
     ad = Material("Aditivo del mortero", "kg", 0.0, nota="falta la dosificación del fabricante")
@@ -254,6 +260,8 @@ def _por_definir(cat: dict, mortero: Sequence[Tuple[str, float]]) -> List[Materi
         kg = round(sum(q for _, q in ls), 2)
         n = math.ceil(kg / c["kg_envase"] - 1e-9)
         ad = Material(c["nombre"], "kg", kg, c["ref"], f"{n} × envase {c['kg_envase']} kg", _pag(c), ls, c["nota"], "aditivo")
+    if o_lineas and ("funda" in o_lineas or "junta" in o_lineas):
+        return [ad]
     return [ad,
             Material("Funda aislante del tubo en las juntas", "m", 0.0, nota="la UNE-EN 1264-4 (4.2.2.9.4) la pide, de unos 0,3 m por tubo, donde "
                      "ida y retorno crucen una junta de movimiento o perimetral: falta el plano de juntas")]
@@ -263,6 +271,40 @@ def _por_definir(cat: dict, mortero: Sequence[Tuple[str, float]]) -> List[Materi
 _REGULACION = (("cabezal", "Cabezal electrotérmico", "ud"), ("termostato", "Termostato de sala", "ud"),
                ("caja", "Caja de conexiones", "ud"), ("modulo", "Módulo que amplía la caja de conexiones", "ud"),
                ("cable", "Cable de termostato (tipo y sección, según fabricante)", "m"))
+#: accesorios del sistema, igual
+_ACCESORIOS = (("curva", "Curva guía del tubo", "ud"), ("funda", "Funda aislante del tubo en juntas y muros, de 0,3 m", "ud"), ("llaves", "Juego de llaves de corte", "ud"),
+               ("armario", "Armario del colector", "ud"), ("marco", "Marco y puerta del armario", "ud"), ("junta", "Perfil de junta de movimiento", "m"))
+#: lo pequeño va en el BC3 dentro de la partida de lo que acompaña, como parte proporcional
+DENTRO_DE = {"racor": "tubo", "curva": "tubo", "funda": "tubo", "llaves": "colector", "marco": "armario", "aditivo": "mortero"}
+#: por qué no lleva otras piezas que se ven en un suelo radiante
+NO_LLEVA = (("Codos", "cada circuito es un tubo continuo que se curva, sin uniones bajo el mortero"),
+            ("Grapas", "el panel de tetones ya sujeta el tubo; son para panel liso"),
+            ("Cinta de unión", "los paneles de tetones solapan unos con otros"),
+            ("Film de polietileno", "solo si puede subir humedad del forjado: a decidir en obra"))
+
+
+def _accesorios(o: Obra, cat: dict) -> List[Material]:
+    """Curvas guía, fundas, llaves, armario con su marco y juntas."""
+    out = []
+    for tipo, concepto, ud in _ACCESORIOS:
+        ls = o.lineas.get(tipo)
+        if not ls:
+            continue
+        c = cat.get(tipo) or {}
+        if tipo in ("armario", "marco"):                 # la referencia depende de las salidas
+            d = cat.get("armario") or {}
+            op = next((q for q in d.get("opciones") or () if q["salidas"][0] <= o.salidas <= q["salidas"][1]), {})
+            c = {"nombre": f"{d.get('nombre' if tipo == 'armario' else 'marco')}, {op['ancho']} mm", "ref": op["ref" if tipo == "armario" else "marco"], "pagina": d.get("pagina"),
+                 "nota": f"{o.salidas} salidas" + (f"; {d['nota']}" if tipo == "armario" and d.get("nota") else "")} if op else {}
+        m = Material(c.get("nombre", concepto), ud, round(sum(q for _, q in ls), 3), c.get("ref") or PENDIENTE, pagina=_pag(c), lineas=list(ls), nota=c.get("nota", ""), tipo=tipo)
+        if c.get("ref"):
+            n = math.ceil(m.medicion * 1000 / c["largo_mm"] - 1e-9) if ud == "m" else round(m.medicion)
+            m.compra = (f"{n} tiras de {_coma(c['largo_mm'] / 1000)} m" if ud == "m" else f"{n} ud") + (
+                f" ({math.ceil(n / c['por_caja'])} caja{'s' if n > c['por_caja'] else ''} de {c['por_caja']})" if c.get("por_caja") else "")
+        if tipo == "junta":
+            m.nota = "; ".join(x for x in ("PROPUESTA de juntas, a aprobar por la dirección de obra", m.nota) if x)
+        out.append(m)
+    return out
 
 
 def _regulacion(o: Obra, cat: dict) -> List[Material]:
@@ -298,6 +340,8 @@ def de_inventario(v, pasos: Sequence[float] = ()) -> Tuple[List[Material], List[
         if m.tipo in ls:                             # las líneas, con el código de su pieza
             m.lineas = ls[m.tipo]
             m.medicion = m.total
+        if m.tipo in DENTRO_DE:
+            m.nota = "; ".join(x for x in (m.nota, f"en el BC3 va dentro de la partida de {DENTRO_DE[m.tipo]}") if x)
     return ms, plan
 
 
@@ -342,27 +386,46 @@ def escribe_csv(obras: Sequence[Tuple[str, Sequence[Material], Sequence[Rollo], 
 
 def bc3(obras: Sequence[Tuple[str, Sequence[Material], Sequence[Rollo], str]], titulo: str = "Suelo radiante",
         fecha: Optional[_dt.date] = None) -> str:
-    """BC3 (FIEBDC-3) sin precios: una partida por material con su línea de medición por circuito o sala. Lo que no tiene
-    medición no va."""
+    """BC3 (FIEBDC-3) sin precios: una partida por material principal, con su línea de medición por circuito o sala y su descompuesto. Lo que lo
+    acompaña (:data:`DENTRO_DE`: racores, curvas guía, fundas, llaves, marco, aditivo…) va en el descompuesto como parte proporcional, no en
+    una partida suelta. Lo que no tiene medición no va."""
     from redaire.core.bc3 import _clean, _num
     from redaire import __version__
     d = (fecha or _dt.date.today()).strftime("%d%m%y")
     partidas: Dict[tuple, list] = {}
     for nombre, ms, _, _ in obras:
+        tipos = {m.tipo for m in ms if m.medicion}
         for m in ms:
-            if m.medicion:
-                partidas.setdefault((m.concepto, m.referencia, m.unidad), []).append((nombre, m))
-    out = [f"~V|RedIFC|FIEBDC-3/2002|RedAgua {__version__}|{_clean(titulo)}|ANSI|", "~K|\\2\\2\\3\\2\\2\\2\\2\\EUR\\|0|",
+            if m.medicion and DENTRO_DE.get(m.tipo) not in tipos:
+                partidas.setdefault((m.tipo, m.concepto, m.referencia, m.unidad), []).append((nombre, m, [
+                    x for x in ms if x.medicion and DENTRO_DE.get(x.tipo) == m.tipo] if m.tipo else []))
+    out = [f"~V|RedIFC|FIEBDC-3/2002|RedAgua {__version__}|{_clean(titulo)}|ANSI|", "~K|\\2\\3\\4\\2\\2\\2\\2\\EUR\\|0|",
            f"~C|RAIZ##||{_clean(titulo)}|0|{d}|0|", "~D|RAIZ##|SR1#\\1\\1\\|", f"~C|SR1#||Suelo radiante|0|{d}|0|"]
-    cuerpo, hijos = [], ""
-    for i, ((con, ref, ud), usos) in enumerate(partidas.items(), 1):
+    cuerpo, hijos, simples = [], "", {}
+
+    def ref_de(r):
+        return f"Referencia: {r}" if r != "—" else "sin referencia de fabricante"
+
+    def simple(con, ref, ud):
+        """Código del material en el descompuesto; el mismo si ya ha salido."""
+        if (con, ref, ud) not in simples:
+            simples[(con, ref, ud)] = f"SRM.{len(simples) + 1:02d}"
+        return simples[(con, ref, ud)]
+    for i, ((tipo, con, ref, ud), usos) in enumerate(partidas.items(), 1):
         cod = f"SR1.{i:02d}"
-        lineas = [(f"{nombre}: {c}" if len(obras) > 1 and "." not in c.split(" ")[0] else c, round(q, 3)) for nombre, m in usos for c, q in m.lineas]
+        lineas = [(f"{nombre}: {c}" if len(obras) > 1 and "." not in c.split(" ")[0] else c, round(q, 3)) for nombre, m, _ in usos for c, q in m.lineas]
         total = sum(q for _, q in lineas)
+        partes: Dict[tuple, float] = {}
+        for x in (x for _, _, xs in usos for x in xs):
+            partes[(x.concepto, x.referencia, x.unidad)] = partes.get((x.concepto, x.referencia, x.unidad), 0.0) + x.medicion
         hijos += f"{cod}\\1\\{_num(total)}\\"
-        cuerpo += [f"~C|{cod}|{ud.replace('²', '2').replace('³', '3')}|{_clean(con)}|0|{d}|0|",
-                   f"~T|{cod}|{_clean(con)}. Referencia: {ref if ref != '—' else 'sin referencia de fabricante'}. "
-                   f"{_clean('; '.join(dict.fromkeys(m.nota for _, m in usos if m.nota)))}"
-                   f"{_clean('. ' + criterio(usos[0][1].tipo)) if criterio(usos[0][1].tipo) else ''}|",
+        desc = "".join(f"{simple(*k)}\\1\\{q:.4f}\\" for k, q in [((con, ref, ud), 1.0)] + [(k, v / total) for k, v in partes.items()])
+        incluye = "; ".join(f"{c}, {_coma(v, 2)} {u} ({ref_de(r)})" for (c, r, u), v in partes.items())
+        cuerpo += [f"~C|{cod}|{ud.replace('²', '2').replace('³', '3')}|{_clean(con)}|0|{d}|0|", f"~D|{cod}|{desc}|",
+                   f"~T|{cod}|{_clean(con)}. {_clean(ref_de(ref))}. "
+                   f"{_clean('; '.join(dict.fromkeys(m.nota for _, m, _ in usos if m.nota)))}"
+                   f"{_clean('. Incluida la parte proporcional de: ' + incluye) if incluye else ''}"
+                   f"{_clean('. ' + criterio(tipo)) if criterio(tipo) else ''}|",
                    f"~M|SR1#\\{cod}||{_num(total)}|" + "".join(f"\\{_clean(c)}\\1\\{_num(q)}\\\\\\" for c, q in lineas) + "|"]
+    cuerpo += [f"~C|{c}|{ud.replace('²', '2').replace('³', '3')}|{_clean(con + (' · ' + ref if ref != '—' else ''))}|0|{d}|3|" for (con, ref, ud), c in simples.items()]
     return "\r\n".join(out + [f"~D|SR1#|{hijos}|"] + cuerpo) + "\r\n"

@@ -24,9 +24,11 @@ from . import suelo_trazado as tz
 Pt = Tuple[float, float]
 #: capas de las láminas y su color
 CAPAS = {"RG_IDA": 1, "RG_RETORNO": 5, "RG_COLECTOR": 6, "RG_MUEBLES": 9, "RG_FONDO": 9, "RG_ROTULOS": 7, "RG_TERMOSTATO": 3, "RG_CABLE": 3,
-         "RG_CAJA": 3, "RG_PANEL": 40, "RG_PANEL_FONDO": 9, "RG_BANDA": 30, "RG_LIBRE": 8}
+         "RG_CAJA": 3, "RG_PANEL": 40, "RG_PANEL_FONDO": 9, "RG_BANDA": 30, "RG_LIBRE": 8, "RG_JUNTA": 200, "RG_FUNDA": 130, "RG_ARMARIO": 8, "RG_FORJADO": 9, "RG_TUBO_FONDO": 9, "RG_MORTERO": 254,
+         "RG_ACABADO": 34}
 #: capas por colector del DXF sobre el plano: nombre y color
-POR_COLECTOR = {"IDA": 1, "RETORNO": 5, "COLECTOR": 6, "PUERTOS": 6, "ROTULOS": 7, "TERMOSTATOS": 3, "CABLES": 3, "CAJA": 3}
+POR_COLECTOR = {"IDA": 1, "RETORNO": 5, "COLECTOR": 6, "PUERTOS": 6, "ROTULOS": 7, "TERMOSTATOS": 3, "CABLES": 3, "CAJA": 3, "FUNDAS": 130, "CURVAS": 250,
+                "ARMARIO": 8}
 P = sheet.Prim
 
 
@@ -66,6 +68,51 @@ def _tablas(v: iv.Inventario) -> List[tuple]:
     if any(z.termostato for z in v.zonas):
         out.append((f"Termostatos y caja {cod.caja(v.codigo)}", iv.CAB_CONEXIONES, iv.filas_conexiones(v)))
     return out
+
+
+def _tira(a: Pt, b: Pt, d: float, capa: str, dentro: Optional[Pt] = None) -> P:
+    """Línea gruesa rellena, de ``d`` mm de papel; hacia ``dentro`` o centrada."""
+    L = math.dist(a, b) or 1.0
+    n = (-(b[1] - a[1]) / L, (b[0] - a[0]) / L)
+    lo, hi = (0.0, d) if dentro else (-d / 2, d / 2)
+    if dentro and (dentro[0] - a[0]) * n[0] + (dentro[1] - a[1]) * n[1] < 0:
+        lo, hi = -d, 0.0
+    return P("poly", capa, [(a[0] + n[0] * lo, a[1] + n[1] * lo), (b[0] + n[0] * lo, b[1] + n[1] * lo), (b[0] + n[0] * hi, b[1] + n[1] * hi),
+                            (a[0] + n[0] * hi, a[1] + n[1] * hi)], fill=True)
+
+
+def _accesorios(vs, T, grueso: float = 0.7) -> List[P]:
+    """Banda perimetral, juntas, fundas y armarios en planta."""
+    out = []
+    for v in vs:
+        for p in v.de(iv.BANDA):
+            for a, b in p.geo["trozos"]:
+                n = tz.pared_de(p.geo["contorno"], ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))[1]
+                out.append(_tira(T(a), T(b), grueso, "RG_BANDA", T((a[0] + n[0] * 100, a[1] + n[1] * 100))))
+        out += [_tira(T(p.geo["a"]), T(p.geo["b"]), grueso * 1.3, "RG_JUNTA") for p in v.de(iv.JUNTA)]
+        for p in v.de(iv.FUNDA):
+            for t in p.geo["solidos"][0][1]:
+                q = [T(x) for x in _partido(t)]
+                out += [_tira(a, b, grueso, "RG_FUNDA") for a, b in zip(q, q[1:]) if math.dist(a, b) > 1e-6]
+        out += [P("poly", "RG_ARMARIO", [T(q) for q in p.geo["planta"]]) for p in v.de(iv.ARMARIO)]
+    return out
+
+
+def _leyenda(vs) -> List[tuple]:
+    """Qué es cada color de la planta, con su código y su referencia."""
+    filas = [("Rojo", "Ida", "C1.03", ""), ("Azul", "Retorno", "C1.03", "")]
+    for tipo, color, nombre in ((iv.BANDA, "Naranja", "Banda perimetral"), (iv.JUNTA, "Morado", "Junta de movimiento (propuesta)"), (iv.FUNDA, "Celeste", "Funda del tubo en juntas y muros"),
+                                (iv.CURVA, "Al pie del colector", "Curva guía del tubo"), (iv.ARMARIO, "Gris", "Armario del colector"), (iv.MARCO, "", "Marco y puerta del armario"),
+                                (iv.LLAVES, "", "Llaves de corte del colector")):
+        ps = [p for v in vs for p in v.de(tipo)]
+        if ps:
+            filas.append((color, nombre, ps[0].codigo + ("…" if len(ps) > 1 else ""), ", ".join(dict.fromkeys(str(p.datos["Referencia"]) for p in ps))))
+    return [("Leyenda", ("Color", "Qué es", "Código", "Referencia"), filas), ("No lleva", ("Pieza", "Por qué"), list(med.NO_LLEVA if _tetones(vs) else med.NO_LLEVA[:1]))]
+
+
+def _tetones(vs) -> bool:
+    """¿Sujeta el panel el tubo?"""
+    return all((v.catalogo.get("panel") or {}).get("sujeta_tubo") for v in vs)
 
 
 # ------------------------------------------------------------------ láminas
@@ -143,7 +190,7 @@ def _puntos(arq_, vs):
 def lamina(vs: Sequence[iv.Inventario], arquitectura: Sequence[Sequence[Pt]], info: Optional[Dict[str, str]] = None,
            notas: Sequence[str] = ()) -> sheet.Sheet:
     """Circuitos, colectores, termostatos y cables de una planta. ``arquitectura``: polilíneas ya en mm de modelo."""
-    tablas = [t for v in vs for t in _tablas(v)]
+    tablas = [t for v in vs for t in _tablas(v)] + _leyenda(vs)
     tablas += [(f"Rollos de {v.codigo}", ("Rollo", "Circuitos", "Sobra m"), [(f"{i}: {r.largo_m:.0f} m", ", ".join(n.split(" ")[0] for n, _ in r.cortes),
                 f"{r.sobrante_m:.0f}") for i, r in enumerate(v.rollos, 1)]) for v in vs if v.rollos]
     if notas:
@@ -158,6 +205,8 @@ def lamina(vs: Sequence[iv.Inventario], arquitectura: Sequence[Sequence[Pt]], in
                         q = [T(p) for p in _partido(tr)]
                         out += [P("line", "RG_IDA" if i < 2 else "RG_RETORNO", [a, b]) for a, b in zip(q, q[1:])]
                 encima.append(_placa(T(c.geo["centro"]), c.codigo))
+        out += _accesorios(vs, T)
+        for v in vs:
             for w in v.de(iv.CABLE):
                 out += _trazos([T(p[:2]) for p in w.geo["ruta"]], "RG_CABLE")
         for v in vs:
@@ -169,7 +218,7 @@ def lamina(vs: Sequence[iv.Inventario], arquitectura: Sequence[Sequence[Pt]], in
         for v in vs:
             col, cxs = [T(p) for p in v.planta_colector], v.de(iv.CAJA)
             m, s = ((col[0][0] + col[1][0]) / 2, (col[0][1] + col[1][1]) / 2), _unidad(col[2], col[1])      # s: hacia la pared
-            txt = " + ".join([v.codigo] + [x.codigo for x in cxs + v.de(iv.MODULO)])
+            txt = " + ".join([v.codigo] + [x.codigo for x in cxs + v.de(iv.MODULO) + v.de(iv.ARMARIO)])
             u, w = (-s[1], s[0]), 0.32 * 3.0 * len(txt) + 1.5
             ancho = math.dist(col[0], col[1]) / 2 + w
             base = w if abs(s[0]) > 0.7 else 3.2
@@ -205,11 +254,137 @@ def lamina_panel(vs: Sequence[iv.Inventario], arquitectura, info=None) -> sheet.
             for pa in v.de(iv.PANEL):
                 out.append(P("poly", "RG_PANEL_FONDO", [T(p) for p in pa.geo["contorno"]], fill=True))
                 out += [P("line", "RG_PANEL", [T(a), T(b)]) for a, b in iv.placas(pa.geo["contorno"], pa.geo["placa"])]
-                out.append(P("poly", "RG_BANDA", [T(p) for p in pa.geo["contorno"]]))
                 c = T(centro(pa.geo["contorno"]))
-                encima += _placa(c, f"{pa.codigo}  {iv.fijo(pa.medicion, 1)} m²", 2.5)
-        return out + _arquitectura(arquitectura, T, []) + encima
+                encima += _placa(c, f"{pa.codigo}  {iv.fijo(pa.medicion, 1)} m²", 2.5) + _placa((c[0], c[1] - 4.6), pa.codigo.replace("PA", "BP"), 2.0, "RG_BANDA")
+        return out + _arquitectura(arquitectura, T, []) + [q for q in _accesorios(vs, T, 0.9) if q.layer in ("RG_BANDA", "RG_JUNTA")] + encima
     return _monta("Panel aislante y banda perimetral", _puntos(arquitectura, vs), tablas, dibuja, info)
+
+
+def lamina_juntas(vs: Sequence[iv.Inventario], arquitectura, info=None) -> sheet.Sheet:
+    """Plano de juntas, como propuesta: huecos de paso y losas grandes, con su perfil, y la funda de cada tubo que las cruza."""
+    js = [(v, p) for v in vs for p in v.de(iv.JUNTA)]
+    fundas = [p for v in vs for p in v.de(iv.FUNDA)]
+    tablas = [("Juntas de movimiento. PROPUESTA", ("Junta", "Dónde", "Largo m", "Por qué"), [(p.codigo, p.nombre, iv.fijo(p.medicion, 2), p.datos["Motivo"]) for _, p in js])]
+    por = {}
+    for p in fundas:
+        por.setdefault(p.datos["Circuito"], []).append(p.codigo)
+    tablas.append((f"Fundas de {iv.fijo((fundas[0].datos['Longitud_mm'] if fundas else 300) / 1000)} m: {len(fundas)}", ("Circuito", "Fundas"), [(c, ", ".join(x)) for c, x in por.items()]))
+    tablas.append(("Material", ("Qué es", "Referencia", "Se compra"), list(dict.fromkeys(
+        (m.concepto, m.referencia, f"{v.codigo}: {m.compra}") for v in vs for m in v.materiales if m.tipo in (iv.JUNTA, iv.FUNDA)))))
+    notas = ["Propuesta: la UNE-EN 1264-4 deja el plano de juntas a quien proyecta el edificio. Tiene que aprobarlo la dirección de obra.",
+             "Criterio de Uponor: junta en los huecos de paso y en losas de más de 40 m² o de 8 m de lado.",
+             "UNE-EN 1264-4: ninguna junta cruza una espiral. Solo la pasan los tubos de conexión, con funda aislante flexible de unos 0,3 m."]
+    notas += [a for v in vs for a in v.avisos if a.startswith("Losa")]
+    tablas.append(("Notas", ("Nº", "Nota"), [(str(i), n) for i, n in enumerate(notas, 1)]))
+
+    def dibuja(T, esc):
+        out, encima = [], []
+        for v in vs:
+            for c in v.de(iv.TUBO):
+                for tr in (t for q in c.geo["partes"] for t in q):
+                    q = [T(p) for p in _partido(tr)]
+                    out += [P("line", "RG_TUBO_FONDO", [a, b]) for a, b in zip(q, q[1:])]
+        for v, p in js:
+            a, b = T(p.geo["a"]), T(p.geo["b"])
+            m, u = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), _unidad(a, b)
+            n = (-u[1], u[0])
+            encima.append(_donde_quepa([_placa((m[0] + n[0] * d + u[0] * e, m[1] + n[1] * d + u[1] * e), p.codigo, 2.5, "RG_JUNTA") for d in (6, -6, 9, -9) for e in (0, 8, -8)], encima))
+        return out + _arquitectura(arquitectura, T, []) + [q for q in _accesorios(vs, T, 1.0) if q.layer != "RG_BANDA"] + [x for g in encima for x in g]
+    return _monta("Plano de juntas (propuesta)", _puntos(arquitectura, vs), tablas, dibuja, info)
+
+
+def detalle(v: iv.Inventario, info=None) -> sheet.Sheet:
+    """Sección del suelo junto a la pared y en una junta, con cada capa, su grueso y su referencia, a la escala más grande que quepa en A2."""
+    for tam in (10, 8, 5, 4):
+        h = _detalle(v, {**(info or {}), "escala": "1:" + f"{20 / tam:g}".replace(".", ",")}, tam)
+        if h.scale == 20 and h.paper in ("A3", "A2"):
+            return h
+    return _detalle(v, info, 1)
+
+
+def _detalle(v: iv.Inventario, info, tam: float) -> sheet.Sheet:
+    """La sección, ampliada ``tam`` veces."""
+    cat, d = v.catalogo, 2 * v.de(iv.TUBO)[0].geo["radio"]
+    pan = cat.get("panel") or {}
+    base, teton = pan.get("base_mm") or iv.MEDIDAS["panel"][0], pan.get("tetones_mm") or iv.MEDIDAS["panel"][1]
+    sobre = v.de(iv.MORTERO)[0].datos["Sobre_el_tubo_mm"]
+    bg, ba = (cat.get("banda") or {}).get("medidas_mm") or iv.MEDIDAS["banda"]
+    jg = ((cat.get("junta") or {}).get("medidas_mm") or iv.MEDIDAS["junta"])[0]
+    paso, cara = v.de(iv.TUBO)[0].rel["calculo"].paso_mm, base + d + sobre
+    forj, aca, xj = 60.0, 15.0, bg + 400.0 + 2 * paso
+    fin = xj + 330.0
+    pts = [(-150 * tam, (-forj - 45) * tam), ((fin + 190) * tam, (cara + 125) * tam)]
+
+    def ref(k, que):
+        c = cat.get(k) or {}
+        return (que, c.get("nombre", med.PENDIENTE), c.get("ref") or med.PENDIENTE)
+    capas = [("Acabado", "El que diga el proyecto", "—", "Dibujado con 15 mm"), ("Mortero con aditivo", f"{med._coma(sobre)} mm sobre el tubo", (cat.get("aditivo") or {}).get("ref", med.PENDIENTE),
+             f"{med._coma(d + sobre)} mm en total; la UNE-EN 1264-4 pide 30 mm como mínimo sobre el tubo"),
+             (*ref("tubo", "Tubo")[:2], " / ".join((cat.get("tubo") or {}).get("rollos", {}).values()) or med.PENDIENTE, f"cada {paso:.0f} mm en este dibujo"),
+             (*ref("panel", "Panel con tetones"), f"base de {med._coma(base)} mm y tetones de {med._coma(teton)}"),
+             (*ref("banda", "Banda perimetral"), f"{med._coma(bg)} x {med._coma(ba)} mm, del forjado al acabado; lo que sobra se corta al final"),
+             (*ref("junta", "Junta"), "sobre el panel, hasta la cara del mortero"), (*ref("funda", "Funda del tubo"), "centrada en la junta")]
+
+    def dibuja(T0, esc):
+        out: List[P] = []
+
+        def T(p):
+            return T0((p[0] * tam, p[1] * tam))
+
+        def caja(x0, y0, x1, y1, capa, borde="RG_ROTULOS"):
+            q = [T(p) for p in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+            out.extend([P("poly", capa, q, fill=True)] + ([P("poly", borde, q)] if borde else []))
+
+        def circ(x, y, r, capa, fill=True):
+            q = [T((x + r * math.cos(i * math.pi / 12), y + r * math.sin(i * math.pi / 12))) for i in range(24)]
+            out.append(P("poly", capa, q, fill=fill))
+
+        def nota(p, q, txt, al="l"):
+            out.append(P("line", "RG_ROTULOS", [T(p), T(q)]))
+            out.append(P("text", "RG_ROTULOS", [T((q[0] + (4 if al == "l" else -4), q[1]))], txt, 2.5, 0.0, al))
+        caja(-80, -forj, fin, 0, "RG_FORJADO")
+        caja(-80, 0, 0, cara + 90, "RG_FORJADO")                          # pared
+        caja(bg, base, fin, cara, "RG_MORTERO")
+        caja(bg, 0, fin, base, "RG_PANEL")
+        x = bg + 60.0
+        while x < fin - 20:                                              # tetones, cada 50 mm
+            if abs(x - xj) > 25:
+                caja(x - 9, base, x + 9, base + teton, "RG_PANEL", None)
+            x += 50.0
+        caja(bg, cara, xj - jg / 2, cara + aca, "RG_ACABADO")
+        caja(xj + jg / 2, cara, fin, cara + aca, "RG_ACABADO")
+        caja(0, 0, bg, min(ba, cara + aca), "RG_BANDA")
+        if ba > cara + aca:                                              # lo que se corta
+            q = [T(p) for p in ((0, cara + aca), (0, ba), (bg, ba), (bg, cara + aca))]
+            out.extend(_trazos(q, "RG_BANDA", 1.0, 0.7))
+        e = 5.0 if not cat.get("funda") else cat["funda"].get("espesor_mm", 5.0)
+        caja(xj - 150, base + d / 2 - d / 2 - e, xj + 150, base + d + e, "RG_FUNDA")
+        caja(xj - 230, base, xj + 230, base + d, "RG_IDA")               # el tubo de conexión, a lo largo
+        caja(xj - jg / 2, base + d + e, xj + jg / 2, cara + aca, "RG_JUNTA")
+        xs = [bg + 85 + i * paso for i in range(6) if bg + 85 + i * paso < xj - 240]
+        for i, x in enumerate(xs):
+            circ(x, base + d / 2, d / 2, "RG_IDA" if i % 2 == 0 else "RG_RETORNO")
+            circ(x, base + d / 2, d / 2 - 2, "RG_FONDO")
+        # nombres
+        yt = cara + 60
+        nota((bg / 2, ba - 5), (60, cara + 112), "Banda perimetral")
+        nota((xs[0], base + d / 2), (130, yt + 26), "Tubo, sujeto por los tetones")
+        nota((xj, cara - 5), (xj + 40, yt + 26), "Junta de movimiento, solo donde marca el plano")
+        nota((xj + 120, base + d + 2), (xj + 170, yt), "Funda de 0,3 m")
+        for y, t in ((cara + aca / 2, "Acabado"), (base + d + sobre / 2, f"Mortero, {med._coma(d + sobre)} mm"), (base / 2, f"Panel, {med._coma(base)} mm + tetones"), (-forj / 2, "Forjado")):
+            nota((fin - 10, y), (fin + 25, y), t)
+
+        def cota(x, y0, y1, txt):
+            a, b = T((x, y0)), T((x, y1))
+            out.append(P("line", "RG_ROTULOS", [a, b]))
+            out.extend(P("line", "RG_ROTULOS", [(q[0] - 1.2, q[1]), (q[0] + 1.2, q[1])]) for q in (a, b))
+            out.append(P("text", "RG_ROTULOS", [(a[0] - 1.5, (a[1] + b[1]) / 2)], txt, 2.2, 90.0, "c"))
+        cota(-95, 0, cara, med._coma(cara))
+        cota(xs[0] + paso / 2, base + d, cara, med._coma(sobre))
+        out.append(P("text", "RG_ROTULOS", [T((bg + 85 + paso / 2, -forj - 25))], f"Primer tubo a {med._coma(85 + bg)} mm de la pared (50 como mínimo, UNE-EN 1264-4)", 2.2, 0.0, "l"))
+        return out
+    return _monta("Sección del suelo radiante", pts, [("Capas, de arriba abajo", ("Capa", "Producto", "Referencia"), [c[:3] for c in capas]), ("Cómo va", ("Capa", "Nota"), [(c[0], c[3]) for c in capas]),
+                                                      ("No lleva", ("Pieza", "Por qué"), list(med.NO_LLEVA if _tetones([v]) else med.NO_LLEVA[:1]))], dibuja, info, preferida=20)
 
 
 def centro(c: Sequence[Pt]) -> Pt:
@@ -371,9 +546,9 @@ class _Dxf:
         return nombre
 
     @staticmethod
-    def poli(capa: str, vs: Sequence[Tuple[Pt, float]], cerrada=False) -> List[str]:
-        """Polilínea con arcos."""
-        out = dxf_out._ent("POLYLINE", capa, [(66, 1), (10, 0.0), (20, 0.0), (30, 0.0), (70, 1 if cerrada else 0)])
+    def poli(capa: str, vs: Sequence[Tuple[Pt, float]], cerrada=False, ancho=0.0) -> List[str]:
+        """Polilínea con arcos; con ``ancho``, gruesa."""
+        out = dxf_out._ent("POLYLINE", capa, [(66, 1), (10, 0.0), (20, 0.0), (30, 0.0), (70, 1 if cerrada else 0)] + ([(40, float(ancho)), (41, float(ancho))] if ancho else []))
         for (x, y), b in vs:
             out += ["0", "VERTEX", "8", capa, "10", f"{x:.4f}", "20", f"{y:.4f}", "30", "0.0", "42", f"{b:.6f}"]
         return out + ["0", "SEQEND", "8", capa]
@@ -441,7 +616,7 @@ def escribe_dxf(vs: Sequence[iv.Inventario], ruta: str, al_plano: Callable[[Pt],
     k = math.dist(M((0.0, 0.0)), M((10000.0, 0.0))) / 10000.0
     d, h = _Dxf(k), 150.0 * k
     zonas = d.capa("RG-ZONAS", 8)
-    panel, banda = d.capa("RG-PANEL", -40), d.capa("RG-BANDA", -30)
+    panel, banda, junta = d.capa("RG-PANEL", -40), d.capa("RG-BANDA", 30), d.capa("RG-JUNTAS", 200)
     muebles, tablas = d.capa("RG-MUEBLES", 9), d.capa("RG-TABLAS", 7)
 
     def vs_(pts):
@@ -479,8 +654,35 @@ def escribe_dxf(vs: Sequence[iv.Inventario], ruta: str, al_plano: Callable[[Pt],
             d.bloque(cod.cad(pa.codigo), c, ents, panel, [
                 ("CODIGO", pa.codigo), ("SALA", z.sala), ("COLECTOR", v.codigo), ("MODELO", pa.datos["Modelo"]), ("REFERENCIA", pa.datos["Referencia"]),
                 ("M2", iv.fijo(pa.medicion, 2))], h, (c[0], c[1] - 3 * h))
-            d.bloque(cod.cad(bp.codigo), c, d.poli(banda, vs_(z.contorno), True), banda, [
-                ("CODIGO", bp.codigo), ("SALA", z.sala), ("COLECTOR", v.codigo), ("MODELO", bp.datos["Modelo"]), ("METROS", iv.fijo(bp.medicion, 2))], h)
+            gordo = 30.0 * k                                       # se dibuja con 30 mm de grueso para que se vea; el suyo va en el atributo
+            ents = []
+            for a, b in bp.geo["trozos"]:
+                n = tz.pared_de(z.contorno, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))[1]
+                ents += d.poli(banda, vs_([(q[0] + n[0] * 15, q[1] + n[1] * 15) for q in (a, b)]), ancho=gordo)
+            d.bloque(cod.cad(bp.codigo), c, ents, banda, [
+                ("CODIGO", bp.codigo), ("SALA", z.sala), ("COLECTOR", v.codigo), ("MODELO", bp.datos["Modelo"]), ("REFERENCIA", bp.datos["Referencia"]),
+                ("GRUESO_MM", bp.datos["Grueso_mm"]), ("ALTO_MM", bp.datos["Alto_mm"]), ("METROS", iv.fijo(bp.medicion, 2))], h)
+        for j in v.de(iv.JUNTA):
+            a, b = j.geo["a"], j.geo["b"]
+            u = _unidad(a, b)
+            m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            c = aparta([M((m[0] - u[1] * s, m[1] + u[0] * s)) for s in (300, -300, 600, -600)], j.codigo, 110 * k)
+            d.bloque(cod.cad(j.codigo), M(m), d.poli(junta, vs_([a, b]), ancho=30.0 * k) + fondo(junta, c, j.codigo, 110 * k), junta, [
+                ("CODIGO", j.codigo), ("DONDE", j.nombre), ("COLECTOR", v.codigo), ("MOTIVO", j.datos["Motivo"]), ("ESTADO", j.datos["Estado"]),
+                ("MODELO", j.datos["Modelo"]), ("REFERENCIA", j.datos["Referencia"]), ("METROS", iv.fijo(j.medicion, 2))], 110 * k, c)
+        for tipo, capa in ((iv.FUNDA, "FUNDAS"), (iv.CURVA, "CURVAS")):
+            for x in v.de(tipo):
+                tr = x.geo["solidos"][0][1]
+                q = [(M(p), b) for p, b in _polilinea(tr)]
+                d.bloque(cod.cad(x.codigo), q[0][0], d.poli(cap[capa], q, ancho=2 * x.geo["solidos"][0][2] * k), cap[capa], [
+                    ("CODIGO", x.codigo), ("CIRCUITO", x.datos["Circuito"]), ("SALA", x.sala), ("COLECTOR", v.codigo), ("MODELO", x.datos["Modelo"]),
+                    ("REFERENCIA", x.datos["Referencia"])], 60 * k)
+        for x in v.de(iv.ARMARIO):
+            ma, ll = v.de(iv.MARCO)[0], v.de(iv.LLAVES)
+            d.bloque(cod.cad(x.codigo), M(x.geo["planta"][0]), d.poli(cap["ARMARIO"], vs_(x.geo["planta"]), True), cap["ARMARIO"], [
+                ("CODIGO", x.codigo), ("COLECTOR", v.codigo), ("MODELO", x.datos["Modelo"]), ("REFERENCIA", x.datos["Referencia"]), ("ANCHO_MM", x.datos["Ancho_mm"]),
+                ("ALTO_MM", x.datos["Alto_mm"]), ("FONDO_MM", x.datos["Fondo_mm"]), ("MARCO", ma.codigo), ("MARCO_REFERENCIA", ma.datos["Referencia"]),
+                ("LLAVES", ll[0].codigo if ll else "En el colector"), ("LLAVES_REFERENCIA", ll[0].datos["Referencia"] if ll else "")], h)
         for w in v.de(iv.CABLE):
             q = [p[:2] for p in w.geo["ruta"]]
             d.bloque(cod.cad(w.codigo), M(q[-1]), d.poli(cap["CABLES"], vs_(tz.limpia(q))), cap["CABLES"], [

@@ -19,15 +19,17 @@ from redaire.gui.qt import QtCore
 
 from ..core import suelo_codigo as cod
 from ..core import suelo_inventario as iv
+from ..core import suelo_juntas as jun
 from ..core import suelo_medicion as med
 from ..core import suelo_regulacion as reg
 from ..core import suelo_trazado as tz
 from . import suelo
 
 V = App.Vector
-VERDE, CREMA, NARANJA, MORTERO = (0.10, 0.50, 0.25), (1.0, 0.98, 0.92), (0.90, 0.55, 0.15), (0.72, 0.72, 0.70)
-#: tipos con objeto propio; racores, cabezales, válvulas y caudalímetros van dibujados en el colector y salen en el IFC uno a uno
-TIPOS = (iv.TUBO, iv.CAJA, iv.MODULO, iv.CABLE, iv.PANEL, iv.BANDA, iv.MORTERO)
+VERDE, CREMA, MORTERO = (0.10, 0.50, 0.25), (1.0, 0.98, 0.92), (0.72, 0.72, 0.70)
+#: tipos con objeto propio; racores, llaves, cabezales, válvulas y caudalímetros van dibujados en el colector y salen en el IFC uno a uno
+TIPOS = (iv.TUBO, iv.CAJA, iv.MODULO, iv.CABLE, iv.PANEL, iv.BANDA, iv.MORTERO, iv.JUNTA, iv.FUNDA, iv.CURVA, iv.ARMARIO,
+         iv.MARCO)
 _ICONO = {iv.TUBO: "RedAgua_SueloSala", iv.CAJA: "RedAgua_SueloTermostato", iv.MODULO: "RedAgua_SueloTermostato", iv.CABLE: "RedAgua_SueloTermostato"}
 
 
@@ -116,7 +118,7 @@ def _propone_termostatos(doc) -> None:
 
 def inventarios(doc) -> list:
     """Inventario de cada colector con circuitos."""
-    hay, out = termostatos(doc), []
+    hay, gs = termostatos(doc), []
     res = {c.Name: r for c, r in suelo.calcular(doc)}
     for t in suelo.de_tipo(doc, suelo.Tubos):
         c = t.Colector
@@ -140,13 +142,18 @@ def inventarios(doc) -> list:
                     "termostato": {"pos": (ter.Posicion.x, ter.Posicion.y, z + ter.Altura),
                                    "sentido": tz.pared_de(suelo._xy(s.Contorno), (ter.Posicion.x, ter.Posicion.y))[1]} if ter else None}
         f = floors.floor_for_z(doc, c.Posicion.z + 1.0)
-        out.append(iv.inventario({
+        paso = json.loads(getattr(t, "Paso", "") or "null")
+        z0 = c.Posicion.z
+        gs.append({
             "id": c.Name, "codigo": c.Codigo, "nombre": c.Label if not c.Label.startswith("Colector ") else c.Codigo, "planta": f.Label if f else "Planta",
             "pos": tuple(c.Posicion), "sentido": suelo._sentido(c), "salidas": c.Salidas, "resultado": res[c.Name],
             "catalogo": med.catalogo(c.Fabricante), "conexion": c.Conexion, "altura_cable": c.AlturaCable, "circuitos": cs,
-            "salas": [sala(s) for s in salas],
-            "pasos": [s.Paso for s in salas] + [s.PasoVentanal for s in salas if s.Ventanal != "Ninguna"]}))
-    return out
+            "salas": [sala(s) for s in salas] + [{**q, "z": z0, "carga": 0.0, "paso": True, "contorno": [tuple(x) for x in q["contorno"]],
+                                                  "mortero_mm": getattr(salas[0], "Mortero", med.DEFAULTS["mortero_mm"])} for q in (paso or {}).get("salas", [])],
+            "puertas": paso["puertas"] if paso else None,
+            "pasos": [s.Paso for s in salas] + [s.PasoVentanal for s in salas if s.Ventanal != "Ninguna"]})
+    jun.prepara(gs)
+    return [iv.inventario(g) for g in gs]
 
 
 def revision(vs) -> list:
@@ -158,6 +165,23 @@ def revision(vs) -> list:
 def _forma(p, obj) -> None:
     """Forma y color de una pieza."""
     vo = obj.ViewObject if App.GuiUp else None
+    if "solidos" in p.geo:                               # banda, juntas, fundas, curvas guía y armario: lo mismo que en el IFC
+        grupos = []
+        for s in p.geo["solidos"]:
+            if s[0] == "prisma":
+                q = [V(x, y, s[2]) for x, y in s[1]]
+                grupos.append(([Part.Face(Part.makePolygon(q + q[:1])).extrude(V(0, 0, s[3]))], iv.COLORES[s[4]]))
+            else:
+                grupos.append((_solidos(s[1], s[2]), iv.COLORES[s[3]]))
+        suelo._pinta(obj, grupos)
+        if vo and grupos:
+            vo.ShapeColor = grupos[0][1]
+            if p.tipo in (iv.BANDA, iv.JUNTA):           # finas: con su borde grueso se ven de lejos
+                vo.DisplayMode = "Flat Lines"
+                vo.LineColor, vo.LineWidth = grupos[0][1], 4
+            if p.tipo == iv.MARCO:
+                vo.Transparency = 75                     # que se vea el colector
+        return
     if p.tipo == iv.TUBO:
         g = p.geo["partes"]
         suelo._pinta(obj, [(_solidos(g[0] + g[1], p.geo["radio"]), suelo.ROJO), (_solidos(g[2] + g[3], p.geo["radio"]), suelo.AZUL)])
@@ -178,17 +202,9 @@ def _forma(p, obj) -> None:
         c, z = [V(x, y, 0) for x, y in p.geo["contorno"]], p.geo["z"]
         cara = Part.Face(Part.makePolygon(c + c[:1]))
         bajo = z + suelo.Z_TUBO - 8.0                    # debajo del tubo
-        if p.tipo == iv.PANEL:                           # HIPÓTESIS: 24 mm bajo el tubo, sin sus tetones
-            obj.Shape, color = Part.makeCompound([cara.extrude(V(0, 0, -24)).translate(V(0, 0, bajo))] + [
+        if p.tipo == iv.PANEL:                           # su base, sin los tetones
+            obj.Shape, color = Part.makeCompound([cara.extrude(V(0, 0, -p.geo["base"])).translate(V(0, 0, bajo))] + [
                 Part.makeLine(V(*a, bajo + 0.5), V(*b, bajo + 0.5)) for a, b in iv.placas(p.geo["contorno"], p.geo["placa"])]), CREMA
-        elif p.tipo == iv.BANDA:
-            borde = Part.Wire(cara.OuterWire.Edges)
-            try:
-                dentro = Part.Face(borde.makeOffset2D(-10.0))
-                obj.Shape = cara.cut(dentro).extrude(V(0, 0, 130)).translate(V(0, 0, bajo))
-            except Part.OCCError:
-                obj.Shape = borde.translate(V(0, 0, bajo))
-            color = NARANJA
         else:
             obj.Shape, color = cara.extrude(V(0, 0, p.geo["espesor"])).translate(V(0, 0, bajo)), MORTERO
             if vo:
@@ -265,7 +281,7 @@ def poner_al_dia(doc) -> list:
                 if o is None:
                     o = suelo._nuevo(doc, Pieza, "RedAgua_SueloPieza", p.nombre)
                     o.Clave = clave
-                    if App.GuiUp and p.tipo in (iv.MORTERO, iv.PANEL, iv.BANDA):
+                    if App.GuiUp and p.tipo in (iv.MORTERO, iv.PANEL):
                         o.ViewObject.DisplayMode = "Flat Lines"
                         o.ViewObject.LineColor, o.ViewObject.LineWidth = (0.80, 0.74, 0.58), 1
                         o.ViewObject.Visibility = p.tipo != iv.MORTERO    # taparía los tubos

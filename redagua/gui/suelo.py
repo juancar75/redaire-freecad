@@ -250,8 +250,10 @@ class Tubos(objects._Proxy):
         obj.addProperty("App::PropertyLinkList", "Otros", g, "Lo de los demás colectores: sus salas y los tubos ya puestos, que no se pisan")
         obj.addProperty("App::PropertyString", "Estado", g, "Avisos")
         obj.addProperty("App::PropertyString", "Circuitos", g, "Reparto de salidas (interno)")
+        obj.addProperty("App::PropertyString", "Paso", g, "Salas de paso y huecos con junta, leídos del plano (interno)")
         obj.setEditorMode("Estado", 1)
         obj.setEditorMode("Circuitos", 2)
+        obj.setEditorMode("Paso", 2)
 
     def execute(self, obj):
         col, salas = obj.Colector, [s for s in obj.Salas if espirales(s)]
@@ -283,7 +285,7 @@ class Tubos(objects._Proxy):
             for lado, plano, dst in (("ida", c.ida, ida), ("retorno", c.retorno, ret)):
                 p = tz.bajante(f"C{c.salida + hueco + 1}-{lado}", n, plano[0], z, pos, sen, medidas(col)) + [(x, y, z) for x, y in plano]
                 dato[lado] = p
-                dst += tubo(p, r, tz.DEFAULTS["radio"] / 2)
+                dst += tubo(p, r, tz.DEFAULTS["radio"])
             info.append(dato)
         obj.Circuitos = json.dumps(info)             # de menor a mayor salida
         pm = sum(c.pasamuros for c in cs)
@@ -382,8 +384,8 @@ def ejes(doc, t) -> list:
         s = doc.getObject(d["sala"])
         p = [(x, y, s.Contorno[0].z + Z_TUBO) for x, y in espirales(s)[d["espiral"]].puntos]
         m, r, rc = _mitad(p), s.Diametro / 2, tz.DEFAULTS["radio"]
-        out.append((d, s, [tz.curvado(d["ida"], rc / 2, r), tz.curvado(p[:m] + [_medio(p, m)], rc, r),
-                           tz.curvado([_medio(p, m)] + p[m:], rc, r), tz.curvado(d["retorno"][::-1], rc / 2, r)]))
+        out.append((d, s, [tz.curvado(d["ida"], rc, r), tz.curvado(p[:m] + [_medio(p, m)], rc, r),
+                           tz.curvado([_medio(p, m)] + p[m:], rc, r), tz.curvado(d["retorno"][::-1], rc, r)]))
     return out
 
 
