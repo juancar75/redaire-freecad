@@ -13,6 +13,7 @@ from __future__ import annotations
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from .. import CONJUNTO
 from . import ambientes
 from .qt import QtWidgets
 
@@ -75,7 +76,7 @@ class StartDialog(QtWidgets.QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent or Gui.getMainWindow())
-        self.setWindowTitle("RedAire Conductos · ¿Qué vas a hacer?")
+        self.setWindowTitle(f"{CONJUNTO} · RedAire Conductos · ¿Qué vas a hacer?")
         self.choice = None
         self.uso = None
         lay = QtWidgets.QVBoxLayout(self)

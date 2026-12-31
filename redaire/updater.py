@@ -19,9 +19,10 @@ import urllib.request
 import zipfile
 from typing import Optional, Tuple
 
-from . import __version__
+from . import CONJUNTO, __version__
 
-REPO = "juancar75/redaire-freecad"
+REPO = "juancar75/redifc"     # antes redaire-freecad: GitHub reenvía desde ese nombre (301); no crear otro repositorio con él
+REPO_NAME = REPO.split("/")[1]
 API = f"https://api.github.com/repos/{REPO}"
 TIMEOUT = 15
 
@@ -64,8 +65,8 @@ def _request(url: str, token: Optional[str] = None, accept: str = "application/v
         if e.code in (403, 404):
             raise UpdateError("token: el repositorio es privado y " +
                               ("falta el token." if not token else
-                               "el token no tiene acceso a redaire-freecad (al crearlo, en Repository "
-                               "access elige redaire-freecad y en Permissions → Contents: Read-only).")) from e
+                               f"el token no tiene acceso a {REPO_NAME} (al crearlo, en Repository "
+                               f"access elige {REPO_NAME} y en Permissions → Contents: Read-only).")) from e
         raise UpdateError(f"GitHub respondió {e.code}") from e
     except urllib.error.URLError as e:
         raise UpdateError(f"Sin conexión con GitHub: {e.reason}") from e
@@ -97,7 +98,7 @@ def latest_release(token: Optional[str] = None) -> dict:
         notes = changelog_section(_raw("CHANGELOG.md", token), version)
     except UpdateError:
         notes = ""
-    return {"version": version, "name": f"RedAire {version}", "notes": notes,
+    return {"version": version, "name": f"{CONJUNTO} {version}", "notes": notes,
             "zip_url": f"{API}/zipball/{BRANCH}", "url": f"https://github.com/{REPO}"}
 
 
@@ -144,7 +145,7 @@ def install_from_zip(zip_path: str, dest: Optional[str] = None, backup_dir: Opti
         tops = [os.path.join(tmp, n) for n in os.listdir(tmp)]
         src = tops[0] if len(tops) == 1 and os.path.isdir(tops[0]) else tmp
         if not (os.path.isfile(os.path.join(src, "InitGui.py")) and os.path.isdir(os.path.join(src, "redaire"))):
-            raise UpdateError("El paquete descargado no es un banco RedAire (falta InitGui.py)")
+            raise UpdateError("El paquete descargado no es RedIFC (falta InitGui.py)")
 
         backup_dir = backup_dir or os.path.join(tempfile.gettempdir(), "RedAire_copias")
         os.makedirs(backup_dir, exist_ok=True)

@@ -209,7 +209,7 @@ def _solid(name, facets):
 
 # ------------------------------------------------------------------ escritura del caso
 HEADER = """/*--------------------------------*- C++ -*----------------------------------*\\
-  Caso generado por RedAire (redaire-freecad): barrido del aire del garaje
+  Caso generado por RedAire (redifc): barrido del aire del garaje
 \\*---------------------------------------------------------------------------*/
 FoamFile
 {{

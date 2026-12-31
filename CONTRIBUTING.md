@@ -1,6 +1,6 @@
 # Cómo contribuir
 
-RedAire necesita dos perfiles por igual:
+RedIFC (RedAire y RedAgua) necesita dos perfiles por igual:
 
 - **Programadores** (Python, FreeCAD, Qt).
 - **Ingenieros e instaladores de climatización**: validan reglas de cálculo, transcriben tablas
@@ -37,8 +37,8 @@ Con GitHub Desktop: *Current branch → New branch*, haz los cambios, *Commit*, 
 ## Entorno
 
 ```
-git clone https://github.com/juancar75/redaire-freecad.git
-cd redaire-freecad
+git clone https://github.com/juancar75/redifc.git
+cd redifc
 pip install pytest PySide6
 python -m pytest -q
 python -m redaire examples/oficina.json --csv oficina.csv --bc3 oficina.bc3

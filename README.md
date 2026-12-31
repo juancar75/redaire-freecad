@@ -1,6 +1,18 @@
-# RedAire — redes de conductos de aire en FreeCAD
+# RedIFC — redes de instalaciones en FreeCAD
 
-Banco de trabajo para **FreeCAD 1.x** que traza, dimensiona y calcula redes de conductos de
+Complemento para **FreeCAD 1.x** con dos bancos de trabajo sobre el mismo proyecto y los mismos planos. Cada banco
+tiene sus ambientes, con sus normas y sus herramientas:
+
+| Banco | Para qué | Ambientes | Estado |
+|---|---|---|---|
+| **RedAire** | Conductos de aire | Garajes (nuevo y as-built), oficinas, gimnasios, colegios, residencias, viviendas y zonas comunes | En uso |
+| **RedAgua** | Tuberías de agua | Suelo radiante, calefacción, climatización, fontanería y PCI | En preparación |
+
+Los dos se instalan y se actualizan juntos. Lo dibujado en un banco se ve en el otro, pero solo se modifica desde el suyo.
+
+# RedAire: conductos de aire
+
+Banco de trabajo que traza, dimensiona y calcula redes de conductos de
 impulsión o extracción, en la línea de EasyDuct: dibujas el eje de la red, colocas el
 ventilador y los terminales con su caudal, y obtienes secciones, pérdidas de carga, camino
 crítico, punto de trabajo del ventilador y mediciones.
@@ -81,10 +93,10 @@ secciones cumplen los límites.
 
 ## Instalación
 
-**Windows (recomendado):** descarga `Instalar_RedAire.exe` de la última
-[release](https://github.com/juancar75/redaire-freecad/releases/latest), ejecútalo y pulsa
+**Windows (recomendado):** descarga `Instalar_RedIFC.exe` de la última
+[release](https://github.com/juancar75/redifc/releases/latest), ejecútalo y pulsa
 *Instalar*. Detecta la carpeta de usuario de FreeCAD (1.0 y 1.1+), guarda copia de la versión
-anterior y avisa si no encuentra FreeCAD. Abre FreeCAD y elige el banco **RedAire**.
+anterior y avisa si no encuentra FreeCAD. Abre FreeCAD y elige **RedAire Conductos** o **RedAgua**.
 
 Manual:
 
@@ -93,11 +105,11 @@ Manual:
 2. Clona el repo dentro de esa carpeta `Mod`:
    ```
    cd <carpeta de usuario>/Mod
-   git clone https://github.com/juancar75/redaire-freecad.git RedAire
+   git clone https://github.com/juancar75/redifc.git RedAire
    ```
-   (o descarga el ZIP del repositorio y descomprímelo como `Mod/RedAire`; así funciona
+   (o descarga el ZIP del repositorio y descomprímelo como `Mod/RedAire`: la carpeta conserva ese nombre; así funciona
    *Buscar actualizaciones*).
-3. Reinicia FreeCAD y elige el banco **RedAire** en el selector de bancos de trabajo.
+3. Reinicia FreeCAD y elige **RedAire Conductos** en el selector de bancos de trabajo.
 
 ## Uso
 
@@ -135,7 +147,7 @@ Para probar sin dibujar nada: menú **RedAire → Ejemplo: oficina**. Ayuda comp
 (rama `main`) y, si hay una nueva, la descarga e instala (guarda antes una copia en
 `<carpeta de usuario>/RedAire_copias`). Al activar el banco avisa en la consola si hay versión
 nueva. No hace falta token (el repositorio es público). Solo si volviera a ser privado pediría
-una vez un token de GitHub de solo lectura (fine-grained, `redaire-freecad`, *Contents: Read-only*).
+una vez un token de GitHub de solo lectura (fine-grained, `redifc`, *Contents: Read-only*).
 
 Si lo instalaste con `git clone`, actualiza con `git pull` o GitHub Desktop.
 
@@ -180,7 +192,7 @@ redaire/core/      motor de cálculo en Python puro (sin FreeCAD): modelo, secci
 redaire/catalogs/  catálogos de rejillas y difusores (JSON con su fuente)
 redaire/gui/       objetos paramétricos, comandos, paneles, ayuda y actualización
 redaire/updater.py comprobación e instalación de versiones desde GitHub
-installer/         instalador para Windows (Instalar_RedAire.exe)
+installer/         instalador para Windows (Instalar_RedIFC.exe)
 tests/             pruebas del motor, de la GUI (FreeCAD simulado) y del instalador
 examples/          red de ejemplo y configuración de ejemplo
 docs/              arquitectura, reglas de cálculo, ADR, casos de validación, backlog

@@ -4,7 +4,9 @@ Lee esto antes de tocar el repositorio. Vale también para personas que se incor
 
 ## Qué es
 
-Banco de trabajo de FreeCAD para redes de conductos de aire (tipo EasyDuct). Mapa del código:
+**RedIFC**: complemento de FreeCAD con dos bancos, **RedAire** (conductos de aire, tipo EasyDuct) y **RedAgua** (en
+preparación); **RedGas** está apartado (`redgas.VISIBLE`). Cada uno, con sus ambientes. RedIFC es solo el nombre del conjunto (`redaire.CONJUNTO`):
+no renombres carpetas, paquetes, propiedades ni preferencias `RedAire`, que se guardan en instalaciones y proyectos. Mapa del código:
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Reglas técnicas y fuentes:
 [`docs/reglas-calculo.md`](docs/reglas-calculo.md). Decisiones: [`docs/adr/`](docs/adr/).
 Pendiente: [`docs/backlog.md`](docs/backlog.md).

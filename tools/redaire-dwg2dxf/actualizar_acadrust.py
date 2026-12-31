@@ -62,8 +62,8 @@ def update(new: str, today: str = "") -> str:
     _rw("package.xml", pkg)
     _rw("redaire/__init__.py", lambda s: s.replace(f'__version__ = "{ver["old"]}"', f'__version__ = "{ver["new"]}"'))
     _rw("CHANGELOG.md", lambda s: s.replace(
-        "# Cambios de RedAire\n\n",
-        f"# Cambios de RedAire\n\n## {ver['new']} — {today}\n\n- **Conversor de DWG {conv['new']}** con acadrust "
+        "# Cambios de RedIFC (RedAire y RedAgua)\n\n",
+        f"# Cambios de RedIFC (RedAire y RedAgua)\n\n## {ver['new']} — {today}\n\n- **Conversor de DWG {conv['new']}** con acadrust "
         f"{new} (antes {old}). RedAire lo descarga solo la próxima vez que cargues un DWG.\n\n", 1))
     return conv["new"]
 

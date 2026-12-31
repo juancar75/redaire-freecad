@@ -9,7 +9,7 @@ import threading
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from .. import __version__, updater
+from .. import CONJUNTO, __version__, updater
 from .qt import QtCore, QtWidgets
 
 HELP_FILE = os.path.join(updater.install_root(), "HELP.md")
@@ -48,10 +48,10 @@ def ask_token(parent=None, why: str = "") -> str:
 
     El token lo crea y lo pega el usuario; RedAire solo lo guarda en las preferencias de FreeCAD."""
     tok, ok = QtWidgets.QInputDialog.getText(
-        parent or Gui.getMainWindow(), "RedAire · token de GitHub",
+        parent or Gui.getMainWindow(), f"{CONJUNTO} · token de GitHub",
         (why + "\n\n" if why else "") +
         "Pega un token de GitHub de solo lectura. Créalo en\n" + TOKEN_URL + "\n"
-        "Repository access: Only select repositories → redaire-freecad\n"
+        f"Repository access: Only select repositories → {updater.REPO_NAME}\n"
         "Permissions → Contents: Read-only. Caducidad: la que quieras (al caducar, se pide otro).",
         QtWidgets.QLineEdit.Password)
     if ok and tok.strip():
@@ -85,10 +85,10 @@ class HelpDialog(QtWidgets.QDialog):
     """Diálogo de ayuda: versión, enlace, pestañas Hoja de ayuda / Ayuda completa y botón de actualizar."""
     def __init__(self, parent=None, tab: int = 0):
         super().__init__(parent or Gui.getMainWindow())
-        self.setWindowTitle(f"Ayuda de RedAire · versión {__version__}")
+        self.setWindowTitle(f"Ayuda de RedAire · {CONJUNTO} {__version__}")
         self.resize(640, 600)
         lay = QtWidgets.QVBoxLayout(self)
-        head = QtWidgets.QLabel(f"<b>RedAire {__version__}</b> · <a href='{REPO_URL}'>{REPO_URL}</a>")
+        head = QtWidgets.QLabel(f"<b>{CONJUNTO} {__version__}</b> (RedAire y RedAgua) · <a href='{REPO_URL}'>{REPO_URL}</a>")
         head.setOpenExternalLinks(True)
         lay.addWidget(head)
         self.tabs = QtWidgets.QTabWidget()
@@ -139,7 +139,7 @@ def show_sheet():
 # ----------------------------------------------------------------- actualizar
 def _info(parent, msg):
     """Mensaje informativo modal."""
-    QtWidgets.QMessageBox.information(parent or Gui.getMainWindow(), "RedAire", msg)
+    QtWidgets.QMessageBox.information(parent or Gui.getMainWindow(), CONJUNTO, msg)
 
 
 _asked = False      # el token se pide como mucho una vez por sesión de FreeCAD
@@ -186,7 +186,7 @@ def check_and_install(parent=None):
         return
     notes = rel["notes"].strip() or "(sin notas)"
     ans = QtWidgets.QMessageBox.question(
-        parent, "RedAire · nueva versión",
+        parent, f"{CONJUNTO} · nueva versión",
         f"Hay una versión nueva: {rel['version']} (tienes {__version__}).\n\n{notes[:1500]}\n\n"
         "¿Descargar e instalar ahora? Se guarda una copia de la versión actual.")
     if ans != QtWidgets.QMessageBox.Yes:
@@ -201,14 +201,14 @@ def check_and_install(parent=None):
         _info(parent, f"No se pudo instalar.\n\n{e}")
         return
     QtWidgets.QApplication.restoreOverrideCursor()
-    _info(parent, f"RedAire {rel['version']} instalado.\n\nReinicia FreeCAD para usarlo.\n"
+    _info(parent, f"{CONJUNTO} {rel['version']} instalado.\n\nReinicia FreeCAD para usarlo.\n"
                   f"Copia de la versión anterior: {backup}")
 
 
 def install_zip_dialog(parent=None):
     """Instala RedAire desde un zip descargado a mano (GitHub → Code → Download ZIP), sin token."""
     parent = parent or Gui.getMainWindow()
-    path, _ = QtWidgets.QFileDialog.getOpenFileName(parent, "Zip de RedAire", os.path.expanduser("~/Downloads"),
+    path, _ = QtWidgets.QFileDialog.getOpenFileName(parent, f"Zip de {CONJUNTO}", os.path.expanduser("~/Downloads"),
                                                     "Zip (*.zip)")
     if not path:
         return
@@ -217,7 +217,7 @@ def install_zip_dialog(parent=None):
     except (updater.UpdateError, OSError, zipfile.BadZipFile) as e:
         _info(parent, f"No se pudo instalar.\n\n{e}")
         return
-    _info(parent, f"RedAire instalado desde {os.path.basename(path)}.\n\nReinicia FreeCAD para usarlo.\n"
+    _info(parent, f"{CONJUNTO} instalado desde {os.path.basename(path)}.\n\nReinicia FreeCAD para usarlo.\n"
                   f"Copia de la versión anterior: {backup}")
 
 
@@ -251,7 +251,7 @@ def check_in_background():
             return
         rel = box.get("rel")
         if rel and rel.get("version") and updater.is_newer(rel["version"]):
-            App.Console.PrintWarning(f"RedAire: hay una versión nueva {rel['version']} (tienes {__version__}). "
+            App.Console.PrintWarning(f"{CONJUNTO}: hay una versión nueva {rel['version']} (tienes {__version__}). "
                                      "Menú RedAire → Buscar actualizaciones.\n")
 
     QtCore.QTimer.singleShot(2000, report)

@@ -109,15 +109,15 @@ Atajos: R, P plantas · R, T trazar · R, F despiece · R, R terminales en condu
 
 El equipo se coloca solo en el único extremo libre sin rejilla. Si hay varios extremos libres, usa *Colocar ventilador* (también para meter su curva o pérdidas internas: filtros, baterías…).
 
-## RedAire, RedAgua y RedGas
+## RedIFC: RedAire y RedAgua
 
-Son tres bancos en el desplegable de FreeCAD, y se instalan y actualizan juntos. **RedAire Conductos** es la red
-de aire, con sus usos y ambientes. **RedAgua** (tuberías de agua) y **RedGas** (tuberías de gas)
-están en preparación. Al entrar en RedAgua se elige el ambiente (**Clima**, **Fontanería** o **PCI**), y en RedGas, **Refrigeración** o **Combustible**; se guarda en el
+**RedIFC** es el nombre del conjunto. Son dos bancos en el desplegable de FreeCAD, y se instalan y actualizan juntos. **RedAire Conductos** es la red
+de aire, con sus usos y ambientes. **RedAgua** (tuberías de agua)
+está en preparación. Al entrar en RedAgua se elige el ambiente (**Clima**, **Fontanería** o **PCI**); se guarda en el
 proyecto y se cambia con el botón *Inicio*.
 
-Los tres trabajan sobre **el mismo proyecto**: las mismas plantas, planos de base, vigas y pilares. Lo dibujado en uno
-se ve en los otros, pero **solo se modifica desde el suyo**: si pinchas un conducto desde RedAgua, no se selecciona y la
+Los dos trabajan sobre **el mismo proyecto**: las mismas plantas, planos de base, vigas y pilares. Lo dibujado en uno
+se ve en el otro, pero **solo se modifica desde el suyo**: si pinchas un conducto desde RedAgua, no se selecciona y la
 barra de estado te dice de qué banco es.
 
 ## Barras y atajos
@@ -594,8 +594,8 @@ Normativa: UNE-EN 1505/1506 (medidas), SMACNA Duct Design 1990 (pérdidas), SMAC
 
 ## Actualizar
 
-*RedAire → Buscar actualizaciones* consulta la versión publicada en GitHub y, si hay una nueva, la descarga e instala (guarda antes una copia de la versión actual). Después reinicia FreeCAD.
+*RedAire → Buscar actualizaciones* consulta la versión de RedIFC publicada en GitHub y, si hay una nueva, la descarga e instala (guarda antes una copia de la versión actual). Después reinicia FreeCAD.
 
-No hace falta token: el repositorio es público. Solo si fuera privado pediría una vez un token de GitHub de solo lectura (*Settings → Developer settings → Fine-grained tokens*, repositorio *redaire-freecad*, permiso *Contents: Read-only*). Se guarda en las preferencias de FreeCAD.
+No hace falta token: el repositorio es público. Solo si fuera privado pediría una vez un token de GitHub de solo lectura (*Settings → Developer settings → Fine-grained tokens*, repositorio *redifc*, permiso *Contents: Read-only*). Se guarda en las preferencias de FreeCAD.
 
-Si instalaste RedAire clonando el repositorio con git, actualiza con *git pull* o GitHub Desktop.
+Si instalaste RedIFC clonando el repositorio con git, actualiza con *git pull* o GitHub Desktop.

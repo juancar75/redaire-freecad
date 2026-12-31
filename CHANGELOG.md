@@ -1,4 +1,17 @@
-# Cambios de RedAire
+# Cambios de RedIFC (RedAire y RedAgua)
+
+## 0.187.0 — 2026-12-31
+
+- **El conjunto se llama RedIFC** (Juancar: «dentro de RedIFC estaría RedAire y dentro diferentes ambientes»). RedIFC es lo
+  que se instala y se actualiza; dentro van los bancos RedAire y RedAgua, cada uno con sus ambientes.
+  - Cambian el instalador (`Instalar_RedIFC.exe`), los avisos de versión nueva, los títulos de inicio, la ayuda y la
+    presentación.
+  - No cambian los nombres de los bancos ni nada de lo que se guarda: los proyectos se abren igual, se conservan las
+    preferencias y se sustituye la instalación anterior (carpeta `Mod/RedAire`) sin duplicarla.
+  - El repositorio de GitHub pasa a ser `juancar75/redifc`. Las versiones ya instaladas siguen encontrando las nuevas desde el
+    nombre antiguo; no hay que crear nunca otro repositorio llamado `redaire-freecad`.
+- **RedGas, apartado** (Juancar: «no creo que lo vaya a utilizar»): ya no sale en el desplegable de bancos. Su código sigue
+  en `redgas/` y vuelve con `VISIBLE = True`.
 
 ## Sin publicar
 

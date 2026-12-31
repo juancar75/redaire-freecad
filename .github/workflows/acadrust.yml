@@ -21,7 +21,7 @@ jobs:
       - name: ¿Hay versión nueva?
         id: v
         run: |
-          NUEVA=$(curl -sf -A "RedAire-CI (github.com/juancar75/redaire-freecad)" https://crates.io/api/v1/crates/acadrust | jq -r .crate.max_stable_version)
+          NUEVA=$(curl -sf -A "RedAire-CI (github.com/juancar75/redifc)" https://crates.io/api/v1/crates/acadrust | jq -r .crate.max_stable_version)
           ACTUAL=$(sed -n 's/^acadrust = { version = "=\([^"]*\)".*/\1/p' tools/redaire-dwg2dxf/Cargo.toml)
           echo "acadrust: usada $ACTUAL, publicada $NUEVA"
           echo "nueva=$NUEVA" >> "$GITHUB_OUTPUT"

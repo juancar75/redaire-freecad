@@ -1,7 +1,7 @@
 name: Instalador Windows
 
 # Cada vez que cambia la versión en package.xml (o a mano desde Actions) compila
-# Instalar_RedAire.exe y lo publica en la release vX.Y.Z.
+# Instalar_RedIFC.exe y lo publica en la release vX.Y.Z.
 on:
   push:
     branches: [main]
@@ -41,7 +41,7 @@ jobs:
       - name: Compilar .exe
         run: |
           pip install pyinstaller
-          pyinstaller --onefile --windowed --name Instalar_RedAire --add-data "payload/RedAire;RedAire" installer/instalar_redaire.py
+          pyinstaller --onefile --windowed --name Instalar_RedIFC --add-data "payload/RedAire;RedAire" installer/instalar_redaire.py
 
       - name: Publicar release
         shell: bash
@@ -51,12 +51,12 @@ jobs:
         run: |
           awk -v v="$V" '$0 ~ "^## "v {f=1; next} /^## / {f=0} f' CHANGELOG.md > notas.md
           if gh release view "v$V" >/dev/null 2>&1; then
-            gh release upload "v$V" dist/Instalar_RedAire.exe --clobber
+            gh release upload "v$V" dist/Instalar_RedIFC.exe --clobber
           else
-            gh release create "v$V" dist/Instalar_RedAire.exe --target "$GITHUB_SHA" --title "RedAire $V" --notes-file notas.md
+            gh release create "v$V" dist/Instalar_RedIFC.exe --target "$GITHUB_SHA" --title "RedIFC $V" --notes-file notas.md
           fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Instalar_RedAire-${{ steps.ver.outputs.v }}
-          path: dist/Instalar_RedAire.exe
+          name: Instalar_RedIFC-${{ steps.ver.outputs.v }}
+          path: dist/Instalar_RedIFC.exe
