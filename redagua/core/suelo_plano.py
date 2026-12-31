@@ -486,7 +486,7 @@ def escribe_dxf(vs: Sequence[iv.Inventario], ruta: str, al_plano: Callable[[Pt],
                 ("CODIGO", c.codigo), ("SALA", c.sala), ("PARTE", c.datos["Parte"]), ("ZONA", c.zona), ("COLECTOR", v.codigo), ("PLANTA", v.planta),
                 ("PUERTO_IMPULSION", f[5]), ("PUERTO_RETORNO", f[6]), ("TERMOSTATO", z.termostato or "No tiene"), ("CANAL", z.canal or "No tiene"),
                 ("TUBO", c.datos["Medida"]), ("PASO_MM", f[7]), ("METROS", iv.fijo(c.medicion, 2)), ("POTENCIA_W", f[9]), ("CAUDAL_L_H", f[10]),
-                ("PERDIDA_MBAR", f[11]), ("AJUSTE_MBAR", f[12]), ("ROLLO", f[13])], h, o, 250)
+                ("PERDIDA_TUBO_MBAR", f[11]), ("PERDIDA_COLECTOR_MBAR", f[12]), ("AJUSTE_MBAR", f[13]), ("ROLLO", f[14])], h, o, 250)
         for t in v.de(iv.TERMOSTATO):
             z = next(z for z in v.zonas if z.termostato == t.codigo)
             s = t.geo["sentido"]

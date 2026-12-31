@@ -30,7 +30,7 @@ ROJO, AZUL, LATON, GRIS = (0.86, 0.16, 0.12), (0.10, 0.40, 0.85), (0.80, 0.68, 0
 VERDE, CREMA, NARANJA, MORTERO, BLANCO = (0.10, 0.50, 0.25), (0.96, 0.90, 0.70), (0.90, 0.55, 0.15), (0.72, 0.72, 0.70), (0.95, 0.95, 0.95)
 COLOR = {"gris": GRIS, "laton": LATON, "ida": ROJO, "retorno": AZUL}
 IDENTIDAD, CALCULO, CIRCUITO, MEDICION, PENDIENTE = ("RedAgua_Identificacion", "RedAgua_Calculo", "RedAgua_Circuito", "RedAgua_Medicion", "PENDIENTE")
-AVISO = f"Cálculo según {calc.NORMA}. La pérdida no incluye las válvulas del colector"
+AVISO = f"Cálculo según {calc.NORMA}. "
 #: tipo de pieza → clase, tipo predefinido y qué es
 CLASE = {iv.TUBO: ("IfcPipeSegment", "FLEXIBLESEGMENT", "Circuito de suelo radiante"), iv.COLECTOR: ("IfcPipeFitting", "JUNCTION", "Colector de suelo radiante"),
          iv.RACOR: ("IfcPipeFitting", "CONNECTOR", "Racor"), iv.CABEZAL: ("IfcActuator", "ELECTRICACTUATOR", "Cabezal electrotérmico"),
@@ -47,11 +47,11 @@ SENTIDO = {iv.ENTRADA: "SINK", iv.SALIDA: "SOURCE", iv.AMBOS: "SOURCEANDSINK"}
 def datos_circuito(r, c, salida: int, colector: str, codigo: str = "") -> Dict[str, object]:
     """Totales de un circuito (grupo RedAgua_Circuito)."""
     return {"Circuito": codigo or f"C{salida}", "Colector": colector, "Salida_colector": salida,
-            "Caudal_total_l_h": round(calc.caudal_l_h(r, c), 1), "DP_critico_kPa": round(c.dp_mbar / 10, 2),
+            "Caudal_total_l_h": round(calc.caudal_l_h(r, c), 1), "DP_critico_kPa": round(c.dp_total_mbar / 10, 2),
             "DP_equilibrado_kPa": round(c.ajuste_mbar / 10, 2), "Velocidad_mayor_ms": round(c.velocidad, 3),
             "Longitud_total_m": round(c.longitud_m, 2), "Potencia_W": round(c.q * c.area_m2, 1),
             "Temp_ida_C": round(r.impulsion, 1), "Temp_retorno_C": round(c.retorno, 1),
-            "Estado_calculo": "; ".join(c.avisos) or "Correcto", "Fuente_coeficientes": calc.FUENTE_DP, "Aviso": AVISO}
+            "Estado_calculo": "; ".join(c.avisos) or "Correcto", "Fuente_coeficientes": r.fuente_dp, "Aviso": AVISO + r.aviso_dp}
 
 
 def datos_tubo(c, sala: str, d_ext: float, espesor: float) -> Dict[str, object]:
@@ -66,7 +66,7 @@ def datos_tubo(c, sala: str, d_ext: float, espesor: float) -> Dict[str, object]:
             "Potencia_limite_por_m2_W": round(c.q_limite, 1), "Regimen": "Laminar" if c.laminar else "Turbulento o de transición",
             "Velocidad_ms": round(c.velocidad, 3), "Reynolds": round(c.reynolds),
             "DP_friccion_kPa": round((c.dp_mbar - c.dp_curvas_mbar) / 10, 2), "DP_accesorios_kPa": round(c.dp_curvas_mbar / 10, 2),
-            "DP_tramo_kPa": round(c.dp_mbar / 10, 2), "DP_valvulas_colector_kPa": PENDIENTE, "Num_curvas": len(c.curvas)}
+            "DP_tramo_kPa": round(c.dp_mbar / 10, 2), "DP_valvulas_colector_kPa": round(c.dp_colector_mbar / 10, 2) or PENDIENTE, "Num_curvas": len(c.curvas)}
 
 
 def _curva(f, tramos):
@@ -357,14 +357,14 @@ def _sistemas(a: _Archivo, v: iv.Inventario, e_) -> None:
     s = sistema("IfcDistributionSystem", f"{v.codigo} · Suelo radiante", "HEATING", [e_[v.codigo]] + [e_[p.codigo] for p in v.de(iv.TUBO)], v.id)
     a.api("aggregate.assign_object", products=subs, relating_object=s)
     a.rel("IfcRelServicesBuildings", s, [a.edif])
-    peor = max(r.circuitos, key=lambda c: c.dp_mbar)
+    peor = max(r.circuitos, key=lambda c: c.dp_total_mbar)
     a.pset([e_[v.codigo], s], CIRCUITO, {
         "Circuito": v.codigo, "Num_circuitos": len(r.circuitos), "Num_salidas": v.pieza(v.codigo).datos["Salidas"],
         "Caudal_total_l_h": round(sum(calc.caudal_l_h(r, c) for c in r.circuitos), 1), "DP_critico_kPa": round(r.dp_mbar / 10, 2),
         "Terminal_critico": peor.nombre, "Longitud_total_m": round(sum(p.medicion for p in v.de(iv.TUBO)), 2),
         "Potencia_W": round(sum(c.q * c.area_m2 for c in r.circuitos), 1), "Temp_ida_C": round(r.impulsion, 1),
         "Temp_retorno_C": round(sum(c.retorno * c.caudal_kg_h for c in r.circuitos) / r.caudal_kg_h, 1), "Impulsion_fijada_por": r.manda,
-        "Fuente_coeficientes": calc.FUENTE_DP, "Aviso": AVISO}, v.id)
+        "Fuente_coeficientes": r.fuente_dp, "Aviso": AVISO + r.aviso_dp}, v.id)
     canales = []
     for z in v.zonas:
         if z.termostato:
@@ -411,6 +411,8 @@ def comprobar(ruta: str, vs: Sequence[iv.Inventario]) -> List[str]:
             if not e.Representation:
                 out.append(f"{p.codigo}: en el IFC no tiene geometría.")
             q = ps.get(MEDICION, {}).get("Medicion", 0.0)
+            if p.tipo == iv.MORTERO:
+                suma[(v.codigo, "aditivo")] = suma.get((v.codigo, "aditivo"), 0.0) + ps.get(CALCULO, {}).get("Aditivo_kg", 0.0)
             suma[(v.codigo, p.tipo)] = suma.get((v.codigo, p.tipo), 0.0) + q
             if abs(q - p.medicion) > 5e-4:
                 out.append(f"{p.codigo}: el IFC dice {q:g} {p.unidad} y la medición, {p.medicion:g}.")

@@ -200,10 +200,10 @@ class Colector(objects._Proxy):
         sale = {"ida": "salida", "retorno": "entrada"}
         obj.Puertos = ["{} ({}{}): {:.0f}, {:.0f}, {:.0f}".format(
             cod.puerto(obj.Codigo, p.clave), p.nombre, ", " + sale[p.barra] if p.clave.startswith("C") else "", *tz.al_mundo(p.pos, pos, sen))
-            for p in tz.puertos(n)]
+            for p in tz.puertos(n, medidas(obj))]
         colores = {"gris": GRIS, "laton": LATON, "ida": ROJO, "retorno": AZUL}
         grupos = {k: [] for k in colores}
-        for _, color, a, b, rad in tz.piezas_colector(n):
+        for _, color, a, b, rad in tz.piezas_colector(n, medidas(obj)):
             grupos[color].append(cilindro(tz.al_mundo(a, pos, sen), tz.al_mundo(b, pos, sen), rad))
         _pinta(obj, [(g, colores[k]) for k, g in grupos.items()])
 
@@ -224,6 +224,11 @@ def al_dia(col) -> None:
         col.addProperty("App::PropertyEnumeration", "Conexion", g, "Cómo van los termostatos a la caja de conexiones").Conexion = list(reg.CONEXIONES)
         col.addProperty("App::PropertyFloat", "AlturaCable", g, "Altura del recorrido del cable sobre el suelo (mm)")
         col.AlturaCable = reg.DEFAULTS["altura_cable"]
+
+
+def medidas(col) -> dict:
+    """Medidas del colector que da su fabricante, si las da."""
+    return ((med.catalogo(col.Fabricante) or {}).get("colector") or {}).get("medidas") or {}
 
 
 def _sentido(col):
@@ -276,7 +281,7 @@ class Tubos(objects._Proxy):
             r = salas[c.sala].Diametro / 2
             dato = {"sala": salas[c.sala].Name, "espiral": c.espiral, "salida": c.salida + hueco + 1, "pasamuros": c.pasamuros}
             for lado, plano, dst in (("ida", c.ida, ida), ("retorno", c.retorno, ret)):
-                p = tz.bajante(f"C{c.salida + hueco + 1}-{lado}", n, plano[0], z, pos, sen) + [(x, y, z) for x, y in plano]
+                p = tz.bajante(f"C{c.salida + hueco + 1}-{lado}", n, plano[0], z, pos, sen, medidas(col)) + [(x, y, z) for x, y in plano]
                 dato[lado] = p
                 dst += tubo(p, r, tz.DEFAULTS["radio"] / 2)
             info.append(dato)
@@ -383,8 +388,8 @@ def ejes(doc, t) -> list:
 
 
 def calcular(doc) -> list:
-    """[(colector, Resultado)] de cada colector con circuitos, en el orden de sus salidas."""
-    out = []
+    """[(colector, Resultado)] de cada colector con circuitos, en el orden de sus salidas y todos con la misma impulsión."""
+    cols, grupos = [], []
     for t in de_tipo(doc, Tubos):
         cs, van, es_ = [], {}, ejes(doc, t)
         if t.Colector:
@@ -401,8 +406,9 @@ def calcular(doc) -> list:
                 getattr(s, "Mortero", 0.0) / 1000, getattr(s, "Debajo", calc.DEBAJO[0])))
         if cs:
             cat = med.catalogo(t.Colector.Fabricante)
-            out.append((t.Colector, calc.calcular(cs, ajustes={k: cat["tubo"][k] for k in ("d_ext", "espesor")} if cat else None)))
-    return out
+            cols.append(t.Colector)
+            grupos.append((cs, calc.del_catalogo(cat)))
+    return list(zip(cols, calc.calcular_juntos(grupos)))
 
 
 class Tabla(QtWidgets.QDialog):
@@ -430,7 +436,7 @@ class Tabla(QtWidgets.QDialog):
             t.setColumnWidth(len(calc.CABECERA) - 1, 260)
             t.resizeRowsToContents()
             lay.addWidget(t)
-        aviso = QtWidgets.QLabel(f"Cálculo según {calc.NORMA}. La pérdida incluye tubo y curvas, no las válvulas del colector.")
+        aviso = QtWidgets.QLabel(f"Cálculo según {calc.NORMA}. " + ". ".join(dict.fromkeys(r.aviso_dp for _, r in res)) + ".")
         aviso.setWordWrap(True)
         lay.addWidget(aviso)
 

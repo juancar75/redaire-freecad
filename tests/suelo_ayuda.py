@@ -11,19 +11,19 @@ from redaire.core import arq, dxf
 Z = -55.0
 
 
-def propuesta(plano: str, cargas: str, ruta, modulo=75.0, **k):
+def propuesta(plano: str, cargas: str, ruta, modulo=0.0, pasos=(100, 150, 200), **k):
     """(dibujo, propuesta) de un plano y sus cargas."""
     d = dxf.parse(plano.encode())
     salas = auto.leer(d, arq.roles_dict(arq.classify_layers(d)))
     with open(ruta, "w", encoding="utf-8") as fh:
         fh.write(cargas)
     assert not auto.casa(salas, auto.lee_cargas(str(ruta)))
-    return d, auto.propon(salas, modulo, **k)
+    return d, auto.propon(salas, modulo, pasos=pasos, **k)
 
 
-def inventarios(p: auto.Propuesta, marca="Orkli", reserva=0, **g):
+def inventarios(p: auto.Propuesta, marca="Uponor", reserva=0, **g):
     """Inventario de cada colector de una propuesta."""
-    out, puestos, por_n = [], [], {s.n: s for s in p.salas}
+    gs, grupos, puestos, por_n = [], [], [], {s.n: s for s in p.salas}
     datos = {s.n: tz.Sala(s.contorno, s.entrada, auto._espirales(s, 120.0), s.muebles) for s in p.salas if s.con_suelo}
     for i, c in enumerate(p.colectores, 1):
         ds = [datos[n] for n in c.salas]
@@ -34,7 +34,7 @@ def inventarios(p: auto.Propuesta, marca="Orkli", reserva=0, **g):
             s, e, pos = por_n[c.salas[x.sala]], ds[x.sala].espirales[x.espiral], (*c.punto, 0.0)
             q = [(a, b, Z) for a, b in e.puntos]
             m = len(q) // 2
-            baja = {k: tz.bajante(f"C{x.salida + 1}-{k}", n, r[0], Z, pos, c.sentido) + [(a, b, Z) for a, b in r] for k, r in (("ida", x.ida), ("retorno", x.retorno))}
+            baja = {k: tz.bajante(f"C{x.salida + 1}-{k}", n, r[0], Z, pos, c.sentido, ((med.catalogo(marca) or {}).get("colector") or {}).get("medidas")) + [(a, b, Z) for a, b in r] for k, r in (("ida", x.ida), ("retorno", x.retorno))}
             partes = [tz.curvado(baja["ida"], 40, 8), tz.curvado(q[:m + 1], 80, 8), tz.curvado(q[m:], 80, 8), tz.curvado(baja["retorno"][::-1], 40, 8)]
             tr = [t for r in partes for t in r]
             xs, ys = [a for a, _ in e.puntos], [b for _, b in e.puntos]
@@ -46,10 +46,11 @@ def inventarios(p: auto.Propuesta, marca="Orkli", reserva=0, **g):
                                           s.carga_W * e.area_m2 / sum(y.area_m2 for y in ds[x.sala].espirales), s.t_interior,
                                           curvas=[(t.angulo, t.radio) for t in tr if t.radio]))
         orden = sorted(range(len(circ)), key=lambda k: circ[k]["salida"])
-        out.append(iv.inventario({
+        grupos.append(([calculos[k] for k in orden], calc.del_catalogo(med.catalogo(marca))))
+        gs.append({
             "id": f"Col{i}", "codigo": f"C{i}", "nombre": f"C{i}", "planta": "Baja", "pos": (*c.punto, 0.0), "sentido": c.sentido, "salidas": n,
-            "resultado": calc.calcular([calculos[k] for k in orden]), "catalogo": med.catalogo(marca), "circuitos": [circ[k] for k in orden],
+            "catalogo": med.catalogo(marca), "circuitos": [circ[k] for k in orden],
             "salas": [{"id": f"S{s.n}", "nombre": s.nombre.capitalize(), "contorno": s.contorno, "z": 0.0, "carga": s.carga_W, "muebles": s.muebles,
                        "mortero_mm": 45.0, "termostato": {"pos": (*s.termostato[0], 1500.0), "sentido": s.termostato[1]} if s.termostato else None}
-                      for s in (por_n[k] for k in c.salas)], **g}))
-    return out
+                      for s in (por_n[k] for k in c.salas)], **g})
+    return [iv.inventario({**x, "resultado": r}) for x, r in zip(gs, calc.calcular_juntos(grupos))]

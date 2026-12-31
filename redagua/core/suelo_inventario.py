@@ -128,7 +128,9 @@ def inventario(g: dict) -> Inventario:
     cx, radio = cod.caja(c), g.get("conexion", reg.CABLE) == reg.RADIO
     alto_cable = g.get("altura_cable") or reg.DEFAULTS["altura_cable"]
     pcaja = tz.al_mundo((0.0, 30.0, reg.DEFAULTS["altura_caja"]), pos, sen)
-    mcat = {k: cat.get(k) or {} for k in ("tubo", "colector", "racor", "cabezal", "termostato", "caja", "cable", "panel", "banda")}
+    mcat = {k: cat.get(k) or {} for k in ("tubo", "colector", "racor", "cabezal", "termostato", "caja", "cable", "panel", "banda", "aditivo")}
+
+    medidas = {**tz.COLECTOR, **(mcat["colector"].get("medidas") or {})}
 
     def fabrica(k):
         """Fabricante, modelo y referencia de una pieza, del catálogo."""
@@ -195,8 +197,8 @@ def inventario(g: dict) -> Inventario:
         for a in z.cabezales:
             i = int(a.rsplit(".", 1)[1])
             q = f"{cx}.A{i:02d}"
-            pt = next(p for p in tz.puertos(g["salidas"]) if p.clave == f"C{i}-retorno")
-            alto = tz.COLECTOR["alto_retorno"] + tz.COLECTOR["diametro_barra"] / 2 + 57
+            pt = next(p for p in tz.puertos(g["salidas"], medidas) if p.clave == f"C{i}-retorno")
+            alto = medidas["alto_retorno"] + medidas["diametro_barra"] / 2 + 57
             pa = tz.al_mundo((pt.pos[0], pt.pos[1], alto), pos, sen)
             pcx.append(Puerto(q, f"Canal {z.n}: cabezal {a}", SALIDA, "Señal", "", pcaja, a + "/X"))
             piezas.append(Pieza(a, CABEZAL, f"{a} · abre {cod.circuito(c, i)}", c, z.codigo, z.sala, 1, "", fabrica("cabezal"),
@@ -215,20 +217,21 @@ def inventario(g: dict) -> Inventario:
 
     # colector, con sus piezas
     ps = []
-    for p in tz.puertos(g["salidas"]):
+    for p in tz.puertos(g["salidas"], medidas):
         i = p.clave[1:].split("-")[0] if p.clave.startswith("C") else ""
         sentido = {"C-ida": SALIDA, "C-retorno": ENTRADA, "general-ida": ENTRADA, "general-retorno": SALIDA}.get(
             ("C" if i else p.clave.split("-")[0]) + "-" + p.barra, AMBOS)
         nota = LIBRE if i else ("Por conectar: red general" if p.clave.startswith("general") else "De servicio")
         ps.append(Puerto(cod.puerto(c, p.clave), p.nombre, sentido, "Agua", medida_tubo.get(int(i), "") if i else PENDIENTE,
                          tz.al_mundo(p.pos, pos, sen), conecta.get(p.clave, ""), nota))
-    cil = [(k, col, tz.al_mundo(a, pos, sen), tz.al_mundo(b, pos, sen), r_) for k, col, a, b, r_ in tz.piezas_colector(g["salidas"])]
+    cil = [(k, col, tz.al_mundo(a, pos, sen), tz.al_mundo(b, pos, sen), r_) for k, col, a, b, r_ in tz.piezas_colector(g["salidas"], medidas)]
     ref = (mcat["colector"].get("salidas") or {}).get(str(g["salidas"]))
     libres = [p.codigo for p in ps if p.estado == LIBRE]
     con_racor = {p.geo["clave"] for p in piezas if p.tipo == RACOR}
     piezas.insert(0, Pieza(c, COLECTOR, f"{c} · {g['nombre']}" if g["nombre"] != c else c, c, "", "", 1, "",
                            {**fabrica("colector"), "Referencia": ref or PENDIENTE, "Salidas": g["salidas"], "Circuitos": len(cs),
-                            "Puertos_libres": ", ".join(libres) or "Ninguno", "Medidas": "Genéricas, no las del fabricante"}, ps, {},
+                            "Puertos_libres": ", ".join(libres) or "Ninguno", "Medidas": "Las del fabricante, salvo la altura de montaje" if mcat["colector"].get("medidas") else
+                            "Genéricas, no las del fabricante"}, ps, {},
                            {"cilindros": [q for q in cil if ":" not in q[0] and q[0] not in con_racor]}, g["id"]))
     for q in cil:                                    # caudalímetros y válvulas: van dentro del colector
         clave, _, parte = q[0].partition(":")
@@ -257,7 +260,8 @@ def inventario(g: dict) -> Inventario:
             Pieza(cod.de("BP", c, z.n), BANDA, f"Banda perimetral de {z.sala}", c, z.codigo, z.sala, round(tz.largo(cont + cont[:1]) / 1000, 2), "",
                   fabrica("banda"), geo=base, id=z.id),
             Pieza(cod.de("MO", c, z.n), MORTERO, f"Mortero de {z.sala}", c, z.codigo, z.sala, round(z.area_m2 * espesor / 1000, 3), "",
-                  {"Espesor_mm": espesor, "Sobre_el_tubo_mm": s["mortero_mm"], "Aditivo": PENDIENTE}, geo={**base, "espesor": espesor}, id=z.id)]
+                  {"Espesor_mm": espesor, "Sobre_el_tubo_mm": s["mortero_mm"], "Aditivo": fabrica("aditivo")["Modelo"],
+                   **({"Aditivo_kg": round(round(z.area_m2 * espesor / 1000, 3) * mcat["aditivo"]["kg_por_m3"], 2)} if mcat["aditivo"] else {})}, geo={**base, "espesor": espesor}, id=z.id)]
     piezas.sort(key=lambda p: (0 if p.tipo == COLECTOR else 1,))
     avisos = reg.avisos([(z.canal, z.sala, len(z.cabezales)) for z in mandos], mcat["caja"])
     avisos += [f"{z.codigo} ({z.sala}) no tiene termostato: sus circuitos quedan siempre abiertos." for z in zonas if not z.termostato]
@@ -299,7 +303,8 @@ def placas(contorno: Sequence[Pt], placa: Optional[Sequence[float]]) -> List[Tup
 
 
 # ------------------------------------------------------------------ tablas (las mismas en pantalla, plano y CSV)
-CAB_CIRCUITOS = ("Circuito", "Zona", "Sala", "Parte", "Colector", "Impulsión", "Retorno", "Paso mm", "Tubo m", "W", "l/h", "mbar", "Ajuste mbar", "Rollo")
+CAB_CIRCUITOS = ("Circuito", "Zona", "Sala", "Parte", "Colector", "Impulsión", "Retorno", "Paso mm", "Tubo m", "W", "l/h", "Tubo mbar", "Colector mbar", "Ajuste mbar",
+                 "Rollo")
 CAB_ZONAS = ("Zona", "Sala", "m²", "Carga W", "Colector", "Circuitos")
 CAB_CONEXIONES = ("Termostato", "Sala", "Canal", "Abre los circuitos", "Cabezales", "Cable", "Cable m")
 CAB_PUERTOS = ("Puerto", "Qué es", "Sentido", "Red", "Medida", "Estado")
@@ -313,7 +318,7 @@ def filas_circuitos(v: Inventario) -> List[tuple]:
         paso = f"{k.paso_mm:.0f}" + (f"/{k.paso_fachada_mm:.0f}" if k.area_fachada_m2 and k.paso_fachada_mm else "")
         out.append((p.codigo, p.zona, p.sala, p.datos["Parte"], v.codigo, cod.puerto(v.codigo, f"C{i}-ida"), cod.puerto(v.codigo, f"C{i}-retorno"), paso,
                     fijo(p.medicion), f"{k.q * k.area_m2:.0f}", f"{calc.caudal_l_h(v.resultado, k):.0f}", f"{k.dp_mbar:.0f}",
-                    f"{k.ajuste_mbar:.0f}", str(p.datos.get("Rollo", ""))))
+                    f"{k.dp_colector_mbar:.0f}" if v.resultado.con_colector else "-", f"{k.ajuste_mbar:.0f}", str(p.datos.get("Rollo", ""))))
     return out
 
 

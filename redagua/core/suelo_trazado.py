@@ -758,4 +758,12 @@ def bajante(clave: str, n: int, suelo: Pt, z_tubo: float, pos, sentido: Pt, m: O
     atras = y - p.pos[1]
     c = (suelo[0] - sentido[0] * atras, suelo[1] - sentido[1] * atras, alto)       # abanico: de 50 a 100 mm entre parejas
     d = (c[0], c[1], z_tubo)
+    m = {**COLECTOR, **(m or {})}
+    otra = "ida" if p.barra == "retorno" else "retorno"
+    sale = m["fondo_" + otra] + m["diametro_barra"] / 2 + 15.0 - p.pos[1]
+    if m["alto_" + p.barra] > m["alto_" + otra] and sale > 0:                       # baja por delante de la otra barra
+        v = (a[0] + sentido[0] * sale, a[1] + sentido[1] * sale)
+        w = (c[0] + sentido[0] * sale, c[1] + sentido[1] * sale)
+        return limpia([a, (a[0], a[1], a[2] - 30.0), (*v, a[2] - 30.0 - sale), (*v, pos[2] + m["alto_" + otra] - 100.0), (*w, alto + sale), c, d,
+                       (suelo[0], suelo[1], z_tubo)])
     return limpia([a, b, c, d, (suelo[0], suelo[1], z_tubo)])

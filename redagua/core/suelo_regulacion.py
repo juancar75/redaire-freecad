@@ -71,14 +71,16 @@ def avisos(zonas: Sequence[Tuple[str, str, int]], cat: Optional[dict]) -> List[s
     c, out = cat or {}, []
     if not zonas:
         return out
+    x = c.get("ampliacion") or {}
+    mas = f"añadir el {x['nombre']} ({x['canales']} canales y {x['cabezales']} cabezales más)" if x else "otra caja"
     canales, por_canal, total = c.get("canales"), c.get("cabezales_canal"), c.get("cabezales")
     if canales and len(zonas) > canales:
-        out.append(f"Hacen falta {len(zonas)} canales y la caja tiene {canales}: hace falta otra caja.")
+        out.append(f"Hacen falta {len(zonas)} canales y la caja tiene {canales}: hace falta {mas}.")
     if por_canal:
         out += [f"{z} ({s}) mueve {n} cabezales y la caja admite {por_canal} por canal." for z, s, n in zonas if n > por_canal]
     n = sum(x[2] for x in zonas)
     if total and n > total:
-        out.append(f"Son {n} cabezales y la caja admite {total} en total: hace falta otra caja.")
+        out.append(f"Son {n} cabezales y la caja admite {total} en total: hace falta {mas}.")
     if not canales or not (por_canal or total):
         out.append("El catálogo no dice " + " ni ".join(([] if canales else ["cuántos canales tiene la caja"]) + (
             [] if por_canal or total else ["cuántos cabezales admite"])) + ": compruébalo con el fabricante (" + f"hacen falta {len(zonas)} canales y "

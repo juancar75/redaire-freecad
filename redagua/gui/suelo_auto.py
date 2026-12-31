@@ -40,9 +40,10 @@ def preparar(planta, ruta_cargas: str = ""):
     return salas, auto.casa(salas, auto.lee_cargas(ruta_cargas)) if ruta_cargas else []
 
 
-def _modulo(fabricante: str) -> float:
-    c = med.catalogo(fabricante) or {}
-    return float((c.get("panel") or {}).get("modulo_mm") or 0.0)
+def _panel(fabricante: str) -> dict:
+    """Pasos que admite el panel del fabricante, como los pide ``auto.propon``."""
+    c = (med.catalogo(fabricante) or {}).get("panel") or {}
+    return {"modulo_mm": float(c.get("modulo_mm") or 0.0), "pasos": tuple(c.get("pasos_mm") or ())}
 
 
 def acabado(s) -> float:
@@ -52,7 +53,7 @@ def acabado(s) -> float:
 
 def proponer(salas, fabricante: str = med.SIN_ELEGIR) -> auto.Propuesta:
     """Propuesta con el módulo del panel del fabricante elegido."""
-    return auto.propon(salas, _modulo(fabricante))
+    return auto.propon(salas, **_panel(fabricante))
 
 
 def dibujar(doc, planta, p: auto.Propuesta, fabricante: str = med.SIN_ELEGIR, suelo_de=None):
@@ -133,7 +134,8 @@ def entregar(doc, carpeta: str, info=None) -> list:
                 d = arq_tool.drawing(f)
                 roles, _ = arq_tool.roles_of(f, d)
                 arq_ = [arq_tool.to_model(f, pl) for c, pls in d.layers.items() if roles.get(c) not in ("cotas", "textos") for pl in pls]
-        notas = [f"Cálculo según {calc.NORMA}.", "La pérdida de carga no incluye las válvulas del colector.",
+        notas = [f"Cálculo según {calc.NORMA}.", ds[0].resultado.aviso_dp + ".",
+                 "Una sola impulsión para todos los colectores, sin mezcla.",
                  "Termostatos y recorrido de su cable, propuestos: replantear en obra."]
         donde = f" · {f.Label}" if f else ""
         base = os.path.join(carpeta, "suelo_radiante" + sufijo)
@@ -152,7 +154,7 @@ def entregar(doc, carpeta: str, info=None) -> list:
     ob = suelo.obras(doc, vs)
     med.escribe_csv(ob, ruta("materiales.csv"))
     suelo._bc3(ob, ruta("mediciones.bc3"))
-    fallos = suelo_piezas.revision(vs)
+    fallos = suelo_piezas.revision(vs) + [f"{c.nombre}: {a}." for v in vs for c in v.resultado.circuitos for a in c.avisos]
     try:
         fallos += suelo.exportar_ifc(doc, ruta("suelo_radiante.ifc"), vs)["fallos"]
     except ImportError as e:
@@ -275,11 +277,11 @@ class Cuadro(QtWidgets.QDialog):
     def revisar(self):
         """Propone de nuevo con lo que hay y enseña dudas y avisos."""
         self.leer_tabla()
-        clave = (_modulo(self.marca.currentText()), int(self.nc.value()), [(s.nombre, s.tipo, s.carga_W, s.t_interior, s.lleva) for s in self.salas])
+        clave = (_panel(self.marca.currentText()), int(self.nc.value()), [(s.nombre, s.tipo, s.carga_W, s.t_interior, s.lleva) for s in self.salas])
         if clave != self.clave:                          # proponer cuesta unos segundos: solo si ha cambiado algo de lo que depende
             QtWidgets.QApplication.setOverrideCursor(suelo.QtCore.Qt.WaitCursor)
             try:
-                self.p0 = auto.propon(self.salas, clave[0], quiere={s.n: s.lleva for s in self.salas}, n_colectores=clave[1])
+                self.p0 = auto.propon(self.salas, **clave[0], quiere={s.n: s.lleva for s in self.salas}, n_colectores=clave[1])
             finally:
                 QtWidgets.QApplication.restoreOverrideCursor()
             self.clave = clave

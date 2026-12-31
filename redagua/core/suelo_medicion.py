@@ -41,6 +41,7 @@ CRITERIOS = {
              "pasan los tubos no está incluido. Sin recortes, que van en la compra",
     "banda": "perímetro de la sala, sin descontar puertas. Los pilares sueltos dentro de la sala no están incluidos. La UNE-EN 1264-4 (4.2.2.2) pide "
              "banda en paredes, pilares y marcos",
+    "aditivo": "volumen de mortero por la dosis del fabricante",
     "mortero": "superficie de la sala por el espesor total, diámetro del tubo incluido. Solo salas con circuitos. Sin descontar tubo ni tetones",
 }
 
@@ -216,6 +217,12 @@ def materiales(o: Obra, cat: Optional[dict], ajustes=None) -> Tuple[List[Materia
                    f"{_coma(k * c['area_m2'] - area)} m² sobran o se van en recortes")
     mod = c.get("modulo_mm") if c else None
     malos = sorted({p for p in o.pasos if mod and p % mod})
+    pasos = c.get("pasos_mm") if c else None
+    fuera = sorted({p for p in o.pasos if pasos and p not in pasos})
+    if c and c.get("nota"):
+        m.nota += f". {c['nota']}"
+    if fuera:
+        m.nota += f". OJO: no admite el paso de {' y '.join(f'{p:.0f}' for p in fuera)} mm; admite {', '.join(f'{p:.0f}' for p in pasos)}"
     if malos:
         m.nota += (f". OJO: sus tetones van cada {mod} mm y el paso de {' y '.join(f'{p:.0f}' for p in malos)} mm no encaja: "
                    f"usa múltiplos de {mod}")
@@ -229,17 +236,24 @@ def materiales(o: Obra, cat: Optional[dict], ajustes=None) -> Tuple[List[Materia
         v = sum(q for _, q in o.lineas["mortero"])
         out.append(Material("Mortero", "m³", v, "—", f"{_coma(math.ceil(v * 10 - 1e-9) / 10)} m³", "", list(o.lineas["mortero"]),
                             "con el espesor de cada sala; sin descontar tubo ni tetones", "mortero"))
-        return out + _por_definir(), plan
+        return out + _por_definir(cat, o.lineas["mortero"]), plan
     e = a["mortero_mm"] + o.d_ext
     out.append(Material("Mortero", "m³", area * e / 1000, "—", f"{_coma(math.ceil(area * e / 100) / 10)} m³", "",
                         [(s[0], s[1] * e / 1000) for s in o.salas], f"espesor supuesto de {e:.0f} mm, {a['mortero_mm']:.0f} sobre "
                         "el tubo; sin descontar tubo ni tetones", "mortero"))
-    return out + _por_definir(), plan
+    return out + _por_definir(cat, out[-1].lineas), plan
 
 
-def _por_definir() -> List[Material]:
-    """Lo que hace falta y todavía no se puede medir: sale como PENDIENTE, no se calla."""
-    return [Material("Aditivo del mortero", "kg", 0.0, nota="falta la dosificación del fabricante"),
+def _por_definir(cat: dict, mortero: Sequence[Tuple[str, float]]) -> List[Material]:
+    """El aditivo, con la dosis del fabricante si la da, y lo que hace falta y todavía no se puede medir: sale como PENDIENTE, no se calla."""
+    c = cat.get("aditivo")
+    ad = Material("Aditivo del mortero", "kg", 0.0, nota="falta la dosificación del fabricante")
+    if c:
+        ls = [(n, round(q * c["kg_por_m3"], 2)) for n, q in mortero]
+        kg = round(sum(q for _, q in ls), 2)
+        n = math.ceil(kg / c["kg_envase"] - 1e-9)
+        ad = Material(c["nombre"], "kg", kg, c["ref"], f"{n} × envase {c['kg_envase']} kg", _pag(c), ls, c["nota"], "aditivo")
+    return [ad,
             Material("Funda aislante del tubo en las juntas", "m", 0.0, nota="la UNE-EN 1264-4 (4.2.2.9.4) la pide, de unos 0,3 m por tubo, donde "
                      "ida y retorno crucen una junta de movimiento o perimetral: falta el plano de juntas")]
 
@@ -261,6 +275,8 @@ def _regulacion(o: Obra, cat: dict) -> List[Material]:
                      nota=c.get("nota", ""), tipo=tipo)
         if ud == "ud" and c.get("ref"):
             m.compra = f"{m.medicion:.0f} ud"
+        if tipo == "cable" and c.get("m_por_rollo"):
+            m.compra = f"{math.ceil(m.medicion / c['m_por_rollo'] - 1e-9)} × {c['m_por_rollo']} m"
         if tipo == "cable":
             m.nota = "; ".join(x for x in ("recorrido propuesto, por el techo; sin puntas ni reserva", m.nota) if x)
         out.append(m)

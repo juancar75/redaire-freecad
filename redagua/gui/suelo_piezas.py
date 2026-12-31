@@ -213,7 +213,7 @@ def _datos(p, v) -> list:
     if p.tipo == iv.TUBO:
         z = next(z for z in v.zonas if p.codigo in z.circuitos)
         f = dict(zip(iv.CAB_CIRCUITOS, next(f for f in iv.filas_circuitos(v) if f[0] == p.codigo)))
-        out = [f"{k}: {f[k]}" for k in ("Impulsión", "Retorno", "Paso mm", "W", "l/h", "mbar", "Ajuste mbar")] + out
+        out = [f"{k}: {f[k]}" for k in ("Impulsión", "Retorno", "Paso mm", "W", "l/h", "Tubo mbar", "Colector mbar", "Ajuste mbar")] + out
         out += [f"Termostato: {z.termostato or 'No tiene'}", f"Canal: {z.canal or 'No tiene'}"]
         if z.termostato:
             out.append(f"Cabezal: {cod.de('A', v.codigo, p.rel['salida'])}")

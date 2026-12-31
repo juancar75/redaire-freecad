@@ -7,6 +7,7 @@ import pytest
 
 import planos_sinteticos as ps
 import suelo_ayuda as ayuda
+from redagua.core import suelo_calculo as calc
 from redagua.core import suelo_inventario as iv
 from redagua.core import suelo_medicion as med
 from redagua.core import suelo_plano as plano
@@ -36,6 +37,32 @@ def test_cada_circuito_sabe_su_zona_y_su_colector(vs):
     assert [p.datos["Parte"] for p in suyos] == ["1/4", "2/4", "3/4", "4/4"]
     assert all(p.zona == salon.codigo and p.codigo.startswith(p.colector + ".") and salon.sala in p.nombre for p in suyos)
     assert salon.termostato and len(salon.cabezales) == 4
+
+
+def test_una_sola_impulsion_para_los_dos_colectores(vs):
+    a, b = (v.resultado for v in vs)
+    assert a.impulsion == b.impulsion and a.manda == b.manda                            # la fija el que más pide
+
+
+def test_la_perdida_sale_de_las_tablas_del_fabricante(vs):
+    cat = med.catalogo("Uponor")
+    k = calc.del_catalogo(cat)
+    assert calc.perdida_de_curva(k["curva_tubo"], 100, 45) == pytest.approx(0.95)
+    assert calc.perdida_de_curva(k["curva_tubo"], 10, 45) is None                      # fuera de la gráfica
+    for m in (60, 100, 200, 300):                                                      # contraste con Colebrook, 12 mm interiores
+        assert calc.perdida_de_curva(k["curva_tubo"], m, 45) == pytest.approx(calc.perdida_mbar(m, 1, 12, 45)[0], rel=0.06)
+    r = vs[0].resultado
+    c = max(r.circuitos, key=lambda x: x.dp_total_mbar)
+    q = c.caudal_kg_h / 1000
+    assert c.dp_colector_mbar == pytest.approx(1000 * ((q / 1.1) ** 2 + (q / 2.5) ** 2))
+    assert c.ajuste_mbar == 0 and r.dp_mbar == c.dp_total_mbar and "Uponor" in r.fuente_dp and r.con_colector
+    assert "no incluye" in calc.calcular([calc.Circuito("x", 10, 0, 150, 0, 70, 500)]).aviso_dp
+
+
+def test_colector_con_las_medidas_del_fabricante(vs):
+    q = {x.codigo: x.pos for x in vs[0].pieza("C1").puertos}
+    assert q["C1.RG"][2] - q["C1.IG"][2] == pytest.approx(225)                         # el retorno va arriba en el Vario M
+    assert "fabricante" in vs[0].pieza("C1").datos["Medidas"]
 
 
 def test_puertos_unidos_y_libres(casa, vs):
@@ -140,7 +167,7 @@ def test_ifc_refleja_todo(vs, tmp_path):
         for p in v.de(iv.TUBO):
             s, k = ue.get_psets(por[p.codigo]), p.rel["calculo"]
             assert s["RedAgua_Identificacion"]["Zona"] == p.zona and s["RedAgua_Medicion"]["Medicion"] == p.medicion
-            assert s["RedAgua_Circuito"]["DP_critico_kPa"] == pytest.approx(k.dp_mbar / 10, abs=0.006)
+            assert s["RedAgua_Circuito"]["DP_critico_kPa"] == pytest.approx(k.dp_total_mbar / 10, abs=0.006)
             assert s["RedAgua_Calculo"]["DP_tramo_kPa"] == pytest.approx(k.dp_mbar / 10, abs=0.006)
             assert ue.get_container(por[p.codigo]) or ue.get_aggregate(por[p.codigo])
     q = next(x for x in f.by_type("IfcElementQuantity") if x.Name == "RedAgua_Medicion")

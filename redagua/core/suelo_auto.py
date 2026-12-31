@@ -435,13 +435,16 @@ def _candidatos(salas, puertas, ancho: float) -> List[Tuple[Pt, Pt]]:
 
 
 def propon(salas: List[SalaPlano], modulo_mm: float = 0.0, colector: Optional[Tuple[Pt, Pt]] = None, longitud_max: float = 120.0,
-           ajustes=None, quiere: Optional[Dict[int, bool]] = None, n_colectores: int = 0) -> Propuesta:
+           ajustes=None, quiere: Optional[Dict[int, bool]] = None, n_colectores: int = 0, pasos: Sequence[float] = ()) -> Propuesta:
     """Qué salas llevan tubo, su paso y su entrada, y el sitio del colector con menos tubo y sin atravesar paredes. ``modulo_mm``: el de
     los tetones del panel (los pasos serán múltiplos). ``colector``: (punto, sentido) si ya lo ha dicho el técnico. ``quiere``: sala →
-    si lleva suelo radiante, cuando lo ha dicho el técnico. ``n_colectores``: 0, los que hagan falta."""
+    si lleva suelo radiante, cuando lo ha dicho el técnico. ``n_colectores``: 0, los que hagan falta. ``pasos``: los que admite el panel, si
+    no son múltiplos de un módulo."""
     a = {**DEFAULTS, **(ajustes or {})}
     if modulo_mm:
         a.update(pasos=tuple(modulo_mm * k for k in (1, 2, 3)), paso=modulo_mm * 2, paso_mojado=modulo_mm)
+    elif pasos:
+        a.update(pasos=tuple(pasos[:3]), paso=pasos[1], paso_mojado=pasos[0])
     p = Propuesta(salas)
     for s in salas:
         s.con_suelo = bool(s.carga_W) and s.tipo not in DE_PASO + SIN_SUELO

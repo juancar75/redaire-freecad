@@ -53,7 +53,7 @@ def run():
     c = suelo_auto.Cuadro(doc, planta, mw)
     check(not c.b_traza.isEnabled(), "sin cargas no se traza")
     c.cargar(csv)
-    c.marca.setCurrentText("Orkli")
+    c.marca.setCurrentText("Uponor")
     check("debajo" in c.texto.toPlainText() and not c.b_traza.isEnabled(), "pregunta qué hay debajo")
     c.debajo.setCurrentText("Local sin calefactar o terreno")
     c.td.setValue(10)

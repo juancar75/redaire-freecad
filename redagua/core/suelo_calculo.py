@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import List, Sequence, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 from ..terceros.fluids.fittings import bend_rounded
 from ..terceros.fluids.friction import friction_factor
@@ -55,7 +55,8 @@ DEBAJO = ("Sin indicar", "Local calefactado", "Local sin calefactar o terreno", 
 #: HIPÓTESIS de partida, editables: tubo, forjado y rugosidad. La conductividad del tubo (PE-X) y del mortero son de la norma.
 #: fraccion_tetones: volumen de los tetones en el mortero, PENDIENTE del fabricante del panel
 DEFAULTS = {"d_ext": 16.0, "espesor": 1.8, "lambda_tubo": 0.35, "mortero_m": 0.045, "lambda_mortero": 1.2, "fraccion_tetones": 0.0,
-            "lambda_tetones": 0.035, "salto_K": 5.0, "salto_min_K": 3.0, "r_forjado": 0.25, "r_techo": 0.17, "rugosidad_mm": 0.0015}
+            "lambda_tetones": 0.035, "salto_K": 5.0, "salto_min_K": 3.0, "r_forjado": 0.25, "r_techo": 0.17, "rugosidad_mm": 0.0015,
+            "curva_tubo": None, "kvs_ida": 0.0, "kvs_retorno": 0.0, "fuente_kvs": ""}
 FUENTE_DP = "fluids 1.3.1: Darcy-Colebrook y curvas por Rennels"
 
 
@@ -86,12 +87,18 @@ class Circuito:
     velocidad: float = 0.0
     dp_mbar: float = 0.0             # tubo recto y curvas
     dp_curvas_mbar: float = 0.0
+    dp_colector_mbar: float = 0.0    # caudalímetro y válvula de retorno, abiertos del todo; 0 si el fabricante no da su kvs
     reynolds: float = 0.0
     suelo: float = 0.0
     suelo_fachada: float = 0.0
     falta_W: float = 0.0
     ajuste_mbar: float = 0.0         # lo que hay que estrangular respecto al más desfavorable
     avisos: List[str] = field(default_factory=list)
+
+    @property
+    def dp_total_mbar(self) -> float:
+        """Tubo, curvas y colector."""
+        return self.dp_mbar + self.dp_colector_mbar
 
 
 @dataclass
@@ -101,6 +108,36 @@ class Resultado:
     dp_mbar: float
     manda: str                       # circuito que fija la impulsión
     circuitos: List[Circuito] = field(default_factory=list)
+    fuente_dp: str = FUENTE_DP       # de dónde sale la pérdida de carga
+    con_colector: bool = False       # si la pérdida lleva las válvulas del colector
+
+    @property
+    def aviso_dp(self) -> str:
+        """Qué lleva la pérdida de carga."""
+        return ("La pérdida incluye el tubo y el caudalímetro y la válvula del colector, abiertos" if self.con_colector
+                else "La pérdida no incluye las válvulas del colector")
+
+
+def del_catalogo(cat: Optional[dict]) -> dict:
+    """Ajustes del cálculo que da un catálogo: medidas y curva de pérdida del tubo, y kvs del colector."""
+    t, c = (cat or {}).get("tubo") or {}, (cat or {}).get("colector") or {}
+    out = {k: t[k] for k in ("d_ext", "espesor") if k in t}
+    if t.get("perdida"):
+        out["curva_tubo"] = t["perdida"]
+    out.update({k: c[k] for k in ("kvs_ida", "kvs_retorno", "fuente_kvs") if c.get(k)})
+    return out
+
+
+def perdida_de_curva(curva: dict, m_kg_h: float, t: float) -> Optional[float]:
+    """mbar por metro de tubo recto según la gráfica del fabricante (una recta en escala logarítmica); ``None`` fuera de ella."""
+    if not curva["desde_kg_h"] <= m_kg_h <= curva["hasta_kg_h"]:
+        return None
+    r = curva["mbar_m_a_100_kg_h"] * (m_kg_h / 100.0) ** curva["exponente"]
+    f = sorted((float(k), v) for k, v in (curva.get("por_temperatura") or {}).items())
+    if f:
+        xs, ys = [x for x, _ in f], [y for _, y in f]
+        r *= _entre(xs, ys, t) / _entre(xs, ys, curva["temperatura"])
+    return r
 
 
 def _entre(xs, ys, x: float) -> float:
@@ -254,6 +291,22 @@ def calcular(cs: Sequence[Circuito], impulsion: float = 0.0, ajustes=None) -> Re
             c.laminar = True
 
 
+def calcular_juntos(grupos: Sequence[Tuple[Sequence[Circuito], Optional[dict]]]) -> List[Resultado]:
+    """Varios colectores, (circuitos, ajustes) de cada uno, con una sola impulsión: la del que más pide. Supone un generador sin mezcla por
+    colector."""
+    rs = [calcular(cs, ajustes=a) for cs, a in grupos]
+    if len(rs) < 2:
+        return rs
+    peor = max(rs, key=lambda r: r.impulsion)
+    out = []
+    for (cs, a), r in zip(grupos, rs):
+        if r is not peor:
+            r = calcular(cs, peor.impulsion, a)
+            r.manda = peor.manda
+        out.append(r)
+    return out
+
+
 def _pasada(cs: Sequence[Circuito], impulsion: float, s0) -> Resultado:
     """Un cálculo completo con el régimen (laminar o no) que ya tiene cada circuito."""
     pide = {}
@@ -298,6 +351,13 @@ def _pasada(cs: Sequence[Circuito], impulsion: float, s0) -> Resultado:
         c.caudal_kg_h = (c.q + abajo) * c.area_m2 / (4190.0 * (impulsion - c.retorno)) * 3600
         c.dp_mbar, c.dp_curvas_mbar, c.velocidad, c.reynolds = perdida_mbar(
             c.caudal_kg_h, c.longitud_m, d_int, (impulsion + c.retorno) / 2, c.curvas, s["rugosidad_mm"])
+        if s["curva_tubo"]:                          # el tubo recto, de la gráfica del fabricante; las curvas, por fórmula
+            pm = perdida_de_curva(s["curva_tubo"], c.caudal_kg_h, (impulsion + c.retorno) / 2)
+            if pm is None:
+                c.avisos.append(f"caudal de {c.caudal_kg_h:.0f} kg/h, fuera de la gráfica del tubo: su pérdida va por fórmula")
+            else:
+                c.dp_mbar = c.dp_curvas_mbar + pm * max(0.0, c.longitud_m - sum(math.radians(a) * r for a, r in c.curvas) / 1000.0)
+        c.dp_colector_mbar = sum(1000.0 * (c.caudal_kg_h / 1000.0 / kv) ** 2 for kv in (s["kvs_ida"], s["kvs_retorno"]) if kv)
         if c.falta_W:
             c.avisos.append(f"faltan {c.falta_W:.0f} W: " + ("más impulsión, menos paso u otro emisor" if por_agua else
                                                               "el suelo ya está a su máximo; junta el tubo o pon otro emisor"))
@@ -313,13 +373,19 @@ def _pasada(cs: Sequence[Circuito], impulsion: float, s0) -> Resultado:
         pide_r = aislante_min(c.debajo, c.t_debajo)
         if c.r_aislante < pide_r:
             c.avisos.append(f"aislante de {c.r_aislante:.2f} m²K/W y hacen falta {pide_r:.2f}".replace(".", ","))
-    peor = max(c.dp_mbar for c in cs)
+    peor = max(c.dp_total_mbar for c in cs)
     for c in cs:
-        c.ajuste_mbar = peor - c.dp_mbar
-    return Resultado(impulsion, sum(c.caudal_kg_h for c in cs), peor, manda, list(cs))
+        c.ajuste_mbar = peor - c.dp_total_mbar
+    con = bool(s0["kvs_ida"] and s0["kvs_retorno"])
+    fuente = FUENTE_DP
+    if s0["curva_tubo"]:
+        fuente = f"Tubo: {s0['curva_tubo']['fuente']}. Curvas del trazado: {FUENTE_DP}"
+    if con:
+        fuente += f". Colector: kvs {s0['kvs_ida']:g} y {s0['kvs_retorno']:g} m³/h ({s0['fuente_kvs']})"
+    return Resultado(impulsion, sum(c.caudal_kg_h for c in cs), peor, manda, list(cs), fuente, con)
 
 
-CABECERA = ("Circuito", "Área m²", "Paso mm", "Tubo m", "W", "W/m²", "Límite W/m²", "Suelo °C", "Retorno °C", "Caudal l/h", "Pérdida mbar",
+CABECERA = ("Circuito", "Área m²", "Paso mm", "Tubo m", "W", "W/m²", "Límite W/m²", "Suelo °C", "Retorno °C", "Caudal l/h", "Tubo mbar", "Colector mbar",
             "Ajuste mbar", "Avisos")
 
 
@@ -335,5 +401,6 @@ def filas(r: Resultado) -> List[tuple]:
         paso = f"{c.paso_mm:.0f}" + (f"/{c.paso_fachada_mm:.0f}" if c.suelo_fachada else "")
         suelo = f"{c.suelo:.1f}" + (f"/{c.suelo_fachada:.1f}" if c.suelo_fachada else "")
         out.append((c.nombre, f"{c.area_m2:.1f}", paso, f"{c.longitud_m:.0f}", f"{c.q * c.area_m2:.0f}", f"{c.q:.0f}", f"{c.q_limite:.0f}", suelo,
-                    f"{c.retorno:.1f}", f"{caudal_l_h(r, c):.0f}", f"{c.dp_mbar:.0f}", f"{c.ajuste_mbar:.0f}", "; ".join(c.avisos)))
+                    f"{c.retorno:.1f}", f"{caudal_l_h(r, c):.0f}", f"{c.dp_mbar:.0f}",
+                    f"{c.dp_colector_mbar:.0f}" if r.con_colector else "-", f"{c.ajuste_mbar:.0f}", "; ".join(c.avisos)))
     return out
