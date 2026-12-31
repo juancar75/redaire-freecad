@@ -11,10 +11,13 @@ IfcDistributionSystem por circuito y los tipos predefinidos.
 """
 from __future__ import annotations
 
+import json
+
 import FreeCAD as App
 
 from ..core import load_config
-from ..core.bim import fan_element, network_elements, recovery_element
+from ..core.bim import (CIRCUIT_PSET, circuit_props, fan_element, network_elements, port_values,
+                        recovery_element)
 from ..core.geom3d import plan
 from ..core.model import POSITIVE_SYSTEMS
 from ..core.ports import encode, key_id, plan_ports
@@ -22,6 +25,7 @@ from ..core.ifcguid import element_tokens, stable
 from . import objects
 
 MARK = "RedAireBIM"          # propiedad que marca los grupos generados
+CIRCUITS = "DatosCircuito"   # propiedad del grupo con los totales de sus circuitos (JSON), para exportar
 
 
 def _clear(doc, key):
@@ -58,11 +62,34 @@ def _group(doc, key, label):
     return g
 
 
-def _with_ports(el, enc):
-    """Añade a un elemento las propiedades de puertos (IdRedAire, Puertos, Conexiones)."""
+def _with_ports(el, enc, net_name, flows):
+    """Añade a un elemento su IdRedAire y las propiedades de puertos (Puertos, Conexiones y el caudal y la velocidad
+    en cada boca). El IdRedAire lo llevan todos: por él se sabe de qué red es cada elemento."""
+    el.props["IdRedAire"] = ("IfcText", key_id(net_name, el.key))
     for name, value in enc.get(el.key, {}).items():
         el.props[name] = ("IfcText", value or "-")
+    if el.key in enc and flows.get(el.key):
+        el.props["PuertosCalculo"] = ("IfcText", flows[el.key])
     return el
+
+
+def _store_circuits(group, circuits):
+    """Guarda en el grupo BIM los totales de sus circuitos. Se guardan al generar el modelo, no al exportar: así son
+    los del mismo cálculo que los elementos, y siguen ahí al reabrir el documento."""
+    group.addProperty("App::PropertyString", CIRCUITS, "RedAire", "Totales de cálculo de cada circuito (JSON)")
+    setattr(group, CIRCUITS, json.dumps(circuits, ensure_ascii=False))
+
+
+def circuit_context(doc) -> list:
+    """Totales de los circuitos guardados en los grupos BIM, para ifc_post (context["circuitos"])."""
+    out = []
+    for g in doc.Objects:
+        if getattr(g, MARK, None) and getattr(g, CIRCUITS, ""):
+            try:
+                out += json.loads(getattr(g, CIRCUITS))
+            except ValueError:
+                continue
+    return out
 
 
 def _component(doc, shape, el, group):
@@ -157,6 +184,9 @@ def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
         src = getattr(n.Proxy, "_source_obj", None)
         pp = plan_ports(net, res, pl, st, has_fan=src is not None)
         enc = encode(pp, n.Name)
+        flows = port_values(net, res, pl)
+        _store_circuits(g, [{"circuito": st.circuit_label, "red": n.Name, "nombre": n.Label, "pset": CIRCUIT_PSET,
+                             "props": circuit_props(net, res, st)}])
         summary["avisos"] += [f"{n.Label}: {x}" for x in pp.notes]
         if pp.root:
             roots[n.Name] = (key_id(n.Name, pp.root[0]), pp.root[1], pp.root[2], st.system)
@@ -192,10 +222,10 @@ def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
                 except Exception:
                     pass
             el.props["GuidRedAire"] = ("IfcText", stable(uid, n.Name, tokens.get(el.key, repr(el.key))))
-            _component(doc, shape, _with_ports(el, enc), g)
+            _component(doc, shape, _with_ports(el, enc, n.Name, flows), g)
             summary["elementos"] += 1
         if src is not None:
-            fel = _with_ports(fan_element(res, st, src.Label), enc)
+            fel = _with_ports(fan_element(res, st, src.Label), enc, n.Name, flows)
             extra = dict(eports).get(src.Name) if eports else None
             if extra:                                   # agua, condensados y eléctrica del fancoil
                 cur = fel.props.get("Puertos", ("IfcText", "-"))[1]
@@ -235,8 +265,9 @@ def _make_bim(doc, nets=None, opts=(True, True)) -> dict:
                     if res.q_total:
                         el_.props["Caudal_m3h"] = ("IfcReal", res.q_total / k)
                     if i:                                # las conexiones a la red, solo en la primera
-                        for key_ in ("Puertos", "Conexiones", "IdRedAire"):
+                        for key_ in ("Puertos", "Conexiones", "PuertosCalculo"):
                             el_.props.pop(key_, None)
+                        el_.props["IdRedAire"] = ("IfcText", f"{key_id(n.Name, fel.key)}:{i + 1}")
                     el_.props["GuidRedAire"] = ("IfcText", stable(uid, "equipo", src.Name) if i == 0 else
                                                 stable(uid, "equipo", f"{src.Name}#{i + 1}"))
                     _component(doc, sh, el_, g)
@@ -305,7 +336,7 @@ def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = T
     """Grupo «BIM · Garaje y accesorios»: detectores y central de CO, cuadros de mando y de bomberos, rejillas
     de admisión natural, silenciadores, zonas de garaje (IfcSpace) y vigas y pilares dibujados en RedAire (los
     tomados del modelo BIM ya están en él: no se duplican), cada uno con su IfcType y sus datos."""
-    from ..core.bim import garage_element
+    from ..core.bim import garage_element, natural_circuits
     items = []
     for o in doc.Objects:
         t = objects.proxy_type(o)
@@ -374,6 +405,7 @@ def _garage_bim(doc, summary, want_spaces: bool = True, want_structure: bool = T
                 el.props["Planta"] = ("IfcLabel", fl_)
     _clear(doc, "garaje")
     g = _group(doc, "garaje", "BIM · Garaje y accesorios")
+    _store_circuits(g, natural_circuits([el for _, el in items]))
     uid = doc_uid(doc)
     for o, el in items:
         el.props["GuidRedAire"] = ("IfcText", stable(uid, "garaje", o.Name))
@@ -429,7 +461,9 @@ def export_ifc(doc, path) -> dict:
     try:
         from ..ifc_post import postprocess
         from .openbim import export_context
-        info = postprocess(path, context=export_context(doc))
+        ctx = export_context(doc)
+        ctx["circuitos"] = circuit_context(doc)
+        info = postprocess(path, context=ctx)
     except ImportError:
         info = {"sistemas": [], "tipos": 0,
                 "aviso": "Sin IfcOpenShell: el IFC no lleva sistemas ni tipos predefinidos"}

@@ -1,5 +1,18 @@
 # Cambios de RedAire
 
+## Sin publicar
+
+- **Todos los datos del cálculo en el IFC** (Juancar: «hacer el IFC con los datos de los circuitos, pérdida de carga,
+  caudal, etc., todos los datos del cálculo»). Al pinchar un elemento en el visor se ven los mismos datos que en el informe:
+  - Tramos: ΔP de fricción, de accesorios y acumulada, límite de velocidad, nudos, si es del camino crítico y qué accesorios
+    carga. Piezas: caudal y velocidad por camino. Rejillas: ΔP hasta ella, alcance y recorrido.
+  - Conjunto nuevo *RedAire_Circuito* con los totales de la red (caudal, ΔP crítica, terminal crítico, ΔP requerida…), en el
+    sistema y en todos sus elementos.
+  - Datos estándar IFC4: caudal y velocidad en cada boca, medidas y clase de presión del tramo, caudal y presión de compuertas y
+    ventiladores; y las unidades de caudal, presión y velocidad, que faltaban.
+- Corregido: los números iban con 4 cifras (12 345 m³/h salía 12 340).
+- Corregido: con varias reducciones en un nudo, todas llevaban los datos de la primera.
+
 ## 0.186.0 — 2026-12-31
 
 - **Medición de CLIMAVER según la UNE 92315:2022** (Juancar: «Hay que medir según UNE»). Cambia los m² de todas las redes

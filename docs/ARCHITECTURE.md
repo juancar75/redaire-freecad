@@ -55,7 +55,7 @@ Requisitos que condicionan el diseño:
         │  report / report_html / bc3       tablas, informe, BC3│
         │  tarifa + catalogs/tarifas        precios PVP         │
         └──────────────────────────────────────────────────────┘
-  redaire/ifc_post.py  sistemas, tipos, plantas, puertos, aislamientos (IfcRelCoversBldgElements) y datos estándar en el IFC (sin FreeCAD)
+  redaire/ifc_post.py  sistemas con sus totales de cálculo, tipos, plantas, puertos, aislamientos (IfcRelCoversBldgElements) y datos estándar en el IFC (sin FreeCAD)
   docs/ids/redaire.ids requisitos IDS 1.0 del IFC (se comprueban en las pruebas y en la CI)
   redaire/gui/bim.py   componentes BIM de FreeCAD y exportación IFC
   redaire/updater.py   versión publicada en GitHub (sin FreeCAD)

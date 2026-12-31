@@ -495,7 +495,7 @@ por accesorio de su catálogo, con el código exacto para ese modelo:
 
 ## BIM e IFC
 
-1. **RedAire → Generar modelo BIM**: crea un grupo **«BIM · circuito»** por red con un componente BIM por tramo (IfcDuctSegment), codo o reducción (IfcDuctFitting), rejilla o difusor (IfcAirTerminal) y ventilador (IfcFan); los recuperadores van en «BIM · Equipos» (IfcAirToAirHeatRecovery). Cada uno lleva el conjunto de propiedades **RedAire_Calculo**: circuito, planta, caudal, velocidad, sección, ΔP, espesor, K y su fuente, modelo de catálogo… Se regenera entero cada vez: no lo edites a mano, cambia la red y vuelve a generarlo.
+1. **RedAire → Generar modelo BIM**: crea un grupo **«BIM · circuito»** por red con un componente BIM por tramo (IfcDuctSegment), codo o reducción (IfcDuctFitting), rejilla o difusor (IfcAirTerminal) y ventilador (IfcFan); los recuperadores van en «BIM · Equipos» (IfcAirToAirHeatRecovery). Cada uno lleva sus datos de cálculo (ver «Datos de cálculo en el IFC»). Se regenera entero cada vez: no lo edites a mano, cambia la red y vuelve a generarlo.
 2. **RedAire → Exportar IFC…**: IFC4 con un **IfcDistributionSystem por circuito** (impulsión, retorno, admisión: VENTILATION; extracción y expulsión: EXHAUST) y el tipo predefinido de cada pieza (codo BEND, reducción TRANSITION, rejilla GRILLE, difusor DIFFUSER, persiana LOUVRE…). El recuperador pertenece a sus cuatro sistemas. Cada elemento lleva además su código de la **clasificación GuBIMClass v1.2** (p. ej. 50.30.40.20 conductos de extracción, 50.30.50.50 rejillas, 50.30.10.80 ventiladores).
 
 Cada elemento va en su **planta** (IfcBuildingStorey, la propiedad *Planta* de la red) y lleva
@@ -507,6 +507,32 @@ Bonsai, usBIM.IDS o ifctester, y validar el fichero en https://validate.building
 Cada elemento lleva sus **puertos IFC** (IfcDistributionPort) en sus bocas, con el sentido del aire, y están **conectados** entre sí (IfcRelConnectsPorts): tramo → codo → reducción → tramo, tronco → te → ramales, tramo → rejilla, ventilador o recuperador → primer tramo. Así los programas BIM reconocen la red como un sistema continuo (recorrer, seleccionar el circuito, comprobar conexiones). Las derivaciones son ahora una pieza propia, la **te**, con la longitud de la UNE 100717 (Ø del ramal + 0,10 m).
 
 Ábrelo en un visor (BIMvision, Navisworks, Revit) para coordinar con arquitectura y estructura.
+
+### Datos de cálculo en el IFC
+
+Al pinchar un elemento en el visor salen dos conjuntos de propiedades, con las mismas cifras que el informe de cálculo:
+
+- **RedAire_Calculo**, los de ese elemento:
+  - Tramo: caudal, velocidad y su límite, fricción por metro, ΔP de fricción, de accesorios, del tramo y acumulada desde
+    el equipo, sección, diámetro equivalente, longitud, nudos, rejillas a las que sirve y qué accesorios carga.
+  - Codo, reducción, compuerta: caudal, velocidad, K, ΔP y la fuente de la K. En una te, una K y una ΔP por camino
+    (paso recto y ramales). La reducción que sigue a una te dice en *DP_contada_en* qué camino la incluye.
+  - Rejilla o difusor: caudal, ΔP propia, ΔP de los conductos hasta ella, ΔP total, exceso a regular, LwA, alcance y recorrido.
+    Los cuellos que no se dibujan (rejilla sobre la cara del conducto) van aquí: *Tramo* y *DP_ultimo_tramo_Pa*.
+  - Ventilador: caudal, ΔP requerida, punto de trabajo, potencia y ruido.
+- **RedAire_Circuito**, los totales de la red: caudal, ΔP del camino crítico, terminal crítico, ΔP requerida al ventilador,
+  velocidad mayor, longitud, estado del cálculo y avisos. Está en el IfcDistributionSystem y en todos sus elementos, para que
+  se vea aunque el visor no enseñe los sistemas. El recuperador no lo lleva, porque está en varios circuitos.
+
+La unidad va al final del nombre (*Caudal_m3h*, *DP_tramo_Pa*). **Camino_critico = sí** marca los elementos del recorrido más
+desfavorable: con un filtro por esa propiedad se ve entero. Lo que no se ha podido calcular dice **PENDIENTE**, nunca 0.
+
+Los datos que tienen sitio en el estándar IFC4 van también en él, en unidades del SI: caudal y velocidad en cada boca
+(Pset_DistributionPortTypeDuct), forma, medidas y clase de presión del tramo (Pset_DuctSegmentTypeCommon), caudal y ΔP de
+compuertas y ventiladores (Pset_DamperTypeCommon, Pset_FanTypeCommon) y alcance de rejillas (Pset_AirTerminalTypeCommon). IFC4
+no tiene propiedad normalizada para la ΔP de un tramo ni de una pieza: esas solo van en RedAire_Calculo.
+
+Los datos son los del último **Generar modelo BIM**: si cambias la red, vuelve a generarlo antes de exportar.
 
 ## Pérdida de carga adicional y compuertas
 
