@@ -94,7 +94,7 @@ secciones cumplen los límites.
 ## Instalación
 
 **Windows (recomendado):** descarga `Instalar_RedIFC.exe` de la última
-[release](https://github.com/juancar75/redaire-freecad/releases/latest), ejecútalo y pulsa
+[release](https://github.com/juancar75/redifc/releases/latest), ejecútalo y pulsa
 *Instalar*. Detecta la carpeta de usuario de FreeCAD (1.0 y 1.1+), guarda copia de la versión
 anterior y avisa si no encuentra FreeCAD. Abre FreeCAD y elige **RedAire Conductos** o **RedAgua**.
 
@@ -105,7 +105,7 @@ Manual:
 2. Clona el repo dentro de esa carpeta `Mod`:
    ```
    cd <carpeta de usuario>/Mod
-   git clone https://github.com/juancar75/redaire-freecad.git RedAire
+   git clone https://github.com/juancar75/redifc.git RedAire
    ```
    (o descarga el ZIP del repositorio y descomprímelo como `Mod/RedAire`: la carpeta conserva ese nombre; así funciona
    *Buscar actualizaciones*).
@@ -147,7 +147,7 @@ Para probar sin dibujar nada: menú **RedAire → Ejemplo: oficina**. Ayuda comp
 (rama `main`) y, si hay una nueva, la descarga e instala (guarda antes una copia en
 `<carpeta de usuario>/RedAire_copias`). Al activar el banco avisa en la consola si hay versión
 nueva. No hace falta token (el repositorio es público). Solo si volviera a ser privado pediría
-una vez un token de GitHub de solo lectura (fine-grained, `redaire-freecad`, *Contents: Read-only*).
+una vez un token de GitHub de solo lectura (fine-grained, `redifc`, *Contents: Read-only*).
 
 Si lo instalaste con `git clone`, actualiza con `git pull` o GitHub Desktop.
 

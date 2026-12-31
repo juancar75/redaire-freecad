@@ -12,6 +12,7 @@ from __future__ import annotations
 import uuid
 from typing import Dict, Tuple
 
+# Dirección antigua del repositorio, a propósito: de ella salen los GlobalId; cambiarla cambiaría todos los IFC.
 NS = uuid.uuid5(uuid.NAMESPACE_URL, "https://github.com/juancar75/redaire-freecad")   # espacio de RedAire
 _CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$"
 

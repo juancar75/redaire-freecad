@@ -6,7 +6,7 @@
   <date>2026-12-31</date>
   <maintainer email="">RedIFC</maintainer>
   <license file="LICENSE">GPL-3.0-or-later</license>
-  <url type="repository" branch="main">https://github.com/juancar75/redaire-freecad</url>
+  <url type="repository" branch="main">https://github.com/juancar75/redifc</url>
   <icon>icons/RedAire_Network.svg</icon>
   <content>
     <workbench>

@@ -42,7 +42,7 @@ def test_package_xml_version_matches():
 def _fake_release(tmp_path, with_initgui=True):
     z = tmp_path / "rel.zip"
     with zipfile.ZipFile(z, "w") as f:
-        top = "juancar75-redaire-freecad-abc123/"
+        top = "juancar75-redifc-abc123/"
         if with_initgui:
             f.writestr(top + "InitGui.py", "# nueva\n")
         f.writestr(top + "redaire/__init__.py", '__version__ = "9.9.9"\n')
@@ -107,7 +107,7 @@ def test_errores_de_token(monkeypatch):
     with pytest.raises(updater.UpdateError, match="^token: GitHub rechaza el token"):
         updater.latest_release("malo")
     monkeypatch.setattr(updater.urllib.request, "urlopen", fake(404))
-    with pytest.raises(updater.UpdateError, match="no tiene acceso a redaire-freecad"):
+    with pytest.raises(updater.UpdateError, match="no tiene acceso a redifc"):
         updater.latest_release("sin-permiso")
     with pytest.raises(updater.UpdateError, match="falta el token"):
         updater.latest_release(None)
