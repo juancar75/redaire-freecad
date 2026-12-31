@@ -24,7 +24,7 @@ Pt = Tuple[float, float]
 
 #: mm. HIPÓTESIS hasta tener el manual del fabricante
 DEFAULTS = {
-    "separacion": 100.0,     # del tubo a paredes y muebles (el borrador de la EN 1264-4 pide más de 50 a paredes)
+    "separacion": 100.0,     # del tubo a paredes y muebles (la UNE-EN 1264-4 pide más de 50 a paredes y más de 200 a chimeneas y huecos)
     "junto": 50.0,           # entre la ida y el retorno de una pareja camino del colector
     "reticula": 100.0,       # entre parejas camino del colector
     "radio": 80.0,           # radio de curva del tubo (se reduce si no cabe)

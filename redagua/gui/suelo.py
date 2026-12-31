@@ -102,9 +102,11 @@ class Sala(objects._Proxy):
         obj.addProperty("App::PropertyFloat", "Carga", g, "Carga de calefacción de la sala (W)")
         obj.addProperty("App::PropertyFloat", "TemperaturaInterior", g, "°C").TemperaturaInterior = 20.0
         obj.addProperty("App::PropertyFloat", "ResistenciaAcabado", g, "Del acabado del suelo (m²K/W)")
-        obj.ResistenciaAcabado = 0.05
+        obj.ResistenciaAcabado = 0.10
+        obj.addProperty("App::PropertyFloat", "Mortero", g, "Mortero por encima del tubo (mm)").Mortero = calc.DEFAULTS["mortero_m"] * 1000
+        obj.addProperty("App::PropertyEnumeration", "Debajo", g, "Qué hay debajo: fija el aislante mínimo").Debajo = list(calc.DEBAJO)
         obj.addProperty("App::PropertyFloat", "ResistenciaAislante", g, "Bajo el tubo (m²K/W)").ResistenciaAislante = 0.75
-        obj.addProperty("App::PropertyFloat", "TemperaturaDebajo", g, "Del local de debajo (°C)").TemperaturaDebajo = 20.0
+        obj.addProperty("App::PropertyFloat", "TemperaturaDebajo", g, "Del local de debajo, o la exterior de proyecto (°C)").TemperaturaDebajo = 20.0
         obj.addProperty("App::PropertyBool", "Bano", g, "Baño: el suelo puede llegar a más temperatura")
         g = "4. Resultado"
         obj.addProperty("App::PropertyFloat", "AreaNeta", g, "Sala menos muebles (m²)")
@@ -234,6 +236,7 @@ class Tubos(objects._Proxy):
         g = "Tubos al colector"
         obj.addProperty("App::PropertyLink", "Colector", g, "Colector del que salen")
         obj.addProperty("App::PropertyLinkList", "Salas", g, "Salas a las que van")
+        obj.addProperty("App::PropertyVectorList", "Muros", g, "Paredes de las salas sin tubo, de dos en dos puntos")
         obj.addProperty("App::PropertyString", "Estado", g, "Avisos")
         obj.addProperty("App::PropertyString", "Circuitos", g, "Reparto de salidas (interno)")
         obj.setEditorMode("Estado", 1)
@@ -249,7 +252,7 @@ class Tubos(objects._Proxy):
         datos = [tz.Sala(_xy(s.Contorno), (s.Entrada.x, s.Entrada.y), espirales(s), [_xy(z.Contorno) for z in s.SinTubo])
                  for s in salas]
         try:
-            cs = tz.conectar(datos, pos[:2], sen)
+            cs = tz.conectar(datos, pos[:2], sen, list(zip(_xy(obj.Muros[::2]), _xy(obj.Muros[1::2]))))
         except tz.Duda as e:
             obj.Estado, obj.Shape = str(e), Part.Shape()
             App.Console.PrintWarning(f"RedAgua: {e}\n")
@@ -363,7 +366,8 @@ def calcular(doc) -> list:
                 f"C{d['salida']} · {s.Label}" + (f" ({k + 1})" if len(es) > 1 else ""), e.area_m2, e.area_fachada_m2, s.Paso,
                 s.PasoVentanal if s.Ventanal != "Ninguna" else 0.0, sum(x.largo for x in tramos) / 1000,
                 s.Carga * e.area_m2 / total, s.TemperaturaInterior, s.ResistenciaAcabado, s.ResistenciaAislante,
-                s.TemperaturaDebajo, s.Bano, [(x.angulo, x.radio) for x in tramos if x.radio]))
+                s.TemperaturaDebajo, s.Bano, [(x.angulo, x.radio) for x in tramos if x.radio],
+                getattr(s, "Mortero", 0.0) / 1000, getattr(s, "Debajo", calc.DEBAJO[0])))
         if cs:
             cat = med.catalogo(t.Colector.Fabricante)
             out.append((t.Colector, calc.calcular(cs, ajustes={k: cat["tubo"][k] for k in ("d_ext", "espesor")} if cat else None)))
@@ -414,8 +418,7 @@ class Tabla(QtWidgets.QDialog):
             t.setColumnWidth(len(calc.CABECERA) - 1, 260)
             t.resizeRowsToContents()
             lay.addWidget(t)
-        aviso = QtWidgets.QLabel("PROVISIONAL: falta cotejar el método con la UNE-EN 1264:2022 y poner los datos del fabricante "
-                                 "elegido. La pérdida incluye tubo y curvas, no las válvulas del colector.")
+        aviso = QtWidgets.QLabel(f"Cálculo según {calc.NORMA}. La pérdida incluye tubo y curvas, no las válvulas del colector.")
         aviso.setWordWrap(True)
         lay.addWidget(aviso)
 
@@ -709,7 +712,13 @@ class SalaTool(_Clics):
         self.nc = num("Circuitos (0: los que hagan falta)", 0, 0, 12)
         self.carga = num("Carga de calefacción (W; 0: sin calcular)", 0, 0, 50000, 50)
         self.ti = num("Temperatura interior (°C)", 20, 10, 30)
-        self.ra = num("Resistencia del acabado (m²K/W)", 0.05, 0, 0.3, 0.01, 3)
+        self.ra = num("Resistencia del acabado (m²K/W; 0,10 para diseñar)", 0.10, 0, calc.R_ACABADO_MAX, 0.01, 3)
+        self.mortero = num("Mortero sobre el tubo (mm)", 45, 25, 95, 5)
+        self.debajo = QtWidgets.QComboBox()
+        self.debajo.addItems(list(calc.DEBAJO))
+        self.lay.addRow("Qué hay debajo", self.debajo)
+        self.td = num("Temperatura debajo (°C)", 20, -20, 30)
+        self.rais = num("Aislante bajo el tubo (m²K/W)", 0.75, 0, 6, 0.05, 2)
         self.bano = QtWidgets.QCheckBox("Es un baño")
         self.lay.addRow(self.bano)
 
@@ -727,7 +736,8 @@ class SalaTool(_Clics):
             s = crear_sala(self.doc, contorno, q, self.z, self.nombre.text().strip() or "Sala",
                            Paso=self.sep.value(), Ventanal=self.vent.currentText(), PasoVentanal=self.sepv.value(),
                            Circuitos=int(self.nc.value()), Carga=self.carga.value(), TemperaturaInterior=self.ti.value(),
-                           ResistenciaAcabado=self.ra.value(), Bano=self.bano.isChecked())
+                           ResistenciaAcabado=self.ra.value(), Mortero=self.mortero.value(), Debajo=self.debajo.currentText(),
+                           TemperaturaDebajo=self.td.value(), ResistenciaAislante=self.rais.value(), Bano=self.bano.isChecked())
             objects.end(self.doc)
             self.nombre.clear()
             col = "" if de_tipo(self.doc, Colector) else " Falta el colector: ponlo con su botón y los tubos salen solos."
@@ -802,9 +812,16 @@ def mostrar_calculo():
     Tabla(res, Gui.getMainWindow()).exec()
 
 
+def _auto():
+    from .suelo_auto import start
+    start()
+
+
 def register() -> list:
     """Registra los botones del suelo radiante, en el orden de trabajo."""
     cmds = {
+        "RedAgua_SueloAuto": _Cmd("RedAgua_SueloAuto", "Del plano y las cargas, todo", "Lee las salas del plano y la lista de cargas, y "
+                                  "propone, traza, calcula y saca planos, mediciones e IFC", _auto),
         "RedAgua_Colector": _Cmd("RedAgua_Colector", "Colector", "Coloca el colector con todos sus puertos: dos clics",
                                  lambda: _abrir(ColectorTool)),
         "RedAgua_SueloZona": _Cmd("RedAgua_SueloZona", "Mueble o zona sin tubo", "Marca muebles, duchas o islas: la espiral "

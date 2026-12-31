@@ -36,6 +36,12 @@ STYLE: Dict[str, Tuple[float, Tuple[float, float, float], object]] = {
     "RA_LEYENDA": (0.18, (0, 0, 0), None),
     "RA_TEXTOS": (0.18, (0, 0, 0), None),
     "RA_COTAS": (0.13, (0.10, 0.10, 0.10), None),
+    "RG_IDA": (0.35, (0.80, 0.12, 0.10), None),             # suelo radiante (redagua/core/suelo_plano.py)
+    "RG_RETORNO": (0.35, (0.10, 0.35, 0.80), None),
+    "RG_COLECTOR": (0.35, (0.10, 0.10, 0.10), None),
+    "RG_MUEBLES": (0.13, (0.90, 0.90, 0.88), None),
+    "RG_FONDO": (0.10, (1.0, 1.0, 1.0), None),
+    "RG_ROTULOS": (0.18, (0, 0, 0), None),
 }
 
 

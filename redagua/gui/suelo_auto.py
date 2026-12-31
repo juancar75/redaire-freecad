@@ -1,0 +1,321 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Suelo radiante de una planta entera, del plano y la lista de cargas a la entrega (core/suelo_auto.py).
+
+* :func:`preparar`: lee el plano de la planta y las cargas, y propone.
+* :class:`Cuadro`: enseña lo que ha entendido, sala por sala, y pregunta **solo** lo que falta. El técnico corrige en la tabla.
+* :func:`dibujar`: colector, salas, muebles y tubos.
+* :func:`entregar`: plano en PDF y DXF, tabla de circuitos, materiales (CSV y BC3) e IFC en una carpeta.
+"""
+from __future__ import annotations
+
+import csv
+import os
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+from redaire.gui import arq_tool, floors, objects
+from redaire.gui.qt import QtWidgets
+
+from ..core import suelo_auto as auto
+from ..core import suelo_calculo as calc
+from ..core import suelo_medicion as med
+from ..core import suelo_plano as plano
+from ..core import suelo_trazado as tz
+from . import suelo
+
+V = App.Vector
+
+
+def preparar(planta, ruta_cargas: str = ""):
+    """(salas, dudas) de la planta: lo leído del plano con su carga."""
+    d = arq_tool.drawing(planta)
+    roles, _ = arq_tool.roles_of(planta, d)
+    salas = auto.leer(d, roles)
+    if not salas:
+        return [], ["No encuentro ninguna sala cerrada en el plano. Revisa sus capas con «Reconocer plano»."]
+    return salas, auto.casa(salas, auto.lee_cargas(ruta_cargas)) if ruta_cargas else []
+
+
+def _modulo(fabricante: str) -> float:
+    c = med.catalogo(fabricante) or {}
+    return float((c.get("panel") or {}).get("modulo_mm") or 0.0)
+
+
+def acabado(s) -> float:
+    """Resistencia del acabado de partida: 0,02 m²K/W (cerámica) en cocinas y baños; 0,10 en lo demás, como diseña la norma."""
+    return 0.02 if s.tipo in auto.MOJADOS + ("cocina",) else 0.10
+
+
+def proponer(salas, fabricante: str = med.SIN_ELEGIR) -> auto.Propuesta:
+    """Propuesta con el módulo del panel del fabricante elegido."""
+    return auto.propon(salas, _modulo(fabricante))
+
+
+def dibujar(doc, planta, p: auto.Propuesta, fabricante: str = med.SIN_ELEGIR, suelo_de=None):
+    """Crea los objetos de una propuesta sin dudas. Se recalcula todo una sola vez, al final. ``suelo_de``: propiedades iguales en
+    todas las salas (Debajo, TemperaturaDebajo, ResistenciaAislante, Mortero)."""
+    if p.colector is None:
+        raise ValueError("Falta decidir dónde va el colector.")
+    z = float(planta.Cota)
+
+    def m(pts):
+        return arq_tool.to_model(planta, pts)
+    objects.begin(doc, "Suelo radiante de la planta")
+    salas = []
+    for s in (s for s in p.salas if s.con_suelo):
+        o = suelo._nuevo(doc, suelo.Sala, "RedAgua_SueloSala", s.nombre.capitalize())
+        o.Contorno = [V(x, y, z) for x, y in m(s.contorno)]
+        o.Entrada = V(*m([s.entrada])[0], z)
+        zs = []
+        for q in s.muebles:
+            zo = suelo._nuevo(doc, suelo.Zona, "RedAgua_SueloZona", f"Mueble de {s.nombre.lower()}")
+            zo.Contorno = [V(x, y, z) for x, y in m(q)]
+            if App.GuiUp:
+                zo.ViewObject.ShapeColor, zo.ViewObject.Transparency = (0.75, 0.75, 0.72), 40
+            zs.append(zo)
+        o.SinTubo = zs
+        o.Paso, o.Ventanal, o.PasoVentanal = s.paso, s.ventanal, s.paso_ventanal
+        o.Carga, o.TemperaturaInterior, o.Bano = s.carga_W, s.t_interior, s.tipo in auto.MOJADOS
+        o.ResistenciaAcabado = s.r_acabado if s.r_acabado is not None else acabado(s)
+        for k, v in (suelo_de or {}).items():
+            setattr(o, k, v)
+        salas.append(o)
+    a, b = m([p.colector, (p.colector[0] + p.sentido[0] * 1000, p.colector[1] + p.sentido[1] * 1000)])
+    L = tz.math.dist(a, b)
+    c = suelo._nuevo(doc, suelo.Colector, "RedAgua_Colector", f"Colector {len(suelo.de_tipo(doc, suelo.Colector)) + 1}")
+    c.Posicion, c.Sentido = V(*a, z), V((b[0] - a[0]) / L, (b[1] - a[1]) / L, 0)
+    c.Fabricante, c.Salas = fabricante, salas
+    t = suelo._nuevo(doc, suelo.Tubos, "RedAgua_SueloTubos", f"Tubos del {c.Label.lower()}")
+    t.Muros = [V(x, y, z) for w in p.muros for x, y in m(w)]
+    t.Colector, t.Salas = c, salas
+    doc.recompute()
+    objects.end(doc)
+    return c, t
+
+
+def dibujos(doc) -> list:
+    """[(planta, [Dibujo])] de lo dibujado en el proyecto."""
+    por_col = {c.Name: r for c, r in suelo.calcular(doc)}
+    rollos = {n: plan for n, _, plan, _ in suelo.obras(doc)}
+    out = {}
+    for t in suelo.de_tipo(doc, suelo.Tubos):
+        c = t.Colector
+        if c is None or c.Name not in por_col:
+            continue
+        m = tz.COLECTOR
+        x = (c.Salidas - 1) / 2 * m["entre_salidas"] + m["extremo"] + 80
+        rect = [tz.al_mundo(q, tuple(c.Posicion), suelo._sentido(c))[:2] for q in ((-x, 0, 0), (x, 0, 0), (x, 130, 0), (-x, 130, 0))]
+        cs, muebles = [], []
+        for d, s, partes in suelo.ejes(doc, t):
+            e = suelo.espirales(s)[d["espiral"]].puntos
+            xs, ys = [q[0] for q in e], [q[1] for q in e]
+            cs.append({"numero": d["salida"], "sala": s.Label, "partes": partes,
+                       "centro": ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)})
+            for zo in s.SinTubo:
+                q = [(v.x, v.y) for v in zo.Contorno]
+                if q not in muebles:
+                    muebles.append(q)
+        f = floors.floor_for_z(doc, c.Posicion.z + 1.0)
+        out.setdefault(f.Name if f else "", (f, []))[1].append(
+            plano.Dibujo(c.Label, rect, cs, muebles, por_col[c.Name], rollos.get(c.Label, [])))
+    return list(out.values())
+
+
+def entregar(doc, carpeta: str, info=None) -> list:
+    """Escribe en ``carpeta`` todo lo que se entrega y devuelve las rutas."""
+    os.makedirs(carpeta, exist_ok=True)
+    rutas = []
+
+    def ruta(n):
+        rutas.append(os.path.join(carpeta, n))
+        return rutas[-1]
+    for f, ds in dibujos(doc):
+        arq_, sufijo = [], ""
+        if f is not None:
+            sufijo = "_" + "".join(ch if ch.isalnum() else "_" for ch in f.Label.lower())
+            if arq_tool.has_plan(f):
+                d = arq_tool.drawing(f)
+                roles, _ = arq_tool.roles_of(f, d)
+                arq_ = [arq_tool.to_model(f, pl) for c, pls in d.layers.items() if roles.get(c) not in ("cotas", "textos") for pl in pls]
+        notas = [f"Cálculo según {calc.NORMA}.", "La pérdida de carga no incluye las válvulas del colector."]
+        h = plano.lamina(ds, arq_, {"plano": "Suelo radiante" + (f" · {f.Label}" if f else ""), **(info or {})}, notas)
+        base = os.path.join(carpeta, "suelo_radiante" + sufijo)
+        rutas += plano.escribe_lamina(h, base)
+        rutas.append(plano.escribe_dxf(ds, base + "_sobre_plano.dxf",
+                                       (lambda p, f=f: arq_tool.to_dxf(f, [p])[0]) if f is not None else (lambda p: p)))
+    with open(ruta("circuitos.csv"), "w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.writer(fh, delimiter=";")
+        for c, r in suelo.calcular(doc):
+            w.writerow([f"{c.Label}: impulsión {r.impulsion:.1f} °C"])
+            w.writerow(calc.CABECERA)
+            w.writerows([str(x).replace(".", ",") for x in f] for f in calc.filas(r))
+    ob = suelo.obras(doc)
+    med.escribe_csv(ob, ruta("materiales.csv"))
+    suelo._bc3(ob, ruta("mediciones.bc3"))
+    try:
+        suelo.exportar_ifc(doc, ruta("suelo_radiante.ifc"))
+    except ImportError as e:
+        rutas.pop()
+        App.Console.PrintWarning(f"RedAgua: {e}\n")
+    return rutas
+
+
+# ------------------------------------------------------------------ cuadro
+class Cuadro(QtWidgets.QDialog):
+    """Lo que ha entendido, sala por sala, y lo que falta."""
+    CAB = ("Suelo", "Sala", "m²", "Carga W", "T. interior °C", "Baño", "Acabado m²K/W")
+
+    def __init__(self, doc, planta, parent=None):
+        super().__init__(parent)
+        self.doc, self.planta, self.p = doc, planta, None
+        self.setWindowTitle("RedAgua · Del plano y las cargas, todo")
+        self.resize(980, 720)
+        lay = QtWidgets.QVBoxLayout(self)
+        fila = QtWidgets.QHBoxLayout()
+        self.b_cargas = QtWidgets.QPushButton("Elegir la lista de cargas (Excel o CSV)…")
+        self.b_cargas.clicked.connect(lambda *_: self.elegir())
+        self.marca = QtWidgets.QComboBox()
+        self.marca.addItems([med.SIN_ELEGIR] + list(med.fabricantes()))
+        self.marca.currentIndexChanged.connect(lambda *_: self.revisar())
+        fila.addWidget(self.b_cargas, 2)
+        fila.addWidget(QtWidgets.QLabel("Fabricante"))
+        fila.addWidget(self.marca, 1)
+        lay.addLayout(fila)
+        fila = QtWidgets.QHBoxLayout()
+
+        def num(txt, v, lo, hi, paso, dec=0):
+            w = QtWidgets.QDoubleSpinBox()
+            w.setRange(lo, hi)
+            w.setDecimals(dec)
+            w.setSingleStep(paso)
+            w.setValue(v)
+            w.valueChanged.connect(lambda *_: self.revisar())
+            fila.addWidget(QtWidgets.QLabel(txt))
+            fila.addWidget(w)
+            return w
+        self.debajo = QtWidgets.QComboBox()
+        self.debajo.addItems(list(calc.DEBAJO))
+        fila.addWidget(QtWidgets.QLabel("Debajo de la vivienda"))
+        fila.addWidget(self.debajo)
+        self.td = num("Temperatura debajo °C", 20, -20, 30, 1)
+        self.rais = num("Aislante m²K/W", 0.75, 0, 6, 0.05, 2)
+        self.mortero = num("Mortero sobre el tubo mm", 45, 25, 95, 5)
+        lay.addLayout(fila)
+        self.tabla = QtWidgets.QTableWidget(0, len(self.CAB))
+        self.tabla.setHorizontalHeaderLabels(list(self.CAB))
+        self.tabla.verticalHeader().hide()
+        lay.addWidget(self.tabla, 3)
+        self.texto = QtWidgets.QTextEdit()
+        self.texto.setReadOnly(True)
+        lay.addWidget(self.texto, 2)
+        fila = QtWidgets.QHBoxLayout()
+        b = QtWidgets.QPushButton("Revisar otra vez")
+        b.clicked.connect(lambda *_: self.revisar())
+        self.b_traza = QtWidgets.QPushButton("Trazar y calcular")
+        self.b_traza.clicked.connect(lambda *_: self.trazar())
+        fila.addWidget(b)
+        fila.addWidget(self.b_traza)
+        lay.addLayout(fila)
+        self.salas, self.sueltas = preparar(planta)
+        self.debajo.currentIndexChanged.connect(lambda *_: self.revisar())
+        self.llenar()
+        self.revisar()
+
+    def elegir(self):
+        """Pregunta el archivo de cargas y lo lee."""
+        r, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Lista de cargas", "", "Cargas (*.xlsx *.csv *.txt)")
+        if r:
+            self.cargar(r)
+
+    def cargar(self, ruta):
+        """Lee las cargas y las casa con las salas."""
+        try:
+            self.salas, self.sueltas = preparar(self.planta, ruta)
+            self.b_cargas.setText("Cargas: " + os.path.basename(ruta))
+        except (tz.Duda, OSError, KeyError, ValueError) as e:
+            self.sueltas = [str(e)]
+        self.llenar()
+        self.revisar()
+
+    def llenar(self):
+        """Pone las salas en la tabla."""
+        t = self.tabla
+        t.setRowCount(len(self.salas))
+        for i, s in enumerate(self.salas):
+            for j, (v, marca) in enumerate(((bool(s.carga_W) and s.tipo not in auto.DE_PASO + auto.SIN_SUELO, True),
+                                            (s.nombre or f"Sala {s.n}", False), (f"{s.area_m2:.1f}", False),
+                                            (f"{s.carga_W:.0f}" if s.carga_W else "", False),
+                                            (f"{s.t_interior:.0f}" if s.t_interior else "", False), (s.tipo in auto.MOJADOS, True), (f"{acabado(s):.2f}".replace(".", ","), False))):
+                it = QtWidgets.QTableWidgetItem("" if marca else v)
+                if marca:
+                    it.setFlags(suelo.QtCore.Qt.ItemIsUserCheckable | suelo.QtCore.Qt.ItemIsEnabled)
+                    it.setCheckState(suelo.QtCore.Qt.Checked if v else suelo.QtCore.Qt.Unchecked)
+                t.setItem(i, j, it)
+        t.resizeColumnsToContents()
+
+    def leer_tabla(self):
+        """Lo que ha corregido el técnico, a las salas."""
+        si = suelo.QtCore.Qt.Checked
+        for i, s in enumerate(self.salas):
+            def txt(j, i=i):
+                return self.tabla.item(i, j).text().strip()
+            s.nombre = "" if txt(1) == f"Sala {s.n}" else txt(1)
+            s.tipo = auto.arq.room_kind(s.nombre) if s.nombre else None
+            s.carga_W, s.t_interior, s.r_acabado = (auto._numero(txt(j)) for j in (3, 4, 6))
+            if self.tabla.item(i, 5).checkState() == si:
+                s.tipo = "bano"
+            elif s.tipo in auto.MOJADOS:
+                s.tipo = "estar"
+            s.lleva = self.tabla.item(i, 0).checkState() == si
+
+    def revisar(self):
+        """Propone de nuevo con lo que hay y enseña dudas y avisos."""
+        self.leer_tabla()
+        self.p = auto.propon(self.salas, _modulo(self.marca.currentText()), quiere={s.n: s.lleva for s in self.salas})
+        dudas = [d for d in self.sueltas if any(s.carga_W for s in self.salas) or "Cargas" not in d] + self.p.dudas
+        if self.debajo.currentIndex() == 0:
+            dudas.append("¿Qué hay debajo de la vivienda? De eso depende el aislante mínimo.")
+        else:
+            r = calc.aislante_min(self.debajo.currentText(), self.td.value())
+            if self.rais.value() < r:
+                self.p.avisos.append(f"El aislante tiene {self.rais.value():.2f} m²K/W y hacen falta {r:.2f}.".replace(".", ",", 2))
+        if self.marca.currentText() == med.SIN_ELEGIR:
+            self.p.avisos.append("Sin fabricante: saldrán los planos y el cálculo, pero no las referencias ni los rollos.")
+
+        def lista(tit, xs, color):
+            if not xs:
+                return ""
+            return f"<p><b style='color:{color}'>{tit}</b></p><ul>" + "".join(f"<li>{suelo_html(x)}</li>" for x in xs) + "</ul>"
+        self.texto.setHtml((lista("Me falta saber", dudas, "#b3261e") or "<p><b>Lo tengo todo: puedo trazarlo.</b></p>")
+                           + lista("Ten en cuenta", self.p.avisos, "#7a5b00"))
+        self.b_traza.setEnabled(self.p.colector is not None and not dudas)
+
+    def trazar(self):
+        """Dibuja, calcula y ofrece la carpeta de entrega."""
+        dibujar(self.doc, self.planta, self.p, self.marca.currentText(),
+                {"Debajo": self.debajo.currentText(), "TemperaturaDebajo": self.td.value(), "ResistenciaAislante": self.rais.value(),
+                 "Mortero": self.mortero.value()})
+        suelo.rotular(self.doc)
+        self.accept()
+        c = QtWidgets.QFileDialog.getExistingDirectory(Gui.getMainWindow(), "Carpeta para planos, mediciones e IFC (cancelar: solo dibujar)")
+        if c:
+            r = entregar(self.doc, c)
+            av = [f"{x.nombre}: {a}" for _, q in suelo.calcular(self.doc) for x in q.circuitos for a in x.avisos]
+            QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAgua", "Hecho:\n" + "\n".join(os.path.basename(x) for x in r)
+                                              + ("\n\nRevisa:\n" + "\n".join(av) if av else ""))
+
+
+def suelo_html(s: str) -> str:
+    """Texto escapado para el cuadro (los nombres vienen del plano y de la lista)."""
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def start():
+    """Botón «Del plano y las cargas, todo»."""
+    doc = App.ActiveDocument
+    planta = floors.work_floor(doc, what="suelo radiante") if doc and floors.floors(doc) else None
+    if planta is None or not arq_tool.has_plan(planta):
+        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAgua", "Primero crea la planta y carga su plano en «Plantas y planos».")
+        return
+    Cuadro(doc, planta, Gui.getMainWindow()).exec()

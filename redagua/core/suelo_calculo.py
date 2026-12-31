@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Cálculo del suelo radiante en calefacción: emisión, impulsión, caudal y pérdida de carga. Sin FreeCAD ni Qt.
 
-PROVISIONAL. Método de la UNE-EN 1264 (tubo embebido en mortero, tipo A) **sin cotejar con el texto de la edición de 2022**:
+Cotejado el 2026-12-31 con la UNE-EN 1264, partes 2, 3 y 4 (edición de febrero de 2022). Tubo dentro del mortero (tipo A):
 
-* Constantes ``B``, ``ALFA``, ``SU0``, ``LU0`` y tabla ``AT``: anexo A de la UNE-EN 1264 tal como lo publica CYPE en su
-  «Cálculo de la instalación» de CYPECAD MEP (info.cype.com, consultado el 2026-12-31).
-* VERIFICAR con la norma: la fórmula de ``a_B``, el exponente de ``a_T``, la curva básica 8,92·Δθ^1,1 y la conductividad del
-  mortero (1,2 W/mK). Están escritas de memoria.
-* VERIFICAR: no se aplica el factor del diámetro del tubo (``a_D``) ni el del espesor de mortero (``a_U``), que sí están en la
-  norma: valen 1 con tubo de 20 mm y 45 mm de mortero. Con tubo de 16 la emisión real es algo menor.
+* Emisión: parte 2, fórmulas 4 a 9; pared del tubo, fórmula 26; tubo en régimen laminar, anexo B; tetones, fórmula 28.
+* Máximo del suelo: parte 2, fórmulas 19 a 21 (curva límite). No basta con la temperatura media: el punto más caliente queda
+  encima del tubo.
+* Impulsión, salto y caudal: parte 3, fórmulas 1, 13, 14 y 15. La fórmula 1 se resuelve exacta, en vez de con sus aproximaciones
+  8 a 11.
+* 350 mbar por circuito es un «no debería exceder» de la parte 3, 4.1.3.1: se avisa, no se impide.
+* Las tablas llevan solo los valores que hacen falta para calcular; el texto de la norma no está aquí.
 * La pérdida de carga la calcula «fluids» (Caleb Bell, MIT; copia en redagua/terceros): Darcy con el factor de Colebrook exacto,
   laminar por debajo de Re 2040, y las curvas con el método de Rennels. PENDIENTE: caudalímetro y válvula del colector.
 """
@@ -21,14 +22,40 @@ from typing import List, Sequence, Tuple
 from ..terceros.fluids.fittings import bend_rounded
 from ..terceros.fluids.friction import friction_factor
 
+NORMA = "UNE-EN 1264-2, -3 y -4:2022"
 B, ALFA, SU0, LU0 = 6.7, 10.8, 0.045, 1.0
-AT = ((0.0, 1.23), (0.05, 1.188), (0.10, 1.156), (0.15, 1.134))
-#: máximos publicados (Orkli 2017, que cita la UNE-EN 1264-2; Interempresas, sobre la edición de 2022). VERIFICAR
-SUELO_MAX = {"ocupada": 29.0, "baño": 33.0, "fachada": 35.0}
+#: tubo de referencia de la norma: conductividad (W/mK) y pared (m)
+TUBO_LAMBDA0, TUBO_PARED0 = 0.35, 0.002
+#: anexo B: W/m²K dentro del tubo, viscosidad (m²/s) y Reynolds desde el que se toma turbulento
+ALFA_TURB, ALFA_LAM, VISCOSIDAD, RE_LAMINAR = 2200.0, 200.0, 8.0e-7, 2320.0
+R_ACABADOS = (0.0, 0.05, 0.10, 0.15)
+A_T = (1.23, 1.188, 1.156, 1.134)
+PASOS = (0.05, 0.075, 0.10, 0.15, 0.20, 0.225, 0.30, 0.375)
+A_U = ((1.069, 1.056, 1.043, 1.037), (1.066, 1.053, 1.041, 1.035), (1.063, 1.05, 1.039, 1.0335), (1.057, 1.046, 1.035, 1.0305),
+       (1.051, 1.041, 1.0315, 1.0275), (1.048, 1.038, 1.0295, 1.026), (1.0395, 1.031, 1.024, 1.021), (1.03, 1.0221, 1.0181, 1.015))
+A_D = ((1.013, 1.013, 1.012, 1.011), (1.021, 1.019, 1.016, 1.014), (1.029, 1.025, 1.022, 1.018), (1.04, 1.034, 1.029, 1.024),
+       (1.046, 1.04, 1.035, 1.03), (1.049, 1.043, 1.038, 1.033), (1.053, 1.049, 1.044, 1.039), (1.056, 1.051, 1.046, 1.042))
+#: curva límite según el paso (filas) y mortero sobre el tubo / conductividad (columnas, m²K/W)
+SU_LAMBDA = (0.0208, 0.0292, 0.0375, 0.0458, 0.0542, 0.0625, 0.0708, 0.0792)
+B_G = ((91.5, 96.8, 100, 100, 100, 100, 100, 100), (83.5, 89.9, 96.3, 99.5, 100, 100, 100, 100),
+       (75.4, 82.9, 89.3, 95.5, 98.8, 100, 100, 100), (61.1, 69.2, 76.3, 82.7, 87.5, 91.8, 95.1, 97.8),
+       (48.2, 56.2, 63.1, 69.1, 74.5, 81.3, 86.4, 90.0), (42.5, 49.5, 56.5, 62.0, 67.5, 75.3, 81.6, 86.1),
+       (26.8, 31.6, 36.4, 41.5, 47.5, 57.5, 65.3, 72.4), (13.7, 15.5, 18.2, 21.5, 27.5, 40.0, 49.1, 58.3))
+N_G = ((0.005, 0.002, 0, 0, 0, 0, 0, 0), (0.021, 0.018, 0.011, 0.002, 0, 0, 0, 0), (0.043, 0.041, 0.033, 0.014, 0.005, 0, 0, 0),
+       (0.085, 0.082, 0.076, 0.055, 0.038, 0.024, 0.014, 0.006), (0.13, 0.129, 0.123, 0.105, 0.083, 0.057, 0.040, 0.028),
+       (0.154, 0.153, 0.146, 0.13, 0.11, 0.077, 0.056, 0.041), (0.253, 0.253, 0.245, 0.228, 0.195, 0.145, 0.114, 0.086),
+       (0.421, 0.421, 0.405, 0.385, 0.325, 0.230, 0.183, 0.142))
+#: °C del punto más caliente del suelo; en baños, grados por encima del aire
+SUELO_MAX, BANO_MAS = {"ocupada": 29.0, "fachada": 35.0}, 9.0
 DP_MAX_MBAR = 350.0
-#: HIPÓTESIS de partida, editables
-DEFAULTS = {"d_ext": 16.0, "espesor": 1.8, "mortero_m": 0.045, "lambda_mortero": 1.2, "salto_K": 5.0, "salto_min_K": 3.0,
-            "r_forjado": 0.25, "alfa_abajo": 5.9, "rugosidad_mm": 0.0015}
+R_ACABADO_MAX = 0.15
+MORTERO_MIN_M = 0.030
+#: qué hay debajo de la sala
+DEBAJO = ("Sin indicar", "Local calefactado", "Local sin calefactar o terreno", "Exterior")
+#: HIPÓTESIS de partida, editables: tubo, forjado y rugosidad. La conductividad del tubo (PE-X) y del mortero son de la norma.
+#: fraccion_tetones: volumen de los tetones en el mortero, PENDIENTE del fabricante del panel
+DEFAULTS = {"d_ext": 16.0, "espesor": 1.8, "lambda_tubo": 0.35, "mortero_m": 0.045, "lambda_mortero": 1.2, "fraccion_tetones": 0.0,
+            "lambda_tetones": 0.035, "salto_K": 5.0, "salto_min_K": 3.0, "r_forjado": 0.25, "r_techo": 0.17, "rugosidad_mm": 0.0015}
 FUENTE_DP = "fluids 1.3.1: Darcy-Colebrook y curvas por Rennels"
 
 
@@ -43,13 +70,17 @@ class Circuito:
     longitud_m: float
     carga_W: float
     t_interior: float = 20.0
-    r_acabado: float = 0.05          # m²K/W
+    r_acabado: float = 0.10          # m²K/W; 0,10 es lo que la norma asume para diseñar viviendas
     r_aislante: float = 0.75
     t_debajo: float = 20.0
     bano: bool = False
     curvas: Sequence[Tuple[float, float]] = ()   # (grados, radio en mm) de cada curva
+    mortero_m: float = 0.0           # mortero sobre el tubo; 0: el de los ajustes
+    debajo: str = "Local calefactado"
     # resultados
     q: float = 0.0                   # W/m² medios
+    q_limite: float = 0.0            # W/m² con el suelo a su temperatura máxima
+    laminar: bool = False
     retorno: float = 0.0
     caudal_kg_h: float = 0.0
     velocidad: float = 0.0
@@ -72,20 +103,71 @@ class Resultado:
     circuitos: List[Circuito] = field(default_factory=list)
 
 
-def _at(r: float) -> float:
-    if r <= 0:
-        return AT[0][1]
-    for (a, x), (b, y) in zip(AT, AT[1:]):
-        if r <= b:
-            return x + (y - x) * (r - a) / (b - a)
-    return AT[-1][1]
+def _entre(xs, ys, x: float) -> float:
+    """Interpolación lineal; fuera de la tabla, su extremo."""
+    if x <= xs[0]:
+        return ys[0]
+    for x0, x1, y0, y1 in zip(xs, xs[1:], ys, ys[1:]):
+        if x <= x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return ys[-1]
 
 
-def kh(paso_mm: float, r_acabado: float, s=None) -> float:
+def _tabla(tabla, columnas, paso: float, x: float) -> float:
+    return _entre(PASOS, [_entre(columnas, f, x) for f in tabla], paso)
+
+
+def _mortero(s) -> float:
+    """Conductividad del mortero, con sus tetones."""
+    v = s["fraccion_tetones"]
+    return (1 - v) * s["lambda_mortero"] + v * s["lambda_tetones"]
+
+
+def _comprueba(paso_mm: float, s) -> None:
+    """El método solo vale dentro de sus límites: fuera no se inventa nada."""
+    x = s["mortero_m"] / _mortero(s)
+    if not PASOS[0] <= paso_mm / 1000 <= PASOS[-1]:
+        raise ValueError(f"Paso de {paso_mm:.0f} mm: el cálculo de la norma va de 50 a 375 mm.")
+    if not SU_LAMBDA[0] <= x <= SU_LAMBDA[-1]:
+        raise ValueError(f"{s['mortero_m'] * 1000:.0f} mm de mortero sobre el tubo: el cálculo va de "
+                         f"{math.ceil(SU_LAMBDA[0] * _mortero(s) * 1000)} a {SU_LAMBDA[-1] * _mortero(s) * 1000:.0f} mm.")
+    if not 0.008 <= s["d_ext"] / 1000 <= 0.030:
+        raise ValueError("Diámetro del tubo fuera de la norma (8 a 30 mm).")
+
+
+def kh(paso_mm: float, r_acabado: float, s=None, laminar: bool = False) -> float:
     """Coeficiente K_H (W/m²K): potencia por grado de diferencia media entre agua y aire."""
     s = {**DEFAULTS, **(s or {})}
-    a_b = (1 / ALFA + SU0 / LU0) / (1 / ALFA + SU0 / s["lambda_mortero"] + r_acabado)
-    return B * a_b * _at(r_acabado) ** (1 - paso_mm / 75.0)
+    _comprueba(paso_mm, s)
+    t, d, pared, su = paso_mm / 1000, s["d_ext"] / 1000, s["espesor"] / 1000, s["mortero_m"]
+    prod = ((1 / ALFA + SU0 / LU0) / (1 / ALFA + su / _mortero(s) + r_acabado)
+            * _entre(R_ACABADOS, A_T, r_acabado) ** (1 - t / 0.075)
+            * _tabla(A_U, R_ACABADOS, t, r_acabado) ** (100 * (0.045 - su))
+            * _tabla(A_D, R_ACABADOS, t, r_acabado) ** (250 * (d - 0.020)))
+    extra = (math.log(d / (d - 2 * pared)) / (2 * s["lambda_tubo"])
+             - math.log(d / (d - 2 * TUBO_PARED0)) / (2 * TUBO_LAMBDA0))
+    if laminar:
+        extra += 1 / (ALFA_LAM * (d - 2 * pared)) - 1 / (ALFA_TURB * (d - 2 * TUBO_PARED0))
+    return prod / (1 / B + 1.1 / math.pi * prod * t * extra)
+
+
+def salto_limite(paso_mm: float, k: float, ti: float, suelo_max: float, s=None) -> float:
+    """Diferencia media entre agua y aire con la que el punto más caliente del suelo llega a ``suelo_max`` (curva límite)."""
+    s = {**DEFAULTS, **(s or {})}
+    _comprueba(paso_mm, s)
+    if suelo_max <= ti:
+        return 0.0
+    x, t = s["mortero_m"] / _mortero(s), paso_mm / 1000
+    phi = ((suelo_max - ti) / 9.0) ** 1.1
+    dt = phi * (_tabla(B_G, SU_LAMBDA, t, x) / k) ** (1 / (1 - _tabla(N_G, SU_LAMBDA, t, x)))
+    return min(dt, flujo_max(ti, suelo_max) / k)
+
+
+def aislante_min(debajo: str, t_debajo: float) -> float:
+    """Resistencia mínima del aislante (m²K/W) según lo que hay debajo."""
+    if debajo == DEBAJO[3]:
+        return 1.25 if t_debajo >= 0 else 1.5 if t_debajo >= -5 else 2.0
+    return 1.25 if debajo == DEBAJO[2] else 0.75
 
 
 def temperatura_suelo(q: float, ti: float) -> float:
@@ -94,7 +176,7 @@ def temperatura_suelo(q: float, ti: float) -> float:
 
 
 def flujo_max(ti: float, suelo_max: float) -> float:
-    """W/m² que da el suelo a su temperatura máxima."""
+    """W/m² de un suelo que estuviera entero a ``suelo_max`` (curva básica)."""
     return 8.92 * max(0.0, suelo_max - ti) ** 1.1
 
 
@@ -108,8 +190,12 @@ def salto_medio(tv: float, tr: float, ti: float) -> float:
 
 def _k_media(c: Circuito, s) -> float:
     f = min(c.area_fachada_m2, c.area_m2) if c.paso_fachada_mm else 0.0
-    return (kh(c.paso_mm, c.r_acabado, s) * (c.area_m2 - f)
-            + (kh(c.paso_fachada_mm, c.r_acabado, s) * f if f else 0.0)) / c.area_m2
+    return (kh(c.paso_mm, c.r_acabado, s, c.laminar) * (c.area_m2 - f)
+            + (kh(c.paso_fachada_mm, c.r_acabado, s, c.laminar) * f if f else 0.0)) / c.area_m2
+
+
+def _del_circuito(c: Circuito, s) -> dict:
+    return {**s, "mortero_m": c.mortero_m} if c.mortero_m else s
 
 
 def _biseca(f, lo: float, hi: float) -> float:
@@ -147,25 +233,43 @@ def perdida_mbar(m_kg_h: float, longitud_m: float, d_int_mm: float, t: float, cu
 
 
 def calcular(cs: Sequence[Circuito], impulsion: float = 0.0, ajustes=None) -> Resultado:
-    """Impulsión (la fija el circuito que más pide, sin contar baños, con el salto de diseño), caudales y pérdidas."""
+    """Impulsión (la fija el circuito que más pide, sin contar baños, con el salto de diseño), caudales y pérdidas.
+
+    Un circuito con poco caudal va en laminar y emite menos: se repite el cálculo hasta que no cambia ninguno más."""
     s = {**DEFAULTS, **(ajustes or {})}
     if not cs:
         raise ValueError("No hay circuitos que calcular.")
     sin = [c.nombre for c in cs if c.carga_W <= 0]
     if sin:
         raise ValueError("Falta la carga de calefacción de: " + ", ".join(sin) + ".")
+    for c in cs:
+        c.laminar = False
+    d_int = s["d_ext"] - 2 * s["espesor"]
+    while True:
+        r = _pasada(cs, impulsion, s)
+        nuevos = [c for c in cs if not c.laminar and c.velocidad * d_int / 1000 / VISCOSIDAD < RE_LAMINAR]
+        if not nuevos:
+            return r
+        for c in nuevos:
+            c.laminar = True
+
+
+def _pasada(cs: Sequence[Circuito], impulsion: float, s0) -> Resultado:
+    """Un cálculo completo con el régimen (laminar o no) que ya tiene cada circuito."""
     pide = {}
     for c in cs:
+        s = _del_circuito(c, s0)
         c.avisos, c.falta_W = [], 0.0
         k = _k_media(c, s)
-        q = c.carga_W / c.area_m2
         # el suelo no puede pasar de su máximo: ni el paso normal ni el de fachada
-        dt = q / k
-        topes = [flujo_max(c.t_interior, SUELO_MAX["baño" if c.bano else "ocupada"]) / kh(c.paso_mm, c.r_acabado, s)]
+        topes = [salto_limite(c.paso_mm, kh(c.paso_mm, c.r_acabado, s, c.laminar), c.t_interior,
+                              c.t_interior + BANO_MAS if c.bano else SUELO_MAX["ocupada"], s)]
         if c.area_fachada_m2 and c.paso_fachada_mm:
-            topes.append(flujo_max(c.t_interior, SUELO_MAX["fachada"]) / kh(c.paso_fachada_mm, c.r_acabado, s))
-        dt = min([dt] + topes)
-        pide[id(c)] = dt
+            topes.append(salto_limite(c.paso_fachada_mm, kh(c.paso_fachada_mm, c.r_acabado, s, c.laminar), c.t_interior,
+                                      SUELO_MAX["fachada"], s))
+        c.q_limite = k * min(topes)
+        pide[id(c)] = min([c.carga_W / c.area_m2 / k] + topes)
+    s = s0
     if impulsion <= 0:
         base = [c for c in cs if not c.bano] or list(cs)
         impulsion = max(c.t_interior + _biseca(lambda x, c=c: salto_medio(x + s["salto_K"], x, 0.0) - pide[id(c)], 0.01, 80)
@@ -175,6 +279,7 @@ def calcular(cs: Sequence[Circuito], impulsion: float = 0.0, ajustes=None) -> Re
         manda = "impulsión fijada por el técnico"
     d_int = s["d_ext"] - 2 * s["espesor"]
     for c in cs:
+        s = _del_circuito(c, s0)
         dt, k = pide[id(c)], _k_media(c, s)
         top = salto_medio(impulsion, impulsion - s["salto_min_K"], c.t_interior)
         por_agua = top < dt
@@ -184,27 +289,37 @@ def calcular(cs: Sequence[Circuito], impulsion: float = 0.0, ajustes=None) -> Re
         c.falta_W = falta if falta > 0.01 * c.carga_W else 0.0
         c.retorno = _biseca(lambda x, c=c, dt=dt: salto_medio(impulsion, x, c.t_interior) - dt,
                             c.t_interior + 0.01, impulsion - 0.5)
-        c.suelo = temperatura_suelo(kh(c.paso_mm, c.r_acabado, s) * dt, c.t_interior)
-        c.suelo_fachada = (temperatura_suelo(kh(c.paso_fachada_mm, c.r_acabado, s) * dt, c.t_interior)
+        c.suelo = temperatura_suelo(kh(c.paso_mm, c.r_acabado, s, c.laminar) * dt, c.t_interior)
+        c.suelo_fachada = (temperatura_suelo(kh(c.paso_fachada_mm, c.r_acabado, s, c.laminar) * dt, c.t_interior)
                            if c.area_fachada_m2 and c.paso_fachada_mm else 0.0)
-        ro = 1 / ALFA + c.r_acabado + s["mortero_m"] / s["lambda_mortero"]
-        ru = c.r_aislante + s["r_forjado"] + 1 / s["alfa_abajo"]
+        ro = 1 / ALFA + c.r_acabado + s["mortero_m"] / _mortero(s)
+        ru = c.r_aislante + s["r_forjado"] + s["r_techo"]
         abajo = max(0.0, (c.q * ro + c.t_interior - c.t_debajo) / ru)   # W/m² que se van hacia abajo
-        c.caudal_kg_h = (c.q + abajo) * c.area_m2 / (4186.0 * (impulsion - c.retorno)) * 3600
+        c.caudal_kg_h = (c.q + abajo) * c.area_m2 / (4190.0 * (impulsion - c.retorno)) * 3600
         c.dp_mbar, c.dp_curvas_mbar, c.velocidad, c.reynolds = perdida_mbar(
             c.caudal_kg_h, c.longitud_m, d_int, (impulsion + c.retorno) / 2, c.curvas, s["rugosidad_mm"])
         if c.falta_W:
             c.avisos.append(f"faltan {c.falta_W:.0f} W: " + ("más impulsión, menos paso u otro emisor" if por_agua else
-                                                              "el suelo ya está a su máximo, hace falta otro emisor"))
+                                                              "el suelo ya está a su máximo; junta el tubo o pon otro emisor"))
         if c.dp_mbar > DP_MAX_MBAR:
-            c.avisos.append(f"pérdida de carga de {c.dp_mbar:.0f} mbar, más de {DP_MAX_MBAR:.0f}: divide el circuito")
+            c.avisos.append(f"pérdida de carga de {c.dp_mbar:.0f} mbar; la norma recomienda no pasar de {DP_MAX_MBAR:.0f}: "
+                            "divide el circuito")
+        if c.r_acabado > R_ACABADO_MAX:
+            c.avisos.append("acabado del suelo de más de 0,15 m²K/W: fuera de la norma")
+        if s["mortero_m"] < MORTERO_MIN_M:
+            c.avisos.append("menos de 30 mm de mortero sobre el tubo: solo con un mortero especial y el visto bueno del proveedor")
+        if c.debajo == DEBAJO[0]:
+            c.avisos.append("di qué hay debajo de la sala, para comprobar el aislante")
+        pide_r = aislante_min(c.debajo, c.t_debajo)
+        if c.r_aislante < pide_r:
+            c.avisos.append(f"aislante de {c.r_aislante:.2f} m²K/W y hacen falta {pide_r:.2f}".replace(".", ","))
     peor = max(c.dp_mbar for c in cs)
     for c in cs:
         c.ajuste_mbar = peor - c.dp_mbar
     return Resultado(impulsion, sum(c.caudal_kg_h for c in cs), peor, manda, list(cs))
 
 
-CABECERA = ("Circuito", "Área m²", "Paso mm", "Tubo m", "W", "W/m²", "Suelo °C", "Retorno °C", "Caudal l/h", "Pérdida mbar",
+CABECERA = ("Circuito", "Área m²", "Paso mm", "Tubo m", "W", "W/m²", "Límite W/m²", "Suelo °C", "Retorno °C", "Caudal l/h", "Pérdida mbar",
             "Ajuste mbar", "Avisos")
 
 
@@ -219,6 +334,6 @@ def filas(r: Resultado) -> List[tuple]:
     for c in r.circuitos:
         paso = f"{c.paso_mm:.0f}" + (f"/{c.paso_fachada_mm:.0f}" if c.suelo_fachada else "")
         suelo = f"{c.suelo:.1f}" + (f"/{c.suelo_fachada:.1f}" if c.suelo_fachada else "")
-        out.append((c.nombre, f"{c.area_m2:.1f}", paso, f"{c.longitud_m:.0f}", f"{c.q * c.area_m2:.0f}", f"{c.q:.0f}", suelo,
+        out.append((c.nombre, f"{c.area_m2:.1f}", paso, f"{c.longitud_m:.0f}", f"{c.q * c.area_m2:.0f}", f"{c.q:.0f}", f"{c.q_limite:.0f}", suelo,
                     f"{c.retorno:.1f}", f"{caudal_l_h(r, c):.0f}", f"{c.dp_mbar:.0f}", f"{c.ajuste_mbar:.0f}", "; ".join(c.avisos)))
     return out

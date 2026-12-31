@@ -20,7 +20,7 @@ from .core import suelo_calculo as calc
 
 ROJO, AZUL = (0.86, 0.16, 0.12), (0.10, 0.40, 0.85)
 CALCULO, CIRCUITO, PENDIENTE = "RedAgua_Calculo", "RedAgua_Circuito", "PENDIENTE"
-AVISO = "Provisional: método de la UNE-EN 1264 sin cotejar con la edición de 2022"
+AVISO = f"Cálculo según {calc.NORMA}. La pérdida no incluye las válvulas del colector"
 
 
 def datos_circuito(r, c, salida: int, colector: str) -> Dict[str, object]:
@@ -42,6 +42,7 @@ def datos_tubo(c, sala: str, d_ext: float, espesor: float) -> Dict[str, object]:
             "Potencia_por_m2_W": round(c.q, 1), "Temp_interior_C": c.t_interior, "Temp_suelo_C": round(c.suelo, 1),
             "Temp_suelo_ventanal_C": round(c.suelo_fachada, 1) if c.suelo_fachada else "No tiene",
             "Resistencia_acabado_m2K_W": c.r_acabado, "Resistencia_aislante_m2K_W": c.r_aislante,
+            "Potencia_limite_por_m2_W": round(c.q_limite, 1), "Regimen": "Laminar" if c.laminar else "Turbulento o de transición",
             "Velocidad_ms": round(c.velocidad, 3), "Reynolds": round(c.reynolds),
             "DP_friccion_kPa": round((c.dp_mbar - c.dp_curvas_mbar) / 10, 2), "DP_accesorios_kPa": round(c.dp_curvas_mbar / 10, 2),
             "DP_tramo_kPa": round(c.dp_mbar / 10, 2), "DP_valvulas_colector_kPa": PENDIENTE, "Num_curvas": len(c.curvas)}

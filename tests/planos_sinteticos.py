@@ -133,3 +133,70 @@ def vivienda_suelo() -> str:
         e += line(W, (x, y), (11700, y))
     e += line(W, (0, 4400), (0, 5600)) + line(W, (11700, 4400), (11700, 5600))
     return make(e)
+
+
+def piso_suelo() -> str:
+    """Piso inventado de 14 × 9 m: pasillo de lado a lado, salón con ventanal, cocina con encimera en L (bloque), tres dormitorios, despacho, baño, y
+    baño del dormitorio principal con la puerta al dormitorio, y terraza. Sofá y cama dibujados, que no quitan tubo."""
+    W, D, M, T, V = "A-MUROS", "A-PUERTAS", "A-MOBILIARIO", "A-ROTULOS", "A-VENTANAS"
+    salas = {"SALON-COMEDOR": (0, 0, 6000, 3300), "COCINA": (6100, 0, 9600, 3300), "PASILLO": (0, 3400, 13700, 4500),
+             "DORMITORIO 1": (9700, 0, 13700, 3300), "DESPACHO": (0, 4600, 2400, 8000), "DORM. PPAL.": (2500, 4600, 6000, 9000),
+             "BAÑO 2": (6100, 4600, 8300, 6800), "BAÑO 1": (8400, 4600, 10600, 6800), "DORMITORIO 2": (10700, 4600, 13700, 8000)}
+    # puertas: (x, y) de la bisagra, dirección del hueco, dirección de la hoja, y grueso del muro que atraviesa (dx, dy)
+    hojas = [((4000, 3300), (1, 0), (0, -1), (0, 100)), ((8000, 3300), (1, 0), (0, -1), (0, 100)),
+             ((10000, 3300), (1, 0), (0, -1), (0, 100)), ((9000, 4600), (1, 0), (0, 1), (0, -100)),
+             ((11000, 4600), (1, 0), (0, 1), (0, -100)), ((1000, 4600), (1, 0), (0, 1), (0, -100)),
+             ((6100, 5200), (0, 1), (1, 0), (-100, 0)), ((4300, 4600), (1, 0), (0, 1), (0, -100))]
+    e = poly(W, [(-250, -250), (13950, -250), (13950, 9250), (-250, 9250)])
+    lados = []
+    for x0, y0, x1, y1 in salas.values():
+        lados += [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x0, y1), (x1, y1)), ((x0, y0), (x0, y1))]
+    huecos = []
+    for (x, y), u, h, g in hojas:
+        a, b = (x, y), (x + 800 * u[0], y + 800 * u[1])
+        for c in ((0, 0), g):
+            huecos.append(((a[0] + c[0], a[1] + c[1]), (b[0] + c[0], b[1] + c[1])))
+        for q in (a, b):
+            e += line(W, q, (q[0] + g[0], q[1] + g[1]))
+        fin = (x + 800 * h[0], y + 800 * h[1])
+        import math
+        a0, a1 = sorted(math.degrees(math.atan2(v[1], v[0])) % 360 for v in (u, h))
+        if a1 - a0 > 180:
+            a0, a1 = a1, a0
+        e += line(D, a, fin) + arc(D, a, 800, a0, a1)
+    for a, b in lados:
+        i = 0 if a[1] == b[1] else 1
+        cortes = sorted((p[i], q[i]) for p, q in huecos if p[1 - i] == q[1 - i] == a[1 - i] and p[i] >= a[i] and q[i] <= b[i])
+        t = a[i]
+        for c0, c1 in cortes + [(b[i], b[i])]:
+            if c0 > t:
+                e += line(W, (t, a[1]) if i == 0 else (a[0], t), (c0, a[1]) if i == 0 else (a[0], c0))
+            t = c1
+    e += poly(V, [(1500, -250), (4500, -250), (4500, 0), (1500, 0)]) + poly(V, [(11000, -250), (12200, -250), (12200, 0), (11000, 0)])
+    e += poly(M, [(8300, 7400), (8301, 7400)]) + poly(M, [(500, 500), (2900, 500), (2900, 1400), (500, 1400)])      # sofá
+    e += poly(M, [(3000, 7000), (4500, 7000), (4500, 9000), (3000, 9000)])                                          # cama
+    e += ent("INSERT", (8, M), (2, "ENCIMERA"), (10, 6100), (20, 0))
+    e += poly(M, [(6100, 6050), (6800, 6050), (6800, 6800), (6100, 6800)])                                          # ducha del baño 2
+    e += poly(M, [(8400, 6100), (10100, 6100), (10100, 6800), (8400, 6800)]) + poly(M, [(8600, 6250), (9900, 6250), (9900, 6650),
+                                                                                       (8600, 6650)])               # bañera
+    for n, (x0, y0, x1, y1) in salas.items():
+        e += text(T, (x0 + 500, (y0 + y1) / 2 + 300), n)
+    e += text(T, (6500, 8200), "TERRAZA")
+    b = ent("BLOCK", (8, "0"), (2, "ENCIMERA"), (10, 0), (20, 0)) + poly("0", [(0, 0), (3500, 0), (3500, 600), (0, 600)]) + \
+        poly("0", [(0, 600), (600, 600), (600, 2400), (0, 2400)]) + poly("0", [(1200, 100), (1900, 100), (1900, 500), (1200, 500)]) + \
+        ent("ENDBLK")
+    return make(e, b)
+
+
+CARGAS_PISO = """Local;Superficie (m²);T. int. (°C);Calefacción (W);Refrigeración (W)
+Salón comedor;19,8;21;1.650;2.900
+Cocina;11,6;20;620;1.100
+Dormitorio 1;13,2;20;740;900
+Dormitorio principal;15,4;20;910;980
+Dormitorio 2;10,2;20;690;720
+Baño 1;4,8;24;310;
+Baño 2;4,8;24;290;
+Despacho;8,2;20;480;500
+Pasillo;15,1;20;180;
+Total;103,1;;5.870;6.600
+"""

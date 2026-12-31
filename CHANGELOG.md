@@ -3,7 +3,8 @@
 ## Sin publicar: suelo radiante (rama suelo-radiante)
 
 - **Primer ambiente de RedAgua con herramientas: Suelo radiante** (Juancar: «poder dibujar las espirales en FreeCAD y los
-  colectores con todos los puertos»). PROVISIONAL: el cálculo no está cotejado con la UNE-EN 1264:2022.
+  colectores con todos los puertos»).
+  El cálculo está cotejado con la UNE-EN 1264, partes 2, 3 y 4 (2022).
   - Colector con dos clics y todos sus puertos; muebles y duchas sin tubo; espiral pinchando dentro de la sala y en su puerta,
     con la ida y el retorno hasta el colector sin cruces. Todo se rehace al cambiar el paso o mover un mueble.
   - Impulsión, caudal, temperatura del suelo, pérdida de carga y equilibrado por circuito. La pérdida (tubo y curvas) la
