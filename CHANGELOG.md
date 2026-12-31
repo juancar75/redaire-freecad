@@ -1,6 +1,6 @@
 # Cambios de RedAire
 
-## Sin publicar
+## 0.186.0 — 2026-12-31
 
 - **Medición de CLIMAVER según la UNE 92315:2022** (Juancar: «Hay que medir según UNE»). Cambia los m² de todas las redes
   de fibra (needs-engineering-review):

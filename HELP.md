@@ -80,7 +80,7 @@ Avisos: más de 18 m/s, clase de presión > 800 Pa (dato del fabricante; la UNE-
 (solo STAR), RITE con λ 0,032 (25 mm vale en interior; en exterior hace falta 40 mm) y retorno
 con fijación interior cada 400 mm. Soportes y refuerzos según el manual de montaje CLIMAVER
 2026 (pp. 89-92). Medición por la cara exterior según UNE 92315:2022 cap. 3 (tramos por su eje y piezas:
-codo por la cara exterior, reducción con la sección mayor, ramal hasta la cara del principal); el BC3 lleva la partida «Conducto CLIMAVER …» valorada con la lista de precios Isover
+codo por la cara exterior, reducción con la sección mayor, ramal hasta la cara exterior opuesta del principal, y los finales pasada la última rejilla; la norma no da fórmula para las tapas y no se suman); el BC3 lleva la partida «Conducto CLIMAVER …» valorada con la lista de precios Isover
 febrero 2026 (€/m² de panel con el rendimiento de pliegues y solapa; configuración
 `tarifa_paneles`) y el despiece, el panel en m² (añadir 10-15 % de merma en piezas
 irregulares). En 3D e IFC los tramos rectos van a medida exterior, sin IfcCovering (el panel es
