@@ -28,7 +28,7 @@ CIRCUIT_PSET = "RedAire_Circuito"
 
 # Decimales con que se escribe cada magnitud (terminación del nombre): los del informe o uno más, para que el IFC y
 # el informe den la misma cifra. Lo demás, 6 cifras significativas.
-DECIMALS = (("_Pa_m", 3), ("_m3h", 1), ("_Pa", 2), ("_kPa", 3), ("_ms", 2), ("_m", 2), ("_m2", 3), ("_kg", 1))
+DECIMALS = (("_Pa_m", 3), ("_m3h", 1), ("_Pa", 2), ("_kPa", 3), ("_ms", 2), ("_m", 2), ("_m2", 3), ("_kg", 1), ("_dBA", 1))
 
 
 def number_text(name: str, value: float) -> str:
