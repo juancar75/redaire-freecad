@@ -879,6 +879,12 @@ cada una es un IfcFan. El ventilador va inmerso F300 60 y la sala es E300 60, o 
 
 **RedAgua**: las tuberías de agua son un banco aparte, en el desplegable de bancos de FreeCAD (en preparación). En RedAire, un garaje no enseña las barras de climatización.
 
+**Bomba de calor y red general** (RedAgua, suelo radiante): después de trazar los circuitos, pincha dentro de la casa la pared de fachada donde va la
+unidad interior, con su depósito de ACS, y luego fuera, detrás de esa pared, donde va la exterior. Sale la máquina que hace falta (el calor que lleva el
+agua del suelo a la temperatura exterior de proyecto más el ACS del CTE), la ida y el retorno hasta cada colector con su diámetro, pérdida y aislamiento,
+las llaves, el vaso y el llenado. La unidad interior tiene que mirar a los colectores. En sus propiedades se cambian la máquina, los dormitorios y las
+alturas del tubo. La situación y el recorrido son una propuesta: léete los avisos antes de darla por buena.
+
 ## Numeración
 
 | Elemento | Al calcular | Al copiar |

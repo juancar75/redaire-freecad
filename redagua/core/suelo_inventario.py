@@ -26,10 +26,11 @@ TUBO, COLECTOR, RACOR, CABEZAL, TERMOSTATO, CAJA, MODULO, CABLE, PANEL, BANDA, M
     "tubo", "colector", "racor", "cabezal", "termostato", "caja", "modulo", "cable", "panel", "banda", "mortero")
 ARMARIO, MARCO, LLAVES, CURVA, JUNTA, FUNDA = "armario", "marco", "llaves", "curva", "junta", "funda"
 CONCEPTOS = (TUBO, RACOR, CURVA, FUNDA, COLECTOR, LLAVES, ARMARIO, MARCO, CABEZAL, TERMOSTATO, CAJA, MODULO, CABLE, PANEL, BANDA, JUNTA, MORTERO)
-UNIDAD = {TUBO: "m", CABLE: "m", BANDA: "m", JUNTA: "m", PANEL: "m²", MORTERO: "m³"}          # lo demás, en unidades
+UNIDAD = {TUBO: "m", CABLE: "m", BANDA: "m", JUNTA: "m", PANEL: "m²", MORTERO: "m³", "tuberia": "m", "aislante": "m"}          # lo demás, en unidades
 #: colores de lo que se dibuja con ``geo["solidos"]``: [(«prisma», contorno, z, alto, color) o («tubo», tramos, radio, color)]
 COLORES = {"naranja": (0.95, 0.50, 0.05), "morado": (0.55, 0.15, 0.65), "celeste": (0.35, 0.75, 0.90), "negro": (0.15, 0.15, 0.15), "chapa": (0.78, 0.80, 0.82),
-           "blanco": (0.97, 0.97, 0.97)}
+           "blanco": (0.97, 0.97, 0.97), "rojo": (0.86, 0.16, 0.12), "azul": (0.10, 0.40, 0.85), "azul_claro": (0.30, 0.65, 0.95), "laton": (0.80, 0.68, 0.38), "gris": (0.55, 0.60, 0.65),
+           "verde": (0.10, 0.50, 0.25), "acero": (0.70, 0.74, 0.78), "aislante": (0.35, 0.35, 0.38, 0.7)}                # el cuarto número, transparencia
 #: mm. HIPÓTESIS cuando el catálogo no lo da: banda (grueso y alto), junta (grueso y alto), armario (alto y fondo) y panel (base y tetones)
 MEDIDAS = {"banda": (10.0, 150.0), "junta": (10.0, 100.0), "armario": (930.0, 120.0), "panel": (24.0, 22.0)}
 EJE_TUBO = 55.0                                  # profundidad del eje del tubo bajo el suelo acabado
@@ -76,7 +77,12 @@ class Pieza:
     @property
     def unidad(self) -> str:
         """Unidad de su medición."""
-        return UNIDAD.get(self.tipo, "ud")
+        return UNIDAD.get(self.clase, "ud")
+
+    @property
+    def clase(self) -> str:
+        """Tipo sin su variante: «codo|32» es un codo."""
+        return self.tipo.split("|")[0]
 
 
 @dataclass

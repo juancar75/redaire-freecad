@@ -183,8 +183,9 @@ def _puntos(arq_, vs):
 
 
 def lamina(vs: Sequence[iv.Inventario], arquitectura: Sequence[Sequence[Pt]], info: Optional[Dict[str, str]] = None,
-           notas: Sequence[str] = ()) -> sheet.Sheet:
-    """Circuitos, colectores, termostatos y cables de una planta. ``arquitectura``: polilíneas ya en mm de modelo."""
+           notas: Sequence[str] = (), generador: Optional[Callable] = None, puntos: Sequence[Pt] = ()) -> sheet.Sheet:
+    """Circuitos, colectores, termostatos y cables de una planta. ``arquitectura``: polilíneas ya en mm de modelo. ``generador``: dibuja encima la
+    bomba de calor y su red (recibe la función de paso a papel), y ``puntos``, lo que tiene que caber además."""
     tablas = [t for v in vs for t in _tablas(v)] + _leyenda(vs)
     tablas += [(f"Rollos de {v.codigo}", ("Rollo", "Circuitos", "Sobra m"), [(f"{i}: {r.largo_m:.0f} m", ", ".join(n.split(" ")[0] for n, _ in r.cortes),
                 f"{r.sobrante_m:.0f}") for i, r in enumerate(v.rollos, 1)]) for v in vs if v.rollos]
@@ -201,6 +202,8 @@ def lamina(vs: Sequence[iv.Inventario], arquitectura: Sequence[Sequence[Pt]], in
                         out += [P("line", "RG_IDA" if i < 2 else "RG_RETORNO", [a, b]) for a, b in zip(q, q[1:])]
                 encima.append(_placa(T(c.geo["centro"]), c.codigo))
         out += _accesorios(vs, T)
+        if generador:
+            out += generador(T)
         for v in vs:
             for w in v.de(iv.CABLE):
                 out += _trazos([T(p[:2]) for p in w.geo["ruta"]], "RG_CABLE")
@@ -220,7 +223,7 @@ def lamina(vs: Sequence[iv.Inventario], arquitectura: Sequence[Sequence[Pt]], in
             encima.append(_donde_quepa([_placa((m[0] + s[0] * a + u[0] * b, m[1] + s[1] * a + u[1] * b), txt) for a in (base, base + 3, base + 6, base + 9)
                                         for b in (0, ancho * 0.6, -ancho * 0.6)], encima))
         return out + [p for g in encima for p in g]
-    return _monta((info or {}).get("plano", "Suelo radiante"), _puntos(arquitectura, vs), tablas, dibuja, info)
+    return _monta((info or {}).get("plano", "Suelo radiante"), _puntos(arquitectura, vs) + list(puntos), tablas, dibuja, info)
 
 
 def _unidad(a: Pt, b: Pt) -> Pt:
@@ -605,8 +608,10 @@ class _Dxf:
         return ruta
 
 
-def escribe_dxf(vs: Sequence[iv.Inventario], ruta: str, al_plano: Callable[[Pt], Pt] = lambda p: p) -> str:
-    """DXF en las coordenadas y unidades del plano de arquitectura, para ponerlo encima como referencia."""
+def escribe_dxf(vs: Sequence[iv.Inventario], ruta: str, al_plano: Callable[[Pt], Pt] = lambda p: p, encima: Optional[Callable] = None,
+                mas_tablas: Sequence[tuple] = ()) -> str:
+    """DXF en las coordenadas y unidades del plano de arquitectura, para ponerlo encima como referencia. ``encima(dxf, paso al plano, escala)`` añade lo de la
+    bomba de calor, y ``mas_tablas``, sus tablas."""
     M = al_plano
     k = math.dist(M((0.0, 0.0)), M((10000.0, 0.0))) / 10000.0
     d, h = _Dxf(k), 150.0 * k
@@ -712,10 +717,12 @@ def escribe_dxf(vs: Sequence[iv.Inventario], ruta: str, al_plano: Callable[[Pt],
                 ("REFERENCIA", t.datos["Referencia"])], 120 * k, r, 3)
     for v in vs:                                         # al final, para apartar sus placas de las de los termostatos
         _bloque_colector(d, v, {n: f"RG-{cod.cad(v.codigo)}-{n}" for n in POR_COLECTOR}, M, k, h, fondo, aparta)
+    if encima:
+        encima(d, M, k)
     if todos:
         q = [M(p) for p in todos]
         ts = [t for v in vs for t in _tablas(v) + [(f"Zonas de {v.codigo}", iv.CAB_ZONAS, iv.filas_zonas(v)),
-                                                   (f"Puertos de {v.codigo}", iv.CAB_PUERTOS, iv.filas_puertos(v))]]
+                                                   (f"Puertos de {v.codigo}", iv.CAB_PUERTOS, iv.filas_puertos(v))]] + list(mas_tablas)
         x0, alto = max(p[0] for p in q) + 2500.0 * k, max(p[1] for p in q)
         d.ents += [tablas if x == "RA_LEYENDA" else x for x in dxf_out._table(x0, alto, 100.0 * k, ts)]
     return d.escribe(ruta)

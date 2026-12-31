@@ -25,7 +25,7 @@ from ..core import suelo_inventario as iv
 from ..core import suelo_medicion as med
 from ..core import suelo_plano as plano
 from ..core import suelo_trazado as tz
-from . import suelo, suelo_piezas
+from . import generador, suelo, suelo_piezas
 
 V = App.Vector
 
@@ -136,6 +136,7 @@ def entregar(doc, carpeta: str, info=None) -> list:
     """Escribe en ``carpeta`` todo lo que se entrega y devuelve las rutas."""
     os.makedirs(carpeta, exist_ok=True)
     rutas, vs = [], suelo_piezas.inventarios(doc)
+    gs = suelo_piezas.con_generador(doc, vs)
 
     def ruta(n):
         rutas.append(os.path.join(carpeta, n))
@@ -153,26 +154,33 @@ def entregar(doc, carpeta: str, info=None) -> list:
                  "Termostatos y recorrido de su cable, propuestos: replantear en obra."]
         donde = f" · {f.Label}" if f else ""
         base = os.path.join(carpeta, "suelo_radiante" + sufijo)
-        rutas += plano.escribe_lamina(plano.lamina(ds, arq_, {**(info or {}), "plano": "Suelo radiante" + donde}, notas), base)
+        g = next((g for g in gs if g.planta == ds[0].planta), None)
+        if g:
+            notas.append(f"{g.codigo}, su unidad interior y la red general (trazo grueso), en la lámina «red general».")
+        rutas += plano.escribe_lamina(plano.lamina(ds, arq_, {**(info or {}), "plano": "Suelo radiante" + donde}, notas,
+                                                   **(generador.en_lamina(g) if g else {})), base)
+        if g:
+            rutas += generador.entregar(g, ds, arq_, info, carpeta, sufijo)
         rutas += plano.escribe_lamina(plano.lamina_panel(ds, arq_, info), os.path.join(carpeta, "panel_aislante" + sufijo))
         rutas += plano.escribe_lamina(plano.lamina_juntas(ds, arq_, info), os.path.join(carpeta, "plano_de_juntas" + sufijo))
         rutas += plano.escribe_lamina(plano.detalle(ds[0], info), os.path.join(carpeta, "seccion_del_suelo" + sufijo))
         for v in ds:
             rutas += plano.escribe_lamina(plano.esquema(v, info), os.path.join(carpeta, "esquema_" + v.codigo))
         rutas.append(plano.escribe_dxf(ds, base + "_sobre_plano.dxf",
-                                       (lambda p, f=f: arq_tool.to_dxf(f, [p])[0]) if f is not None else (lambda p: p)))
+                                       (lambda p, f=f: arq_tool.to_dxf(f, [p])[0]) if f is not None else (lambda p: p),
+                                       **(generador.en_dxf(g) if g else {})))
     for n, cab, filas in (("circuitos", iv.CAB_CIRCUITOS, iv.filas_circuitos), ("zonas", iv.CAB_ZONAS, iv.filas_zonas),
                           ("conexiones", iv.CAB_CONEXIONES, iv.filas_conexiones), ("puertos", iv.CAB_PUERTOS, iv.filas_puertos)):
         with open(ruta(n + ".csv"), "w", encoding="utf-8-sig", newline="") as fh:       # una sola tabla: se filtra por colector o sala
             w = csv.writer(fh, delimiter=";")
             w.writerow(cab)
             w.writerows(x for v in vs for x in filas(v))
-    ob = suelo.obras(doc, vs)
+    ob = suelo.obras(doc, vs, gs)
     med.escribe_csv(ob, ruta("materiales.csv"))
     suelo._bc3(ob, ruta("mediciones.bc3"))
-    fallos = suelo_piezas.revision(vs) + [f"{c.nombre}: {a}." for v in vs for c in v.resultado.circuitos for a in c.avisos]
+    fallos = suelo_piezas.revision(vs, gs) + [f"{c.nombre}: {a}." for v in vs for c in v.resultado.circuitos for a in c.avisos]
     try:
-        fallos += suelo.exportar_ifc(doc, ruta("suelo_radiante.ifc"), vs)["fallos"]
+        fallos += suelo.exportar_ifc(doc, ruta("suelo_radiante.ifc"), vs, gs)["fallos"]
     except ImportError as e:
         rutas.pop()
         fallos.append(str(e))

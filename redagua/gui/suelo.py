@@ -458,11 +458,13 @@ class Tabla(QtWidgets.QDialog):
 
 
 # ------------------------------------------------------------------ mediciones e IFC
-def obras(doc, vs=None) -> list:
-    """[(colector, materiales, rollos, fuente)] de cada colector con circuitos. ``vs``: sus inventarios, si ya están."""
-    from .suelo_piezas import inventarios
+def obras(doc, vs=None, gs=None) -> list:
+    """[(colector o bomba de calor, materiales, rollos, fuente)]. ``vs`` y ``gs``: sus inventarios y sus bombas de calor, si ya están."""
+    from .suelo_piezas import con_generador, inventarios
+    vs = inventarios(doc) if vs is None else vs
+    gs = con_generador(doc, vs) if gs is None else gs
     return [(v.codigo, v.materiales, v.rollos, v.catalogo.get("fuente") or "sin fabricante elegido: faltan referencias y rollos")
-            for v in (inventarios(doc) if vs is None else vs)]
+            for v in [*vs, *gs]]
 
 
 def _tabla(cabecera, filas, alto=None):
@@ -503,9 +505,10 @@ class Mediciones(QtWidgets.QDialog):
             lay.addWidget(f)
         lay.addWidget(QtWidgets.QLabel("<b>Cómo se ha medido</b>"))
         lay.addWidget(_tabla(med.CAB_CRITERIOS, med.filas_criterios([ms for _, ms, _, _ in obras_])), 2)
-        from .suelo_piezas import inventarios, revision
+        from .suelo_piezas import con_generador, inventarios, revision
+        vs = inventarios(App.ActiveDocument)
         lay.addWidget(QtWidgets.QLabel("<b>Identificación y conexiones</b>"))
-        lay.addWidget(_tabla(("Revisa",), [(x,) for x in revision(inventarios(App.ActiveDocument))] or [("Todo identificado y conectado",)]), 1)
+        lay.addWidget(_tabla(("Revisa",), [(x,) for x in revision(vs, con_generador(App.ActiveDocument, vs))] or [("Todo identificado y conectado",)]), 1)
         fila = QtWidgets.QHBoxLayout()
         for txt, ext, hace in (("Guardar para Excel (CSV)…", "csv", med.escribe_csv), ("Guardar para Presto (BC3)…", "bc3", _bc3)):
             b = QtWidgets.QPushButton(txt)
@@ -547,16 +550,17 @@ def mostrar_mediciones():
     d.exec()
 
 
-def exportar_ifc(doc, ruta: str, vs=None) -> dict:
+def exportar_ifc(doc, ruta: str, vs=None, gs=None) -> dict:
     """IFC con todo lo que hay en el inventario, y su comprobación: en «fallos», lo que falte o no cuadre con la medición."""
     from redaire.gui import openbim
     from ..ifc_suelo import comprobar, escribir
-    from .suelo_piezas import inventarios
+    from .suelo_piezas import con_generador, inventarios
     vs = inventarios(doc) if vs is None else vs
+    gs = con_generador(doc, vs) if gs is None else gs
     if not vs:
         raise ValueError("Faltan el colector o alguna sala.")
-    n = escribir(ruta, vs, openbim.export_context(doc))
-    n["fallos"] = comprobar(ruta, vs)
+    n = escribir(ruta, vs, openbim.export_context(doc), gs)
+    n["fallos"] = comprobar(ruta, [*vs, *gs])
     return n
 
 
@@ -827,6 +831,16 @@ def _auto():
     start()
 
 
+def _generador():
+    """La bomba de calor va después de los circuitos: de ellos salen el caudal, la temperatura y la potencia."""
+    if not any(json.loads(t.Circuitos or "[]") for t in de_tipo(App.ActiveDocument, Tubos)) if App.ActiveDocument else True:
+        QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAgua", "Primero traza el suelo radiante: de sus circuitos salen el caudal, la "
+                                          "temperatura del agua y la potencia que se le pide a la bomba de calor.")
+        return
+    from .generador import GeneradorTool
+    _abrir(GeneradorTool)
+
+
 def _mover_termostato():
     from .suelo_piezas import TermostatoTool
     _abrir(TermostatoTool)
@@ -847,6 +861,8 @@ def register() -> list:
                                         "quieres: su cable y su medición se rehacen", _mover_termostato),
         "RedAgua_SueloCalcular": _Cmd("RedAgua_SueloCalcular", "Calcular circuitos", "Impulsión, caudal, pérdida de carga y "
                                       "equilibrado de cada circuito", mostrar_calculo),
+        "RedAgua_BombaCalor": _Cmd("RedAgua_BombaCalor", "Bomba de calor y red general", "Dos clics: dónde va la unidad interior con su depósito "
+                                   "de ACS y dónde la exterior. Sale la red hasta los colectores", _generador),
         "RedAgua_SueloMedir": _Cmd("RedAgua_SueloMedir", "Mediciones y materiales", "Materiales del fabricante, reparto de los "
                                    "circuitos en rollos, CSV y BC3", mostrar_mediciones),
         "RedAgua_SueloIFC": _Cmd("RedAgua_SueloIFC", "Exportar IFC", "Circuitos y colectores con todos los datos del cálculo",

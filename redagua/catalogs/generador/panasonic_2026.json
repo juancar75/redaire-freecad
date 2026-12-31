@@ -1,0 +1,26 @@
+{
+  "fabricante": "Panasonic",
+  "fuente": "Panasonic Aquarea serie M T-CAP All in One (R290): tarifa España octubre 2026, catálogo 2026-27 (págs. 77, 79 y 142), manual de servicio PCZ2406001CE y manual de instalación de la unidad exterior. Consultado el 2026-12-31. La curva de la bomba está leída a ojo de su gráfica (manual de servicio, pág. 185). Los precios no están aquí.",
+  "maquinas": [
+    {"nombre": "Aquarea T-CAP serie M 12 kW trifásica", "ref": "WH-WXG12ME8", "pagina": 24, "P_menos7_kW": 12.0, "medidas_mm": [1200, 430, 1520], "peso_kg": 161, "sonido_dBA": 53,
+     "refrigerante": "R290, 1,78 kg", "electrica": "Trifásica; protección y cable: PENDIENTE"},
+    {"nombre": "Aquarea T-CAP serie M 16 kW trifásica", "ref": "WH-WXG16ME8", "pagina": 24, "P_menos7_kW": 16.0,
+     "medidas_mm": [1200, 430, 1520], "peso_kg": 165, "sonido_dBA": 57, "consumo_menos7_kW": {"35": 6.32, "45": 7.10, "55": 8.12}, "refrigerante": "R290, 1,78 kg",
+     "electrica": "Trifásica; protección de 25 A y cable de 5 x 2,5 mm² (tarifa y manual de servicio): a comprobar por el proyecto eléctrico"}],
+  "exterior": {"puertos": {"I": [430.6, 451.0], "R": [430.6, 251.0]}, "saliente_mm": 57, "medida": "R 1 1/4\"", "d_int_mm": 32, "largo_max_m": 30, "aislante_min_mm": 30,
+               "libre_mm": {"detras": 300, "delante": 1000}, "zona_R290_mm": {"delante_detras": 2200, "ancho": 3200}},
+  "interior": {"nombre": "Aquarea All in One serie M, 185 l, resistencia de 9 kW", "ref": "WH-ADC0316M9E82", "pagina": 24, "medidas_mm": [599.2, 602, 1642], "peso_kg": 89,
+               "electrica": "Trifásica; protección de 20 A y cable de 5 x 1,5 mm² (manual de servicio): a comprobar por el proyecto eléctrico",
+               "acs_l": 185, "scop_acs": 2.85, "vaso_l": 10, "precarga_bar": 1.0, "agua_propia_l": 5, "agua_max_l": 200, "caudal_prueba_l_min": 25, "resistencia_kW": 9,
+               "fondo_puertos_mm": 62.8, "puertos": {"RG": 74.6, "IG": 146.6, "IB": 218.6, "RB": 290.6, "AF": 488.1, "AC": 541.4}, "alto_puertos_mm": {"RG": 65, "IG": 115, "IB": 65, "RB": 115, "AF": 65, "AC": 115},
+               "medida": "R 1 1/4\"", "medida_acs": "R 3/4\"", "libre_mm": {"lados": 100, "delante": 700, "encima": 350},
+               "nota": "lleva dentro el depósito de ACS, la válvula de tres vías, la resistencia de apoyo y un vaso de 10 l; Panasonic dice que no necesita depósito de inercia (tarifa 2026, pág. 22)"},
+  "curva_bomba": {"24": 119, "30": 104, "35": 85, "40": 63, "48": 24},
+  "vaso": {"epsilon": 0.0219, "p1_kPa": 100, "p2_kPa": 400, "margen": 1.10, "fuente": "manual de instalación de la unidad exterior"},
+  "volumen_min_l": null,
+  "volumen_min_referencia": "50 l en la generación J de 12 y 16 kW",
+  "accesorios": {
+    "anticongelante": {"nombre": "Válvula anticongelante de 1\"", "ref": "PAW-A2W-AFVLV-1", "pagina": 56, "nota": "dos por sistema de 9 a 16 kW"},
+    "resistencia_bandeja": {"nombre": "Resistencia de la bandeja de la unidad exterior", "ref": "CZ-NE4P", "pagina": 56, "nota": "para que no se hiele el agua del desescarche"},
+    "soporte": {"nombre": "Base de suelo para la unidad exterior, 600 x 95 x 130 mm", "ref": "PAW-GRDBSE20", "pagina": 56, "alto_mm": 95, "nota": "500 kg; la tarifa no dice cuántas van por unidad: dos supuestas (HIPÓTESIS)"}}
+}

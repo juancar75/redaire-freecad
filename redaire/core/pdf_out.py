@@ -55,6 +55,12 @@ STYLE: Dict[str, Tuple[float, Tuple[float, float, float], object]] = {
     "RG_MORTERO": (0.13, (0.91, 0.90, 0.87), None),
     "RG_ACABADO": (0.13, (0.78, 0.62, 0.42), None),
     "RG_TUBO_FONDO": (0.13, (0.72, 0.72, 0.72), None),
+    "RG_RED_IDA": (0.35, (0.80, 0.12, 0.10), None),         # bomba de calor y red general (redagua/core/generador_plano.py)
+    "RG_RED_RETORNO": (0.35, (0.10, 0.35, 0.80), None),
+    "RG_ACS": (0.35, (0.92, 0.50, 0.08), None),
+    "RG_AGUA_FRIA": (0.35, (0.25, 0.62, 0.90), None),
+    "RG_EQUIPOS": (0.35, (0.10, 0.10, 0.10), None),
+    "RG_VALVULAS": (0.18, (0.05, 0.30, 0.15), None),
     "RG_LIBRE": (0.25, (0.55, 0.55, 0.55), None),
 }
 

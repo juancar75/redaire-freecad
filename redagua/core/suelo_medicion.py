@@ -51,10 +51,18 @@ CRITERIOS = {
     "aditivo": "volumen de mortero por la dosis del fabricante",
     "mortero": "superficie de la sala por el espesor total, diámetro del tubo incluido, también en los pasillos por los que pasan los tubos. Sin descontar tubo ni tetones",
 }
+#: bomba de calor y red general (core/generador.py)
+CRITERIOS.update({
+    "tuberia": "longitud del eje, de pieza a pieza y por el vértice de los codos, sin descontarlos. Recorrido propuesto; sin recortes, que van en la compra",
+    "aislante": "la misma longitud que su tubería, sin descontar accesorios ni llaves",
+    "codo": "unidades", "te": "unidades", "adaptador": "unidades, uno por cada extremo de tubo que va a una rosca",
+    "bomba": "unidades, con su bomba, su filtro y su válvula de seguridad incluidos", "interior": "unidades, con depósito, válvula de tres vías, resistencia y vaso incluidos",
+    **{k: "unidades" for k in ("llave", "anticongelante", "diferencial", "vaso", "llenado", "retencion", "reductora", "purgador", "pasamuros", "soporte", "bandeja")}, "cable_marcha": "longitud del recorrido propuesto. Sin puntas ni reserva"})
 
 
 def criterio(tipo: str) -> str:
     """Cómo se ha medido un tipo de pieza, sin atribuir a una norma lo que no dice."""
+    tipo = "cable_marcha" if tipo.startswith("cable|") else tipo.split("|")[0]
     return f"{CRITERIO_PROPIO}: {CRITERIOS[tipo]}." if tipo in CRITERIOS else ""
 
 
@@ -294,6 +302,14 @@ _ACCESORIOS = (("curva", "Curva guía del tubo", "ud"), ("funda", "Funda aislant
                ("armario", "Armario del colector", "ud"), ("marco", "Marco y puerta del armario", "ud"), ("junta", "Perfil de junta de movimiento", "m"))
 #: lo pequeño va en el BC3 dentro de la partida de lo que acompaña, como parte proporcional
 DENTRO_DE = {"racor": "tubo", "curva": "tubo", "funda": "tubo", "llaves": "colector", "marco": "armario", "aditivo": "mortero"}
+
+
+def padre(tipo: str) -> str:
+    """Tipo de la partida que lleva dentro a otra en el BC3, o cadena vacía. Los codos, tes y adaptadores, en la tubería de su diámetro."""
+    clase, _, clave = tipo.partition("|")
+    return "tuberia|" + clave.split("-")[0] if clase in ("codo", "te", "adaptador") else DENTRO_DE.get(tipo, "")
+
+
 #: por qué no lleva otras piezas que se ven en un suelo radiante
 NO_LLEVA = (("Codos", "cada circuito es un tubo continuo que se curva, sin uniones bajo el mortero"),
             ("Film de polietileno", "solo si puede subir humedad del forjado: a decidir en obra"))
@@ -408,6 +424,16 @@ def escribe_csv(obras: Sequence[Tuple[str, Sequence[Material], Sequence[Rollo], 
             w.writerows((nombre, m.concepto, c, _coma(q, 3), m.unidad) for m in ms for c, q in m.lineas)
 
 
+#: capítulos del BC3
+CAPITULOS = {"SR1#": "Suelo radiante", "SR2#": "Bomba de calor, ACS y red general"}
+_DEL_GENERADOR = ("anticongelante", "diferencial", "llenado", "retencion", "reductora", "purgador", "pasamuros", "soporte", "bandeja")
+
+
+def capitulo(tipo: str) -> str:
+    """En qué capítulo del BC3 va un material."""
+    return "SR2#" if "|" in tipo or tipo in _DEL_GENERADOR else "SR1#"
+
+
 def bc3(obras: Sequence[Tuple[str, Sequence[Material], Sequence[Rollo], str]], titulo: str = "Suelo radiante",
         fecha: Optional[_dt.date] = None) -> str:
     """BC3 (FIEBDC-3) sin precios: una partida por material principal, con su línea de medición por circuito o sala y su descompuesto. Lo que lo
@@ -420,12 +446,14 @@ def bc3(obras: Sequence[Tuple[str, Sequence[Material], Sequence[Rollo], str]], t
     for nombre, ms, _, _ in obras:
         tipos = {m.tipo for m in ms if m.medicion}
         for m in ms:
-            if m.medicion and DENTRO_DE.get(m.tipo) not in tipos:
+            if m.medicion and padre(m.tipo) not in tipos:
                 partidas.setdefault((m.tipo, m.concepto, m.referencia, m.unidad), []).append((nombre, m, [
-                    x for x in ms if x.medicion and DENTRO_DE.get(x.tipo) == m.tipo] if m.tipo else []))
+                    x for x in ms if x.medicion and padre(x.tipo) == m.tipo] if m.tipo else []))
+    caps = [c for c in CAPITULOS if any(capitulo(k[0]) == c for k in partidas)] or ["SR1#"]
     out = [f"~V|RedIFC|FIEBDC-3/2002|RedAgua {__version__}|{_clean(titulo)}|ANSI|", "~K|\\2\\3\\4\\2\\2\\2\\2\\EUR\\|0|",
-           f"~C|RAIZ##||{_clean(titulo)}|0|{d}|0|", "~D|RAIZ##|SR1#\\1\\1\\|", f"~C|SR1#||Suelo radiante|0|{d}|0|"]
-    cuerpo, hijos, simples = [], "", {}
+           f"~C|RAIZ##||{_clean(titulo)}|0|{d}|0|", "~D|RAIZ##|" + "".join(f"{c}\\1\\1\\" for c in caps) + "|"]
+    out += [f"~C|{c}||{_clean(CAPITULOS[c])}|0|{d}|0|" for c in caps]
+    cuerpo, hijos, simples = [], dict.fromkeys(caps, ""), {}
 
     def ref_de(r):
         return f"Referencia: {r}" if r != "—" else "sin referencia de fabricante"
@@ -435,14 +463,17 @@ def bc3(obras: Sequence[Tuple[str, Sequence[Material], Sequence[Rollo], str]], t
         if (con, ref, ud) not in simples:
             simples[(con, ref, ud)] = f"SRM.{len(simples) + 1:02d}"
         return simples[(con, ref, ud)]
-    for i, ((tipo, con, ref, ud), usos) in enumerate(partidas.items(), 1):
-        cod = f"SR1.{i:02d}"
+    van = dict.fromkeys(caps, 0)
+    for (tipo, con, ref, ud), usos in partidas.items():
+        cap = capitulo(tipo)
+        van[cap] += 1
+        cod = f"{cap[:-1]}.{van[cap]:02d}"
         lineas = [(f"{nombre}: {c}" if len(obras) > 1 and "." not in c.split(" ")[0] else c, round(q, 3)) for nombre, m, _ in usos for c, q in m.lineas]
         total = sum(q for _, q in lineas)
         partes: Dict[tuple, float] = {}
         for x in (x for _, _, xs in usos for x in xs):
             partes[(x.concepto, x.referencia, x.unidad)] = partes.get((x.concepto, x.referencia, x.unidad), 0.0) + x.medicion
-        hijos += f"{cod}\\1\\{_num(total)}\\"
+        hijos[cap] += f"{cod}\\1\\{_num(total)}\\"
         desc = "".join(f"{simple(*k)}\\1\\{q:.4f}\\" for k, q in [((con, ref, ud), 1.0)] + [(k, v / total) for k, v in partes.items()])
         incluye = "; ".join(f"{c}, {_coma(v, 2)} {u} ({ref_de(r)})" for (c, r, u), v in partes.items())
         cuerpo += [f"~C|{cod}|{ud.replace('²', '2').replace('³', '3')}|{_clean(con)}|0|{d}|0|", f"~D|{cod}|{desc}|",
@@ -450,6 +481,6 @@ def bc3(obras: Sequence[Tuple[str, Sequence[Material], Sequence[Rollo], str]], t
                    f"{_clean('; '.join(dict.fromkeys(m.nota for _, m, _ in usos if m.nota)))}"
                    f"{_clean('. Incluida la parte proporcional de: ' + incluye) if incluye else ''}"
                    f"{_clean('. ' + criterio(tipo)) if criterio(tipo) else ''}|",
-                   f"~M|SR1#\\{cod}||{_num(total)}|" + "".join(f"\\{_clean(c)}\\1\\{_num(q)}\\\\\\" for c, q in lineas) + "|"]
+                   f"~M|{cap}\\{cod}||{_num(total)}|" + "".join(f"\\{_clean(c)}\\1\\{_num(q)}\\\\\\" for c, q in lineas) + "|"]
     cuerpo += [f"~C|{c}|{ud.replace('²', '2').replace('³', '3')}|{_clean(con + (' · ' + ref if ref != '—' else ''))}|0|{d}|3|" for (con, ref, ud), c in simples.items()]
-    return "\r\n".join(out + [f"~D|SR1#|{hijos}|"] + cuerpo) + "\r\n"
+    return "\r\n".join(out + [f"~D|{c}|{hijos[c]}|" for c in caps] + cuerpo) + "\r\n"

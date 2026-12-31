@@ -156,8 +156,15 @@ def inventarios(doc) -> list:
     return [iv.inventario(g) for g in gs]
 
 
-def revision(vs) -> list:
+def con_generador(doc, vs) -> list:
+    """Bombas de calor del proyecto (``gui/generador.py``), con los puertos de ``vs`` ya conectados a su red general."""
+    from . import generador
+    return generador.generadores(doc, vs)
+
+
+def revision(vs, gs=()) -> list:
     """Avisos de identificación, regulación y puertos."""
+    vs = list(vs) + list(gs)
     return iv.revisa(vs) + [f"{v.codigo}: {a}" for v in vs for a in v.avisos] + [f"Sin conectar, {q}: {e}" for q, e in iv.sin_conectar(vs) if e != iv.LIBRE]
 
 
@@ -173,7 +180,11 @@ def _forma(p, obj) -> None:
                 grupos.append(([Part.Face(Part.makePolygon(q + q[:1])).extrude(V(0, 0, s[3]))], iv.COLORES[s[4]]))
             else:
                 grupos.append((_solidos(s[1], s[2]), iv.COLORES[s[3]]))
+        claro = max([c[3] for _, c in grupos if len(c) > 3], default=0)
+        grupos = [(g, c[:3]) for g, c in grupos]
         suelo._pinta(obj, grupos)
+        if vo and claro:
+            vo.Transparency = int(claro * 100)           # el aislamiento: que se vea su tubo
         if vo and grupos:
             vo.ShapeColor = grupos[0][1]
             if p.tipo in (iv.BANDA, iv.JUNTA):           # finas: con su borde grueso se ven de lejos
@@ -263,17 +274,19 @@ def pide_poner_al_dia(doc) -> None:
 
 def poner_al_dia(doc) -> list:
     """Crea, cambia o quita los objetos de cada pieza para que digan lo del inventario, pone los rótulos y devuelve los inventarios."""
+    from . import generador
     if _en_marcha["haciendo"]:
         return []
     _en_marcha["haciendo"] = True
     try:
         _propone_termostatos(doc)
         vs = inventarios(doc)
+        gs = con_generador(doc, vs)
         hay = {o.Clave: o for o in suelo.de_tipo(doc, Pieza)}
         usados, de_col = set(), {}
-        for v in vs:
+        for v in vs + gs:
             for p in v.piezas:
-                if p.tipo not in TIPOS:
+                if p.tipo not in TIPOS and (v in vs or "solidos" not in p.geo):
                     continue
                 clave = f"{p.tipo}|{p.id}"
                 usados.add(clave)
@@ -310,19 +323,25 @@ def poner_al_dia(doc) -> list:
             g.Label = f"{v.codigo} · circuitos y regulación"
             if set(g.Group) != set(de_col[v.id]):
                 g.Group = de_col[v.id]
-        for o in [o for o in doc.Objects if o.Name.startswith("RedAgua_Grupo_") and o.Name[14:] not in {v.id for v in vs}]:
+        for v in gs:
+            g = doc.getObject("RedAgua_Grupo_" + v.id) or doc.addObject("App::DocumentObjectGroup", "RedAgua_Grupo_" + v.id)
+            g.Label = f"{v.codigo} · bomba de calor, ACS y red general"
+            if set(g.Group) != set(de_col[v.id]):
+                g.Group = de_col[v.id]
+        for o in [o for o in doc.Objects if o.Name.startswith("RedAgua_Grupo_") and o.Name[14:] not in {v.id for v in vs + gs}]:
             doc.removeObject(o.Name)
         if App.GuiUp and vs:                             # lo que se ve es cada circuito; la sala y los tubos quedan para editar
             for o in suelo.de_tipo(doc, suelo.Tubos) + suelo.de_tipo(doc, suelo.Sala):
                 o.ViewObject.Visibility = o.Shape.isNull() or not o.Estado.startswith(("Correcto", "Atraviesan", "Quedan", "Hay"))
-        rotular(doc, vs)
+        rotular(doc, vs, gs)
+        generador.apunta(doc, gs)
         doc.recompute()
         return vs
     finally:
         _en_marcha["haciendo"] = False
 
 
-def rotular(doc, vs) -> None:
+def rotular(doc, vs, gs=()) -> None:
     """Solo códigos cortos sobre la planta; lo demás va en la tabla, para que el plano quede limpio."""
     for o in [o for o in doc.Objects if o.Name.startswith("RedAgua_Rotulo")]:
         doc.removeObject(o.Name)
@@ -343,6 +362,11 @@ def rotular(doc, vs) -> None:
         r = v.planta_colector
         s = (r[1][0] - r[2][0], r[1][1] - r[2][1])
         pon((r[0][0] + r[1][0]) / 2 + s[0], (r[0][1] + r[1][1]) / 2 + s[1], v.zonas[0].z + 1100, " + ".join([v.codigo] + [x.codigo for x in v.de(iv.CAJA) + v.de(iv.MODULO)]))
+    for g in gs:                                         # las dos unidades; cada tramo lleva su código en el objeto y en su lámina
+        for c in ("BC1", "UI1"):
+            p = g.pieza(c)
+            q = p.geo["planta"]
+            pon(sum(a[0] for a in q) / len(q), sum(a[1] for a in q) / len(q), max(k[2] + k[3] for k in p.geo["solidos"] if k[0] == "prisma") + 200, c)
 
 
 class TermostatoTool(suelo._Clics):

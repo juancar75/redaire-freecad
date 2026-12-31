@@ -44,6 +44,11 @@
     la sala lleva un circuito más. Se avisa como criterio suyo, no como fallo de norma.
   - **Bornes y módulo de la caja**: cada cabezal con su borne (01a, 01b, 02a…), sin partir un canal doble entre dos salas. Si no caben,
     se añade el módulo que amplía la caja (Uponor, M-242) en el plano, el DXF, la medición, el BC3 y el IFC.
+  - **Bomba de calor, ACS y red general** (Juancar: «¿Y la bomba de calor?»; el ACS, con la misma máquina). Botón nuevo con dos clics: unidad
+    interior y exterior. Elige la potencia con el calor que lleva el agua del suelo, no con la suma de las salas, más el ACS del CTE DB-HE; traza
+    la ida y el retorno hasta cada colector y calcula diámetro, pérdida, aislamiento (RITE), agua, vaso (UNE 100155) y bomba. Panasonic T-CAP serie M
+    y tubo Uponor. Tres láminas (planta, detalle y esquema de principio), DXF, tablas, capítulo propio en el BC3 e IFC, con los mismos códigos. Lo
+    que el fabricante no publica sale PENDIENTE. Prueba en FreeCAD real: `generador_real.py`.
 
 ## 0.188.0 — 2026-12-31
 
