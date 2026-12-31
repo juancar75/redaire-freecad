@@ -570,6 +570,6 @@ Normativa: UNE-EN 1505/1506 (medidas), SMACNA Duct Design 1990 (pérdidas), SMAC
 
 *RedAire → Buscar actualizaciones* consulta la versión de RedIFC publicada en GitHub y, si hay una nueva, la descarga e instala (guarda antes una copia de la versión actual). Después reinicia FreeCAD.
 
-No hace falta token: el repositorio es público. Solo si fuera privado pediría una vez un token de GitHub de solo lectura (*Settings → Developer settings → Fine-grained tokens*, repositorio *redaire-freecad*, permiso *Contents: Read-only*). Se guarda en las preferencias de FreeCAD.
+No hace falta token: el repositorio es público. Solo si fuera privado pediría una vez un token de GitHub de solo lectura (*Settings → Developer settings → Fine-grained tokens*, repositorio *redifc*, permiso *Contents: Read-only*). Se guarda en las preferencias de FreeCAD.
 
 Si instalaste RedIFC clonando el repositorio con git, actualiza con *git pull* o GitHub Desktop.

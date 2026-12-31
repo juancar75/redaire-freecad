@@ -21,7 +21,7 @@ from typing import Optional, Tuple
 
 from . import CONJUNTO, __version__
 
-REPO = "juancar75/redaire-freecad"     # si se renombra en GitHub, GitHub reenvía desde este nombre (301)
+REPO = "juancar75/redifc"     # antes redaire-freecad: GitHub reenvía desde ese nombre (301); no crear otro repositorio con él
 REPO_NAME = REPO.split("/")[1]
 API = f"https://api.github.com/repos/{REPO}"
 TIMEOUT = 15
