@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import csv
 import io
+import itertools
 import math
 import re
 import zipfile
@@ -23,6 +24,7 @@ from xml.etree import ElementTree
 
 from redaire.core import arq, plano_locales
 
+from . import suelo_regulacion as reg
 from . import suelo_trazado as tz
 
 Pt = Tuple[float, float]
@@ -62,6 +64,7 @@ class SalaPlano:
     paso: float = 0.0
     ventanal: str = "Ninguna"
     paso_ventanal: float = 0.0
+    termostato: Optional[Tuple[Pt, Pt]] = None           # punto de la pared y sentido hacia dentro
 
 
 @dataclass
@@ -74,11 +77,20 @@ class Carga:
 
 
 @dataclass
+class ColectorPlano:
+    """Un colector propuesto y las salas que lleva (su número)."""
+    punto: Pt
+    sentido: Pt
+    salas: List[int] = field(default_factory=list)
+
+
+@dataclass
 class Propuesta:
     """Lo que se va a dibujar."""
     salas: List[SalaPlano]
-    colector: Optional[Pt] = None
+    colector: Optional[Pt] = None                        # el primero de ``colectores``
     sentido: Pt = (1.0, 0.0)
+    colectores: List[ColectorPlano] = field(default_factory=list)
     muros: List[Tuple[Pt, Pt]] = field(default_factory=list)
     dudas: List[str] = field(default_factory=list)
     avisos: List[str] = field(default_factory=list)
@@ -423,10 +435,10 @@ def _candidatos(salas, puertas, ancho: float) -> List[Tuple[Pt, Pt]]:
 
 
 def propon(salas: List[SalaPlano], modulo_mm: float = 0.0, colector: Optional[Tuple[Pt, Pt]] = None, longitud_max: float = 120.0,
-           ajustes=None, quiere: Optional[Dict[int, bool]] = None) -> Propuesta:
+           ajustes=None, quiere: Optional[Dict[int, bool]] = None, n_colectores: int = 0) -> Propuesta:
     """Qué salas llevan tubo, su paso y su entrada, y el sitio del colector con menos tubo y sin atravesar paredes. ``modulo_mm``: el de
     los tetones del panel (los pasos serán múltiplos). ``colector``: (punto, sentido) si ya lo ha dicho el técnico. ``quiere``: sala →
-    si lleva suelo radiante, cuando lo ha dicho el técnico."""
+    si lleva suelo radiante, cuando lo ha dicho el técnico. ``n_colectores``: 0, los que hagan falta."""
     a = {**DEFAULTS, **(ajustes or {})}
     if modulo_mm:
         a.update(pasos=tuple(modulo_mm * k for k in (1, 2, 3)), paso=modulo_mm * 2, paso_mojado=modulo_mm)
@@ -483,38 +495,102 @@ def propon(salas: List[SalaPlano], modulo_mm: float = 0.0, colector: Optional[Tu
             p.dudas.append(f"{s.nombre}: {e}")
     if len(datos) < len(mias):
         return p
-    n = sum(len(x.espirales) for x in datos)
-    if n > a["salidas_max"]:
-        p.dudas.append(f"Salen {n} circuitos y un colector lleva como mucho {a['salidas_max']}: ¿dónde pongo el segundo?")
-        return p
-    m = tz.COLECTOR
-    ancho = (n - 1) * m["entre_salidas"] + 2 * m["extremo"] + 160
+    for s in mias:
+        mojado = s.tipo in MOJADOS
+        s.termostato = reg.sitio_termostato(s.contorno, s.entrada, [(q.centro, q.ancho) for q in s.puertas], s.ventanas, s.muebles)
+        if s.termostato is None:
+            p.avisos.append(f"{s.nombre}: no encuentro pared libre para el termostato. Colócalo tú.")
+        elif mojado:
+            p.avisos.append(f"{s.nombre}: el termostato queda propuesto dentro. Comprueba los volúmenes de baño del REBT (ITC-BT-27) o ponlo fuera con sonda.")
+    n, tope = sum(len(x.espirales) for x in datos), int(a["salidas_max"])
+    nc = max(n_colectores, math.ceil(n / tope))
     if colector:
-        p.colector, p.sentido = colector
-        return p
+        if nc > 1:
+            p.dudas.append(f"Salen {n} circuitos y un colector lleva como mucho {tope}: ¿dónde pongo el segundo?")
+            return p
+        p.colectores = [ColectorPlano(*colector, [s.n for s in mias])]
+    else:
+        p.colectores = _colectores(p, mias, datos, puertas, paso_, nc, a)
+    if p.colectores:
+        p.colector, p.sentido = p.colectores[0].punto, p.colectores[0].sentido
+        if nc > 1 and n_colectores < nc:
+            p.avisos.append(f"Salen {n} circuitos y un colector lleva como mucho {tope}: reparto las salas en {nc} colectores.")
+    return p
+
+
+def _ancho(n: int) -> float:
+    """Pared que ocupa un colector de ``n`` salidas (mm)."""
+    return (max(n, 2) - 1) * tz.COLECTOR["entre_salidas"] + 2 * tz.COLECTOR["extremo"] + 160
+
+
+def _reparte(datos, sitios, tope: int) -> Optional[List[List[int]]]:
+    """Salas (índices) de cada sitio: cada una al más cercano mientras quepan sus circuitos; primero, las que más pierden si cambian."""
+    dist = [[abs(x.entrada[0] - q[0]) + abs(x.entrada[1] - q[1]) for q, _ in sitios] for x in datos]
+    libre, out = [tope] * len(sitios), [[] for _ in sitios]
+
+    def pierde(i):
+        d = sorted(dist[i])
+        return -(d[1] - d[0]) if len(d) > 1 else 0.0
+    for i in sorted(range(len(datos)), key=pierde):
+        k = len(datos[i].espirales)
+        for j in sorted(range(len(sitios)), key=lambda j: dist[i][j]):
+            if libre[j] >= k:
+                libre[j] -= k
+                out[j].append(i)
+                break
+        else:
+            return None
+    return [sorted(x) for x in out] if all(out) else None
+
+
+def tubos_de(conexiones) -> List[List[Pt]]:
+    """Los tubos ya trazados, como obstáculos para el colector siguiente."""
+    return [list(q) for c in conexiones for q in (c.ida, c.retorno)]
+
+
+def _colectores(p: Propuesta, mias, datos, puertas, paso_, nc: int, a) -> List[ColectorPlano]:
+    """Los ``nc`` colectores con menos pasamuros y menos tubo: tantea sitios por distancia a las puertas y traza de verdad los mejores."""
+    n, tope = sum(len(x.espirales) for x in datos), int(a["salidas_max"])
+    ancho = _ancho(n if nc == 1 else min(tope, math.ceil(n / nc) + 2))
     cand = _candidatos(paso_, puertas, ancho)
     if not cand:
         p.dudas.append(f"No hay en los pasillos una pared libre de {ancho / 1000:.2f} m para el colector: ¿dónde lo pongo?")
-        return p
-    # primero por distancia a las puertas; luego se trazan de verdad unos cuantos bien separados
-    pesos = [(sum(len(x.espirales) * (abs(x.entrada[0] - q[0]) + abs(x.entrada[1] - q[1])) for x in datos), q, v) for q, v in cand]
+        return []
+    if nc > 1:                                       # que las combinaciones no se disparen
+        tam = {2: 60, 3: 24}.get(nc, 12)
+        cand = cand[::max(1, math.ceil(len(cand) / tam))]
+    pesos = []
+    for sitios in itertools.combinations(cand, nc):
+        if any(math.dist(x[0], y[0]) < ancho + 400 for x, y in itertools.combinations(sitios, 2)):
+            continue
+        rep = _reparte(datos, sitios, tope)
+        if rep:
+            pesos.append((sum(len(datos[i].espirales) * (abs(datos[i].entrada[0] - q[0]) + abs(datos[i].entrada[1] - q[1]))
+                              for (q, _), ii in zip(sitios, rep) for i in ii), sitios, rep))
     elegidos: List[tuple] = []
     for w in sorted(pesos, key=lambda w: w[0]):
-        if all(math.dist(w[1], e[1]) > 700 or w[2] != e[2] for e in elegidos):
+        if all(any(math.dist(x[0], y[0]) > 700 or x[1] != y[1] for x, y in zip(w[1], e[1])) for e in elegidos):
             elegidos.append(w)
+            if len(elegidos) == int(a["candidatos"]):
+                break
     mejor = None
-    for _, q, v in elegidos[:int(a["candidatos"])]:
+    for _, sitios, rep in elegidos:
+        puestos, cs = [], []
         try:
-            cs = tz.conectar(datos, q, v, p.muros)
+            for (q, v), ii in zip(sitios, rep):
+                c = tz.conectar([datos[i] for i in ii], q, v, p.muros, ajenas=[x for i, x in enumerate(datos) if i not in ii], obstaculos=puestos)
+                puestos += tubos_de(c)
+                cs += c
         except tz.Duda:
             continue
         nota = (sum(c.pasamuros for c in cs), sum(tz.largo(c.ida) + tz.largo(c.retorno) for c in cs))
         if mejor is None or nota < mejor[0]:
-            mejor = (nota, q, v)
+            mejor = (nota, sitios, rep)
+        if nc > 1 and not nota[0]:                   # sin pasamuros y es el más corto de los tanteados: no hace falta más
+            break
     if mejor is None:
         p.dudas.append("Desde ningún sitio del pasillo llegan todos los tubos sin cruzarse: ¿dónde pongo el colector?")
-        return p
-    p.colector, p.sentido = mejor[1], mejor[2]
+        return []
     if mejor[0][0]:
         p.avisos.append(f"Los tubos atraviesan pared fuera de una puerta {mejor[0][0]} veces: hacen falta pasamuros.")
-    return p
+    return [ColectorPlano(q, v, [mias[i].n for i in ii]) for (q, v), ii in zip(mejor[1], mejor[2])]

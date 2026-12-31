@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Planos DXF inventados (sin datos de obra) para probar el reconocimiento de arquitectura (core/arq.py):
 una vivienda de tres locales con puertas y un pilar, y un garaje con rayas de plazas, coches y rectángulos."""
+import math
 
 
 def ent(kind, *pairs):
@@ -135,19 +136,11 @@ def vivienda_suelo() -> str:
     return make(e)
 
 
-def piso_suelo() -> str:
-    """Piso inventado de 14 × 9 m: pasillo de lado a lado, salón con ventanal, cocina con encimera en L (bloque), tres dormitorios, despacho, baño, y
-    baño del dormitorio principal con la puerta al dormitorio, y terraza. Sofá y cama dibujados, que no quitan tubo."""
-    W, D, M, T, V = "A-MUROS", "A-PUERTAS", "A-MOBILIARIO", "A-ROTULOS", "A-VENTANAS"
-    salas = {"SALON-COMEDOR": (0, 0, 6000, 3300), "COCINA": (6100, 0, 9600, 3300), "PASILLO": (0, 3400, 13700, 4500),
-             "DORMITORIO 1": (9700, 0, 13700, 3300), "DESPACHO": (0, 4600, 2400, 8000), "DORM. PPAL.": (2500, 4600, 6000, 9000),
-             "BAÑO 2": (6100, 4600, 8300, 6800), "BAÑO 1": (8400, 4600, 10600, 6800), "DORMITORIO 2": (10700, 4600, 13700, 8000)}
-    # puertas: (x, y) de la bisagra, dirección del hueco, dirección de la hoja, y grueso del muro que atraviesa (dx, dy)
-    hojas = [((4000, 3300), (1, 0), (0, -1), (0, 100)), ((8000, 3300), (1, 0), (0, -1), (0, 100)),
-             ((10000, 3300), (1, 0), (0, -1), (0, 100)), ((9000, 4600), (1, 0), (0, 1), (0, -100)),
-             ((11000, 4600), (1, 0), (0, 1), (0, -100)), ((1000, 4600), (1, 0), (0, 1), (0, -100)),
-             ((6100, 5200), (0, 1), (1, 0), (-100, 0)), ((4300, 4600), (1, 0), (0, 1), (0, -100))]
-    e = poly(W, [(-250, -250), (13950, -250), (13950, 9250), (-250, 9250)])
+def _tabiques(salas, hojas, ancho, alto) -> str:
+    """Muros y puertas de una vivienda de salas rectangulares. ``hojas``: (x, y) de la bisagra, dirección del hueco, dirección de la hoja, y
+    grueso del muro que atraviesa (dx, dy)."""
+    W, D = "A-MUROS", "A-PUERTAS"
+    e = poly(W, [(-250, -250), (ancho, -250), (ancho, alto), (-250, alto)])
     lados = []
     for x0, y0, x1, y1 in salas.values():
         lados += [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x0, y1), (x1, y1)), ((x0, y0), (x0, y1))]
@@ -159,7 +152,6 @@ def piso_suelo() -> str:
         for q in (a, b):
             e += line(W, q, (q[0] + g[0], q[1] + g[1]))
         fin = (x + 800 * h[0], y + 800 * h[1])
-        import math
         a0, a1 = sorted(math.degrees(math.atan2(v[1], v[0])) % 360 for v in (u, h))
         if a1 - a0 > 180:
             a0, a1 = a1, a0
@@ -172,6 +164,21 @@ def piso_suelo() -> str:
             if c0 > t:
                 e += line(W, (t, a[1]) if i == 0 else (a[0], t), (c0, a[1]) if i == 0 else (a[0], c0))
             t = c1
+    return e
+
+
+def piso_suelo() -> str:
+    """Piso inventado de 14 × 9 m: pasillo de lado a lado, salón con ventanal, cocina con encimera en L (bloque), tres dormitorios, despacho, baño, y
+    baño del dormitorio principal con la puerta al dormitorio, y terraza. Sofá y cama dibujados, que no quitan tubo."""
+    M, T, V = "A-MOBILIARIO", "A-ROTULOS", "A-VENTANAS"
+    salas = {"SALON-COMEDOR": (0, 0, 6000, 3300), "COCINA": (6100, 0, 9600, 3300), "PASILLO": (0, 3400, 13700, 4500),
+             "DORMITORIO 1": (9700, 0, 13700, 3300), "DESPACHO": (0, 4600, 2400, 8000), "DORM. PPAL.": (2500, 4600, 6000, 9000),
+             "BAÑO 2": (6100, 4600, 8300, 6800), "BAÑO 1": (8400, 4600, 10600, 6800), "DORMITORIO 2": (10700, 4600, 13700, 8000)}
+    hojas = [((4000, 3300), (1, 0), (0, -1), (0, 100)), ((8000, 3300), (1, 0), (0, -1), (0, 100)),
+             ((10000, 3300), (1, 0), (0, -1), (0, 100)), ((9000, 4600), (1, 0), (0, 1), (0, -100)),
+             ((11000, 4600), (1, 0), (0, 1), (0, -100)), ((1000, 4600), (1, 0), (0, 1), (0, -100)),
+             ((6100, 5200), (0, 1), (1, 0), (-100, 0)), ((4300, 4600), (1, 0), (0, 1), (0, -100))]
+    e = _tabiques(salas, hojas, 13950, 9250)
     e += poly(V, [(1500, -250), (4500, -250), (4500, 0), (1500, 0)]) + poly(V, [(11000, -250), (12200, -250), (12200, 0), (11000, 0)])
     e += poly(M, [(8300, 7400), (8301, 7400)]) + poly(M, [(500, 500), (2900, 500), (2900, 1400), (500, 1400)])      # sofá
     e += poly(M, [(3000, 7000), (4500, 7000), (4500, 9000), (3000, 9000)])                                          # cama
@@ -186,6 +193,39 @@ def piso_suelo() -> str:
         poly("0", [(0, 600), (600, 600), (600, 2400), (0, 2400)]) + poly("0", [(1200, 100), (1900, 100), (1900, 500), (1200, 500)]) + \
         ent("ENDBLK")
     return make(e, b)
+
+
+def casa_grande() -> str:
+    """Casa inventada de 22 × 12 m con un salón de cuatro circuitos y más de doce en total: no caben en un colector."""
+    M, T, V = "A-MOBILIARIO", "A-ROTULOS", "A-VENTANAS"
+    salas = {"SALÓN": (0, 0, 9000, 6000), "COCINA": (9100, 0, 13500, 6000), "DESPACHO": (13600, 0, 17500, 6000), "GIMNASIO": (17600, 0, 22000, 6000),
+             "PASILLO": (0, 6100, 22000, 7600), "DORMITORIO 1": (0, 7700, 4800, 12000), "BAÑO 1": (4900, 7700, 7400, 12000),
+             "DORMITORIO 2": (7500, 7700, 11500, 12000), "DORMITORIO 3": (11600, 7700, 15600, 12000), "BAÑO 2": (15700, 7700, 18000, 12000),
+             "DORMITORIO 4": (18100, 7700, 22000, 12000)}
+    sur, norte = ((1, 0), (0, -1), (0, 100)), ((1, 0), (0, 1), (0, -100))
+    hojas = [((x, 6000), *sur) for x in (4000, 11000, 15000, 19500)] + [((x, 7700), *norte) for x in (2000, 5800, 9000, 13200, 16400, 19600)]
+    e = _tabiques(salas, hojas, 22250, 12250)
+    for x0, x1 in ((1500, 6500), (18500, 21000)):
+        e += poly(V, [(x0, -250), (x1, -250), (x1, 0), (x0, 0)])
+    e += poly(M, [(9100, 0), (13500, 0), (13500, 600), (9100, 600)])                                                # encimera
+    e += poly(M, [(4900, 11200), (7400, 11200), (7400, 12000), (4900, 12000)]) + poly(M, [(15700, 11200), (18000, 11200), (18000, 12000), (15700, 12000)])
+    for n, (x0, y0, x1, y1) in salas.items():
+        e += text(T, (x0 + 500, (y0 + y1) / 2 + 300), n)
+    return make(e)
+
+
+CARGAS_CASA = """Local;T. int. (°C);Calefacción (W)
+Salón;21;3.300
+Cocina;20;1.250
+Despacho;20;1.150
+Gimnasio;18;1.300
+Dormitorio 1;20;1.050
+Dormitorio 2;20;880
+Dormitorio 3;20;870
+Dormitorio 4;20;900
+Baño 1;24;520
+Baño 2;24;490
+"""
 
 
 CARGAS_PISO = """Local;Superficie (m²);T. int. (°C);Calefacción (W);Refrigeración (W)

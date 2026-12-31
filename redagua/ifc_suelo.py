@@ -1,31 +1,52 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""IFC4 del suelo radiante con todos los datos del cálculo. Necesita IfcOpenShell; sin FreeCAD.
+"""IFC4 del suelo radiante: todo lo del inventario, con su código, sus relaciones, sus puertos y su medición. Necesita IfcOpenShell; sin FreeCAD.
 
-* Cada circuito es **un** IfcPipeSegment, porque es un solo tubo sin empalmes: ida en rojo y retorno en azul. Su geometría es el
-  eje real barrido (IfcSweptDiskSolid), no una malla.
-* El colector es un IfcPipeFitting (JUNCTION) con todos sus puertos, y cada circuito va conectado a los dos suyos.
-* Un IfcDistributionSystem (HEATING) por circuito y otro por colector.
+Regla de Juancar (2026-12-31): «todo tiene que tener un reflejo de IFC para poder identificar absolutamente todo». Cada pieza es un objeto con su
+código en ``Tag`` y al principio del nombre:
 
-Los datos van en dos grupos, con los mismos nombres que en RedAire y la unidad detrás: «RedAgua_Calculo» en cada elemento y
-«RedAgua_Circuito» con los totales, compartido por el sistema y sus elementos. Lo que falta, en texto: PENDIENTE.
+* **Salas**: un IfcSpace por zona, con sus circuitos, termostato, panel, banda y mortero dentro; las de un colector, en un IfcZone.
+* **Agua**: cada circuito, un IfcPipeSegment (un solo tubo, con su eje real) y un IfcDistributionCircuit dentro del sistema de su colector. El colector lleva
+  dentro sus válvulas y caudalímetros.
+* **Regulación**: termostato, caja, cable y cabezales en el sistema de control de la caja, con un circuito por canal. Cada cabezal gobierna su válvula.
+* **Puertos**: todos (IfcDistributionPort), con código y sentido; los unidos, con IfcRelConnectsPorts, y el racor como pieza que hace la unión.
+
+Datos: «RedAgua_Identificacion» en todo, «RedAgua_Calculo» y «RedAgua_Circuito» con los nombres de RedAire. Cantidades: el Qto_* normalizado si lo
+hay y, siempre, «RedAgua_Medicion» con la cifra de la medición y el BC3. Longitudes en metros. :func:`comprobar` relee el archivo y lo coteja.
 """
 from __future__ import annotations
 
-from typing import Dict, List
+from typing import Dict, List, Sequence
 
 from redaire import __version__
 from redaire.core.ifcguid import stable
 
 from .core import suelo_calculo as calc
+from .core import suelo_codigo as cod
+from .core import suelo_inventario as iv
+from .core import suelo_medicion as med
+from .core import suelo_trazado as tz
 
-ROJO, AZUL = (0.86, 0.16, 0.12), (0.10, 0.40, 0.85)
-CALCULO, CIRCUITO, PENDIENTE = "RedAgua_Calculo", "RedAgua_Circuito", "PENDIENTE"
+ROJO, AZUL, LATON, GRIS = (0.86, 0.16, 0.12), (0.10, 0.40, 0.85), (0.80, 0.68, 0.38), (0.55, 0.60, 0.65)
+VERDE, CREMA, NARANJA, MORTERO, BLANCO = (0.10, 0.50, 0.25), (0.96, 0.90, 0.70), (0.90, 0.55, 0.15), (0.72, 0.72, 0.70), (0.95, 0.95, 0.95)
+COLOR = {"gris": GRIS, "laton": LATON, "ida": ROJO, "retorno": AZUL}
+IDENTIDAD, CALCULO, CIRCUITO, MEDICION, PENDIENTE = ("RedAgua_Identificacion", "RedAgua_Calculo", "RedAgua_Circuito", "RedAgua_Medicion", "PENDIENTE")
 AVISO = f"Cálculo según {calc.NORMA}. La pérdida no incluye las válvulas del colector"
+#: tipo de pieza → clase, tipo predefinido y qué es
+CLASE = {iv.TUBO: ("IfcPipeSegment", "FLEXIBLESEGMENT", "Circuito de suelo radiante"), iv.COLECTOR: ("IfcPipeFitting", "JUNCTION", "Colector de suelo radiante"),
+         iv.RACOR: ("IfcPipeFitting", "CONNECTOR", "Racor"), iv.CABEZAL: ("IfcActuator", "ELECTRICACTUATOR", "Cabezal electrotérmico"),
+         iv.TERMOSTATO: ("IfcUnitaryControlElement", "THERMOSTAT", "Termostato"), iv.CAJA: ("IfcController", "USERDEFINED", "Caja de conexiones"),
+         iv.CABLE: ("IfcCableSegment", "CABLESEGMENT", "Cable de termostato"), iv.PANEL: ("IfcCovering", "INSULATION", "Panel aislante"),
+         iv.BANDA: ("IfcCovering", "USERDEFINED", "Banda perimetral"), iv.MORTERO: ("IfcCovering", "USERDEFINED", "Mortero de suelo radiante"),
+         "valvula": ("IfcValve", "REGULATING", "Válvula termostática"), "caudalimetro": ("IfcFlowMeter", "USERDEFINED", "Caudalímetro")}
+EN_SALA = (iv.TUBO, iv.TERMOSTATO, iv.PANEL, iv.BANDA, iv.MORTERO)
+#: HIPÓTESIS de representación (mm): altura de la sala si la planta no la da, panel bajo el tubo, banda y radio del cable
+ALTO_SALA, PANEL_MM, BANDA_MM, R_CABLE = 2500.0, 24.0, (10.0, 130.0), 4.0
+SENTIDO = {iv.ENTRADA: "SINK", iv.SALIDA: "SOURCE", iv.AMBOS: "SOURCEANDSINK"}
 
 
-def datos_circuito(r, c, salida: int, colector: str) -> Dict[str, object]:
+def datos_circuito(r, c, salida: int, colector: str, codigo: str = "") -> Dict[str, object]:
     """Totales de un circuito (grupo RedAgua_Circuito)."""
-    return {"Circuito": f"C{salida}", "Colector": colector, "Salida_colector": salida,
+    return {"Circuito": codigo or f"C{salida}", "Colector": colector, "Salida_colector": salida,
             "Caudal_total_l_h": round(calc.caudal_l_h(r, c), 1), "DP_critico_kPa": round(c.dp_mbar / 10, 2),
             "DP_equilibrado_kPa": round(c.ajuste_mbar / 10, 2), "Velocidad_mayor_ms": round(c.velocidad, 3),
             "Longitud_total_m": round(c.longitud_m, 2), "Potencia_W": round(c.q * c.area_m2, 1),
@@ -49,7 +70,7 @@ def datos_tubo(c, sala: str, d_ext: float, espesor: float) -> Dict[str, object]:
 
 
 def _curva(f, tramos):
-    """Eje de un tubo como IfcIndexedPolyCurve de rectas y arcos."""
+    """Eje de un tubo como IfcIndexedPolyCurve de rectas y arcos (m)."""
     pts, seg = [tramos[0].a], []
     for t in tramos:
         i = len(pts)
@@ -59,160 +80,351 @@ def _curva(f, tramos):
         else:
             pts.append(t.b)
             seg.append(f.create_entity("IfcLineIndex", (i, i + 1)))
-    lista = f.create_entity("IfcCartesianPointList3D", [[float(v) for v in p] for p in pts])
+    lista = f.create_entity("IfcCartesianPointList3D", [[v / 1000 for v in p] for p in pts])
     return f.create_entity("IfcIndexedPolyCurve", lista, seg, False)
 
 
-def escribir(ruta: str, grupos: List[dict], contexto: dict) -> dict:
-    """Escribe el IFC. ``grupos``: un diccionario por colector (lo prepara ``gui.suelo.exportar_ifc``). ``contexto``: el de
-    ``redaire.gui.openbim.export_context``."""
-    try:
+class _Archivo:
+    """Archivo IFC en construcción."""
+
+    def __init__(self, contexto: dict):
         import ifcopenshell
         import ifcopenshell.api
-    except ImportError as e:
-        raise ImportError("Este FreeCAD no trae IfcOpenShell, y sin él no se puede escribir el IFC.") from e
-    api = ifcopenshell.api.run
-    f = ifcopenshell.file(schema="IFC4")
-    doc = contexto.get("doc") or "RedAgua"
+        self.contexto, self.doc = contexto, contexto.get("doc") or "RedAgua"
+        self.f = f = ifcopenshell.file(schema="IFC4")
+        self.api = lambda que, **k: ifcopenshell.api.run(que, f, **k)
+        self.nuevo_guid = ifcopenshell.guid.new
+        self.plantas, self.estilos, self.puertos = {}, {}, {}
+        proy = self.espacial("IfcProject", "proyecto", "Proyecto")
+        self.api("unit.assign_unit", units=[self.api("unit.add_si_unit", unit_type=u) for u in ("LENGTHUNIT", "AREAUNIT", "VOLUMEUNIT")])
+        ctx = self.api("context.add_context", context_type="Model")
+        self.cuerpo = self.api("context.add_context", context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=ctx)
+        sitio, self.edif = self.espacial("IfcSite", "emplazamiento", "Emplazamiento"), self.espacial("IfcBuilding", "edificio", "Edificio")
+        self.api("aggregate.assign_object", products=[sitio], relating_object=proy)
+        self.api("aggregate.assign_object", products=[self.edif], relating_object=sitio)
+        for e in (sitio, self.edif):
+            self.api("geometry.edit_object_placement", product=e)
 
-    def ent(cls, nombre, *clave):
-        e = api("root.create_entity", f, ifc_class=cls, name=nombre)
-        e.GlobalId = stable(doc, "suelo", *clave)
+    def ent(self, cls, nombre, *clave):
+        """Objeto con identidad estable: la misma en cada exportación, aunque cambie su código."""
+        e = self.api("root.create_entity", ifc_class=cls, name=nombre)
+        e.GlobalId = stable(self.doc, "suelo", *clave)
         return e
 
-    def espacial(cls, clave, nombre):
-        info = contexto.get(clave) or {}
-        e = ent(cls, info.get("nombre") or nombre, clave)
+    def espacial(self, cls, clave, nombre):
+        """Proyecto, emplazamiento o edificio, con los datos del proyecto de FreeCAD."""
+        info = self.contexto.get(clave) or {}
+        e = self.ent(cls, info.get("nombre") or nombre, clave)
         if info.get("guid"):
             e.GlobalId = info["guid"]
         return e
-    proy = espacial("IfcProject", "proyecto", "Proyecto")
-    api("unit.assign_unit", f, units=[api("unit.add_si_unit", f, unit_type="LENGTHUNIT", prefix="MILLI"),
-                                      api("unit.add_si_unit", f, unit_type="AREAUNIT"),
-                                      api("unit.add_si_unit", f, unit_type="VOLUMEUNIT")])
-    ctx = api("context.add_context", f, context_type="Model")
-    cuerpo = api("context.add_context", f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=ctx)
-    sitio, edif = espacial("IfcSite", "emplazamiento", "Emplazamiento"), espacial("IfcBuilding", "edificio", "Edificio")
-    api("aggregate.assign_object", f, products=[sitio], relating_object=proy)
-    api("aggregate.assign_object", f, products=[edif], relating_object=sitio)
-    for e in (sitio, edif):
-        api("geometry.edit_object_placement", f, product=e)
-    plantas, estilos = {}, {}
 
-    def planta(nombre):
-        if nombre not in plantas:
-            info = (contexto.get("plantas") or {}).get(nombre) or {}
-            s = ent("IfcBuildingStorey", nombre, "planta", nombre)
+    def planta(self, nombre):
+        """Planta por su nombre."""
+        if nombre not in self.plantas:
+            info = (self.contexto.get("plantas") or {}).get(nombre) or {}
+            s = self.ent("IfcBuildingStorey", nombre, "planta", nombre)
             if info.get("guid"):
                 s.GlobalId = info["guid"]
-            s.Elevation = float(info.get("cota") or 0.0)
-            api("aggregate.assign_object", f, products=[s], relating_object=edif)
-            m = [[1.0, 0, 0, 0], [0, 1.0, 0, 0], [0, 0, 1.0, s.Elevation], [0, 0, 0, 1.0]]
+            s.Elevation = float(info.get("cota") or 0.0) / 1000
+            self.api("aggregate.assign_object", products=[s], relating_object=self.edif)
             import numpy
-            api("geometry.edit_object_placement", f, product=s, matrix=numpy.array(m), is_si=False)
-            plantas[nombre] = s
-        return plantas[nombre]
+            m = numpy.eye(4)
+            m[2][3] = s.Elevation
+            self.api("geometry.edit_object_placement", product=s, matrix=m)
+            self.plantas[nombre] = s
+        return self.plantas[nombre]
 
-    def pinta(item, rgb):
+    def pinta(self, item, rgb):
+        """Color de un sólido."""
         rgb = tuple(round(float(x), 3) for x in rgb)
-        if rgb not in estilos:
-            st = api("style.add_style", f, name="RedAgua " + "-".join(f"{x:g}" for x in rgb))
-            api("style.add_surface_style", f, style=st, ifc_class="IfcSurfaceStyleShading",
-                attributes={"SurfaceColour": {"Name": None, "Red": rgb[0], "Green": rgb[1], "Blue": rgb[2]}})
-            estilos[rgb] = st
-        f.create_entity("IfcStyledItem", item, [estilos[rgb]])
+        if rgb not in self.estilos:
+            st = self.api("style.add_style", name="RedAgua " + "-".join(f"{x:g}" for x in rgb))
+            self.api("style.add_surface_style", style=st, ifc_class="IfcSurfaceStyleShading",
+                     attributes={"SurfaceColour": {"Name": None, "Red": rgb[0], "Green": rgb[1], "Blue": rgb[2]}})
+            self.estilos[rgb] = st
+        self.f.create_entity("IfcStyledItem", item, [self.estilos[rgb]])
+        return item
 
-    def pset(prods, nombre, datos, *clave):
+    def rel(self, cls, *a):
+        """Relación."""
+        return self.f.create_entity(cls, self.nuevo_guid(), None, None, None, *a)
+
+    def pset(self, prods, nombre, datos, *clave):
         """Un solo grupo de propiedades compartido por varios objetos."""
+        f = self.f
         props = [f.create_entity("IfcPropertySingleValue", k, None, f.create_entity(
-            "IfcInteger" if isinstance(v, int) else "IfcReal" if isinstance(v, float) else "IfcLabel", v), None)
-            for k, v in datos.items()]
-        ps = f.create_entity("IfcPropertySet", stable(doc, "suelo", nombre, *clave), None, nombre, None, props)
-        f.create_entity("IfcRelDefinesByProperties", ifcopenshell.guid.new(), None, None, None, list(prods), ps)
+            "IfcInteger" if isinstance(v, int) else "IfcReal" if isinstance(v, float) else "IfcLabel", v), None) for k, v in datos.items()]
+        self.rel("IfcRelDefinesByProperties", list(prods), f.create_entity("IfcPropertySet", stable(self.doc, "suelo", nombre, *clave), None, nombre, None, props))
 
-    def pone(e, items, tipo, st):
-        api("geometry.edit_object_placement", f, product=e)          # en el origen: la geometría ya va en coordenadas del proyecto
-        e.Representation = f.create_entity("IfcProductDefinitionShape", None, None,
-                                           [f.create_entity("IfcShapeRepresentation", cuerpo, "Body", tipo, items)])
-        por_planta.setdefault(st, []).append(e)
+    def cantidades(self, e, nombre, qs, *clave, metodo=None):
+        """Grupo de cantidades: [(nombre, unidad, valor)]. ``metodo``: cómo se ha medido (MethodOfMeasurement)."""
+        f, cl = self.f, {"m": "IfcQuantityLength", "m²": "IfcQuantityArea", "m³": "IfcQuantityVolume", "ud": "IfcQuantityCount"}
+        self.rel("IfcRelDefinesByProperties", [e], f.create_entity("IfcElementQuantity", stable(self.doc, "suelo", nombre, *clave), None, nombre, None, metodo,
+                                                                   [f.create_entity(cl[u], n, None, None, v) for n, u, v in qs]))
 
-    def puerto(e, nombre, punto, sentido, sistema):
-        p = ent("IfcDistributionPort", nombre, "puerto", e.GlobalId, nombre)
-        p.FlowDirection, p.PredefinedType, p.SystemType = sentido, "PIPE", sistema
-        p.ObjectPlacement = f.create_entity("IfcLocalPlacement", None, f.create_entity("IfcAxis2Placement3D", f.create_entity(
-            "IfcCartesianPoint", [float(v) for v in punto])))
-        return p
+    def pone(self, e, items):
+        """Geometría, ya en coordenadas del proyecto."""
+        self.api("geometry.edit_object_placement", product=e)
+        tipo = "AdvancedSweptSolid" if items[0].is_a("IfcSweptDiskSolid") else "SweptSolid"
+        e.Representation = self.f.create_entity("IfcProductDefinitionShape", None, None,
+                                                [self.f.create_entity("IfcShapeRepresentation", self.cuerpo, "Body", tipo, items)])
 
-    def sistema(nombre, prods, *clave):
-        s = ent("IfcDistributionSystem", nombre, "sistema", *clave)
-        s.PredefinedType = "HEATING"
-        api("system.assign_system", f, products=prods, system=s)
-        f.create_entity("IfcRelServicesBuildings", ifcopenshell.guid.new(), None, None, None, s, [edif])
+    def disco(self, puntos, r, rgb):
+        """Tubo recto o quebrado por unos puntos (mm)."""
+        c = self.f.create_entity("IfcPolyline", [self.f.create_entity("IfcCartesianPoint", [v / 1000 for v in p]) for p in puntos])
+        return self.pinta(self.f.create_entity("IfcSweptDiskSolid", c, r / 1000), rgb)
+
+    def prisma(self, contorno, z, alto, rgb):
+        """Contorno en planta (mm) levantado ``alto`` desde ``z``."""
+        f = self.f
+        pt = [f.create_entity("IfcCartesianPoint", (x / 1000, y / 1000)) for x, y in contorno]
+        perfil = f.create_entity("IfcArbitraryClosedProfileDef", "AREA", None, f.create_entity("IfcPolyline", pt + pt[:1]))
+        eje = f.create_entity("IfcAxis2Placement3D", f.create_entity("IfcCartesianPoint", (0.0, 0.0, z / 1000)))
+        s = f.create_entity("IfcExtrudedAreaSolid", perfil, eje, f.create_entity("IfcDirection", (0.0, 0.0, 1.0)), alto / 1000)
+        return self.pinta(s, rgb) if rgb else s
+
+
+def _caja(p, s, ancho, fondo):
+    """Rectángulo en planta pegado a la pared en ``p``, con el sentido ``s`` hacia dentro."""
+    u = (s[1], -s[0])
+    return [(p[0] + u[0] * i + s[0] * j, p[1] + u[1] * i + s[1] * j) for i, j in ((-ancho / 2, 0), (ancho / 2, 0), (ancho / 2, fondo), (-ancho / 2, fondo))]
+
+
+def _geometria(a: _Archivo, p: iv.Pieza) -> list:
+    """Sólidos de una pieza."""
+    g = p.geo
+    if p.tipo == iv.TUBO:
+        return [a.pinta(a.f.create_entity("IfcSweptDiskSolid", _curva(a.f, tr), g["radio"] / 1000), rgb)
+                for tr, rgb in zip(g["partes"], (ROJO, ROJO, AZUL, AZUL)) if tr]
+    if "cilindros" in g:
+        return [a.disco([x, y], r, COLOR[c]) for _, c, x, y, r in g["cilindros"]]
+    if p.tipo == iv.CABLE:
+        return [a.disco(g["ruta"], R_CABLE, VERDE)]
+    if p.tipo == iv.TERMOSTATO:
+        return [a.prisma(_caja(g["pos"], g["sentido"], 85.0, 25.0), g["pos"][2] - 42.5, 85.0, BLANCO)]
+    if p.tipo == iv.CAJA:
+        s = g["sentido"]
+        return [a.prisma(_caja((g["pos"][0] - s[0] * 30, g["pos"][1] - s[1] * 30), s, 250.0, 60.0), g["pos"][2], 90.0, VERDE)]
+    c, bajo = g["contorno"], g["z"] - 63.0               # bajo el tubo (eje a 55 mm)
+    if p.tipo == iv.PANEL:
+        return [a.prisma(c, bajo - PANEL_MM, PANEL_MM, CREMA)]
+    if p.tipo == iv.MORTERO:
+        return [a.prisma(c, bajo, g["espesor"], MORTERO)]
+    out = []
+    for x, y in tz._lados(c):
+        n = tz.pared_de(c, ((x[0] + y[0]) / 2, (x[1] + y[1]) / 2))[1]
+        d = BANDA_MM[0]
+        out.append(a.prisma([x, y, (y[0] + n[0] * d, y[1] + n[1] * d), (x[0] + n[0] * d, x[1] + n[1] * d)], bajo, BANDA_MM[1], NARANJA))
+    return out
+
+
+def _normalizadas(p: iv.Pieza) -> tuple:
+    """(nombre del Qto_* normalizado, cantidades) de una pieza, o ``None``."""
+    m = p.medicion
+    return {iv.TUBO: ("Qto_PipeSegmentBaseQuantities", [("Length", "m", m)]), iv.CABLE: ("Qto_CableSegmentBaseQuantities", [("Length", "m", m)]),
+            iv.PANEL: ("Qto_CoveringBaseQuantities", [("Width", "m", PANEL_MM / 1000), ("GrossArea", "m²", m), ("NetArea", "m²", m)]),
+            iv.MORTERO: ("Qto_CoveringBaseQuantities", [("Width", "m", p.geo.get("espesor", 0) / 1000), ("GrossArea", "m²", round(
+                tz.area(p.geo["contorno"]) / 1e6, 2) if "contorno" in p.geo else 0.0)])}.get(p.tipo)
+
+
+def escribir(ruta: str, vs: Sequence[iv.Inventario], contexto: dict) -> dict:
+    """Escribe el IFC de los inventarios. ``contexto``: el de ``redaire.gui.openbim.export_context``."""
+    try:
+        a = _Archivo(contexto)
+    except ImportError as e:
+        raise ImportError("Este FreeCAD no trae IfcOpenShell, y sin él no se puede escribir el IFC.") from e
+    for v in vs:
+        _colector(a, v)
+    a.f.write(ruta)
+    return {"colectores": len(vs), "circuitos": sum(len(v.de(iv.TUBO)) for v in vs), "piezas": sum(len(v.piezas) for v in vs)}
+
+
+def _colector(a: _Archivo, v: iv.Inventario) -> None:
+    """Todo lo de un colector."""
+    f = a.f
+    st = a.planta(v.planta)
+    comun = {"TipoRed": "Calefacción", "SistemaIfc": "HEATING", "Planta": v.planta, "Programa": f"RedAgua {__version__}"}
+    # salas
+    esp = {}
+    for z in v.zonas:
+        s = esp[z.codigo] = a.ent("IfcSpace", f"{z.codigo} · {z.sala}", "sala", z.id)
+        s.LongName, s.CompositionType, s.PredefinedType = z.sala, "ELEMENT", "INTERNAL"
+        a.pone(s, [a.prisma(z.contorno, z.z, ALTO_SALA, None)])
+        a.pset([s], IDENTIDAD, {"Codigo": z.codigo, "Tipo": "Zona", "Sala": z.sala, "Colector": v.codigo, "Planta": v.planta, "Circuitos": ", ".join(z.circuitos),
+                                "Termostato": z.termostato or "No tiene", "Canal": z.canal or "No tiene", "Carga_W": round(z.carga_W, 1),
+                                "Altura_dibujada": f"HIPÓTESIS: {ALTO_SALA / 1000:.2f} m"}, "sala", z.id)
+        a.cantidades(s, "Qto_SpaceBaseQuantities", [("NetFloorArea", "m²", z.area_m2), ("GrossPerimeter", "m", round(tz.largo(z.contorno + z.contorno[:1]) / 1000, 2))],
+                     "sala", z.id)
+    a.api("aggregate.assign_object", products=list(esp.values()), relating_object=st)
+    grupo = a.ent("IfcZone", f"Zonas de {v.codigo}", "zonas", v.id)
+    grupo.LongName = f"Salas que alimenta el colector {v.codigo}"
+    a.api("group.assign_group", products=list(esp.values()), group=grupo)
+    # piezas
+    e_: Dict[str, object] = {}
+    for p in v.piezas:
+        cls, pre, que = CLASE[p.tipo]
+        e = e_[p.codigo] = a.ent(cls, p.nombre if p.nombre.startswith(p.codigo) else f"{p.codigo} · {p.nombre}", p.tipo, p.id)
+        e.PredefinedType, e.Tag = pre, p.codigo
+        if pre == "USERDEFINED" or p.tipo == iv.COLECTOR:
+            e.ObjectType = que
+        a.pone(e, _geometria(a, p))
+        ide = {"Codigo": p.codigo, "Tipo": que, "Colector": p.colector, "Zona": p.zona or "Todas", "Sala": p.sala or "Todas", "Planta": v.planta}
+        for k, x in p.rel.items():
+            if k in ("canal", "circuitos", "cabezales", "circuito", "valvula", "puerto") and x:
+                ide[k.capitalize()] = ", ".join(x) if isinstance(x, (list, tuple)) else x
+        z = next((z for z in v.zonas if z.codigo == p.zona), None)
+        if z and p.tipo in (iv.TUBO, iv.CABEZAL):
+            ide.update({"Termostato": z.termostato or "No tiene", "Canal": z.canal or "No tiene"})
+        if p.medicion:
+            ide["Criterio_medicion"] = med.criterio(p.tipo)
+        a.pset([e], IDENTIDAD, ide, p.tipo, p.id)
+        # tubo y colector llevan el mismo grupo RedAgua_Calculo que las redes de RedAire
+        datos = {k: (x if isinstance(x, (int, float)) else str(x)) for k, x in p.datos.items()}
+        if p.tipo == iv.TUBO:
+            t = v.catalogo.get("tubo") or {}
+            k = p.rel["calculo"]
+            datos = {**datos_tubo(k, p.sala, 2 * p.geo["radio"], t.get("espesor", calc.DEFAULTS["espesor"])), **comun, "Material": "PEX", **datos}
+        elif p.tipo == iv.COLECTOR:
+            datos = {"Elemento": que, **comun, **datos}
+        if datos:
+            a.pset([e], CALCULO, datos, p.tipo, p.id)
+        if p.medicion:
+            a.cantidades(e, MEDICION, [("Medicion", p.unidad, float(p.medicion) if p.unidad != "ud" else int(p.medicion))], p.tipo, p.id,
+                         metodo=med.criterio(p.tipo))
+        elif p.incluida_en:
+            a.pset([e], MEDICION, {"Incluido_en": p.incluida_en}, p.tipo, p.id)
+        q = _normalizadas(p)
+        if q:
+            a.cantidades(e, *q, p.tipo, p.id)
+        ps = []
+        for x in p.puertos:
+            o = a.ent("IfcDistributionPort", x.codigo, "puerto", p.tipo, p.id, x.codigo.split("/")[-1].split(".")[-1])
+            o.Description = x.nombre
+            o.FlowDirection, o.PredefinedType = SENTIDO[x.sentido], {"Agua": "PIPE"}.get(x.red, "CABLE")
+            o.SystemType = {"Agua": "HEATING", "Señal": "CONTROL"}.get(x.red, "ELECTRICAL")
+            o.ObjectPlacement = f.create_entity("IfcLocalPlacement", None, f.create_entity("IfcAxis2Placement3D", f.create_entity(
+                "IfcCartesianPoint", [c / 1000 for c in x.pos])))
+            a.pset([o], IDENTIDAD, {"Codigo": x.codigo, "Que_es": x.nombre, "Sentido": x.sentido, "Red": x.red, "Medida": x.medida or "No aplica",
+                                    "Estado": x.estado}, "puerto", p.tipo, p.id, x.codigo)
+            a.puertos[x.codigo] = (o, x)
+            ps.append(o)
+        if ps:
+            f.create_entity("IfcRelNests", a.nuevo_guid(), None, "Puertos", None, e, ps)
+    pex = next((m for m in f.by_type("IfcMaterial") if m.Name == "PEX"), None) or a.api("material.add_material", name="PEX", category="plastic")
+    a.api("material.assign_material", products=[e_[p.codigo] for p in v.de(iv.TUBO)], material=pex)
+    # dónde está cada cosa
+    dentro = {}
+    for p in v.piezas:
+        if p.incluida_en:
+            continue
+        dentro.setdefault(p.zona if p.tipo in EN_SALA else "", []).append(e_[p.codigo])
+    for k, prods in dentro.items():
+        a.api("spatial.assign_container", products=prods, relating_structure=esp[k] if k else st)
+    for z in v.zonas:                                    # lo de la sala que no está en ella
+        ref = [e_[p.codigo] for p in v.piezas if p.zona == z.codigo and p.tipo in (iv.CABLE, iv.CABEZAL, iv.RACOR)]
+        a.rel("IfcRelReferencedInSpatialStructure", ref, esp[z.codigo])
+    a.api("aggregate.assign_object", products=[e_[p.codigo] for p in v.piezas if p.incluida_en], relating_object=e_[v.codigo])
+    # uniones
+    racor = {p.rel["puerto"]: e_[p.codigo] for p in v.de(iv.RACOR)}
+    for p in v.piezas:
+        for x in p.puertos:
+            if x.conecta and x.sentido == iv.SALIDA:
+                a.rel("IfcRelConnectsPorts", a.puertos[x.codigo][0], None, racor.get(x.codigo) or racor.get(x.conecta))
+                f.by_type("IfcRelConnectsPorts")[-1].RelatedPort = a.puertos[x.conecta][0]
+    for p in v.de(iv.CABEZAL):
+        a.rel("IfcRelFlowControlElements", [e_[p.codigo]], e_[p.rel["valvula"]])
+    _sistemas(a, v, e_)
+
+
+def _sistemas(a: _Archivo, v: iv.Inventario, e_) -> None:
+    """Sistema del colector con un circuito por tubo, y sistema de control de la caja con uno por canal."""
+    r = v.resultado
+
+    def sistema(cls, nombre, tipo, prods, *clave):
+        s = a.ent(cls, nombre, "sistema", *clave)
+        s.PredefinedType = tipo
+        a.api("system.assign_system", products=prods, system=s)
         return s
-    por_planta: Dict[str, list] = {}
-    n, pex = 0, api("material.add_material", f, name="PEX", category="plastic")
-    for g in grupos:
-        r, cat = g["resultado"], g["catalogo"] or {}
-        st, comun = planta(g["planta"]).Name, {"TipoRed": "Calefacción", "SistemaIfc": "HEATING", "Planta": g["planta"],
-                                              "Programa": f"RedAgua {__version__}"}
-        col = ent("IfcPipeFitting", g["nombre"], "colector", g["id"])
-        col.PredefinedType, col.ObjectType, col.Tag = "JUNCTION", "Colector de suelo radiante", g["nombre"]
-        items = []
-        for v, tri, rgb in g["mallas"]:
-            it = f.create_entity("IfcTriangulatedFaceSet", f.create_entity("IfcCartesianPointList3D", [
-                [float(x) for x in p] for p in v]), None, True, [[i + 1 for i in t] for t in tri])
-            pinta(it, rgb)
-            items.append(it)
-        pone(col, items, "Tessellation", st)
-        pc = {}
-        for clave, (nombre, punto) in g["puertos"].items():
-            sale = clave.endswith("-ida") and clave.startswith("C") or clave.startswith("general") and clave.endswith("retorno")
-            pc[clave] = puerto(col, nombre, punto, "SOURCE" if sale else "SINK" if clave[0] in "Cg" else "SOURCEANDSINK", "HEATING")
-        f.create_entity("IfcRelNests", ifcopenshell.guid.new(), None, "Puertos", None, col, list(pc.values()))
-        peor = max(r.circuitos, key=lambda c: c.dp_mbar)
-        total = {"Circuito": g["nombre"], "Num_circuitos": len(r.circuitos), "Num_salidas": g["salidas"],
-                 "Caudal_total_l_h": round(sum(calc.caudal_l_h(r, c) for c in r.circuitos), 1),
-                 "DP_critico_kPa": round(r.dp_mbar / 10, 2), "Terminal_critico": peor.nombre,
-                 "Longitud_total_m": round(sum(c.longitud_m for c in r.circuitos), 1),
-                 "Potencia_W": round(sum(c.q * c.area_m2 for c in r.circuitos), 1), "Temp_ida_C": round(r.impulsion, 1),
-                 "Temp_retorno_C": round(sum(c.retorno * c.caudal_kg_h for c in r.circuitos) / r.caudal_kg_h, 1),
-                 "Impulsion_fijada_por": r.manda, "Fuente_coeficientes": calc.FUENTE_DP, "Aviso": AVISO}
-        cc = cat.get("colector")
-        ref = cc["salidas"].get(str(g["salidas"]), PENDIENTE) if cc else PENDIENTE
-        pset([col], CALCULO, {"Elemento": "Colector de suelo radiante", **comun, "Fabricante": cat.get("fabricante", PENDIENTE),
-                              "Referencia": ref, "Medidas": "Genéricas, no las del fabricante"}, g["id"])
-        todos = [col]
-        for c in g["circuitos"]:
-            k, i, partes = c["calculo"], c["salida"], c["partes"]
-            e = ent("IfcPipeSegment", f"C{i} · {c['sala']}", "circuito", c["id"])
-            e.PredefinedType, e.Tag = "FLEXIBLESEGMENT", f"C{i}"
-            items = []
-            for tr, rgb in zip(partes, (ROJO, ROJO, AZUL, AZUL)):
-                if tr:
-                    it = f.create_entity("IfcSweptDiskSolid", _curva(f, tr), c["diametro"] / 2)
-                    pinta(it, rgb)
-                    items.append(it)
-            pone(e, items, "AdvancedSweptSolid", st)
-            t = cat.get("tubo") or {"nombre": PENDIENTE, "espesor": calc.DEFAULTS["espesor"]}
-            pset([e], CALCULO, {**datos_tubo(k, c["sala"], c["diametro"], t["espesor"]), **comun, "Material": "PEX",
-                                "Fabricante": cat.get("fabricante", PENDIENTE), "Modelo": t["nombre"], "Trazado": c["estado"]}, c["id"])
-            q = f.create_entity("IfcElementQuantity", stable(doc, "suelo", "qto", c["id"]), None, "Qto_PipeSegmentBaseQuantities",
-                                None, None, [f.create_entity("IfcQuantityLength", "Length", None, None, k.longitud_m * 1000)])
-            f.create_entity("IfcRelDefinesByProperties", ifcopenshell.guid.new(), None, None, None, [e], q)
-            api("material.assign_material", f, products=[e], material=pex)
-            suyos = [puerto(e, "Ida", pc[f"C{i}-ida"].ObjectPlacement.RelativePlacement.Location.Coordinates, "SINK", "HEATING"),
-                     puerto(e, "Retorno", pc[f"C{i}-retorno"].ObjectPlacement.RelativePlacement.Location.Coordinates, "SOURCE",
-                            "HEATING")]
-            f.create_entity("IfcRelNests", ifcopenshell.guid.new(), None, "Puertos", None, e, suyos)
-            for a, b in ((pc[f"C{i}-ida"], suyos[0]), (suyos[1], pc[f"C{i}-retorno"])):
-                f.create_entity("IfcRelConnectsPorts", ifcopenshell.guid.new(), None, None, None, a, b)
-            s = sistema(f"{g['nombre']} · C{i} · {c['sala']}", [e], g["id"], c["id"])
-            pset([e, s], CIRCUITO, datos_circuito(r, k, i, g["nombre"]), c["id"])
-            todos.append(e)
-            n += 1
-        s = sistema(g["nombre"], todos, g["id"])
-        pset([col, s], CIRCUITO, total, g["id"])
-    for nombre, prods in por_planta.items():
-        api("spatial.assign_container", f, products=prods, relating_structure=plantas[nombre])
-    f.write(ruta)
-    return {"circuitos": n, "colectores": len(grupos)}
+    subs = []
+    for p in v.de(iv.TUBO):
+        i = p.rel["salida"]
+        suyo = [e_[p.codigo]] + [e_[q.codigo] for q in v.piezas if q is not p and q.rel.get("circuito") == p.codigo]
+        s = sistema("IfcDistributionCircuit", p.nombre, "HEATING", suyo, v.id, p.id)
+        a.pset([e_[p.codigo], s], CIRCUITO, {**datos_circuito(r, p.rel["calculo"], i, v.codigo, p.codigo), "Zona": p.zona, "Sala": p.sala, "Parte": p.datos["Parte"],
+                                            "Puerto_impulsion": cod.puerto(v.codigo, f"C{i}-ida"), "Puerto_retorno": cod.puerto(v.codigo, f"C{i}-retorno")}, p.id)
+        subs.append(s)
+    s = sistema("IfcDistributionSystem", f"{v.codigo} · Suelo radiante", "HEATING", [e_[v.codigo]] + [e_[p.codigo] for p in v.de(iv.TUBO)], v.id)
+    a.api("aggregate.assign_object", products=subs, relating_object=s)
+    a.rel("IfcRelServicesBuildings", s, [a.edif])
+    peor = max(r.circuitos, key=lambda c: c.dp_mbar)
+    a.pset([e_[v.codigo], s], CIRCUITO, {
+        "Circuito": v.codigo, "Num_circuitos": len(r.circuitos), "Num_salidas": v.pieza(v.codigo).datos["Salidas"],
+        "Caudal_total_l_h": round(sum(calc.caudal_l_h(r, c) for c in r.circuitos), 1), "DP_critico_kPa": round(r.dp_mbar / 10, 2),
+        "Terminal_critico": peor.nombre, "Longitud_total_m": round(sum(p.medicion for p in v.de(iv.TUBO)), 2),
+        "Potencia_W": round(sum(c.q * c.area_m2 for c in r.circuitos), 1), "Temp_ida_C": round(r.impulsion, 1),
+        "Temp_retorno_C": round(sum(c.retorno * c.caudal_kg_h for c in r.circuitos) / r.caudal_kg_h, 1), "Impulsion_fijada_por": r.manda,
+        "Fuente_coeficientes": calc.FUENTE_DP, "Aviso": AVISO}, v.id)
+    canales = []
+    for z in v.zonas:
+        if z.termostato:
+            suyo = [z.termostato, *z.cabezales, *([z.cable] if z.cable else [])]
+            c = sistema("IfcDistributionCircuit", f"{z.canal} · {z.sala}", "CONTROL", [e_[x] for x in suyo], v.id, "canal", z.id)
+            a.pset([c], IDENTIDAD, {"Codigo": z.canal, "Tipo": "Canal de regulación", "Colector": v.codigo, "Zona": z.codigo, "Sala": z.sala,
+                                    "Termostato": z.termostato, "Circuitos": ", ".join(z.circuitos), "Cabezales": ", ".join(z.cabezales)}, "canal", z.id)
+            canales.append(c)
+    if canales:
+        cx = v.de(iv.CAJA)[0]
+        s = sistema("IfcDistributionSystem", f"{cx.codigo} · Regulación de {v.codigo}", "CONTROL", [e_[cx.codigo]], v.id, "regulacion")
+        a.api("aggregate.assign_object", products=canales, relating_object=s)
+
+
+# ------------------------------------------------------------------ comprobación
+def comprobar(ruta: str, vs: Sequence[iv.Inventario]) -> List[str]:
+    """Relee el IFC y lo coteja con el inventario y con la medición: lo que falta, lo que no tiene código, y las cantidades, puertos o uniones que no
+    cuadran. Lista vacía si todo está bien."""
+    import ifcopenshell
+    import ifcopenshell.util.element as ue
+    f, out = ifcopenshell.open(ruta), []
+    por = {}
+    for e in f.by_type("IfcElement"):
+        if not e.Tag:
+            out.append(f"En el IFC hay un objeto sin código: {e.is_a()} «{e.Name}».")
+        elif e.Tag in por:
+            out.append(f"En el IFC está repetido el código {e.Tag}.")
+        por[e.Tag] = e
+    puertos = {p.Name: p for p in f.by_type("IfcDistributionPort")}
+    unidos = {frozenset((x.RelatingPort.Name, x.RelatedPort.Name)) for x in f.by_type("IfcRelConnectsPorts")}
+    salas = {ue.get_psets(s).get(IDENTIDAD, {}).get("Codigo") for s in f.by_type("IfcSpace")}
+    suma: Dict[tuple, float] = {}
+    for v in vs:
+        out += [f"Falta en el IFC la sala {z.codigo} ({z.sala})." for z in v.zonas if z.codigo not in salas]
+        for p in v.piezas:
+            e = por.get(p.codigo)
+            if e is None:
+                out.append(f"Falta en el IFC {p.codigo} ({CLASE[p.tipo][2].lower()}{' de ' + p.sala if p.sala else ''}).")
+                continue
+            ps = ue.get_psets(e)
+            ide = ps.get(IDENTIDAD, {})
+            if (ide.get("Codigo"), ide.get("Colector"), ide.get("Zona")) != (p.codigo, p.colector, p.zona or "Todas"):
+                out.append(f"{p.codigo}: en el IFC no lleva bien su código, su colector o su zona.")
+            if not e.Representation:
+                out.append(f"{p.codigo}: en el IFC no tiene geometría.")
+            q = ps.get(MEDICION, {}).get("Medicion", 0.0)
+            suma[(v.codigo, p.tipo)] = suma.get((v.codigo, p.tipo), 0.0) + q
+            if abs(q - p.medicion) > 5e-4:
+                out.append(f"{p.codigo}: el IFC dice {q:g} {p.unidad} y la medición, {p.medicion:g}.")
+            for x in p.puertos:
+                if x.codigo not in puertos:
+                    out.append(f"Falta en el IFC el puerto {x.codigo}.")
+                elif x.conecta and frozenset((x.codigo, x.conecta)) not in unidos:
+                    out.append(f"En el IFC el puerto {x.codigo} no está unido a {x.conecta}.")
+        for m in v.materiales:
+            if not m.medicion:
+                continue
+            q = suma.get((v.codigo, m.tipo), 0.0)
+            if abs(q - m.medicion) > 5e-3:
+                out.append(f"{v.codigo}, {m.concepto}: la medición dice {m.medicion:g} {m.unidad} y el IFC suma {q:g}.")
+    sobran = set(por) - {p.codigo for v in vs for p in v.piezas} - {None}
+    out += [f"En el IFC sobra {c}: no está en la medición." for c in sorted(sobran)]
+    return out

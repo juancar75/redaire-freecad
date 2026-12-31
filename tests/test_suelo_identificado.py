@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Todo identificado: cada circuito, termostato y puerto, con su zona y su colector, igual en plano, DXF, medición, BC3 e IFC."""
+import copy
+import re
+
+import pytest
+
+import planos_sinteticos as ps
+import suelo_ayuda as ayuda
+from redagua.core import suelo_inventario as iv
+from redagua.core import suelo_medicion as med
+from redagua.core import suelo_plano as plano
+from redagua.core import suelo_regulacion as reg
+from redagua.core import suelo_trazado as tz
+from redaire.core import dxf
+
+
+@pytest.fixture(scope="module")
+def casa(tmp_path_factory):
+    """(líneas del plano, inventarios) de la vivienda grande: dos colectores."""
+    d, p = ayuda.propuesta(ps.casa_grande(), ps.CARGAS_CASA, tmp_path_factory.mktemp("c") / "cargas.csv")
+    return p, [x for pls in d.layers.values() for x in pls], ayuda.inventarios(p)
+
+
+@pytest.fixture(scope="module")
+def vs(casa):
+    return casa[2]
+
+
+def test_cada_circuito_sabe_su_zona_y_su_colector(vs):
+    assert [v.codigo for v in vs] == ["C1", "C2"] and iv.revisa(vs) == []
+    tubos = [p for v in vs for p in v.de(iv.TUBO)]
+    assert len({p.codigo for p in tubos}) == len(tubos) == 17
+    salon = next(z for v in vs for z in v.zonas if len(z.circuitos) == 4)
+    suyos = [p for p in tubos if p.codigo in salon.circuitos]
+    assert [p.datos["Parte"] for p in suyos] == ["1/4", "2/4", "3/4", "4/4"]
+    assert all(p.zona == salon.codigo and p.codigo.startswith(p.colector + ".") and salon.sala in p.nombre for p in suyos)
+    assert salon.termostato and len(salon.cabezales) == 4
+
+
+def test_puertos_unidos_y_libres(casa, vs):
+    c = vs[0].pieza("C1")
+    q = {x.codigo: x for x in c.puertos}
+    assert q["C1.I01"].conecta == "C1.01/I" and q["C1.R01"].conecta == "C1.01/R"
+    assert (q["C1.I01"].sentido, q["C1.R01"].sentido) == (iv.SALIDA, iv.ENTRADA)       # el agua sale por la ida y vuelve por el retorno
+    assert not [x for x in q.values() if x.estado == iv.LIBRE]
+    con = ayuda.inventarios(casa[0], reserva=1)[0]
+    n = con.pieza("C1").datos["Salidas"]
+    libres = {k for k, e in iv.sin_conectar([con]) if e == iv.LIBRE}
+    assert {f"C1.I{n:02d}", f"C1.R{n:02d}"} <= libres and any("Puertos libres" in a for a in con.avisos)
+
+
+def test_revisa_ve_un_puerto_mal_unido(vs):
+    malo = copy.deepcopy(vs[0])
+    malo.pieza("C1").puertos[0].conecta = "C1.99/I"
+    malo.piezas.append(malo.piezas[-1])
+    f = iv.revisa([malo])
+    assert any("C1.99/I" in x for x in f) and any("repetido" in x for x in f)
+
+
+def test_termostatos_y_cable(casa, vs):
+    for v in vs:
+        for z in v.zonas:
+            t, w = v.pieza(z.termostato), v.pieza(z.cable)
+            lado = min(tz._dist_seg(t.geo["pos"][:2], a, b) for a, b in tz._lados(z.contorno))
+            assert lado < 1 and not any(tz.dentro(t.geo["pos"][:2], m) for m in z.muebles)
+            assert w.medicion == pytest.approx(tz.largo(w.geo["ruta"]) / 1000, abs=0.006)
+            assert w.puertos[1].conecta == f"CX{v.codigo[1:]}.T{z.n:02d}"
+    radio = ayuda.inventarios(casa[0], conexion=reg.RADIO)[0]
+    assert not radio.de(iv.CABLE) and radio.de(iv.TERMOSTATO) and iv.revisa([radio]) == []
+
+
+def test_avisa_si_no_cabe_en_la_caja():
+    caja = {"canales": 6, "cabezales": 8, "cabezales_canal": None}
+    assert reg.avisos([("CX1.01", "Salón", 4)], caja) == []
+    a = reg.avisos([(f"CX1.{i:02d}", "Sala", 2) for i in range(1, 8)], caja)
+    assert "7 canales" in a[0] and "14 cabezales" in a[1]
+    assert "compruébalo con el fabricante" in reg.avisos([("CX1.01", "Salón", 4)], {})[0]
+
+
+def test_medicion_y_bc3_suman_lo_mismo_que_las_piezas(vs, tmp_path):
+    obras = [(v.codigo, v.materiales, v.rollos, "prueba") for v in vs]
+    txt = med.bc3(obras)
+    for tipo in iv.CONCEPTOS:
+        q = sum(p.medicion for v in vs for p in v.de(tipo))
+        m = [m for v in vs for m in v.materiales if m.tipo == tipo]
+        assert sum(x.medicion for x in m) == pytest.approx(q, abs=1e-6), tipo
+    cods = dict(re.findall(r"~C\|(SR1\.\d+)\|[^|]*\|([^|]*)\|", txt))
+    total = {cods[c]: float(q) for c, q in re.findall(r"~M\|SR1#\\(SR1\.\d+)\|\|([\d.]+)\|", txt)}
+    assert total["Panel aislante" if "Panel aislante" in total else next(m.concepto for m in vs[0].materiales if m.tipo == iv.PANEL)] == \
+        pytest.approx(sum(z.area_m2 for v in vs for z in v.zonas), abs=0.005)
+    ruta = tmp_path / "m.csv"
+    med.escribe_csv(obras, str(ruta))
+    csv = ruta.read_text(encoding="utf-8-sig")
+    assert all(p.codigo in csv for v in vs for p in v.piezas if p.medicion)
+
+
+def test_el_criterio_de_medir_se_dice_y_no_se_atribuye_a_la_une(vs):
+    for v in vs:
+        for m in v.materiales:
+            assert not m.medicion or med.criterio(m.tipo).startswith("Criterio propio"), m.concepto
+    txt = med.bc3([(v.codigo, v.materiales, v.rollos, "") for v in vs])
+    assert txt.count("Criterio propio") == len(re.findall(r"~T\|", txt))
+    funda = next(m for m in vs[0].materiales if m.concepto.startswith("Funda"))
+    assert not funda.medicion and "plano de juntas" in funda.nota                      # la pide la norma y no se calla
+
+
+def test_planos_y_dxf_con_todo_identificado(casa, vs, tmp_path):
+    for h in (plano.lamina(vs, casa[1]), plano.lamina_panel(vs, casa[1]), plano.esquema(vs[0])):
+        pdf, lam = plano.escribe_lamina(h, str(tmp_path / "s"))
+        assert open(pdf, "rb").read(5) == b"%PDF-"
+    textos = {t for h in (plano.lamina(vs, casa[1]),) for p in h.prims for t in [p.text] if t}
+    assert all(any(p.codigo in t for t in textos) for v in vs for k in (iv.TUBO, iv.TERMOSTATO) for p in v.de(k))
+    ruta = plano.escribe_dxf(vs, str(tmp_path / "e.dxf"), lambda q: (q[0] + 1000, q[1]))
+    crudo = open(ruta, "rb").read()
+    txt = crudo.decode("cp1252")
+    for v in vs:
+        for k in (iv.TUBO, iv.TERMOSTATO, iv.CAJA, iv.CABLE, iv.PANEL, iv.BANDA, iv.MORTERO):
+            assert all(p.codigo in txt for p in v.de(k)), k
+    assert "ATTRIB" in txt and {"RG-ZONAS", "RG-PANEL"} <= set(re.findall(r"RG-[A-Z]+", txt))
+    p = vs[0].de(iv.TUBO)[0].geo["partes"][1][0].a
+    xs = [q[0] for c, pls in dxf.parse(crudo).layers.items() if c.startswith("RG-C1") for pl in pls for q in pl]
+    assert min(abs(x - p[0] - 1000) for x in xs) < 2                                    # en el sitio del plano de arquitectura
+
+
+# ------------------------------------------------------------------ IFC
+CTX = {"doc": "D", "plantas": {"Baja": {"cota": 3000.0, "guid": None}}}
+
+
+def test_ifc_refleja_todo(vs, tmp_path):
+    ifcopenshell = pytest.importorskip("ifcopenshell")
+    import ifcopenshell.util.element as ue
+    from redagua.ifc_suelo import comprobar, escribir
+    ruta = str(tmp_path / "s.ifc")
+    escribir(ruta, vs, CTX)
+    assert comprobar(ruta, vs) == []
+    f = ifcopenshell.open(ruta)
+    por = {e.Tag: e for e in f.by_type("IfcElement")}
+    for v in vs:
+        for p in v.de(iv.TUBO):
+            s, k = ue.get_psets(por[p.codigo]), p.rel["calculo"]
+            assert s["RedAgua_Identificacion"]["Zona"] == p.zona and s["RedAgua_Medicion"]["Medicion"] == p.medicion
+            assert s["RedAgua_Circuito"]["DP_critico_kPa"] == pytest.approx(k.dp_mbar / 10, abs=0.006)
+            assert s["RedAgua_Calculo"]["DP_tramo_kPa"] == pytest.approx(k.dp_mbar / 10, abs=0.006)
+            assert ue.get_container(por[p.codigo]) or ue.get_aggregate(por[p.codigo])
+    q = next(x for x in f.by_type("IfcElementQuantity") if x.Name == "RedAgua_Medicion")
+    assert q.MethodOfMeasurement.startswith("Criterio propio")
+    guids = {x.GlobalId for x in f.by_type("IfcElement")}
+    escribir(ruta, vs, CTX)
+    assert {x.GlobalId for x in ifcopenshell.open(ruta).by_type("IfcElement")} == guids        # se puede volver a exportar
+
+
+def test_comprobar_ve_lo_que_falta_y_lo_que_no_cuadra(vs, tmp_path):
+    ifcopenshell = pytest.importorskip("ifcopenshell")
+    from redagua.ifc_suelo import comprobar, escribir
+    ruta = str(tmp_path / "s.ifc")
+    escribir(ruta, vs, CTX)
+    f = ifcopenshell.open(ruta)
+    tubo = next(e for e in f.by_type("IfcElement") if e.Tag == "C1.01")
+    q = next(x for r in tubo.IsDefinedBy for x in [r.RelatingPropertyDefinition] if x.Name == "RedAgua_Medicion")
+    q.Quantities[0].LengthValue += 1.0
+    f.remove(next(e for e in f.by_type("IfcElement") if e.Tag == "T1.01"))
+    f.write(ruta)
+    fallos = comprobar(ruta, vs)
+    assert any(x.startswith("C1.01: el IFC dice") for x in fallos) and any("Falta en el IFC T1.01" in x for x in fallos)

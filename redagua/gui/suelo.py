@@ -7,7 +7,8 @@ Tres objetos que se recalculan solos al cambiar cualquier propiedad:
 * **Colector** (``RedAgua_Colector``): tantas salidas como circuitos tengan sus salas, y sus puertos.
 * **Tubos al colector** (``RedAgua_SueloTubos``): la ida y el retorno de cada circuito hasta su puerto.
 
-Los **muebles y duchas** (``RedAgua_SueloZona``) son contornos sin tubo que la espiral rodea.
+Los **muebles y duchas** (``RedAgua_SueloZona``) son contornos sin tubo que la espiral rodea. Sobre ellos, ``suelo_piezas.py`` pone lo que se
+identifica: un objeto por circuito, termostato, cable, caja y panel, con su código y sus datos.
 """
 from __future__ import annotations
 
@@ -24,7 +25,9 @@ from redaire.gui.qt import QtCore, QtWidgets
 from redaire.gui.route_tool import plane_point
 
 from ..core import suelo_calculo as calc
+from ..core import suelo_codigo as cod
 from ..core import suelo_medicion as med
+from ..core import suelo_regulacion as reg
 from ..core import suelo_trazado as tz
 
 V = App.Vector
@@ -183,42 +186,44 @@ class Colector(objects._Proxy):
         obj.addProperty("App::PropertyStringList", "Puertos", g, "Puntos de conexión: nombre y posición en el proyecto (mm)")
         obj.setEditorMode("Salidas", 1)
         obj.setEditorMode("Puertos", 1)
+        al_dia(obj)
+
+    def onDocumentRestored(self, obj):
+        """Proyectos de antes de los códigos."""
+        al_dia(obj)
 
     def execute(self, obj):
+        al_dia(obj)
         n = max(2, obj.SalidasMinimas, sum(len(espirales(s)) for s in obj.Salas))
         obj.Salidas = n
         pos, sen = tuple(obj.Posicion), _sentido(obj)
-        ps = tz.puertos(n)
-        obj.Puertos = ["{}: {:.0f}, {:.0f}, {:.0f}".format(p.nombre, *tz.al_mundo(p.pos, pos, sen)) for p in ps]
-        m, r = tz.COLECTOR, tz.COLECTOR["diametro_barra"] / 2
-        x1 = (n - 1) / 2 * m["entre_salidas"] + m["extremo"]
+        sale = {"ida": "salida", "retorno": "entrada"}
+        obj.Puertos = ["{} ({}{}): {:.0f}, {:.0f}, {:.0f}".format(
+            cod.puerto(obj.Codigo, p.clave), p.nombre, ", " + sale[p.barra] if p.clave.startswith("C") else "", *tz.al_mundo(p.pos, pos, sen))
+            for p in tz.puertos(n)]
+        colores = {"gris": GRIS, "laton": LATON, "ida": ROJO, "retorno": AZUL}
+        grupos = {k: [] for k in colores}
+        for _, color, a, b, rad in tz.piezas_colector(n):
+            grupos[color].append(cilindro(tz.al_mundo(a, pos, sen), tz.al_mundo(b, pos, sen), rad))
+        _pinta(obj, [(g, colores[k]) for k, g in grupos.items()])
 
-        def cil(a, b, rad):
-            a, b = V(*tz.al_mundo(a, pos, sen)), V(*tz.al_mundo(b, pos, sen))
-            return Part.makeCylinder(rad, (b - a).Length, a, b - a)
-        ida, ret, laton = [], [], []
-        for p in ps:
-            y, z = (m["fondo_ida"], m["alto_ida"]) if p.barra == "ida" else (m["fondo_retorno"], m["alto_retorno"])
-            color = ida if p.barra == "ida" else ret
-            x, py, pz = p.pos
-            if p.clave.startswith("C"):              # racor abajo y caudalímetro o cabezal arriba
-                laton.append(cil((x, y, z - r + 2), p.pos, 11.0))
-                color.append(cil((x, y, z + r - 2), (x, y, z + r + (70 if p.barra == "ida" else 45)),
-                                 9.0 if p.barra == "ida" else 18.0))
-            elif p.clave.startswith("general"):      # llave de corte con su maneta
-                laton.append(cil((-x1 + 2, y, z), p.pos, r + 4))
-                color.append(cil((-x1 - 40, y + r, z), (-x1 - 40, y + r + 22, z), 6.0))
-                color.append(cil((-x1 - 40, y + r + 22, z), (-x1 - 40, y + r + 22, z + 75), 7.0))
-            elif p.clave.startswith("purga"):
-                laton.append(cil((x, y, z + r - 2), p.pos, 13.0))
-            else:                                    # llenado y vaciado
-                laton.append(cil((x1 - 2, y, z), p.pos, 10.0))
-                color.append(cil((x1 + 30, y, z), (x1 + 30, y, z + 32), 5.0))
-        barras = [cil((-x1, m["fondo_" + b], m["alto_" + b]), (x1, m["fondo_" + b], m["alto_" + b]), r)
-                  for b in ("ida", "retorno")]
-        soporte = [cil((s * (x1 - 35), 0, h), (s * (x1 - 35), m["fondo_" + b], h), 6.0) for s in (-1, 1)
-                   for b, h in (("ida", m["alto_ida"]), ("retorno", m["alto_retorno"]))]
-        _pinta(obj, [(barras + soporte, GRIS), (laton, LATON), (ida, ROJO), (ret, AZUL)])
+
+def cilindro(a, b, r):
+    """Cilindro entre dos puntos."""
+    a, b = V(*a), V(*b)
+    return Part.makeCylinder(r, (b - a).Length, a, b - a)
+
+
+def al_dia(col) -> None:
+    """Pone a un colector las propiedades de código y regulación si no las tiene."""
+    if not hasattr(col, "Codigo"):
+        col.addProperty("App::PropertyString", "Codigo", "Colector", "Empieza los códigos de todo lo suyo: C1, C1.03…")
+        col.Codigo = cod.siguiente([c.Codigo for c in de_tipo(col.Document, Colector) if hasattr(c, "Codigo")])
+    if not hasattr(col, "Conexion"):
+        g = "Regulación"
+        col.addProperty("App::PropertyEnumeration", "Conexion", g, "Cómo van los termostatos a la caja de conexiones").Conexion = list(reg.CONEXIONES)
+        col.addProperty("App::PropertyFloat", "AlturaCable", g, "Altura del recorrido del cable sobre el suelo (mm)")
+        col.AlturaCable = reg.DEFAULTS["altura_cable"]
 
 
 def _sentido(col):
@@ -237,6 +242,7 @@ class Tubos(objects._Proxy):
         obj.addProperty("App::PropertyLink", "Colector", g, "Colector del que salen")
         obj.addProperty("App::PropertyLinkList", "Salas", g, "Salas a las que van")
         obj.addProperty("App::PropertyVectorList", "Muros", g, "Paredes de las salas sin tubo, de dos en dos puntos")
+        obj.addProperty("App::PropertyLinkList", "Otros", g, "Lo de los demás colectores: sus salas y los tubos ya puestos, que no se pisan")
         obj.addProperty("App::PropertyString", "Estado", g, "Avisos")
         obj.addProperty("App::PropertyString", "Circuitos", g, "Reparto de salidas (interno)")
         obj.setEditorMode("Estado", 1)
@@ -249,10 +255,16 @@ class Tubos(objects._Proxy):
             obj.Estado, obj.Shape = "Sin circuitos todavía", Part.Shape()
             return
         pos, sen = tuple(col.Posicion), _sentido(col)
-        datos = [tz.Sala(_xy(s.Contorno), (s.Entrada.x, s.Entrada.y), espirales(s), [_xy(z.Contorno) for z in s.SinTubo])
-                 for s in salas]
+
+        def dato(s):
+            return tz.Sala(_xy(s.Contorno), (s.Entrada.x, s.Entrada.y), espirales(s), [_xy(z.Contorno) for z in s.SinTubo])
+        otros = list(getattr(obj, "Otros", []))
+        puestos = [[q[:2] for q in d[k]] for t in otros if objects.proxy_type(t) == self.TYPE for d in json.loads(t.Circuitos or "[]")
+                   for k in ("ida", "retorno")]
+        datos = [dato(s) for s in salas]
         try:
-            cs = tz.conectar(datos, pos[:2], sen, list(zip(_xy(obj.Muros[::2]), _xy(obj.Muros[1::2]))))
+            cs = tz.conectar(datos, pos[:2], sen, list(zip(_xy(obj.Muros[::2]), _xy(obj.Muros[1::2]))),
+                             ajenas=[dato(s) for s in otros if objects.proxy_type(s) == Sala.TYPE], obstaculos=puestos)
         except tz.Duda as e:
             obj.Estado, obj.Shape = str(e), Part.Shape()
             App.Console.PrintWarning(f"RedAgua: {e}\n")
@@ -272,6 +284,8 @@ class Tubos(objects._Proxy):
         pm = sum(c.pasamuros for c in cs)
         obj.Estado = f"Atraviesan pared fuera de una puerta {pm} veces: hacen falta pasamuros" if pm else "Correcto"
         _pinta(obj, [(ida, ROJO), (ret, AZUL)])
+        from .suelo_piezas import pide_poner_al_dia
+        pide_poner_al_dia(obj.Document)
 
 
 # ------------------------------------------------------------------ crear
@@ -302,8 +316,21 @@ def crear_colector(doc, pos, sentido):
     c.Salas = libres
     t = _nuevo(doc, Tubos, "RedAgua_SueloTubos", f"Tubos del {c.Label.lower()}")
     t.Colector, t.Salas = c, libres
+    enlazar(doc)
     doc.recompute()
     return c
+
+
+def enlazar(doc) -> None:
+    """Dice a los tubos de cada colector cuáles son las salas de los demás de su planta y los tubos puestos antes, para no pisarlos."""
+    ts = [t for t in de_tipo(doc, Tubos) if t.Colector]
+    for i, t in enumerate(ts):
+        if not hasattr(t, "Otros"):
+            t.addProperty("App::PropertyLinkList", "Otros", "Tubos al colector", "Lo de los demás colectores")
+        cerca = [(j, o) for j, o in enumerate(ts) if j != i and abs(o.Colector.Posicion.z - t.Colector.Posicion.z) < 1000]
+        nuevo = [o for j, o in cerca if j < i] + [s for _, o in cerca for s in o.Salas if s not in t.Salas]
+        if list(t.Otros) != nuevo:
+            t.Otros = nuevo
 
 
 def crear_zona(doc, contorno, z: float, nombre: str = "Mueble"):
@@ -336,6 +363,7 @@ def crear_sala(doc, contorno, entrada, z: float, nombre: str = "Sala", **datos):
         for t in de_tipo(doc, Tubos):
             if t.Colector == c:
                 t.Salas = list(t.Salas) + [s]
+        enlazar(doc)
     doc.recompute()
     return s
 
@@ -358,12 +386,15 @@ def calcular(doc) -> list:
     """[(colector, Resultado)] de cada colector con circuitos, en el orden de sus salidas."""
     out = []
     for t in de_tipo(doc, Tubos):
-        cs = []
-        for d, s, partes in ejes(doc, t):
+        cs, van, es_ = [], {}, ejes(doc, t)
+        if t.Colector:
+            al_dia(t.Colector)
+        for d, s, partes in es_:
+            van[s.Name] = kn = van.get(s.Name, 0) + 1
             k, es, tramos = d["espiral"], espirales(s), [x for p in partes for x in p]
             e, total = es[k], sum(x.area_m2 for x in es)
             cs.append(calc.Circuito(
-                f"C{d['salida']} · {s.Label}" + (f" ({k + 1})" if len(es) > 1 else ""), e.area_m2, e.area_fachada_m2, s.Paso,
+                cod.completo(cod.circuito(t.Colector.Codigo, d["salida"]), s.Label, kn, len(es)), e.area_m2, e.area_fachada_m2, s.Paso,
                 s.PasoVentanal if s.Ventanal != "Ninguna" else 0.0, sum(x.largo for x in tramos) / 1000,
                 s.Carga * e.area_m2 / total, s.TemperaturaInterior, s.ResistenciaAcabado, s.ResistenciaAislante,
                 s.TemperaturaDebajo, s.Bano, [(x.angulo, x.radio) for x in tramos if x.radio],
@@ -372,25 +403,6 @@ def calcular(doc) -> list:
             cat = med.catalogo(t.Colector.Fabricante)
             out.append((t.Colector, calc.calcular(cs, ajustes={k: cat["tubo"][k] for k in ("d_ext", "espesor")} if cat else None)))
     return out
-
-
-def rotular(doc) -> None:
-    """Número de cada circuito sobre su espiral; lo demás va en la tabla, para que el plano quede limpio."""
-    for o in [o for o in doc.Objects if o.Name.startswith("RedAgua_Rotulo")]:
-        doc.removeObject(o.Name)
-    for t in de_tipo(doc, Tubos):
-        for d in json.loads(t.Circuitos or "[]"):
-            s = doc.getObject(d["sala"])
-            p = espirales(s)[d["espiral"]].puntos
-            a = doc.addObject("App::AnnotationLabel", "RedAgua_Rotulo")
-            bancos.marcar(a, "RedAgua")
-            x = (min(q[0] for q in p) + max(q[0] for q in p)) / 2
-            y = (min(q[1] for q in p) + max(q[1] for q in p)) / 2
-            a.BasePosition, a.TextPosition = V(x, y, s.Contorno[0].z), V(0, 0, 0)
-            a.LabelText = [f"C{d['salida']}"]
-            a.ViewObject.FontSize = 16
-            a.ViewObject.BackgroundColor, a.ViewObject.TextColor = (1.0, 1.0, 1.0), (0.1, 0.1, 0.1)
-    doc.recompute()
 
 
 class Tabla(QtWidgets.QDialog):
@@ -424,23 +436,11 @@ class Tabla(QtWidgets.QDialog):
 
 
 # ------------------------------------------------------------------ mediciones e IFC
-def obras(doc) -> list:
-    """[(colector, materiales, rollos, fuente)] de cada colector con circuitos."""
-    out = []
-    for t in de_tipo(doc, Tubos):
-        es = ejes(doc, t)
-        if not es:
-            continue
-        col, salas = t.Colector, list(dict.fromkeys(s for _, s, _ in es))
-        o = med.Obra(col.Label, col.Salidas,
-                     [(f"C{d['salida']} · {s.Label}", sum(x.largo for p in partes for x in p) / 1000) for d, s, partes in es],
-                     [(s.Label, tz.area(_xy(s.Contorno)) / 1e6, tz.largo(_xy(s.Contorno) + _xy(s.Contorno)[:1]) / 1000)
-                      for s in salas], salas[0].Diametro,
-                     [s.Paso for s in salas] + [s.PasoVentanal for s in salas if s.Ventanal != "Ninguna"])
-        cat = med.catalogo(col.Fabricante)
-        ms, plan = med.materiales(o, cat)
-        out.append((col.Label, ms, plan, cat["fuente"] if cat else "sin fabricante elegido: faltan referencias y rollos"))
-    return out
+def obras(doc, vs=None) -> list:
+    """[(colector, materiales, rollos, fuente)] de cada colector con circuitos. ``vs``: sus inventarios, si ya están."""
+    from .suelo_piezas import inventarios
+    return [(v.codigo, v.materiales, v.rollos, v.catalogo.get("fuente") or "sin fabricante elegido: faltan referencias y rollos")
+            for v in (inventarios(doc) if vs is None else vs)]
 
 
 def _tabla(cabecera, filas, alto=None):
@@ -479,6 +479,11 @@ class Mediciones(QtWidgets.QDialog):
             f = QtWidgets.QLabel(f"Fuente: {fuente}")
             f.setWordWrap(True)
             lay.addWidget(f)
+        lay.addWidget(QtWidgets.QLabel("<b>Cómo se ha medido</b>"))
+        lay.addWidget(_tabla(med.CAB_CRITERIOS, med.filas_criterios([ms for _, ms, _, _ in obras_])), 2)
+        from .suelo_piezas import inventarios, revision
+        lay.addWidget(QtWidgets.QLabel("<b>Identificación y conexiones</b>"))
+        lay.addWidget(_tabla(("Revisa",), [(x,) for x in revision(inventarios(App.ActiveDocument))] or [("Todo identificado y conectado",)]), 1)
         fila = QtWidgets.QHBoxLayout()
         for txt, ext, hace in (("Guardar para Excel (CSV)…", "csv", med.escribe_csv), ("Guardar para Presto (BC3)…", "bc3", _bc3)):
             b = QtWidgets.QPushButton(txt)
@@ -520,36 +525,17 @@ def mostrar_mediciones():
     d.exec()
 
 
-def exportar_ifc(doc, ruta: str) -> dict:
-    """IFC del suelo radiante con los datos del cálculo en cada circuito y colector."""
-    from redaire.gui import floors, openbim
-    from ..ifc_suelo import escribir
-    resultados = {c.Name: r for c, r in calcular(doc)}
-    grupos = []
-    for t in de_tipo(doc, Tubos):
-        col = t.Colector
-        r = resultados.get(col.Name) if col else None
-        if r is None:
-            continue
-        planta = floors.floor_for_z(doc, col.Posicion.z + 1.0)
-        mallas = []
-        colores = list(col.ViewObject.DiffuseColor) if App.GuiUp else []
-        i = 0
-        for s in col.Shape.Solids:
-            v, tri = s.tessellate(1.0)
-            mallas.append(([tuple(p) for p in v], tri, tuple(colores[i][:3]) if i < len(colores) else LATON))
-            i += len(s.Faces)
-        puertos = {}
-        for p in tz.puertos(col.Salidas):
-            puertos[p.clave] = (p.nombre, tz.al_mundo(p.pos, tuple(col.Posicion), _sentido(col)))
-        cs = [{"id": f"{d['sala']}#{d['espiral']}", "salida": d["salida"], "sala": s.Label, "partes": partes, "calculo": c,
-               "diametro": s.Diametro, "estado": s.Estado} for (d, s, partes), c in zip(ejes(doc, t), r.circuitos)]
-        grupos.append({"id": col.Name, "nombre": col.Label, "planta": planta.Label if planta else "Planta", "mallas": mallas,
-                       "puertos": puertos, "resultado": r, "circuitos": cs, "catalogo": med.catalogo(col.Fabricante),
-                       "salidas": col.Salidas})
-    if not grupos:
+def exportar_ifc(doc, ruta: str, vs=None) -> dict:
+    """IFC con todo lo que hay en el inventario, y su comprobación: en «fallos», lo que falte o no cuadre con la medición."""
+    from redaire.gui import openbim
+    from ..ifc_suelo import comprobar, escribir
+    from .suelo_piezas import inventarios
+    vs = inventarios(doc) if vs is None else vs
+    if not vs:
         raise ValueError("Faltan el colector o alguna sala.")
-    return escribir(ruta, grupos, openbim.export_context(doc))
+    n = escribir(ruta, vs, openbim.export_context(doc))
+    n["fallos"] = comprobar(ruta, vs)
+    return n
 
 
 def guardar_ifc():
@@ -560,7 +546,8 @@ def guardar_ifc():
         return
     try:
         n = exportar_ifc(doc, ruta)
-        txt = f"{n['circuitos']} circuitos y {n['colectores']} colector(es), cada uno con sus datos de cálculo."
+        txt = (f"{n['piezas']} piezas de {n['colectores']} colector(es), cada una con su código, su sala, sus puertos y su medición.\n\n"
+               + ("Comprobado: el IFC y la medición dicen lo mismo." if not n["fallos"] else "NO CUADRA:\n" + "\n".join(n["fallos"][:20])))
     except (ValueError, ImportError) as e:
         txt = str(e)
     QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAgua", txt)
@@ -808,13 +795,19 @@ def mostrar_calculo():
     if not res:
         QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAgua", "Faltan el colector o alguna sala.")
         return
-    rotular(doc)
+    from .suelo_piezas import poner_al_dia
+    poner_al_dia(doc)
     Tabla(res, Gui.getMainWindow()).exec()
 
 
 def _auto():
     from .suelo_auto import start
     start()
+
+
+def _mover_termostato():
+    from .suelo_piezas import TermostatoTool
+    _abrir(TermostatoTool)
 
 
 def register() -> list:
@@ -828,6 +821,8 @@ def register() -> list:
                                   "los rodea", lambda: _abrir(ZonaTool)),
         "RedAgua_SueloSala": _Cmd("RedAgua_SueloSala", "Espiral de una sala", "Pincha dentro de la sala y en su puerta: sale "
                                   "la espiral y sus tubos hasta el colector", lambda: _abrir(SalaTool)),
+        "RedAgua_SueloTermostato": _Cmd("RedAgua_SueloTermostato", "Mover un termostato", "Pincha el termostato y luego la pared donde lo "
+                                        "quieres: su cable y su medición se rehacen", _mover_termostato),
         "RedAgua_SueloCalcular": _Cmd("RedAgua_SueloCalcular", "Calcular circuitos", "Impulsión, caudal, pérdida de carga y "
                                       "equilibrado de cada circuito", mostrar_calculo),
         "RedAgua_SueloMedir": _Cmd("RedAgua_SueloMedir", "Mediciones y materiales", "Materiales del fabricante, reparto de los "

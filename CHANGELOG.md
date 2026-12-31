@@ -17,6 +17,15 @@
     salas, puertas, ventanas y muebles fijos, casa la lista de cargas (Excel o CSV) por nombre, propone colector, paso y
     entradas, y pregunta solo lo que falta. Entrega la lámina en PDF y DXF, el DXF sobre el plano de arquitectura, la tabla
     de circuitos, los materiales, el BC3 y el IFC en una carpeta.
+  - **Todo identificado** (Juancar: «que se identifiquen todos los circuitos», «todo tiene que tener un reflejo de IFC»): circuito,
+    zona, colector, termostato, cable, cabezal, válvula, puerto, panel, banda y mortero llevan código (C1.03, Z1.02, T1.02…), el
+    mismo en FreeCAD, planos, DXF, tablas, medición, BC3 e IFC. Todo sale de `redagua/core/suelo_inventario.py`.
+  - Varios colectores por planta. Un termostato por sala, por cable o por radio, con su canal en la caja de conexiones del
+    colector y los metros de cable; se mueven con el botón «Mover un termostato».
+  - Puertos de colector, tubos y caja con código, sentido y a qué van unidos; los libres se avisan.
+  - DXF con bloques, atributos y una capa por colector y tipo; plano del panel aislante y esquema de conexiones por colector.
+  - IFC con salas, zonas, circuitos, control, puertos conectados y cantidades. Al exportar se relee y se coteja con la medición.
+  - Medición: cada material dice cómo se ha medido. La UNE-EN 1264 no fija un criterio, así que consta como criterio propio.
   - Probado en FreeCAD real con dos viviendas inventadas (`suelo_real.py` y `suelo_auto_real.py`).
 
 ## 0.188.0 — 2026-12-31

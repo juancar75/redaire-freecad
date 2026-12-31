@@ -46,7 +46,7 @@ def run():
     bancos.poner_ambiente(redagua, "suelo_radiante", doc)
     Gui.activateWorkbench("RedAguaWorkbench")
     pump(1500)
-    from redagua.gui import suelo
+    from redagua.gui import suelo, suelo_piezas
     f = os.path.join(OUT, "vivienda_inventada.dxf")
     with open(f, "w", encoding="utf-8") as fh:
         fh.write(ps.vivienda_suelo())
@@ -138,7 +138,7 @@ def run():
     check(sorted(i["salida"] for i in info) == list(range(1, 8)), "cada circuito, en una salida distinta")
     check(all(o.Shape.isValid() for o in salas + [tubos, col]), "sólidos válidos")
     # extremos: el tubo del colector empieza en su puerto y acaba en la espiral
-    puertos = [tuple(float(v) for v in p.split(": ")[1].split(",")) for p in col.Puertos if p.startswith("Circuito")]
+    puertos = [tuple(float(v) for v in p.split("): ")[1].split(",")) for p in col.Puertos if p[3] in "IR" and p[4:6].isdigit()]
     import Part
     fallo = [p for p in puertos if tubos.Shape.distToShape(Part.Vertex(App.Vector(*p)))[0] > 1.0]
     check(not fallo, f"ida y retorno enganchados a su puerto {fallo}")
@@ -173,7 +173,7 @@ def run():
     LOG.append("   " + " | ".join(calc.CABECERA))
     LOG.extend("   " + " | ".join(f) for f in filas)
     check(len(filas) == 7, "tabla con los siete circuitos")
-    suelo.rotular(doc)
+    suelo_piezas.poner_al_dia(doc)
     t = suelo.Tabla(res, mw)
     t.show()
     pump(300)
@@ -202,7 +202,7 @@ def run():
     ruta = os.path.join(OUT, "vivienda_suelo_radiante.ifc")
     n = suelo.exportar_ifc(doc, ruta)
     LOG.append(f"   IFC en {time.time() - t0:.1f} s, {os.path.getsize(ruta) / 1e6:.2f} MB")
-    check(n == {"circuitos": 7, "colectores": 1}, f"IFC: {n}")
+    check(n["circuitos"] == 7 and n["colectores"] == 1 and not n["fallos"], f"IFC, con todo y lo mismo que la medición: {n}")
     # imágenes
     Gui.Selection.clearSelection()
     pump(200)
@@ -232,7 +232,7 @@ def run():
     view.fitAll()
     camara(k=0.62)
     foto("vivienda_3d.png", 2000, 1300)
-    ocultos = [o for o in doc.Objects if o not in (col, tubos) and getattr(o.ViewObject, "Visibility", False)]
+    ocultos = [o for o in doc.Objects if o is not col and getattr(o, 'Tipo', '') not in ('tubo', 'caja') and getattr(o.ViewObject, "Visibility", False)]
     for o in ocultos:
         o.ViewObject.Visibility = False
     b = col.Shape.BoundBox

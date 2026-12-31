@@ -5,6 +5,12 @@
            "rollos": {"240": "1062045", "640": "1062046"}},
   "colector": null,
   "racor": null,
-  "panel": {"nombre": "Panel Nubos PLUS IB de 24 mm, 1450 x 850 mm", "ref": "1135103", "pagina": null, "area_m2": null, "por_caja": null},
-  "banda": {"nombre": "Zócalo Multi de 10 mm", "ref": "1000080", "pagina": null, "m_por_rollo": null}
+  "panel": {"nombre": "Panel Nubos PLUS IB de 24 mm, 1450 x 850 mm", "ref": "1135103", "pagina": null, "placa_mm": [1450, 850], "area_m2": null, "por_caja": null},
+  "banda": {"nombre": "Zócalo Multi de 10 mm", "ref": "1000080", "pagina": null, "m_por_rollo": null},
+  "cabezal": null,
+  "termostato": null,
+  "caja": {"nombre": "Smatrix Base Pulse X-245 BUS 6X", "ref": "1093017", "pagina": null, "canales": 6, "cabezales_canal": null, "cabezales": 8,
+           "nota": "canales y cabezales según https://uponor.com/en-gb/catalogue/controls/controls-wired/smatrix-base/uponor-smatrix-base-controller-pulse-x-245-bus-6x (VERIFICAR)"},
+  "cable": {"nombre": "Cable bus Smatrix Base A-145, de 4 hilos", "ref": null, "pagina": null,
+            "nota": "es un bus: los termostatos se pueden encadenar y saldrían menos metros que con un cable por termostato"}
 }

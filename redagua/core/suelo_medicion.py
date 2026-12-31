@@ -26,6 +26,29 @@ PENDIENTE = "PENDIENTE"
 #: HIPÓTESIS editables: punta de cada circuito para cortar y conectar, recortes de panel y mortero sobre el tubo
 DEFAULTS = {"punta_m": 1.0, "recorte_panel": 0.05, "mortero_mm": 45.0}
 
+#: cómo se mide cada pieza. Ninguna UNE de las usadas (1264-2 a -5) fija cómo medir para presupuesto: donde la 1264-4 manda en lo que se
+#: instala, se cita; la forma de medirlo es un criterio propio y así se dice
+CRITERIO_PROPIO = "Criterio propio (la UNE-EN 1264 no fija cómo se mide)"
+CRITERIOS = {
+    "tubo": "longitud del eje del tubo, de puerto a puerto del colector (espiral más ida y retorno). Sin puntas ni sobrantes, que van en la compra",
+    "colector": "unidades, con sus caudalímetros y válvulas incluidos",
+    "racor": "unidades, dos por circuito",
+    "cabezal": "unidades, uno por circuito",
+    "termostato": "unidades, uno por sala",
+    "caja": "unidades, una por colector",
+    "cable": "longitud del recorrido propuesto, de la caja al termostato. Sin puntas ni reserva",
+    "panel": "superficie de la sala entre paramentos, también bajo los muebles. Solo salas con circuitos: el pasillo por el que "
+             "pasan los tubos no está incluido. Sin recortes, que van en la compra",
+    "banda": "perímetro de la sala, sin descontar puertas. Los pilares sueltos dentro de la sala no están incluidos. La UNE-EN 1264-4 (4.2.2.2) pide "
+             "banda en paredes, pilares y marcos",
+    "mortero": "superficie de la sala por el espesor total, diámetro del tubo incluido. Solo salas con circuitos. Sin descontar tubo ni tetones",
+}
+
+
+def criterio(tipo: str) -> str:
+    """Cómo se ha medido un tipo de pieza, sin atribuir a una norma lo que no dice."""
+    return f"{CRITERIO_PROPIO}: {CRITERIOS[tipo]}." if tipo in CRITERIOS else ""
+
 
 def fabricantes() -> Dict[str, dict]:
     """Catálogos instalados: fabricante → datos."""
@@ -111,6 +134,7 @@ class Obra:
     salas: List[Tuple[str, float, float]]            # nombre, m² de suelo y m de perímetro
     d_ext: float = 16.0
     pasos: Sequence[float] = ()                      # pasos de tubo usados (mm)
+    lineas: Dict[str, List[Tuple[str, float]]] = field(default_factory=dict)   # por tipo de pieza, ya medido (código y cantidad)
 
 
 @dataclass
@@ -124,6 +148,20 @@ class Material:
     pagina: str = ""
     lineas: List[Tuple[str, float]] = field(default_factory=list)   # desglose de la medición
     nota: str = ""
+    tipo: str = ""                                   # tipo de pieza del inventario (suelo_inventario)
+
+    @property
+    def total(self) -> float:
+        """Suma del desglose: la misma cifra en la tabla, el BC3 y el IFC."""
+        return round(sum(q for _, q in self.lineas), 3) if self.lineas else self.medicion
+
+
+CAB_CRITERIOS = ("Material", "Ud.", "Cómo se ha medido")
+
+
+def filas_criterios(obras: Sequence[Sequence[Material]]) -> List[tuple]:
+    """Una fila por material medido, con su criterio."""
+    return list(dict.fromkeys((m.concepto, m.unidad, criterio(m.tipo)) for ms in obras for m in ms if criterio(m.tipo)))
 
 
 CABECERA = ("Concepto", "Referencia", "Medición", "Ud.", "Compra", "Página", "Nota")
@@ -145,7 +183,7 @@ def materiales(o: Obra, cat: Optional[dict], ajustes=None) -> Tuple[List[Materia
     out = []
     t = cat.get("tubo")
     tubo = Material(t["nombre"] if t else f"Tubo de {o.d_ext:.0f} mm", "m", sum(m for _, m in o.circuitos), pagina=_pag(t),
-                    lineas=list(o.circuitos))
+                    lineas=list(o.circuitos), tipo="tubo")
     if t:
         plan = rollos(o.circuitos, [float(x) for x in t["rollos"]], a["punta_m"])
         n = {}
@@ -157,7 +195,7 @@ def materiales(o: Obra, cat: Optional[dict], ajustes=None) -> Tuple[List[Materia
     out.append(tubo)
     c = cat.get("colector")
     m = Material(c["nombre"] if c else "Colector con caudalímetros y válvulas", "ud", 1, pagina=_pag(c),
-                 lineas=[(f"{o.colector}, {o.salidas} salidas", 1)], nota=f"{o.salidas} salidas")
+                 lineas=[(f"{o.colector}, {o.salidas} salidas", 1)], nota=f"{o.salidas} salidas", tipo="colector")
     if c:
         ref = c["salidas"].get(str(o.salidas))
         m.referencia, m.compra = (ref, "1 ud") if ref else (PENDIENTE, PENDIENTE)
@@ -166,14 +204,16 @@ def materiales(o: Obra, cat: Optional[dict], ajustes=None) -> Tuple[List[Materia
     c = cat.get("racor")
     n2 = 2 * len(o.circuitos)
     out.append(Material(c["nombre"] if c else "Racor de tubo a colector", "ud", n2, c["ref"] if c else PENDIENTE,
-                        f"{n2} ud" if c else PENDIENTE, _pag(c), [(x, 2) for x, _ in o.circuitos], "dos por circuito"))
+                        f"{n2} ud" if c else PENDIENTE, _pag(c), [(x, 2) for x, _ in o.circuitos], "dos por circuito", "racor"))
+    out += _regulacion(o, cat)
     c = cat.get("panel")
     m = Material(c["nombre"] if c else "Panel aislante", "m²", area, c["ref"] if c else PENDIENTE, pagina=_pag(c),
-                 lineas=[(s[0], s[1]) for s in o.salas], nota="todo el suelo, también bajo los muebles")
+                 lineas=[(s[0], s[1]) for s in o.salas], nota="colocado en todo el suelo, también bajo los muebles", tipo="panel")
     if c and c["area_m2"]:
         k = math.ceil(area * (1 + a["recorte_panel"]) / c["area_m2"] - 1e-9)
         m.compra = f"{k} paneles" + (f" ({math.ceil(k / c['por_caja'])} cajas de {c['por_caja']})" if c["por_caja"] else "")
-        m.nota += f"; {a['recorte_panel'] * 100:.0f} % de recortes"
+        m.nota += (f"; se compran {_coma(k * c['area_m2'])} m², con un {a['recorte_panel'] * 100:.0f} % de recortes supuesto: "
+                   f"{_coma(k * c['area_m2'] - area)} m² sobran o se van en recortes")
     mod = c.get("modulo_mm") if c else None
     malos = sorted({p for p in o.pasos if mod and p % mod})
     if malos:
@@ -184,18 +224,68 @@ def materiales(o: Obra, cat: Optional[dict], ajustes=None) -> Tuple[List[Materia
     out.append(Material(c["nombre"] if c else "Banda perimetral", "m", perim, c["ref"] if c else PENDIENTE,
                         f"{math.ceil(perim / c['m_por_rollo'])} × {c['m_por_rollo']} m" if c and c["m_por_rollo"] else PENDIENTE,
                         _pag(c), [(s[0], s[2]) for s in o.salas], "perímetro entero, sin descontar puertas"
-                        + (f". {c['nota']}" if c and c.get("nota") else "")))
+                        + (f". {c['nota']}" if c and c.get("nota") else ""), "banda"))
+    if "mortero" in o.lineas:                            # cada sala con su espesor
+        v = sum(q for _, q in o.lineas["mortero"])
+        out.append(Material("Mortero", "m³", v, "—", f"{_coma(math.ceil(v * 10 - 1e-9) / 10)} m³", "", list(o.lineas["mortero"]),
+                            "con el espesor de cada sala; sin descontar tubo ni tetones", "mortero"))
+        return out + _por_definir(), plan
     e = a["mortero_mm"] + o.d_ext
     out.append(Material("Mortero", "m³", area * e / 1000, "—", f"{_coma(math.ceil(area * e / 100) / 10)} m³", "",
                         [(s[0], s[1] * e / 1000) for s in o.salas], f"espesor supuesto de {e:.0f} mm, {a['mortero_mm']:.0f} sobre "
-                        "el tubo; sin descontar tubo ni tetones"))
-    out.append(Material("Aditivo del mortero", "kg", 0.0, nota="falta la dosificación del fabricante"))
-    return out, plan
+                        "el tubo; sin descontar tubo ni tetones", "mortero"))
+    return out + _por_definir(), plan
+
+
+def _por_definir() -> List[Material]:
+    """Lo que hace falta y todavía no se puede medir: sale como PENDIENTE, no se calla."""
+    return [Material("Aditivo del mortero", "kg", 0.0, nota="falta la dosificación del fabricante"),
+            Material("Funda aislante del tubo en las juntas", "m", 0.0, nota="la UNE-EN 1264-4 (4.2.2.9.4) la pide, de unos 0,3 m por tubo, donde "
+                     "ida y retorno crucen una junta de movimiento o perimetral: falta el plano de juntas")]
+
+
+#: piezas de regulación que se miden: tipo, clave del catálogo, concepto si no hay catálogo, unidad
+_REGULACION = (("cabezal", "Cabezal electrotérmico", "ud"), ("termostato", "Termostato de sala", "ud"),
+               ("caja", "Caja de conexiones", "ud"), ("cable", "Cable de termostato (tipo y sección, según fabricante)", "m"))
+
+
+def _regulacion(o: Obra, cat: dict) -> List[Material]:
+    """Cabezales, termostatos, caja y cable."""
+    out = []
+    for tipo, concepto, ud in _REGULACION:
+        ls = o.lineas.get(tipo)
+        if not ls:
+            continue
+        c = cat.get(tipo) or {}
+        m = Material(c.get("nombre", concepto), ud, round(sum(q for _, q in ls), 3), c.get("ref") or PENDIENTE, pagina=_pag(c), lineas=list(ls),
+                     nota=c.get("nota", ""), tipo=tipo)
+        if ud == "ud" and c.get("ref"):
+            m.compra = f"{m.medicion:.0f} ud"
+        if tipo == "cable":
+            m.nota = "; ".join(x for x in ("recorrido propuesto, por el techo; sin puntas ni reserva", m.nota) if x)
+        out.append(m)
+    return out
+
+
+def de_inventario(v, pasos: Sequence[float] = ()) -> Tuple[List[Material], List[Rollo]]:
+    """Materiales y rollos de un ``suelo_inventario.Inventario``: cada pieza, una línea con su código."""
+    ls: Dict[str, List[Tuple[str, float]]] = {}
+    for p in v.piezas:
+        if p.medicion:
+            ls.setdefault(p.tipo, []).append((p.nombre if p.nombre.startswith(p.codigo) else f"{p.codigo} · {p.nombre}", p.medicion))
+    o = Obra(v.codigo, sum(1 for q in v.pieza(v.codigo).puertos if ".I" in q.codigo and q.codigo[-1].isdigit()), ls["tubo"],
+             [(n, a, b) for (n, a), (_, b) in zip(ls["panel"], ls["banda"])], 2 * v.de("tubo")[0].geo["radio"], pasos, ls)
+    ms, plan = materiales(o, v.catalogo)
+    for m in ms:
+        if m.tipo in ls:                             # las líneas, con el código de su pieza
+            m.lineas = ls[m.tipo]
+            m.medicion = m.total
+    return ms, plan
 
 
 def filas(ms: Sequence[Material]) -> List[tuple]:
     """Tabla de materiales para la pantalla y el CSV."""
-    return [(m.concepto, m.referencia, _coma(m.medicion, 2 if m.unidad == "m³" else 1) if m.medicion else PENDIENTE, m.unidad,
+    return [(m.concepto, m.referencia, _coma(m.medicion, 3 if m.unidad == "m³" else 2) if m.medicion else PENDIENTE, m.unidad,
              m.compra, m.pagina, m.nota) for m in ms]
 
 
@@ -222,6 +312,14 @@ def escribe_csv(obras: Sequence[Tuple[str, Sequence[Material], Sequence[Rollo], 
                 w.writerows(filas_rollos(plan))
             w.writerow([f"Fuente: {fuente}"])
             w.writerow([])
+        w.writerow(["Criterio de medición"])
+        w.writerow(CAB_CRITERIOS)
+        w.writerows(filas_criterios([ms for _, ms, _, _ in obras]))
+        w.writerow([])
+        w.writerow(["Desglose pieza a pieza"])
+        w.writerow(("Colector", "Material", "Pieza", "Medición", "Ud."))
+        for nombre, ms, _, _ in obras:
+            w.writerows((nombre, m.concepto, c, _coma(q, 3), m.unidad) for m in ms for c, q in m.lineas)
 
 
 def bc3(obras: Sequence[Tuple[str, Sequence[Material], Sequence[Rollo], str]], titulo: str = "Suelo radiante",
@@ -241,11 +339,12 @@ def bc3(obras: Sequence[Tuple[str, Sequence[Material], Sequence[Rollo], str]], t
     cuerpo, hijos = [], ""
     for i, ((con, ref, ud), usos) in enumerate(partidas.items(), 1):
         cod = f"SR1.{i:02d}"
-        lineas = [(f"{nombre}: {c}" if len(obras) > 1 else c, round(q, 3)) for nombre, m in usos for c, q in m.lineas]
+        lineas = [(f"{nombre}: {c}" if len(obras) > 1 and "." not in c.split(" ")[0] else c, round(q, 3)) for nombre, m in usos for c, q in m.lineas]
         total = sum(q for _, q in lineas)
         hijos += f"{cod}\\1\\{_num(total)}\\"
         cuerpo += [f"~C|{cod}|{ud.replace('²', '2').replace('³', '3')}|{_clean(con)}|0|{d}|0|",
                    f"~T|{cod}|{_clean(con)}. Referencia: {ref if ref != '—' else 'sin referencia de fabricante'}. "
-                   f"{_clean('; '.join(dict.fromkeys(m.nota for _, m in usos if m.nota)))}|",
+                   f"{_clean('; '.join(dict.fromkeys(m.nota for _, m in usos if m.nota)))}"
+                   f"{_clean('. ' + criterio(usos[0][1].tipo)) if criterio(usos[0][1].tipo) else ''}|",
                    f"~M|SR1#\\{cod}||{_num(total)}|" + "".join(f"\\{_clean(c)}\\1\\{_num(q)}\\\\\\" for c, q in lineas) + "|"]
     return "\r\n".join(out + [f"~D|SR1#|{hijos}|"] + cuerpo) + "\r\n"

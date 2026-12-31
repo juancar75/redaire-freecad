@@ -9,6 +9,8 @@
 from __future__ import annotations
 
 import csv
+import dataclasses
+import json
 import os
 
 import FreeCAD as App
@@ -19,10 +21,11 @@ from redaire.gui.qt import QtWidgets
 
 from ..core import suelo_auto as auto
 from ..core import suelo_calculo as calc
+from ..core import suelo_inventario as iv
 from ..core import suelo_medicion as med
 from ..core import suelo_plano as plano
 from ..core import suelo_trazado as tz
-from . import suelo
+from . import suelo, suelo_piezas
 
 V = App.Vector
 
@@ -54,7 +57,7 @@ def proponer(salas, fabricante: str = med.SIN_ELEGIR) -> auto.Propuesta:
 
 def dibujar(doc, planta, p: auto.Propuesta, fabricante: str = med.SIN_ELEGIR, suelo_de=None):
     """Crea los objetos de una propuesta sin dudas. Se recalcula todo una sola vez, al final. ``suelo_de``: propiedades iguales en
-    todas las salas (Debajo, TemperaturaDebajo, ResistenciaAislante, Mortero)."""
+    todas las salas (Debajo, TemperaturaDebajo, ResistenciaAislante, Mortero). Devuelve [(colector, tubos)]."""
     if p.colector is None:
         raise ValueError("Falta decidir dónde va el colector.")
     z = float(planta.Cota)
@@ -62,7 +65,7 @@ def dibujar(doc, planta, p: auto.Propuesta, fabricante: str = med.SIN_ELEGIR, su
     def m(pts):
         return arq_tool.to_model(planta, pts)
     objects.begin(doc, "Suelo radiante de la planta")
-    salas = []
+    salas = {}
     for s in (s for s in p.salas if s.con_suelo):
         o = suelo._nuevo(doc, suelo.Sala, "RedAgua_SueloSala", s.nombre.capitalize())
         o.Contorno = [V(x, y, z) for x, y in m(s.contorno)]
@@ -80,57 +83,49 @@ def dibujar(doc, planta, p: auto.Propuesta, fabricante: str = med.SIN_ELEGIR, su
         o.ResistenciaAcabado = s.r_acabado if s.r_acabado is not None else acabado(s)
         for k, v in (suelo_de or {}).items():
             setattr(o, k, v)
-        salas.append(o)
-    a, b = m([p.colector, (p.colector[0] + p.sentido[0] * 1000, p.colector[1] + p.sentido[1] * 1000)])
-    L = tz.math.dist(a, b)
-    c = suelo._nuevo(doc, suelo.Colector, "RedAgua_Colector", f"Colector {len(suelo.de_tipo(doc, suelo.Colector)) + 1}")
-    c.Posicion, c.Sentido = V(*a, z), V((b[0] - a[0]) / L, (b[1] - a[1]) / L, 0)
-    c.Fabricante, c.Salas = fabricante, salas
-    t = suelo._nuevo(doc, suelo.Tubos, "RedAgua_SueloTubos", f"Tubos del {c.Label.lower()}")
-    t.Muros = [V(x, y, z) for w in p.muros for x, y in m(w)]
-    t.Colector, t.Salas = c, salas
+        o.addProperty("App::PropertyString", "Huecos", "1. Sala", "Puertas y ventanas del plano (interno)")
+        o.Huecos = json.dumps({"puertas": [(m([q.centro])[0], q.ancho) for q in s.puertas], "ventanas": [m(w) for w in s.ventanas]})
+        o.setEditorMode("Huecos", 2)
+        if s.termostato:
+            t = suelo._nuevo(doc, suelo_piezas.Termostato, "RedAgua_SueloTermostato", f"Termostato de {o.Label}")
+            t.Sala, t.Posicion = o, V(*m([s.termostato[0]])[0], z)
+        salas[s.n] = o
+    out = []
+    for cp in p.colectores:
+        a, b = m([cp.punto, (cp.punto[0] + cp.sentido[0] * 1000, cp.punto[1] + cp.sentido[1] * 1000)])
+        L = tz.math.dist(a, b)
+        c = suelo._nuevo(doc, suelo.Colector, "RedAgua_Colector", "Colector")
+        c.Label = f"Colector {c.Codigo[1:]}"
+        c.Posicion, c.Sentido = V(*a, z), V((b[0] - a[0]) / L, (b[1] - a[1]) / L, 0)
+        c.Fabricante, c.Salas = fabricante, [salas[n] for n in cp.salas]
+        t = suelo._nuevo(doc, suelo.Tubos, "RedAgua_SueloTubos", f"Tubos del {c.Label.lower()}")
+        t.Muros = [V(x, y, z) for w in p.muros for x, y in m(w)]
+        t.Colector, t.Salas = c, c.Salas
+        out.append((c, t))
+    suelo.enlazar(doc)
     doc.recompute()
     objects.end(doc)
-    return c, t
+    return out
 
 
-def dibujos(doc) -> list:
-    """[(planta, [Dibujo])] de lo dibujado en el proyecto."""
-    por_col = {c.Name: r for c, r in suelo.calcular(doc)}
-    rollos = {n: plan for n, _, plan, _ in suelo.obras(doc)}
+def plantas(vs, doc) -> list:
+    """[(planta, [Inventario])]"""
     out = {}
-    for t in suelo.de_tipo(doc, suelo.Tubos):
-        c = t.Colector
-        if c is None or c.Name not in por_col:
-            continue
-        m = tz.COLECTOR
-        x = (c.Salidas - 1) / 2 * m["entre_salidas"] + m["extremo"] + 80
-        rect = [tz.al_mundo(q, tuple(c.Posicion), suelo._sentido(c))[:2] for q in ((-x, 0, 0), (x, 0, 0), (x, 130, 0), (-x, 130, 0))]
-        cs, muebles = [], []
-        for d, s, partes in suelo.ejes(doc, t):
-            e = suelo.espirales(s)[d["espiral"]].puntos
-            xs, ys = [q[0] for q in e], [q[1] for q in e]
-            cs.append({"numero": d["salida"], "sala": s.Label, "partes": partes,
-                       "centro": ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)})
-            for zo in s.SinTubo:
-                q = [(v.x, v.y) for v in zo.Contorno]
-                if q not in muebles:
-                    muebles.append(q)
-        f = floors.floor_for_z(doc, c.Posicion.z + 1.0)
-        out.setdefault(f.Name if f else "", (f, []))[1].append(
-            plano.Dibujo(c.Label, rect, cs, muebles, por_col[c.Name], rollos.get(c.Label, [])))
+    for v in vs:
+        f = floors.floor_for_z(doc, doc.getObject(v.id).Posicion.z + 1.0)
+        out.setdefault(f.Name if f else "", (f, []))[1].append(v)
     return list(out.values())
 
 
 def entregar(doc, carpeta: str, info=None) -> list:
     """Escribe en ``carpeta`` todo lo que se entrega y devuelve las rutas."""
     os.makedirs(carpeta, exist_ok=True)
-    rutas = []
+    rutas, vs = [], suelo_piezas.inventarios(doc)
 
     def ruta(n):
         rutas.append(os.path.join(carpeta, n))
         return rutas[-1]
-    for f, ds in dibujos(doc):
+    for f, ds in plantas(vs, doc):
         arq_, sufijo = [], ""
         if f is not None:
             sufijo = "_" + "".join(ch if ch.isalnum() else "_" for ch in f.Label.lower())
@@ -138,26 +133,33 @@ def entregar(doc, carpeta: str, info=None) -> list:
                 d = arq_tool.drawing(f)
                 roles, _ = arq_tool.roles_of(f, d)
                 arq_ = [arq_tool.to_model(f, pl) for c, pls in d.layers.items() if roles.get(c) not in ("cotas", "textos") for pl in pls]
-        notas = [f"Cálculo según {calc.NORMA}.", "La pérdida de carga no incluye las válvulas del colector."]
-        h = plano.lamina(ds, arq_, {"plano": "Suelo radiante" + (f" · {f.Label}" if f else ""), **(info or {})}, notas)
+        notas = [f"Cálculo según {calc.NORMA}.", "La pérdida de carga no incluye las válvulas del colector.",
+                 "Termostatos y recorrido de su cable, propuestos: replantear en obra."]
+        donde = f" · {f.Label}" if f else ""
         base = os.path.join(carpeta, "suelo_radiante" + sufijo)
-        rutas += plano.escribe_lamina(h, base)
+        rutas += plano.escribe_lamina(plano.lamina(ds, arq_, {**(info or {}), "plano": "Suelo radiante" + donde}, notas), base)
+        rutas += plano.escribe_lamina(plano.lamina_panel(ds, arq_, info), os.path.join(carpeta, "panel_aislante" + sufijo))
+        for v in ds:
+            rutas += plano.escribe_lamina(plano.esquema(v, info), os.path.join(carpeta, "esquema_" + v.codigo))
         rutas.append(plano.escribe_dxf(ds, base + "_sobre_plano.dxf",
                                        (lambda p, f=f: arq_tool.to_dxf(f, [p])[0]) if f is not None else (lambda p: p)))
-    with open(ruta("circuitos.csv"), "w", encoding="utf-8-sig", newline="") as fh:
-        w = csv.writer(fh, delimiter=";")
-        for c, r in suelo.calcular(doc):
-            w.writerow([f"{c.Label}: impulsión {r.impulsion:.1f} °C"])
-            w.writerow(calc.CABECERA)
-            w.writerows([str(x).replace(".", ",") for x in f] for f in calc.filas(r))
-    ob = suelo.obras(doc)
+    for n, cab, filas in (("circuitos", iv.CAB_CIRCUITOS, iv.filas_circuitos), ("zonas", iv.CAB_ZONAS, iv.filas_zonas),
+                          ("conexiones", iv.CAB_CONEXIONES, iv.filas_conexiones), ("puertos", iv.CAB_PUERTOS, iv.filas_puertos)):
+        with open(ruta(n + ".csv"), "w", encoding="utf-8-sig", newline="") as fh:       # una sola tabla: se filtra por colector o sala
+            w = csv.writer(fh, delimiter=";")
+            w.writerow(cab)
+            w.writerows(x for v in vs for x in filas(v))
+    ob = suelo.obras(doc, vs)
     med.escribe_csv(ob, ruta("materiales.csv"))
     suelo._bc3(ob, ruta("mediciones.bc3"))
+    fallos = suelo_piezas.revision(vs)
     try:
-        suelo.exportar_ifc(doc, ruta("suelo_radiante.ifc"))
+        fallos += suelo.exportar_ifc(doc, ruta("suelo_radiante.ifc"), vs)["fallos"]
     except ImportError as e:
         rutas.pop()
-        App.Console.PrintWarning(f"RedAgua: {e}\n")
+        fallos.append(str(e))
+    with open(ruta("revision.txt"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(fallos or ["Todo identificado y conectado."]) + "\n")
     return rutas
 
 
@@ -168,7 +170,7 @@ class Cuadro(QtWidgets.QDialog):
 
     def __init__(self, doc, planta, parent=None):
         super().__init__(parent)
-        self.doc, self.planta, self.p = doc, planta, None
+        self.doc, self.planta, self.p, self.clave = doc, planta, None, None
         self.setWindowTitle("RedAgua · Del plano y las cargas, todo")
         self.resize(980, 720)
         lay = QtWidgets.QVBoxLayout(self)
@@ -201,6 +203,7 @@ class Cuadro(QtWidgets.QDialog):
         self.td = num("Temperatura debajo °C", 20, -20, 30, 1)
         self.rais = num("Aislante m²K/W", 0.75, 0, 6, 0.05, 2)
         self.mortero = num("Mortero sobre el tubo mm", 45, 25, 95, 5)
+        self.nc = num("Colectores (0: los que hagan falta)", 0, 0, 4, 1)
         lay.addLayout(fila)
         self.tabla = QtWidgets.QTableWidget(0, len(self.CAB))
         self.tabla.setHorizontalHeaderLabels(list(self.CAB))
@@ -272,7 +275,15 @@ class Cuadro(QtWidgets.QDialog):
     def revisar(self):
         """Propone de nuevo con lo que hay y enseña dudas y avisos."""
         self.leer_tabla()
-        self.p = auto.propon(self.salas, _modulo(self.marca.currentText()), quiere={s.n: s.lleva for s in self.salas})
+        clave = (_modulo(self.marca.currentText()), int(self.nc.value()), [(s.nombre, s.tipo, s.carga_W, s.t_interior, s.lleva) for s in self.salas])
+        if clave != self.clave:                          # proponer cuesta unos segundos: solo si ha cambiado algo de lo que depende
+            QtWidgets.QApplication.setOverrideCursor(suelo.QtCore.Qt.WaitCursor)
+            try:
+                self.p0 = auto.propon(self.salas, clave[0], quiere={s.n: s.lleva for s in self.salas}, n_colectores=clave[1])
+            finally:
+                QtWidgets.QApplication.restoreOverrideCursor()
+            self.clave = clave
+        self.p = dataclasses.replace(self.p0, avisos=list(self.p0.avisos), dudas=list(self.p0.dudas))
         dudas = [d for d in self.sueltas if any(s.carga_W for s in self.salas) or "Cargas" not in d] + self.p.dudas
         if self.debajo.currentIndex() == 0:
             dudas.append("¿Qué hay debajo de la vivienda? De eso depende el aislante mínimo.")
@@ -296,12 +307,12 @@ class Cuadro(QtWidgets.QDialog):
         dibujar(self.doc, self.planta, self.p, self.marca.currentText(),
                 {"Debajo": self.debajo.currentText(), "TemperaturaDebajo": self.td.value(), "ResistenciaAislante": self.rais.value(),
                  "Mortero": self.mortero.value()})
-        suelo.rotular(self.doc)
+        vs = suelo_piezas.poner_al_dia(self.doc)
         self.accept()
         c = QtWidgets.QFileDialog.getExistingDirectory(Gui.getMainWindow(), "Carpeta para planos, mediciones e IFC (cancelar: solo dibujar)")
         if c:
             r = entregar(self.doc, c)
-            av = [f"{x.nombre}: {a}" for _, q in suelo.calcular(self.doc) for x in q.circuitos for a in x.avisos]
+            av = [f"{x.nombre}: {a}" for v in vs for x in v.resultado.circuitos for a in x.avisos] + suelo_piezas.revision(vs)
             QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAgua", "Hecho:\n" + "\n".join(os.path.basename(x) for x in r)
                                               + ("\n\nRevisa:\n" + "\n".join(av) if av else ""))
 

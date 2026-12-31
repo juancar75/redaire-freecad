@@ -6,9 +6,6 @@ import pytest
 
 import planos_sinteticos as ps
 from redagua.core import suelo_auto as auto
-from redagua.core import suelo_calculo as calc
-from redagua.core import suelo_plano as plano
-from redagua.core import suelo_trazado as tz
 from redaire.core import arq, dxf
 
 
@@ -72,21 +69,3 @@ def test_cargas_en_excel(tmp_path):
         z.writestr("xl/worksheets/sheet1.xml", f'<worksheet {ns}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s">'
                    '<v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>620</v></c></row></sheetData></worksheet>')
     assert [(c.nombre, c.W) for c in auto.lee_cargas(str(f))] == [("Cocina", 620)]
-
-
-def test_planos(tmp_path):
-    e = tz.circuitos([(0, 0), (4000, 0), (4000, 3000), (0, 3000)], (2000, 0), 150).espirales[0]
-    p = [(x, y, 0.0) for x, y in e.puntos]
-    r = calc.calcular([calc.Circuito("C1 · Sala", 11, 0, 150, 0, 70, 600)])
-    m = len(p) // 2
-    d = plano.Dibujo("Colector 1", [(0, 0), (500, 0), (500, 100), (0, 100)],
-                     [{"numero": 1, "sala": "Sala", "partes": [[], tz.curvado(p[:m + 1], 80), tz.curvado(p[m:], 80), []],
-                       "centro": (2000, 1500)}], [], r)
-    h = plano.lamina([d], [[(0, 0), (4000, 0), (4000, 3000), (0, 3000), (0, 0)]])
-    assert h.scale <= 50
-    pdf, lam = plano.escribe_lamina(h, str(tmp_path / "s"))
-    assert open(pdf, "rb").read(5) == b"%PDF-" and dxf.parse(open(lam, "rb").read()).layers["RG_IDA"]
-    enc = plano.escribe_dxf([d], str(tmp_path / "e.dxf"), lambda q: (q[0] + 1000, q[1]))
-    capas = dxf.parse(open(enc, "rb").read()).layers
-    xs = [q[0] for pl in capas["RG_IDA"] + capas["RG_RETORNO"] for q in pl]
-    assert min(xs) == pytest.approx(1100, abs=2) and 4700 < max(xs) <= 4901

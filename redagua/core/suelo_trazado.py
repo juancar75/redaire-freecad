@@ -454,9 +454,11 @@ def paralela(p: Sequence[Pt], d: float) -> List[Pt]:
 
 def conectar(salas: Sequence[Sala], colector: Pt, sentido: Pt, muros: Sequence[Tuple[Pt, Pt]] = (),
              junto: float = DEFAULTS["junto"], h: float = DEFAULTS["reticula"],
-             puerta: float = DEFAULTS["puerta"]) -> List[Conexion]:
+             puerta: float = DEFAULTS["puerta"], ajenas: Sequence[Sala] = (),
+             obstaculos: Sequence[Sequence[Pt]] = ()) -> List[Conexion]:
     """Lleva la ida y el retorno de cada circuito a su salida del colector, sin cruces. ``muros``: segmentos del plano que
-    no son contorno de una sala (las puertas son sus huecos)."""
+    no son contorno de una sala (las puertas son sus huecos). ``ajenas``: salas de otro colector, que tampoco se pisan;
+    ``obstaculos``: tubos (y colectores) ya puestos."""
     redes = [(i, k) for i, s in enumerate(salas) for k in range(len(s.espirales))]
     if not redes:
         return []
@@ -471,7 +473,8 @@ def conectar(salas: Sequence[Sala], colector: Pt, sentido: Pt, muros: Sequence[T
     def pto(k):
         return (base[0][0] + ax[0] * k[0] * h + sentido[0] * k[1] * h,
                 base[0][1] + ax[1] * k[0] * h + sentido[1] * k[1] * h)
-    todos = [p for s in salas for p in s.contorno] + [colector]
+    todas = list(salas) + list(ajenas)
+    todos = [p for s in todas for p in s.contorno] + [colector]
     kk = [nodo(p) for p in todos]
     lim = (min(k[0] for k in kk) - 8, max(k[0] for k in kk) + 8, min(k[1] for k in kk) - 8, max(k[1] for k in kk) + 8)
     # ocupado por tubo o muebles
@@ -487,7 +490,10 @@ def conectar(salas: Sequence[Sala], colector: Pt, sentido: Pt, muros: Sequence[T
                     k = (c[0] + di, c[1] + dj)
                     if _dist_seg(pto(k), a, b) < r - 0.5:
                         ocupado.add(k)
-    for s in salas:
+    for pl in obstaculos:
+        for a, b in zip(pl, pl[1:]):
+            ocupa(a, b, junto / 2 + 45.0)
+    for s in todas:
         for e in s.espirales:
             for a, b in zip(e.puntos, e.puntos[1:]):
                 ocupa(a, b, junto / 2 + 45.0)
@@ -497,7 +503,7 @@ def conectar(salas: Sequence[Sala], colector: Pt, sentido: Pt, muros: Sequence[T
                 for j in range(min(k[1] for k in ks) - 1, max(k[1] for k in ks) + 2):
                     if dentro(pto((i, j)), z):
                         ocupado.add((i, j))
-    paredes = [(a, b, i) for i, s in enumerate(salas) for a, b in _lados(s.contorno)] + [(a, b, -1) for a, b in muros]
+    paredes = [(a, b, i) for i, s in enumerate(todas) for a, b in _lados(s.contorno)] + [(a, b, -1) for a, b in muros]
     cache: Dict[Tuple, int] = {}
     pegado: Dict[Tuple[int, int], bool] = {}
     cerca: Dict[Tuple[int, int], List] = {}
@@ -515,7 +521,7 @@ def conectar(salas: Sequence[Sala], colector: Pt, sentido: Pt, muros: Sequence[T
         """¿Va el tubo por dentro de una pared (a menos de media pareja de su cara) fuera de una puerta?"""
         if k not in pegado:
             a = pto(k)
-            pegado[k] = any(_dist_seg(a, p, q) < h / 2 - 1.0 and not (i >= 0 and math.dist(a, salas[i].entrada) <= puerta / 2)
+            pegado[k] = any(_dist_seg(a, p, q) < h / 2 + 15.0 and not (i >= 0 and math.dist(a, todas[i].entrada) <= puerta / 2)
                             for p, q, i in cerca.get((int(a[0] // 1000), int(a[1] // 1000)), ()))
         return pegado[k]
 
@@ -527,7 +533,7 @@ def conectar(salas: Sequence[Sala], colector: Pt, sentido: Pt, muros: Sequence[T
             md = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
             v = 0
             for p, q, i in cerca.get((int(md[0] // 1000), int(md[1] // 1000)), ()):
-                if _corta(a, b, p, q) and not (i >= 0 and math.dist(md, salas[i].entrada) <= puerta / 2):
+                if _corta(a, b, p, q) and not (i >= 0 and math.dist(md, todas[i].entrada) <= puerta / 2):
                     v += 1
             cache[key] = v
         return cache[key]
@@ -561,7 +567,8 @@ def conectar(salas: Sequence[Sala], colector: Pt, sentido: Pt, muros: Sequence[T
         eje = [pto(c) for c in reversed(ruta)]               # del colector a la sala: la ida, a la izquierda
         out.append(Conexion(i, k, metas[ruta[-1]], paralela(eje, junto / 2) + [e.puntos[0]],
                             paralela(eje, -junto / 2) + [e.puntos[-1]],
-                            sum(cruza(a, b) for a, b in zip(ruta, ruta[1:]))))
+                            math.ceil((sum(cruza(a, b) for a, b in zip(ruta, ruta[1:]))          # dos caras por tabique
+                                       + (math.dist(e.entrada, salas[i].entrada) > puerta / 2 + junto)) / 2)))
     return out
 
 
@@ -703,6 +710,35 @@ def puertos(n: int, m: Optional[dict] = None) -> List[Puerto]:
                           (-x1 - 80.0, y, z), (-1, 0, 0), b))
         out.append(Puerto(f"purga-{b}", f"Purga, {b}", (x1 - 15.0, y, z + r + 45.0), (0, 0, 1), b))
         out.append(Puerto(f"llenado-{b}", f"Llenado y vaciado, {b}", (x1 + 60.0, y, z), (1, 0, 0), b))
+    return out
+
+
+def piezas_colector(n: int, m: Optional[dict] = None) -> List[Tuple[str, str, tuple, tuple, float]]:
+    """Cilindros con los que se representa el colector, en sus ejes: (de qué es, color, a, b, radio). «De qué es»: «cuerpo» o la clave
+    del puerto con su pieza: «C3-ida» (racor), «C3-ida:caudalimetro», «C3-retorno:valvula», «C3-retorno:cabezal», «general-ida»…"""
+    m = {**COLECTOR, **(m or {})}
+    r = m["diametro_barra"] / 2
+    x1 = (n - 1) / 2 * m["entre_salidas"] + m["extremo"]
+    out = [("cuerpo", "gris", (-x1, m["fondo_" + b], m["alto_" + b]), (x1, m["fondo_" + b], m["alto_" + b]), r) for b in ("ida", "retorno")]
+    out += [("cuerpo", "gris", (s * (x1 - 35), 0, m["alto_" + b]), (s * (x1 - 35), m["fondo_" + b], m["alto_" + b]), 6.0)
+            for s in (-1, 1) for b in ("ida", "retorno")]
+    for p in puertos(n, m):
+        y, z, k = m["fondo_" + p.barra], m["alto_" + p.barra], p.clave
+        x, color = p.pos[0], p.barra
+        if k.startswith("C"):
+            out.append((k, "laton", (x, y, z - r + 2), p.pos, 11.0))
+            if p.barra == "ida":
+                out.append((k + ":caudalimetro", color, (x, y, z + r - 2), (x, y, z + r + 70), 9.0))
+            else:
+                out += [(k + ":valvula", "laton", (x, y, z + r - 2), (x, y, z + r + 12), 13.0),
+                        (k + ":cabezal", color, (x, y, z + r + 12), (x, y, z + r + 57), 18.0)]
+        elif k.startswith("general"):                # llave de corte con su maneta
+            out += [(k, "laton", (-x1 + 2, y, z), p.pos, r + 4), (k, color, (-x1 - 40, y + r, z), (-x1 - 40, y + r + 22, z), 6.0),
+                    (k, color, (-x1 - 40, y + r + 22, z), (-x1 - 40, y + r + 22, z + 75), 7.0)]
+        elif k.startswith("purga"):
+            out.append((k, "laton", (x, y, z + r - 2), p.pos, 13.0))
+        else:                                        # llenado y vaciado
+            out += [(k, "laton", (x1 - 2, y, z), p.pos, 10.0), (k, color, (x1 + 30, y, z), (x1 + 30, y, z + 32), 5.0)]
     return out
 
 

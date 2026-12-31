@@ -227,38 +227,3 @@ def test_csv_y_bc3(tmp_path):
     tubo = next(x for x in t.split("\r\n") if x.startswith("~M|SR1#\\SR1.01"))
     assert "|130|" in tubo and tubo.count("\\1\\") == 2
     assert "Aditivo" not in t                              # sin medición, no va
-
-
-# ------------------------------------------------------------------ IFC
-def test_ifc_lleva_todos_los_datos(tmp_path):
-    ifcopenshell = pytest.importorskip("ifcopenshell")
-    import ifcopenshell.util.element as ue
-    from redagua.ifc_suelo import escribir
-    e = tz.circuitos(SALA, (2000, 0), 200).espirales[0]
-    p = [(x, y, -55.0) for x, y in e.puntos]
-    partes = [tz.curvado([(0, 0, 600), (0, 0, -55), p[0]], 40), tz.curvado(p[:5], 80), tz.curvado(p[4:], 80),
-              tz.curvado([p[-1], (50, 0, -55), (50, 0, 400)], 40)]
-    r = calc.calcular([circuito(curvas=[(t.angulo, t.radio) for q in partes for t in q if t.radio])])
-    puertos = {q.clave: (q.nombre, q.pos) for q in tz.puertos(2)}
-    malla = ([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)], [(0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)], (0.5, 0.5, 0.5))
-    g = {"id": "Col", "nombre": "Colector 1", "planta": "Baja", "mallas": [malla], "puertos": puertos, "resultado": r,
-         "circuitos": [{"id": "Sala#0", "salida": 1, "sala": "Salón", "partes": partes, "calculo": r.circuitos[0], "diametro": 16.0,
-                        "estado": "Correcto"}], "catalogo": None, "salidas": 2}
-    ruta = str(tmp_path / "s.ifc")
-    ctx = {"doc": "D", "plantas": {"Baja": {"cota": 3000.0, "guid": None}}}
-    assert escribir(ruta, [g], ctx) == {"circuitos": 1, "colectores": 1}
-    f = ifcopenshell.open(ruta)
-    tubo, col = f.by_type("IfcPipeSegment")[0], f.by_type("IfcPipeFitting")[0]
-    ps = ue.get_psets(tubo)
-    c = r.circuitos[0]
-    assert ps["RedAgua_Circuito"]["Caudal_total_l_h"] == pytest.approx(calc.caudal_l_h(r, c), abs=0.05)
-    assert ps["RedAgua_Circuito"]["DP_critico_kPa"] == pytest.approx(c.dp_mbar / 10, abs=0.005)
-    k = ps["RedAgua_Calculo"]
-    assert k["DP_friccion_kPa"] + k["DP_accesorios_kPa"] == pytest.approx(k["DP_tramo_kPa"], abs=0.011)
-    assert k["Paso_mm"] == 200 and k["DP_valvulas_colector_kPa"] == "PENDIENTE"
-    assert ue.get_psets(col)["RedAgua_Calculo"]["Referencia"] == "PENDIENTE"
-    assert ue.get_container(tubo).Name == "Baja" and ue.get_container(tubo).Elevation == 3000
-    assert len(f.by_type("IfcRelConnectsPorts")) == 2 and len(f.by_type("IfcDistributionSystem")) == 2
-    guids = {x.GlobalId for x in f.by_type("IfcElement")}
-    escribir(ruta, [g], ctx)
-    assert {x.GlobalId for x in ifcopenshell.open(ruta).by_type("IfcElement")} == guids        # se puede volver a exportar

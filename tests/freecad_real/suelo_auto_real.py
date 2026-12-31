@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Del plano y las cargas a la entrega, en FreeCAD real, con un piso inventado distinto del de suelo_real.py. Deja lo entregado
+"""Del plano y las cargas a la entrega, en FreeCAD real, con una casa inventada de dos colectores y un salón de cuatro circuitos. Deja lo entregado
 en artefactos/suelo_auto/.
 
     xvfb-run -a -s "-screen 0 2200x1400x24" freecad tests/freecad_real/suelo_auto_real.py        → suelo_auto_real_result.txt
@@ -40,10 +40,10 @@ def run():
     bancos.poner_ambiente(redagua, "suelo_radiante", doc)
     Gui.activateWorkbench("RedAguaWorkbench")
     pump(1500)
-    from redagua.gui import suelo, suelo_auto
+    from redagua.gui import suelo, suelo_auto, suelo_piezas
     check("RedAgua_SueloAuto" in Gui.listCommands(), "botón «Del plano y las cargas, todo»")
-    dxf, csv = os.path.join(OUT, "piso_inventado.dxf"), os.path.join(OUT, "cargas.csv")
-    for r, t in ((dxf, ps.piso_suelo()), (csv, ps.CARGAS_PISO)):
+    dxf, csv = os.path.join(OUT, "casa_inventada.dxf"), os.path.join(OUT, "cargas.csv")
+    for r, t in ((dxf, ps.casa_grande()), (csv, ps.CARGAS_CASA)):
         with open(r, "w", encoding="utf-8") as fh:
             fh.write(t)
     planta = floors.make_floor(doc, "Planta 1")
@@ -70,24 +70,79 @@ def run():
     t0 = time.time()
     c.trazar()
     LOG.append(f"   trazar, calcular y entregar: {time.time() - t0:.1f} s\n   " + (dicho or ["nada"])[0].replace("\n", "\n   "))
-    salas, tubos = suelo.de_tipo(doc, suelo.Sala), suelo.de_tipo(doc, suelo.Tubos)[0]
-    check(len(salas) == 8 and all(s.Estado == "Correcto" for s in salas), f"salas: {[(s.Label, s.Estado) for s in salas]}")
-    LOG.append(f"   tubos: {tubos.Estado}")
-    check(all(o.Shape.isValid() for o in salas + [tubos]), "sólidos válidos")
-    r = suelo.calcular(doc)[0][1]
-    LOG.append(f"   impulsión {r.impulsion:.1f} °C, manda {r.manda}, {r.caudal_kg_h:.0f} kg/h, {r.dp_mbar:.0f} mbar")
-    LOG.extend("   " + " | ".join(f) for f in suelo_auto.calc.filas(r))
+    salas, ts = suelo.de_tipo(doc, suelo.Sala), suelo.de_tipo(doc, suelo.Tubos)
+    cols, ters = suelo.de_tipo(doc, suelo.Colector), suelo.de_tipo(doc, suelo_piezas.Termostato)
+    check(len(salas) == 10 and all(s.Estado == "Correcto" for s in salas), f"salas: {[(s.Label, s.Estado) for s in salas]}")
+    check([c.Codigo for c in cols] == ["C1", "C2"], f"dos colectores: {[(c.Label, c.Salidas) for c in cols]}")
+    LOG.append(f"   tubos: {[t.Estado for t in ts]}")
+    check(all(o.Shape.isValid() for o in salas + ts), "sólidos válidos")
+    check(ts[0].Shape.distToShape(ts[1].Shape)[0] > 5, "los tubos de los dos colectores no se tocan")
+
+    def piezas(tipo):
+        return {o.Codigo: o for o in suelo.de_tipo(doc, suelo_piezas.Pieza) if o.Tipo == tipo}
+    tubo, cable = piezas("tubo"), piezas("cable")
+    check(len(tubo) == 17 and all(o.Label.startswith(k + " · ") for k, o in tubo.items()), f"un objeto por circuito: {[o.Label for o in tubo.values()]}")
+    check(sum(o.Sala == "Salón" for o in tubo.values()) == 4, "el salón, con sus cuatro circuitos")
+    check(len(ters) == 10 and len(cable) == 10 and len(piezas("caja")) == 2, "termostato y cable por sala, y una caja por colector")
+    LOG.append("   " + " | ".join(tubo["C1.03"].Datos))
+    LOG.append("   " + " | ".join(tubo["C1.03"].Puertos))
+    LOG.append("   " + " | ".join(piezas("caja")["CX1"].Puertos))
     hay = set(os.listdir(OUT))
-    for n in ("suelo_radiante_planta_1.pdf", "suelo_radiante_planta_1_lamina.dxf", "suelo_radiante_planta_1_sobre_plano.dxf",
-              "circuitos.csv", "materiales.csv", "mediciones.bc3", "suelo_radiante.ifc"):
-        check(n in hay and os.path.getsize(os.path.join(OUT, n)) > 200, f"entrega {n}")
+    for n in ("suelo_radiante_planta_1.pdf", "suelo_radiante_planta_1_lamina.dxf", "suelo_radiante_planta_1_sobre_plano.dxf", "panel_aislante_planta_1.pdf",
+              "esquema_C1.pdf", "esquema_C2.pdf", "circuitos.csv", "zonas.csv", "conexiones.csv", "puertos.csv", "materiales.csv", "mediciones.bc3",
+              "suelo_radiante.ifc", "revision.txt"):
+        check(n in hay and os.path.getsize(os.path.join(OUT, n)) > 100, f"entrega {n}")
+    rev = open(os.path.join(OUT, "revision.txt"), encoding="utf-8").read()
+    LOG.append("   " + rev.replace("\n", "\n   "))
+    check("IFC" not in rev, "el IFC, la medición y el modelo dicen lo mismo")
+    # mover un termostato
+    t = next(x for x in ters if x.Sala.Label == "Salón")
+    antes = cable[t.Codigo.replace("T", "W")].Medicion
+    t.Posicion = t.Posicion + App.Vector(2000, 0, 0)
+    doc.recompute()
+    pump(1500)
+    ahora = piezas("cable")[t.Codigo.replace("T", "W")].Medicion
+    check(ahora != antes, f"mover el termostato rehace su cable: {antes} → {ahora} m ({t.Cable})")
+    t.Posicion = t.Posicion - App.Vector(2000, 0, 0)
+    # cambiar el paso de una sala
+    s = next(x for x in salas if x.Label == "Despacho")
+    n0 = sum(o.Medicion for o in piezas("tubo").values())
+    s.Paso = 225.0
+    doc.recompute()
+    pump(2500)
+    n1 = sum(o.Medicion for o in piezas("tubo").values())
+    check(n1 < n0 - 20, f"cambiar el paso pone al día los circuitos solo: {n0:.0f} → {n1:.0f} m")
+    s.Paso = 150.0
+    # radio y vuelta al cable
+    cols[0].Conexion = "Radio"
+    doc.recompute()
+    pump(2500)
+    check(not [k for k in piezas("cable") if k.startswith("W1.")], "por radio no hay cable")
+    cols[0].Conexion = "Cable"
+    doc.recompute()
+    pump(2500)
+    check(len(piezas("cable")) == 10 and abs(sum(o.Medicion for o in piezas("tubo").values()) - n0) < 0.1, "y al volver, todo como estaba")
     view = Gui.ActiveDocument.ActiveView
     view.setAxisCross(False)
     view.viewTop()
     view.fitAll()
     pump(600)
     view.saveImage(os.path.join(OUT, "planta.png"), 2000, 1300, "White")
-    doc.saveAs(os.path.join(OUT, "piso_suelo_radiante.FCStd"))
+    view.viewIsometric()
+    view.fitAll()
+    pump(400)
+    view.saveImage(os.path.join(OUT, "casa_3d.png"), 2000, 1300, "White")
+    f = os.path.join(OUT, "casa_suelo_radiante.FCStd")
+    doc.saveAs(f)
+    App.closeDocument(doc.Name)
+    d2 = App.openDocument(f)
+    pump(800)
+    t0 = time.time()
+    vs = suelo_piezas.poner_al_dia(d2)
+    n = len(suelo.de_tipo(d2, suelo_piezas.Pieza))
+    check(len(vs) == 2 and n == 17 + 2 + 10 + 30, f"guardar y abrir: {n} piezas, al día en {time.time() - t0:.1f} s")
+    check(not suelo.exportar_ifc(d2, os.path.join(OUT, "otra_vez.ifc"), vs)["fallos"], "y su IFC sigue cuadrando")
+    os.remove(os.path.join(OUT, "otra_vez.ifc"))
 
 
 os.makedirs(OUT, exist_ok=True)
