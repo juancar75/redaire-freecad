@@ -33,11 +33,12 @@ import tempfile
 import urllib.request
 from typing import List, Optional
 
+from ..updater import REPO
+
 ODA_URL = "https://www.opendesign.com/guestfiles/oda_file_converter"
 LIBREDWG_URL = "https://www.gnu.org/software/libredwg/"
 TIMEOUT_S = 300
 ODA_VERSION = "ACAD2018"        # versión del DXF que pide al ODA (la lee core/dxf.py)
-REPO = "juancar75/redaire-freecad"
 OWN_NAME = "redaire-dwg2dxf"
 OWN_VERSION = "1.0.0"           # la de tools/redaire-dwg2dxf/Cargo.toml (una prueba lo comprueba)
 OWN_TAG = f"conversor-dwg-{OWN_VERSION}"   # versión de GitHub con los ejecutables (workflow conversor-dwg.yml)

@@ -1,6 +1,6 @@
 # Cómo contribuir
 
-RedAire necesita dos perfiles por igual:
+RedIFC (RedAire y RedAgua) necesita dos perfiles por igual:
 
 - **Programadores** (Python, FreeCAD, Qt).
 - **Ingenieros e instaladores de climatización**: validan reglas de cálculo, transcriben tablas

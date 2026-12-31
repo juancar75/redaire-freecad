@@ -18,6 +18,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from .. import CONJUNTO
 from ..core.bancos import CLAVE_META, ambiente_de, resumen_html
 from .objects import proxy_type
 from .qt import QtCore, QtWidgets
@@ -61,7 +62,7 @@ class InicioDialog(QtWidgets.QDialog):
     def __init__(self, banco, parent=None):
         super().__init__(parent or Gui.getMainWindow())
         self.elegido = ""
-        self.setWindowTitle(banco.NOMBRE)
+        self.setWindowTitle(f"{CONJUNTO} · {banco.NOMBRE}")
         self.setMinimumWidth(420)
         lay = QtWidgets.QVBoxLayout(self)
         txt = QtWidgets.QLabel(resumen_html(banco.NOMBRE, banco.DESCRIPCION, banco.AMBIENTES))
@@ -133,7 +134,7 @@ class CmdPlantas:
 
     def GetResources(self):
         return {"Pixmap": os.path.join(_ICONS, "RedAire_Floors.svg"), "MenuText": "Plantas y planos",
-                "ToolTip": "Las plantas y los planos de base del proyecto, los mismos en RedAire, RedAgua y RedGas"}
+                "ToolTip": "Las plantas y los planos de base del proyecto, los mismos en RedAire y RedAgua"}
 
     def IsActive(self):
         return True
@@ -150,7 +151,7 @@ class CmdActualizar:
 
     def GetResources(self):
         return {"Pixmap": os.path.join(_ICONS, "RedAire_Update.svg"), "MenuText": "Buscar actualizaciones",
-                "ToolTip": "Busca una versión nueva de RedAire, RedAgua y RedGas (se actualizan juntos)"}
+                "ToolTip": f"Busca una versión nueva de {CONJUNTO}: RedAire y RedAgua se actualizan juntos"}
 
     def IsActive(self):
         return True

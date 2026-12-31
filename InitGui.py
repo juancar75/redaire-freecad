@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Bancos de trabajo RedAire, RedAgua y RedGas para FreeCAD (se carga al arrancar FreeCAD).
+# RedIFC: bancos de trabajo RedAire y RedAgua para FreeCAD (RedGas, apartado) (se carga al arrancar FreeCAD).
 import os
 
 import FreeCADGui as Gui
@@ -8,7 +8,7 @@ import FreeCADGui as Gui
 class RedAireWorkbench(Gui.Workbench):
     """Banco de trabajo RedAire: registra comandos, barras y menú en FreeCAD."""
     MenuText = "RedAire Conductos"
-    ToolTip = "RedAire Conductos: elige el uso (garaje, oficinas, gimnasio, colegio, viviendas…) y traza y calcula sus redes de aire"
+    ToolTip = "RedIFC · RedAire Conductos: elige el uso (garaje, oficinas, gimnasio, colegio, viviendas…) y traza y calcula sus redes de aire"
 
     def __init__(self):
         import redaire
@@ -81,7 +81,7 @@ Gui.addWorkbench(RedAireWorkbench())
 class RedAguaWorkbench(Gui.Workbench):
     """Banco RedAgua: redes de tuberías de agua. De momento, solo la estructura (ver ``redagua/``)."""
     MenuText = "RedAgua"
-    ToolTip = "Redes de tuberías de agua (en preparación)"
+    ToolTip = "RedIFC · RedAgua: redes de tuberías de agua (en preparación)"
 
     def __init__(self):
         import redagua
@@ -126,7 +126,7 @@ Gui.addWorkbench(RedAguaWorkbench())
 class RedGasWorkbench(Gui.Workbench):
     """Banco RedGas: redes de tuberías de gas. De momento, solo la estructura (ver ``redgas/``)."""
     MenuText = "RedGas"
-    ToolTip = "Redes de tuberías de gas: refrigerante y combustible (en preparación)"
+    ToolTip = "RedIFC · RedGas: redes de tuberías de gas, refrigerante y combustible (en preparación)"
 
     def __init__(self):
         import redgas
@@ -165,4 +165,5 @@ class RedGasWorkbench(Gui.Workbench):
         return "Gui::PythonWorkbench"
 
 
-Gui.addWorkbench(RedGasWorkbench())
+if __import__("redgas").VISIBLE:          # apartado de momento (ver redgas/__init__.py)
+    Gui.addWorkbench(RedGasWorkbench())

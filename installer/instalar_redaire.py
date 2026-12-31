@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Instalador de RedAire para FreeCAD (Windows; también funciona en Linux/macOS).
+"""Instalador de RedIFC (RedAire y RedAgua) para FreeCAD (Windows; también funciona en Linux/macOS).
 
-Se compila con PyInstaller a ``Instalar_RedAire.exe`` (ver .github/workflows/instalador.yml).
+Se compila con PyInstaller a ``Instalar_RedIFC.exe`` (ver .github/workflows/instalador.yml).
 Lleva dentro una copia del banco de trabajo y la copia en la carpeta ``Mod`` de usuario
 de FreeCAD. Si ya hay una versión, guarda antes una copia de seguridad.
 """
@@ -14,7 +14,8 @@ import shutil
 import sys
 import time
 
-APP = "RedAire"
+NOMBRE = "RedIFC"        # el conjunto: RedAire y RedAgua
+APP = "RedAire"          # carpeta en Mod: no se cambia, para sustituir la instalación anterior y no duplicarla
 DOWNLOAD_FREECAD = "https://www.freecad.org/downloads.php"
 
 
@@ -110,11 +111,11 @@ def run_gui():
     dirs = freecad_user_dirs()
 
     root = tk.Tk()
-    root.title(f"Instalar RedAire {ver}")
+    root.title(f"Instalar {NOMBRE} {ver}")
     root.resizable(False, False)
     frm = ttk.Frame(root, padding=16)
     frm.grid()
-    ttk.Label(frm, text=f"RedAire {ver} — banco de conductos para FreeCAD",
+    ttk.Label(frm, text=f"{NOMBRE} {ver} — RedAire y RedAgua para FreeCAD",
               font=("Segoe UI", 11, "bold")).grid(column=0, row=0, columnspan=2, sticky="w")
 
     if not freecad_installed():
@@ -135,27 +136,27 @@ def run_gui():
         """Botón Instalar: copia el banco y muestra destino y copia de seguridad."""
         d = os.path.expandvars(choice.get().strip())
         if not d:
-            messagebox.showwarning("RedAire", "Indica la carpeta de usuario de FreeCAD.")
+            messagebox.showwarning(NOMBRE, "Indica la carpeta de usuario de FreeCAD.")
             return
         try:
             dest, backup = install(src, d)
         except Exception as e:  # mostrar cualquier fallo al usuario
-            messagebox.showerror("RedAire", f"No se pudo instalar:\n\n{e}")
+            messagebox.showerror(NOMBRE, f"No se pudo instalar:\n\n{e}")
             return
-        msg = f"RedAire {ver} instalado en:\n{dest}\n\n"
+        msg = f"{NOMBRE} {ver} instalado en:\n{dest}\n\n"
         if backup:
             msg += f"Copia de la versión anterior:\n{backup}\n\n"
-        msg += ("Abre (o reinicia) FreeCAD y elige el banco RedAire.\n"
+        msg += ("Abre (o reinicia) FreeCAD y elige RedAire Conductos o RedAgua.\n"
                 "Las siguientes versiones: menú RedAire → Buscar actualizaciones.")
-        messagebox.showinfo("RedAire", msg)
+        messagebox.showinfo(NOMBRE, msg)
         root.destroy()
 
     def do_uninstall():
-        """Botón Desinstalar: pide confirmación y quita RedAire de la carpeta elegida."""
+        """Botón Desinstalar: pide confirmación y quita RedIFC de la carpeta elegida."""
         d = os.path.expandvars(choice.get().strip())
-        if d and messagebox.askyesno("RedAire", f"¿Quitar RedAire de\n{d}?"):
+        if d and messagebox.askyesno(NOMBRE, f"¿Quitar {NOMBRE} (RedAire y RedAgua) de\n{d}?"):
             ok = uninstall(d)
-            messagebox.showinfo("RedAire", "RedAire desinstalado." if ok else "No estaba instalado ahí.")
+            messagebox.showinfo(NOMBRE, f"{NOMBRE} desinstalado." if ok else "No estaba instalado ahí.")
 
     btns = ttk.Frame(frm)
     btns.grid(column=0, row=5, columnspan=2, sticky="e", pady=(16, 0))
@@ -172,7 +173,7 @@ def run_cli(args):
         print("No encuentro la carpeta de usuario de FreeCAD. Uso: instalar_redaire.py --cli <carpeta>")
         return 1
     dest, backup = install(src, dirs[-1])
-    print(f"RedAire {payload_version(src)} instalado en {dest}" + (f" (copia: {backup})" if backup else ""))
+    print(f"{NOMBRE} {payload_version(src)} instalado en {dest}" + (f" (copia: {backup})" if backup else ""))
     return 0
 
 

@@ -135,3 +135,60 @@ def test_find_latest_usa_el_token_si_es_privado(monkeypatch):
     assert updater.find_latest("bueno") == ({"version": "9.9.9"}, "bueno")
     with pytest.raises(updater.UpdateError, match="falta el token"):
         updater.find_latest(None)
+
+
+def test_sigue_encontrando_las_versiones_si_se_renombra_el_repositorio(tmp_path, monkeypatch):
+    """GitHub responde 301 en el nombre antiguo (hacia /repositories/<id>/…): se sigue y se instala en la misma carpeta."""
+    import http.server
+    import threading
+    with open(_fake_release(tmp_path), "rb") as f:
+        paquete = f.read()
+    cuerpos = {"/repositories/1/contents/package.xml": b"<package><version>9.9.9</version></package>",
+               "/repositories/1/contents/CHANGELOG.md": b"## 9.9.9\n\nnotas\n",
+               "/repositories/1/zipball/main": paquete}
+
+    class GitHub(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            viejo = f"/repos/{updater.REPO}"
+            cuerpo = cuerpos.get(self.path.split("?")[0], b"")
+            self.send_response(301 if self.path.startswith(viejo) else 200 if cuerpo else 404)
+            if self.path.startswith(viejo):
+                self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/repositories/1"
+                                 + self.path[len(viejo):])
+            self.send_header("Content-Length", str(len(cuerpo)))
+            self.end_headers()
+            self.wfile.write(cuerpo)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), GitHub)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv("no_proxy", "127.0.0.1")
+        monkeypatch.setattr(updater, "API", f"http://127.0.0.1:{srv.server_port}/repos/{updater.REPO}")
+        rel, token = updater.find_latest()
+        assert (rel["version"], rel["notes"], token) == ("9.9.9", "notas", None)
+        dest = tmp_path / "Mod" / "RedAire"
+        dest.mkdir(parents=True)
+        (dest / "InitGui.py").write_text("# vieja\n")
+        updater.install_from_zip(updater.download(rel["zip_url"]), str(dest), str(tmp_path / "copias"))
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert (dest / "InitGui.py").read_text() == "# nueva\n"
+    assert os.listdir(tmp_path / "Mod") == ["RedAire"]
+
+
+def test_nombre_del_conjunto_sin_cambiar_lo_que_se_guarda():
+    """RedIFC es el nombre del conjunto; la carpeta de instalación y el origen de los GlobalId del IFC no cambian."""
+    import uuid
+
+    import redaire
+    from redaire.core import ifcguid
+    sys.path.insert(0, os.path.join(ROOT, "installer"))
+    import instalar_redaire as inst
+    with open(os.path.join(ROOT, "package.xml"), encoding="utf-8") as f:
+        assert f"<name>{redaire.CONJUNTO}</name>" in f.read()
+    assert (redaire.CONJUNTO, inst.NOMBRE, inst.APP) == ("RedIFC", "RedIFC", "RedAire")
+    assert ifcguid.NS == uuid.uuid5(uuid.NAMESPACE_URL, "https://github.com/juancar75/redaire-freecad")

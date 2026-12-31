@@ -8,7 +8,7 @@
 | Id | Tarea | Prioridad |
 |---|---|---|
 | R-001 | Probar en FreeCAD 1.0 y 1.1 reales: geometría 3D, selección, reabrir el `.FCStd`, panel de resultados | P0 |
-| R-002 | Probar `Instalar_RedAire.exe` en Windows 10/11 (SmartScreen, carpetas `FreeCAD` y `FreeCAD\v1-1`) | P0 |
+| R-002 | Probar `Instalar_RedIFC.exe` en Windows 10/11 (SmartScreen, carpetas `FreeCAD` y `FreeCAD\v1-1`) | P0 |
 | R-003 | Abrir un BC3 de RedAire en Presto 8.8 y revisar capítulos y mediciones | P1 |
 | R-004 | Revisar AIRTUB frente a SMACNA 1990 (rejillas 30°/90° de 14-14A y velocidad de referencia) | P1 |
 | R-005 | Revisión técnica externa de `docs/reglas-calculo.md` | P1 |

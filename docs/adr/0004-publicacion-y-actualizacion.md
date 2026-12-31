@@ -15,7 +15,7 @@ El equipo no domina git. Hace falta instalar con un clic y actualizar desde Free
   repositorio es público desde 2026-12-04, como presupuestos-bc3) y, si GitHub lo niega, con
   un token de solo lectura guardado; descarga el zip de `main`, guarda copia y sustituye la instalación.
   No toca instalaciones hechas con `git clone`.
-- La acción *Instalador Windows* compila `Instalar_RedAire.exe` (PyInstaller) y crea la
+- La acción *Instalador Windows* compila `Instalar_RedIFC.exe` (PyInstaller) y crea la
   release `vX.Y.Z` cada vez que cambia `package.xml`.
 
 ## Alternativas consideradas

@@ -31,5 +31,5 @@ def test_salen_en_el_desplegable_y_en_el_instalador():
     ini = open(os.path.join(ROOT, "InitGui.py"), encoding="utf-8").read()
     yml = open(os.path.join(ROOT, ".github", "workflows", "instalador.yml"), encoding="utf-8").read()
     for n in ("RedAire", "RedAgua", "RedGas"):
-        assert f"Gui.addWorkbench({n}Workbench())" in ini
+        assert f"\nGui.addWorkbench({n}Workbench())" in ini or (n == "RedGas" and not redgas.VISIBLE)
         assert f" {n.lower()} " in yml

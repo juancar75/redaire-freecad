@@ -49,8 +49,8 @@ def run():
         vistos.append((self.windowTitle(), [b.text() for b in self.findChildren(QtWidgets.QPushButton)]))
         self.show()
         pump(200)
-        if self.windowTitle() in ("RedAgua", "RedGas"):
-            self.grab().save(os.path.join(ROOT, "artefactos", f"inicio_{self.windowTitle()}.png"))
+        if self.windowTitle() in ("RedIFC · RedAgua", "RedIFC · RedGas"):
+            self.grab().save(os.path.join(ROOT, "artefactos", f"inicio_{self.windowTitle().split()[-1]}.png"))
         b = self.findChild(QtWidgets.QPushButton, pulsar.pop(0)) if pulsar else None
         if b is not None:
             b.click()
@@ -60,11 +60,14 @@ def run():
     exec(open(os.path.join(ROOT, "InitGui.py"), encoding="utf-8").read(), {"__name__": "InitGui"})
     wbs = Gui.listWorkbenches()
     menu = {k: getattr(v, "MenuText", "") for k, v in wbs.items()}
+    import redgas
     for k, t in (("RedAireWorkbench", "RedAire Conductos"), ("RedAguaWorkbench", "RedAgua"), ("RedGasWorkbench", "RedGas")):
+        if t == "RedGas" and not redgas.VISIBLE:
+            check(k not in menu, "desplegable de bancos: RedGas apartado, no sale")
+            continue
         check(menu.get(k) == t, f"desplegable de bancos: {t}")
 
     import redagua
-    import redgas
     from redaire.gui import bancos, floors, objects
     from redaire.gui.demo import build_demo
     mw = Gui.getMainWindow()
@@ -90,14 +93,14 @@ def run():
         return o in Gui.Selection.getSelection()
 
     check(seleccion(red), "en RedAire se selecciona la red de conductos")
-    for wb, n in (("RedAguaWorkbench", "RedAgua"), ("RedGasWorkbench", "RedGas")):
+    for wb, n in (("RedAguaWorkbench", "RedAgua"), ("RedGasWorkbench", "RedGas"))[:2 if redgas.VISIBLE else 1]:
         vistos.clear()
         pulsar[:] = ["RedAgua_fontaneria" if n == "RedAgua" else "RedGas_combustible"]
         Gui.activateWorkbench(wb)
         pump(1200)
         banco, nombres, elegido = ((redagua, ["Clima", "Fontanería", "PCI"], "Fontanería") if n == "RedAgua" else
                                    (redgas, ["Refrigeración", "Combustible"], "Combustible"))
-        check([v[1][:-1] for v in vistos if v[0] == n] == [nombres], f"{n} pregunta el ambiente: {nombres}")
+        check([v[1][:-1] for v in vistos if v[0] == f"RedIFC · {n}"] == [nombres], f"{n} pregunta el ambiente: {nombres}")
         a = bancos.ambiente(banco, doc)
         check(a is not None and a.nombre == elegido, f"{n}: ambiente elegido, guardado en el proyecto")
         vis = barras(mw)
@@ -116,7 +119,7 @@ def run():
         check(seleccion(planta), f"{n}: la planta (base común) sí se selecciona")
         Gui.runCommand(f"{n}_Inicio", 0)
         pump(100)
-        check(bool(vistos) and vistos[-1][0] == n, f"{n}: su botón Inicio")
+        check(bool(vistos) and vistos[-1][0] == f"RedIFC · {n}", f"{n}: su botón Inicio")
         mw.grab().save(os.path.join(ROOT, "artefactos", f"banco_{n}.png"))
 
     vistos.clear()

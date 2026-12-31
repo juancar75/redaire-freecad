@@ -1,7 +1,15 @@
-# Arquitectura de RedAire
+# Arquitectura de RedIFC (RedAire y RedAgua)
 
 > Estado: **v0.4** (MVP en uso). Cada decisión de peso tiene su ADR en [`docs/adr/`](adr/).
 > Las reglas técnicas de cálculo, con sus fuentes, están en [`reglas-calculo.md`](reglas-calculo.md).
+
+## 0. Nombres
+
+**RedIFC** es el conjunto: lo que se instala y se actualiza. Dentro van dos bancos de FreeCAD, **RedAire** y **RedAgua**
+(**RedGas** está escrito pero apartado: `redgas.VISIBLE`), y cada uno tiene sus ambientes. Los nombres internos no cambiaron con el conjunto: la carpeta `Mod/RedAire`,
+los paquetes `redaire`/`redagua`/`redgas`, las preferencias `Mod/RedAire`, `RedAire_copias`, los comandos `RedAire_*`, las
+propiedades y `Document.Meta` se guardan en instalaciones y proyectos. Tampoco cambia la dirección de `core/ifcguid.py`,
+de la que salen los GlobalId del IFC.
 
 ## 1. Objetivo y alcance
 
@@ -62,7 +70,7 @@ Requisitos que condicionan el diseño:
   redaire/core/assistant.py  asistente Claude: herramientas, instrucciones, bucle y MCP (sin FreeCAD)
   redaire/gui/assistant.py   panel «Asistente Claude», permiso antes de cambiar y puente MCP (127.0.0.1)
   redaire/mcp_stdio.py       servidor MCP stdio para Claude Desktop / Claude Code (reenvía al FreeCAD abierto)
-  installer/           Instalar_RedAire.exe (PyInstaller, GitHub Actions)
+  installer/           Instalar_RedIFC.exe (PyInstaller, GitHub Actions)
 ```
 
 **Regla de dependencias:** `core` no importa nada de FreeCAD ni de Qt. Todo lo que se pueda
@@ -129,5 +137,5 @@ son las propiedades (criterios, caudales, medidas fijas), que son la entrada.
 ## 7. Publicación
 
 Subir la versión en `redaire/__init__.py` y `package.xml`, anotar `CHANGELOG.md` y hacer push a
-`main`. La acción *Instalador Windows* compila `Instalar_RedAire.exe` y crea la release; los
+`main`. La acción *Instalador Windows* compila `Instalar_RedIFC.exe` y crea la release; los
 usuarios la reciben con *Buscar actualizaciones* ([ADR-0004](adr/0004-publicacion-y-actualizacion.md)).

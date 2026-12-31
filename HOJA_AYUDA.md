@@ -207,7 +207,8 @@ fuera de gama, conducto rectangular para Jeremias), **rojo** no llega a los minu
 
 ## Empezar
 
-En el selector de bancos de FreeCAD sale **RedAire Conductos**. Al activarlo pregunta **¿Qué vas a hacer?**: primero el
+En el selector de bancos de FreeCAD salen los dos bancos de **RedIFC**: **RedAire Conductos** y **RedAgua** (en
+preparación). Al activar RedAire Conductos pregunta **¿Qué vas a hacer?**: primero el
 uso (garaje, oficinas, gimnasio, colegio, viviendas, residencias) y, si ese uso tiene varios proyectos, cuál
 (garaje: nuevo o as-built; viviendas: ventilación, climatización o zonas comunes). Se cargan sus normas, sus barras,
 sus Pasos y la forma de hacer las redes. Otra vez: botón *Nuevo proyecto* (barra Inicio).
@@ -876,8 +877,7 @@ cada una es un IfcFan. El ventilador va inmerso F300 60 y la sala es E300 60, o 
 **Comprobar CTE del garaje**: informe por planta (HS 3 3.1.4.2 y SI 3-8: caudal, aberturas, separación < 10 m,
 2/3 cerca del techo, dos redes, F300 60, detección) con CUMPLE / NO CUMPLE / PENDIENTE y su fuente.
 
-**RedAgua** y **RedGas**: las tuberías de agua y de gas son bancos aparte, en el desplegable de bancos de FreeCAD
-(en preparación). En RedAire, un garaje no enseña las barras de climatización.
+**RedAgua**: las tuberías de agua son un banco aparte, en el desplegable de bancos de FreeCAD (en preparación). En RedAire, un garaje no enseña las barras de climatización.
 
 ## Numeración
 

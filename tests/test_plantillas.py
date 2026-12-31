@@ -482,5 +482,5 @@ def test_actualizar_acadrust(tmp_path, monkeypatch):
     from redaire import __version__
     assert v != __version__
     assert f'__version__ = "{v}"' in (tmp_path / "redaire/__init__.py").read_text(encoding="utf-8")
-    assert (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8").startswith(f"# Cambios de RedAire\n\n## {v} — 2030-01-01")
+    assert (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8").startswith(f"# Cambios de RedIFC (RedAire y RedAgua)\n\n## {v} — 2030-01-01")
     assert "(acadrust " + old + ")" in open(os.path.join(ROOT, "tools/redaire-dwg2dxf/src/main.rs"), encoding="utf-8").read()
