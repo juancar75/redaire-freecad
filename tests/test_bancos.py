@@ -21,7 +21,7 @@ def test_estructura(b):
 def test_ambientes():
     """Juancar (2026-12-25): RedAgua, «clima, fontanería, PCI»; RedGas, «refrigeración, combustible»."""
     assert [a.clave for a in redgas.AMBIENTES] == ["refrigeracion", "combustible"]
-    assert [a.clave for a in redagua.AMBIENTES] == ["clima", "fontaneria", "pci"]
+    assert [a.clave for a in redagua.AMBIENTES] == ["suelo_radiante", "clima", "fontaneria", "pci"]
     assert ambiente_de({"RedAgua.ambiente": "pci"}, "RedAgua", redagua.AMBIENTES).nombre == "PCI"
     assert ambiente_de({"RedAgua.ambiente": "otro"}, "RedAgua", redagua.AMBIENTES) is None
     assert ambiente_de(None, "RedAgua", redagua.AMBIENTES) is None

@@ -1,5 +1,18 @@
 # Cambios de RedIFC (RedAire y RedAgua)
 
+## Sin publicar: suelo radiante (rama suelo-radiante)
+
+- **Primer ambiente de RedAgua con herramientas: Suelo radiante** (Juancar: «poder dibujar las espirales en FreeCAD y los
+  colectores con todos los puertos»). PROVISIONAL: el cálculo no está cotejado con la UNE-EN 1264:2022.
+  - Colector con dos clics y todos sus puertos; muebles y duchas sin tubo; espiral pinchando dentro de la sala y en su puerta,
+    con la ida y el retorno hasta el colector sin cruces. Todo se rehace al cambiar el paso o mover un mueble.
+  - Impulsión, caudal, temperatura del suelo, pérdida de carga y equilibrado por circuito. La pérdida (tubo y curvas) la
+    calcula «fluids» 1.3.1 (MIT), incluida en `redagua/terceros`. Faltan las válvulas del colector.
+  - Mediciones: materiales con referencia de fabricante (Orkli 2022; Uponor, en parte), reparto de los circuitos en rollos
+    comerciales sin empalmes, CSV y BC3 sin precios.
+  - IFC4 con cada circuito como un solo tubo conectado al colector, y los datos del cálculo en `RedAgua_Calculo` y
+    `RedAgua_Circuito`.
+
 ## 0.187.0 — 2026-12-31
 
 - **El conjunto se llama RedIFC** (Juancar: «dentro de RedIFC estaría RedAire y dentro diferentes ambientes»). RedIFC es lo

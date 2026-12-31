@@ -1,0 +1,10 @@
+{
+  "fabricante": "Uponor",
+  "fuente": "Uponor, tarifa España 07-2026 (https://brandportal.uponor.com/asset/83539d39-723d-4996-a723-ad40bfb81822/Uponor-tarifa-ES_07-2026.pdf), consultada el 2026-12-31; panel y zócalo, de la tarifa 2025. Lo que falta está PENDIENTE",
+  "tubo": {"nombre": "Comfort Pipe PLUS (PEX-a) 16 x 2,0", "d_ext": 16.0, "espesor": 2.0, "pagina": 49,
+           "rollos": {"240": "1062045", "640": "1062046"}},
+  "colector": null,
+  "racor": null,
+  "panel": {"nombre": "Panel Nubos PLUS IB de 24 mm, 1450 x 850 mm", "ref": "1135103", "pagina": null, "area_m2": null, "por_caja": null},
+  "banda": {"nombre": "Zócalo Multi de 10 mm", "ref": "1000080", "pagina": null, "m_por_rollo": null}
+}

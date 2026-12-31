@@ -94,6 +94,10 @@ class RedAguaWorkbench(Gui.Workbench):
         cmds = bancos.register(redagua)
         self.appendToolbar("RedAgua · Inicio", cmds)
         self.appendMenu("RedAgua", cmds)
+        from redagua.gui import suelo
+        cmds = suelo.register()
+        self.appendToolbar("RedAgua · Suelo radiante", cmds)
+        self.appendMenu(["RedAgua", "Suelo radiante"], cmds)
 
     def Activated(self):
         """Mismo proyecto que RedAire: plantas a la vista y lo de los otros bancos, solo para ver."""

@@ -93,3 +93,43 @@ def garaje_con_sala() -> str:
     e += poly("MUROS", [(34000, 14000), (40000, 14000), (40000, 20000), (34000, 20000)])
     e += text("A-ROTULOS", (34500, 18800), "SALA DE VENTILADORES A PLENUM", 200)
     return head + "2\nENTITIES\n" + e + body
+
+
+#: vivienda_suelo: (nombre, contorno interior x0 y0 x1 y1, puerta x0 x1, muebles x0 y0 x1 y1)
+SUELO = (("SALÓN", (0, 0, 7000, 4300), (2700, 4300), ()),
+         ("COCINA", (7100, 0, 11700, 4300), (7300, 8100),
+          ((7100, 0, 11700, 620), (11080, 620, 11700, 3300), (8700, 1750, 9900, 2450))),
+         ("DORMITORIO 1", (0, 5700, 3600, 9500), (2600, 3400), ()),
+         ("BAÑO", (3700, 5700, 5800, 9500), (3850, 4650), ((3700, 8600, 5800, 9500), (5250, 6900, 5800, 7600))),
+         ("DORMITORIO 2", (5900, 5700, 8800, 9500), (6100, 6900), ()),
+         ("DORMITORIO 3", (8900, 5700, 11700, 9500), (9100, 9900), ()))
+
+
+def vivienda_suelo() -> str:
+    """Vivienda inventada de 12,3 × 10,1 m para el suelo radiante: seis salas a los lados de un pasillo (y de 4400 a
+    5600), con puertas, muebles de cocina, ducha y lavabo."""
+    W, D, M, T = "A-MUROS", "A-PUERTAS", "A-MOBILIARIO", "A-ROTULOS"
+    e = poly(W, [(-300, -300), (12000, -300), (12000, 9800), (-300, 9800)])
+    pasillo = {4400: [], 5600: []}
+    for n, (x0, y0, x1, y1), (p0, p1), muebles in SUELO:
+        sur = y0 == 0
+        yp, yo, yc = (y1, y0, 4400) if sur else (y0, y1, 5600)
+        e += poly(W, [(p0, yp), (x0, yp), (x0, yo), (x1, yo), (x1, yp), (p1, yp)], closed=False)
+        pasillo[yc].append((p0, p1))
+        for p in (p0, p1):
+            e += line(W, (p, yp), (p, yc))
+        hojas = [(p0, 1)] if p1 - p0 <= 900 else [(p0, 1), (p1, -1)]
+        for p, s in hojas:                                                 # hojas hacia dentro de la sala
+            a0 = {(True, 1): 270, (True, -1): 180, (False, 1): 0, (False, -1): 90}[(sur, s)]
+            e += arc(D, (p, yp), 800, a0, a0 + 90) + line(D, (p, yp), (p, yp + (-800 if sur else 800)))
+        for a, b, c, d in muebles:
+            e += poly(M, [(a, b), (c, b), (c, d), (a, d)])
+        e += text(T, (x0 + 300, (y0 + y1) / 2), n)
+    for y, ps in pasillo.items():
+        x = 0
+        for p0, p1 in sorted(ps):
+            e += line(W, (x, y), (p0, y))
+            x = p1
+        e += line(W, (x, y), (11700, y))
+    e += line(W, (0, 4400), (0, 5600)) + line(W, (11700, 4400), (11700, 5600))
+    return make(e)
