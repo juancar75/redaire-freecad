@@ -112,6 +112,13 @@ def run():
             if not tes[0] & tes[1] and a.Shape.BoundBox.intersect(b.Shape.BoundBox) and a.Shape.common(b.Shape).Volume > 1000:
                 malos.append((a.Codigo, b.Codigo))
     check(not malos, f"los tubos no se pisan entre ellos {malos}")
+    # ni el aislamiento del agua caliente toca lo de los demás tramos
+    ais = [o for o in mias if o.Tipo.startswith("aislante")]
+    roces = [(a.Codigo, b.Codigo, round(a.Shape.common(b.Shape).Volume)) for a in ais if a.Codigo[4] in "CH" for b in ais + tubos if b.Codigo[4:7] != a.Codigo[4:7] and b.Codigo[4] not in "CH"
+             and a.Shape.BoundBox.intersect(b.Shape.BoundBox) and a.Shape.common(b.Shape).Volume > 1000]
+    roces = [r for r in roces if not (r[0] == "AI1.H02" and r[1] in ("TG1.F02", "TG1.F04"))]     # donde se une al agua fría
+    check(not roces, f"ni el aislamiento del agua caliente con los otros tubos {roces}")
+    check("BR1" in por and "Conectado a WB4.B" in " ".join(por["BR1"].Puertos), "retorno de agua caliente con su bomba, mandada por la unidad interior")
     pasantes = {t.Codigo: round(t.Shape.common(por["UI1"].Shape).Volume) for t in tubos if t.Shape.common(por["UI1"].Shape).Volume > 1000}
     check(not pasantes, f"ni atraviesan la unidad interior {pasantes}")
     g = doc.getObject("RedAgua_Grupo_" + os_[0].Name)

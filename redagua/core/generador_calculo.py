@@ -19,14 +19,17 @@ from . import suelo_calculo as calc
 _CAT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "catalogs")
 #: HIPÓTESIS editables. Red: tope de pérdida por metro y de velocidad (40 mm c.a. por metro y 1 m/s, práctica habitual; ninguna UNE los fija)
 DEFAULTS = {"mbar_m_max": 4.0, "v_max": 1.0, "t_fria": 10.0, "t_acs": 60.0, "l_persona": 28.0, "perdida_deposito_kWh": 1.0, "p_valvula_bar": 4.0, "p_llenado_bar_abs": 2.0,
-            "t_exterior": -7.0}
+            "t_exterior": -7.0,
+            "l_h_retorno": 250.0, "horas_retorno": 24.0, "t_pasillo": 20.0}
+#: diámetro interior mínimo del retorno de ACS (mm): CTE DB-HS 4, 4.4.2
+D_INT_RETORNO = 16.0
 #: personas según los dormitorios (CTE DB-HE, anejo F)
 PERSONAS = {1: 1.5, 2: 3.0, 3: 4.0, 4: 5.0, 5: 6.0, 6: 6.0}
 #: capacidades comerciales habituales de los vasos (l)
 VASOS = (8, 12, 18, 25, 35, 50, 80)
 #: espesor mínimo del aislamiento (mm) con agua de 40 a 60 °C y 0,040 W/(m·K): RITE, IT 1.2.4.2.1; diámetro hasta, interior, exterior
 AISLANTE = ((35.0, 25.0, 35.0), (60.0, 30.0, 40.0), (90.0, 30.0, 40.0))
-NORMAS = "CTE DB-HE (HE 4 y anejo F), RITE (IT 1.2.4.2.1) y UNE 100155"
+NORMAS = "CTE DB-HE (HE 4 y anejo F), CTE DB-HS 4, RITE (IT 1.2.4.2.1) y UNE 100155"
 
 
 def _lee(carpeta: str, nombre: str) -> dict:
@@ -111,6 +114,25 @@ def acs(dormitorios: int, a=None) -> dict:
     litros = n * a["l_persona"]
     kwh = litros * 1.163 * (a["t_acs"] - a["t_fria"]) / 1000.0
     return {"dormitorios": dormitorios, "personas": n, "l_dia": litros, "kWh_agua": kwh, "kWh_dia": kwh + a["perdida_deposito_kWh"]}
+
+
+def retorno_acs(red: dict, d_ida: str, m_ida: float, m_retorno: float, codos: int = 0, tes: int = 0, adaptadores: int = 0, a=None) -> dict:
+    """Retorno de ACS (CTE DB-HS 4, 4.4.2): tubo, caudal, lo que pierde el anillo y lo que tiene que dar su bomba, sin su válvula de retención."""
+    a = {**DEFAULTS, **(a or {})}
+    d = next(k for k in sorted(red["tubos"], key=int) if d_int(red["tubos"][k]) >= D_INT_RETORNO)
+
+    def w_m(k):
+        """W por metro con su coquilla y 0,040 W/(m·K), sin contar la capa de aire."""
+        e = red["tubos"][k]["d_ext"]
+        return 2 * math.pi * 0.040 * (a["t_acs"] - a["t_pasillo"]) / math.log((e + 2 * aislante_mm(e, False)) / e)
+    w = w_m(d_ida) * m_ida, w_m(d) * m_retorno
+    q3 = w[0] / (1.163 * 3.0)                            # para que el agua no pierda más de 3 °C en la ida
+    q = max(a["l_h_retorno"], q3)
+    t = red["tubos"][d_ida]
+    z = t["zeta"]
+    dp = sum((mbar_m(red["tubos"][k], q, a["t_acs"], red.get("factor_60C", 1.0)) or 0.0) * m for k, m in ((d_ida, m_ida), (d, m_retorno)))
+    dp += perdida_local(z["codo"] * codos + z["paso"] * tes + z["adaptador"] * adaptadores, t, q, a["t_acs"])
+    return {"d": d, "l_h": q, "l_h_3K": q3, "W": sum(w), "kWh_dia": sum(w) * a["horas_retorno"] / 1000.0, "caida_C": w[0] / (1.163 * q), "dp_kPa": dp / 10.0}
 
 
 def potencia_suelo(rs: Sequence[calc.Resultado]) -> Tuple[float, float, float]:

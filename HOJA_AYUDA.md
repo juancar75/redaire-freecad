@@ -882,7 +882,7 @@ cada una es un IfcFan. El ventilador va inmerso F300 60 y la sala es E300 60, o 
 **Bomba de calor y red general** (RedAgua, suelo radiante): después de trazar los circuitos, pincha dentro de la casa la pared de fachada donde va la
 unidad interior, con su depósito de ACS, y luego fuera, detrás de esa pared, donde va la exterior. Sale la máquina que hace falta (el calor que lleva el
 agua del suelo a la temperatura exterior de proyecto más el ACS del CTE), la ida y el retorno hasta cada colector con su diámetro, pérdida y aislamiento,
-las llaves, el vaso y el llenado. La unidad interior tiene que mirar a los colectores. En sus propiedades se cambian la máquina, los dormitorios y las
+las llaves, el vaso y el llenado. Si algún baño o la cocina queda a 15 m o más de tubo del depósito, sale también el retorno de agua caliente con su bomba. La unidad interior tiene que mirar a los colectores. En sus propiedades se cambian la máquina, los dormitorios y las
 alturas del tubo. La situación y el recorrido son una propuesta: léete los avisos antes de darla por buena.
 
 ## Numeración

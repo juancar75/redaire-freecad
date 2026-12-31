@@ -57,7 +57,7 @@ CRITERIOS.update({
     "aislante": "la misma longitud que su tubería, sin descontar accesorios ni llaves",
     "codo": "unidades", "te": "unidades", "adaptador": "unidades, uno por cada extremo de tubo que va a una rosca",
     "bomba": "unidades, con su bomba, su filtro y su válvula de seguridad incluidos", "interior": "unidades, con depósito, válvula de tres vías, resistencia y vaso incluidos",
-    **{k: "unidades" for k in ("llave", "anticongelante", "diferencial", "vaso", "llenado", "retencion", "reductora", "purgador", "pasamuros", "soporte", "bandeja")}, "cable_marcha": "longitud del recorrido propuesto. Sin puntas ni reserva"})
+    **{k: "unidades" for k in ("llave", "anticongelante", "diferencial", "vaso", "llenado", "retencion", "reductora", "purgador", "pasamuros", "soporte", "bandeja", "circulador")}, "cable_marcha": "longitud del recorrido propuesto. Sin puntas ni reserva"})
 
 
 def criterio(tipo: str) -> str:

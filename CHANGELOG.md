@@ -49,6 +49,8 @@
     la ida y el retorno hasta cada colector y calcula diámetro, pérdida, aislamiento (RITE), agua, vaso (UNE 100155) y bomba. Panasonic T-CAP serie M
     y tubo Uponor. Tres láminas (planta, detalle y esquema de principio), DXF, tablas, capítulo propio en el BC3 e IFC, con los mismos códigos. Lo
     que el fabricante no publica sale PENDIENTE. Prueba en FreeCAD real: `generador_real.py`.
+  - **Retorno de ACS** (CTE DB-HS 4) cuando algún grifo queda a 15 m o más de tubo del depósito: ida por el pasillo con una te en cada baño y en la cocina,
+    retorno, bomba con su cable, retención y llaves; lo que pierde el anillo cuenta al elegir la máquina.
 
 ## 0.188.0 — 2026-12-31
 

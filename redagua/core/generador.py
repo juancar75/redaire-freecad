@@ -6,11 +6,12 @@ inventarios de los colectores ya hechos y les conecta la general (C1.IG, C1.RG) 
 
 ========  ====================================  ========  ==========================================
 BC1       bomba de calor, unidad exterior       UI1       unidad interior con el depósito de ACS
-TG1.I03   tramo 3 de la ida general             TG1.R03   tramo 3 del retorno (B: bypass, L: llenado, V: vaso, F: agua fría, C: ACS)
+TG1.I03   tramo 3 de la ida general             TG1.R03   tramo 3 del retorno (B: bypass, L: llenado, V: vaso, F: agua fría, C: ACS, H: su retorno)
 CD1.01    codo                                  TE1.01    te · AD1.01 adaptador · AI1.I03 aislamiento de TG1.I03
 VC1       llave de corte                        VA1       válvula anticongelante
 VD1       válvula de presión diferencial        VE2       vaso de expansión que se añade · VE3 el del ACS
-GL1       grupo de llenado                      PU1       purgador manual · PM1 pasamuros
+BR1       bomba de recirculación del ACS        GL1       grupo de llenado
+                                                PU1       purgador manual · PM1 pasamuros
 WB1       cable de señal                        BA1…      lo que va dentro de las unidades: bomba, filtro, válvula de tres vías…
 ========  ====================================  ========  ==========================================
 
@@ -33,9 +34,12 @@ E, S, AMB = iv.ENTRADA, iv.SALIDA, iv.AMBOS
 PENDIENTE = med.PENDIENTE
 AGUA, AFS, ACS, SANEA, SENAL, ELEC = "Agua", "Agua fría", "ACS", "Desagüe", "Señal", "Eléctrica"
 #: mm sobre el suelo de la planta, y separaciones
-DEFAULTS = {"alto_ida": 2350.0, "alto_retorno": 2250.0, "alto_ext_ida": 2170.0, "alto_ext_retorno": 2050.0, "alto_ac": 2230.0, "alto_af": 2130.0, "alto_cable": 2450.0,
+DEFAULTS = {"alto_ida": 2350.0, "alto_retorno": 2250.0, "alto_ext_ida": 2170.0, "alto_ext_retorno": 2050.0, "alto_ac": 2170.0, "alto_af": 2070.0, "alto_cable": 2480.0,
             "entre_ejes": 300.0, "separa_ida": 250.0, "separa_retorno": 140.0, "bypass": 600.0, "llenado": 1100.0, "vaso": 600.0, "vaso_acs": 1460.0, "fin_acs": 2000.0,
-            "pared_ext": 250.0, "d_acs": "25", "d_llenado": "20", "recorte_barra": 0.05, "acs_retorno_m": 15.0}
+            "pared_ext": 250.0, "d_acs": "25", "d_llenado": "20", "recorte_barra": 0.05, "acs_retorno_m": 15.0,
+            "grifo": 1000.0, "entra_local": 500.0, "separa_retorno_acs": 220.0, "une_retorno": 700.0, "bomba_retorno": 2600.0}
+#: salas con agua caliente, por su nombre
+HUMEDOS = ("baño", "aseo", "cocina", "lavadero")
 #: unidades que no son «ud»
 METROS = ("tuberia", "aislante", "cable")
 ROTULO = {"tuberia": "Tubería", "aislante": "Aislamiento", "codo": "Codo", "te": "Te", "adaptador": "Adaptador"}
@@ -177,9 +181,6 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     t_ida = vs[0].resultado.impulsion
     n_dorm = int(g.get("dormitorios") or 0) or dormitorios(vs)
     acs = gc.acs(n_dorm, a)
-    maq, compara = gc.elige(cat, q_agua, acs["kWh_dia"])
-    if g.get("maquina"):
-        maq = next(m for m in cat["maquinas"] if m["ref"] == g["maquina"])
     caudal = {v.codigo: sum(calc.caudal_l_h(v.resultado, c) for c in v.resultado.circuitos) for v in vs}
     q_t = sum(caudal.values())
     pi, si, pe, se = tuple(g["pos_int"]), tuple(g["sentido_int"]), tuple(g["pos_ext"]), tuple(g["sentido_ext"])
@@ -202,6 +203,20 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     ui = {k: (ancho / 2 - x, inte["fondo_puertos_mm"], alto + inte["alto_puertos_mm"][k]) for k, x in inte["puertos"].items()}
     soporte = acc["soporte"]["alto_mm"]
     be = {k: L(tz.al_mundo((-x, -ext["saliente_mm"], h + soporte), pe, se)) for k, (x, h) in ext["puertos"].items()}
+    # agua caliente: hasta dónde llega y si hace falta retorno. De su consumo sale la máquina
+    locales, lejos = _agua_caliente(vs, L, ui["AC"], a)
+    ret = None
+    if lejos:
+        af0, ac0, x_h = ui["AF"], ui["AC"], ui["AC"][0] + a["separa_retorno_acs"]
+        y_h = locales[-1]["y"]
+        p_h1 = [(ac0[0], y_h, a["alto_ac"]), (x_h, y_h, a["alto_ac"]), (x_h, a["bomba_retorno"], a["alto_ac"])]
+        p_h2 = [(x_h, a["bomba_retorno"] - 440, a["alto_ac"]), (x_h, a["une_retorno"], a["alto_ac"]), (x_h, a["une_retorno"], a["alto_af"]), (af0[0], a["une_retorno"], a["alto_af"])]
+        m_ida = (a["alto_ac"] - ac0[2] + y_h - ac0[1]) / 1000
+        ret = gc.retorno_acs(red, a["d_acs"], m_ida, (_largo(p_h1) + _largo(p_h2)) / 1000, 4, len(locales) + 1, 6, a)
+        acs = {**acs, "kWh_retorno": ret["kWh_dia"], "kWh_dia": acs["kWh_dia"] + ret["kWh_dia"]}
+    maq, compara = gc.elige(cat, q_agua, acs["kWh_dia"])
+    if g.get("maquina"):
+        maq = next(m for m in cat["maquinas"] if m["ref"] == g["maquina"])
     w_e, f_e, h_e = maq["medidas_mm"]
     dv, r25 = 110.0, 28.0                                # llave: largo y radio con que se dibujan (HIPÓTESIS)
 
@@ -324,9 +339,25 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     af, ac, ya, yf = ui["AF"], ui["AC"], a["vaso_acs"], a["fin_acs"]
     zaf, zac, dac = a["alto_af"], a["alto_ac"], a["d_acs"]
     tramo("F01", "RT1.B", "TE1.90.A", dac, 0.0, [(af[0], ya + 200, zaf), (af[0], ya, zaf)], AFS)
-    tramo("F02", "TE1.90.B", "UI1.AF", dac, 0.0, [(af[0], ya, zaf), (af[0], af[1], zaf), af], AFS)
+    if ret:
+        p = (af[0], a["une_retorno"], zaf)
+        tramo("F02", "TE1.90.B", "TE1.91.A", dac, 0.0, [(af[0], ya, zaf), p], AFS)
+        tramo("F04", "TE1.91.B", "UI1.AF", dac, 0.0, [p, (af[0], af[1], zaf), af], AFS)
+        tes.append(("TE1.91", dac, ret["d"], p, (1, 0, 0), 0.0, "af", None))
+    else:
+        tramo("F02", "TE1.90.B", "UI1.AF", dac, 0.0, [(af[0], ya, zaf), (af[0], af[1], zaf), af], AFS)
     tramo("F03", "TE1.90.C", "VE3.A", dac, 0.0, [(af[0], ya, zaf), (af[0], ya, zaf - 90), (x_s, ya, zaf - 90), (x_s, ya, 1760.0)], AFS)
     tramo("C01", "UI1.AC", "VC6.A", dac, 0.0, [ac, (ac[0], ac[1], zac), (ac[0], yf - 90, zac)], ACS)
+    if ret:                                              # ida hasta el último local, con una te en cada uno, y vuelta al agua fría del depósito
+        de, y = "VC6.B", yf
+        for k, x in enumerate(locales):
+            te, p = f"TE1.{92 + k}", (ac[0], x["y"], zac)
+            tramo(f"C{k + 2:02d}", de, te + ".A", dac, 0.0, [(ac[0], y, zac), p], ACS)
+            fin = x is locales[-1]                       # la última: de frente al local y, de lado, el retorno
+            tes.append((te, dac, ret["d"] if fin else dac, p, (1, 0, 0) if fin else (0, 0, -1), 0.0, "acs", {**x, "fin": fin}))
+            x["te"], de, y = te, te + ".B", x["y"]
+        tramo("H01", te + ".C", "VC7.A", ret["d"], ret["l_h"], p_h1, ACS)
+        tramo("H02", "VC8.B", "TE1.91.C", ret["d"], ret["l_h"], p_h2, ACS)
 
     # ---------------------------------------------------------------- unidades
     def caja(x0, x1, y0, y1, z, h, color):
@@ -362,7 +393,8 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
              ("AF", "Agua fría al depósito", E, AFS, inte["medida_acs"], W(ui["AF"]), ""), ("AC", "Agua caliente sanitaria", S, ACS, inte["medida_acs"], W(ui["AC"]), ""),
              ("D", "Vaciado del depósito y descarga de su válvula de seguridad", S, SANEA, "Rc 1/2\"", M(0, 20, 120), "Por conectar: desagüe, con embudo a la vista"),
              ("E", "Alimentación eléctrica", E, ELEC, "", M(-200, 10, 1500), "Por conectar: cuadro eléctrico"), ("S", "Señal con la unidad exterior", AMB, SENAL, "", M(-240, 10, 1500), "")]
-            + [(f"H{k}", "Orden de calefacción (borne «Optional thermostat 1», todas en paralelo)", E, SENAL, "", M(-60 - 30 * k, 10, 1500), "") for k in range(1, n_h + 1)],
+            + [(f"H{k}", "Orden de calefacción (borne «Optional thermostat 1», todas en paralelo)", E, SENAL, "", M(-60 - 30 * k, 10, 1500), "") for k in range(1, n_h + 1)]
+            + ([("X", "Salida para la bomba de recirculación del ACS (borne «Extra pump»)", S, ELEC, "", M(-180, 10, 1500), "")] if ret else []),
             [caja(-ancho / 2, ancho / 2, 0, fondo, 0, alto, "blanco"), caja(-90, 90, fondo, fondo + 6, alto - 420, 130, "negro")]
             + [_barra(W((ui[k][0], ui[k][1], alto)), W(ui[k]), 21.0 if k[-1] in "GB" else 13.0, "laton") for k in ui], sala=sal,
             planta=[M(x, y, 0)[:2] for x, y in ((-ancho / 2, 0), (ancho / 2, 0), (ancho / 2, fondo), (-ancho / 2, fondo))])
@@ -380,22 +412,23 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     # ---------------------------------------------------------------- tes, tramos, codos, adaptadores y aislamiento
     tes.append(("TE1.90", dac, dac, (af[0], ya, zaf), (0, 0, -1), 0.0, "af", None))
     te_de = {t[0]: t for t in tes}
-    for te, d, d2, p, der, q, lado_, _ in tes:
-        eje = (0, 1, 0) if lado_ == "ida" else (0, -1, 0)
+    for te, d, d2, p, der, q, lado_, loc_ in tes:
+        eje = (0, 1, 0) if lado_ in ("ida", "acs") else (0, -1, 0)
         clave = f"{d}-{d2}-{d}"
         r = red["tubos"][d]["d_ext"] / 2 + 5
         pa, pb, pc = (tuple(x + k * e for x, e in zip(p, v_)) for v_, k in ((eje, -45), (eje, 45), (der, 45)))
-        md, md2, rd = f"Ø{d}", f"Ø{d2}", AFS if lado_ == "af" else AGUA
+        libre = f"Por conectar: fontanería, {loc_['sala']}" if lado_ == "acs" else ""
+        md, md2, rd = f"Ø{d}", f"Ø{d2}", {"af": AFS, "acs": ACS}.get(lado_, AGUA)
         ob.pone(te, "te|" + clave, f"Te {clave}", 1, ob.fab(red["tes"].get(clave), mred, f"Te reducida {clave}"),
-                [("A", "Llegada", E, rd, md, W(p), ""), ("B", "Paso recto", S, rd, md, W(p), ""),
-                 ("C", "Derivación", {"ida": S, "retorno": E, "af": AMB}[lado_], rd, md2, W(p), "")],
-                [_barra(W(pa), W(pb), r, "negro"), _barra(W(p), W(pc), red["tubos"][d2]["d_ext"] / 2 + 5, "negro")], sala=sal, planta=[W(p)[:2]])
+                [("A", "Llegada", E, rd, md, W(p), ""), ("B", "Paso recto", S, rd, md, W(p), libre if lado_ == "acs" and loc_["fin"] else ""),
+                 ("C", "Derivación", {"ida": S, "retorno": E, "af": AMB, "acs": S}[lado_], rd, md2, W(p), libre if lado_ == "acs" and not loc_["fin"] else "")],
+                [_barra(W(pa), W(pb), r, "negro"), _barra(W(p), W(pc), red["tubos"][d2]["d_ext"] / 2 + 5, "negro")], sala=sal, planta=[W(p)[:2]], local=loc_["sala"] if lado_ == "acs" else "")
     for t in tramos:
         c = red["tubos"][t.d]
         pts = [W(q) for q in t.pts]
         giros = [i for i in range(1, len(pts) - 1)]
         t.codos, t.metros = len(giros), round(_largo(pts) / 1000, 2)
-        temp = t_ret if t.codigo[4] == "R" else t_ida
+        temp = a["t_acs"] if t.red == ACS else t_ret if t.codigo[4] == "R" else t_ida
         z_ = c.get("zeta") or {}
         if t.l_h:
             t.v_ms = gc.velocidad(c, t.l_h)
@@ -413,7 +446,7 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
             t.dp_mbar = t.r_mbar_m * t.metros + loc
         color = {AFS: "azul_claro", ACS: "naranja"}.get(t.red, "azul" if t.codigo[4] in "RLV" else "rojo")
         eje = tz.curvado(pts, 1.6 * c["d_ext"], c["d_ext"] / 2)
-        que = {"I": "Ida general", "R": "Retorno general", "B": "Bypass", "L": "Llenado", "V": "Expansión", "F": "Agua fría al depósito", "C": "Salida de ACS"}[t.codigo[4]]
+        que = {"I": "Ida general", "R": "Retorno general", "B": "Bypass", "L": "Llenado", "V": "Expansión", "F": "Agua fría al depósito", "C": "Ida de ACS", "H": "Retorno de ACS"}[t.codigo[4]]
         s_ent, s_sal = t.de, t.a
         hid = {"Caudal_l_h": round(t.l_h, 1), "Velocidad_ms": round(t.v_ms, 3), "DP_por_metro_mbar": round(t.r_mbar_m, 2), "DP_accesorios_kPa": round(t.dp_local_mbar / 10, 3),
                "DP_tramo_kPa": round(t.dp_mbar / 10, 3)} if t.l_h else {"Caudal_l_h": "Sin caudal en proyecto" if t.red == AGUA else "PENDIENTE: lo fija la fontanería"}
@@ -436,7 +469,7 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
             m = red["adaptadores"].get(clave)
             ob.pone(ob.sigue("AD"), "adaptador|" + clave, f"Adaptador de {t.codigo} a {fin}", 1, {**ob.fab(m, mred, f"Adaptador de {clave.replace('-', ' mm a ', 1)}"), "Tramo": t.codigo},
                     solidos=[_barra(p, _hacia(p, sig, min(45.0, 0.45 * math.dist(p, sig))), c["d_ext"] / 2 + 6, "laton")], sala=sal, rel={"tramo": t.codigo})
-        if t.codigo[4] in "IRBC":
+        if t.codigo[4] in "IRBCH":
             trozos = [("", pts, False)]
             if t.corte:
                 x, y = _parte(pts, t.corte)
@@ -449,14 +482,14 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
                         solidos=[("tubo", tz.curvado(q, 1.6 * c["d_ext"] + e_, c["d_ext"] / 2 + e_), c["d_ext"] / 2 + e_, "aislante")], sala=sal, rel={"tramo": t.codigo})
 
     # ---------------------------------------------------------------- valvulería, vasos y grupos
-    def inline(cod_, tipo, nom, pa, pb, red_, medida, dat, r=r25, color="laton", mando=True, ea="Entrada", sb="Salida", nb="", sa=""):
+    def inline(cod_, tipo, nom, pa, pb, red_, medida, dat, r=r25, color="laton", mando=True, ea="Entrada", sb="Salida", nb="", sa="", mas=()):
         """Una llave o similar, entre dos puntos."""
         m = tuple((x + y) / 2 for x, y in zip(pa, pb))
         sol = [_barra(W(pa), W(pb), r, color)]
         if mando:
             v_ = (1, 0, 0) if abs(pa[0] - pb[0]) < 1 else (0, 0, 1)
             sol.append(_barra(W(m), W(tuple(x + 60 * k for x, k in zip(m, v_))), 8, "rojo"))
-        return ob.pone(cod_, tipo, nom, 1, dat, [("A", ea, E, red_, medida, W(pa), sa), ("B", sb, S, red_, medida, W(pb), nb)], sol, sala=sal if not cod_.startswith("VA") else "Exterior")
+        return ob.pone(cod_, tipo, nom, 1, dat, [("A", ea, E, red_, medida, W(pa), sa), ("B", sb, S, red_, medida, W(pb), nb), *mas], sol, sala=sal if not cod_.startswith("VA") else "Exterior")
     llave = "Llave de esfera de {}"
 
     def generico(nom, nota=""):
@@ -489,7 +522,16 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     inline("VR1", "reductora", "Válvula reductora de presión a 3,5 bar", (af[0], y0 + 170, zaf), (af[0], y0 + 80, zaf), AFS, inte["medida_acs"],
            generico('Válvula reductora de presión de 3/4", a 3,5 bar', "la pide el manual de la unidad interior"), 24, mando=False)
     inline("VC5", "llave|3/4", "Llave de corte del agua fría", (af[0], yf, zaf), (af[0], y0 + 170, zaf), AFS, inte["medida_acs"], generico(llave.format('3/4"')), 18, ea="Agua fría de la red", sa="Por conectar: fontanería")
-    inline("VC6", "llave|3/4", "Llave de corte del agua caliente", (ac[0], yf - 90, zac), (ac[0], yf, zac), ACS, inte["medida_acs"], generico(llave.format('3/4"')), 18, sb="Agua caliente hacia los grifos", nb="Por conectar: fontanería")
+    inline("VC6", "llave|3/4", "Llave de corte del agua caliente", (ac[0], yf - 90, zac), (ac[0], yf, zac), ACS, inte["medida_acs"], generico(llave.format('3/4"')), 18, sb="Agua caliente hacia los grifos", nb="" if ret else "Por conectar: fontanería")
+    if ret:
+        y, x_h = a["bomba_retorno"], ac[0] + a["separa_retorno_acs"]
+        inline("VC7", "llave|3/4", "Llave de corte del retorno de ACS", (x_h, y, zac), (x_h, y - 90, zac), ACS, 'R 3/4"', generico(llave.format('3/4"')), 18)
+        inline("BR1", "circulador|acs", "Bomba de recirculación del ACS", (x_h, y - 90, zac), (x_h, y - 270, zac), ACS, PENDIENTE,
+               {**generico("Bomba de recirculación para agua sanitaria", "la manda la unidad interior por horario (salida «Extra pump»); consumo máximo de esa salida, VERIFICAR"), "Caudal_l_h": round(ret["l_h"], 1),
+                "DP_kPa": round(ret["dp_kPa"], 2), "Norma": "CTE DB-HS 4"}, 45, "negro", mando=False,
+               mas=[("E", "Alimentación", E, ELEC, "", M(x_h, y - 180, zac + 45), "")])
+        inline("RT2", "retencion", "Válvula de retención del retorno de ACS", (x_h, y - 270, zac), (x_h, y - 350, zac), ACS, 'R 3/4"', generico('Válvula de retención de 3/4"'), 20, mando=False)
+        inline("VC8", "llave|3/4", "Llave de corte del retorno de ACS", (x_h, y - 350, zac), (x_h, y - 440, zac), ACS, 'R 3/4"', generico(llave.format('3/4"')), 18)
     ob.pone("VE3", "vaso|acs", "Vaso de expansión del ACS de 10 l", 1, {**generico("Vaso de expansión de 10 l para agua sanitaria, a 3,5 bar", "lo recomienda el manual de la unidad interior"), "Litros": 10, "Precarga_bar": 3.5},
             [("A", "Conexión al agua fría", AMB, AFS, inte["medida_acs"], M(x_s, ya, 1760.0), "")], [_barra(M(x_s, ya, 1460), M(x_s, ya, 1740), 110, "blanco"),
                                                                                                 _barra(M(x_s, ya, 1740), M(x_s, ya, 1760), 10, "laton")], sala=sal, planta=[M(x_s, ya, 0)[:2]])
@@ -500,11 +542,11 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     # señal y órdenes de marcha
     zc = a["alto_cable"]
 
-    def cable(cod_, tipo, nom, de, a_, pts, dat, bucle=""):
+    def cable(cod_, tipo, nom, de, a_, pts, dat, red_=SENAL):
         m = round(_largo(tz.limpia(pts)) / 1000, 2)
         pts = [tuple(q) for q in tz.limpia(pts)]
         ob.pone(cod_, tipo, nom, m, {**dat, "Desde": de, "Hasta": a_, "Recorrido": "PROPUESTA"},
-                [("A", "Extremo de " + de.split(".")[0], E, SENAL, "", pts[0], ""), ("B", "Extremo de " + a_.split(".")[0], S, SENAL, "", pts[-1], "")],
+                [("A", "Extremo de " + de.split(".")[0], E, red_, "", pts[0], ""), ("B", "Extremo de " + a_.split(".")[0], S, red_, "", pts[-1], "")],
                 [_barra(p, q, 5, "verde") for p, q in zip(pts, pts[1:])], sala=sal, eje=pts, color="verde")
         for x, y in ((de, cod_ + ".A"), (cod_ + ".B", a_)):
             if x in ob.puertos and y in ob.puertos:
@@ -529,6 +571,10 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
             ob.puertos[cod_ + ".A"].conecta = b.codigo
             if m > 50:
                 ob.piezas[-1].datos["Aviso"] = "Más de 50 m, el máximo de la máquina"
+    if ret:
+        x_h, y = ac[0] + a["separa_retorno_acs"], a["bomba_retorno"] - 180
+        cable(f"WB{k + 2}", "cable|2x1,5", "Alimentación de la bomba de recirculación", "UI1.X", "BR1.E", [M(-180, 10, 1500), M(-180, 10, zc), M(x_h, 10, zc), M(x_h, y, zc), M(x_h, y, zac + 45)],
+              generico("Cable de 2 x 1,5 mm²", "sección mínima del manual de la unidad interior para la bomba extra"), ELEC)
     # pasamuros y apoyos
     e_p = a["pared_ext"]
     for k, (x, z, r, que) in enumerate(((ui["IB"][0], a["alto_ext_ida"], 55, "de la ida"), (ui["RB"][0], a["alto_ext_retorno"], 55, "del retorno"), (xc, 1950.0, 25, "de los cables")), 1):
@@ -539,7 +585,8 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     ob.pone("RB1", "bandeja", "Resistencia de la bandeja de BC1", 1, ob.fab(acc["resistencia_bandeja"], marca, ""), solidos=[caja_e(-w_e / 2 + 100, w_e / 2 - 100, 60, f_e - 60, soporte, 15, "naranja")], sala="Exterior")
 
     # ---------------------------------------------------------------- uniones
-    for x, y in (("BC1.I", "VA1.A"), ("VA2.B", "BC1.R"), ("VC3.B", "UI1.IB"), ("UI1.RB", "VC4.A"), ("UI1.IG", "VC1.A"), ("VC2.B", "UI1.RG"), ("VC5.B", "VR1.A"), ("VR1.B", "RT1.A")):
+    for x, y in (("BC1.I", "VA1.A"), ("VA2.B", "BC1.R"), ("VC3.B", "UI1.IB"), ("UI1.RB", "VC4.A"), ("UI1.IG", "VC1.A"), ("VC2.B", "UI1.RG"), ("VC5.B", "VR1.A"), ("VR1.B", "RT1.A"),
+                 *((("VC7.B", "BR1.A"), ("BR1.B", "RT2.A"), ("RT2.B", "VC8.A")) if ret else ())):
         ob.une(x, y)
     for t in tramos:
         for otro, mio in ((t.de, t.codigo + ".A"), (t.a, t.codigo + ".B")):
@@ -554,15 +601,28 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     por_c = {c["v"].codigo: (sum(t.dp_mbar for t in tramos if c["v"].codigo in t.circula.split(", ")), c["v"].resultado.dp_mbar) for c in cs}
     crit = max(por_c, key=lambda k: sum(por_c[k]))
     disp = gc.altura_bomba(cat, q_t)
-    lejos = [(f"{z.sala}", d) for v in vs for z in v.zonas for d in [min(sum(abs(p[i] - pi[i]) for i in (0, 1)) for p in z.contorno) / 1000]
-             if z.sala.lower().startswith(("baño", "aseo", "cocina")) and d > a["acs_retorno_m"]]
     c = {"q_agua_W": q_agua, "q_salas_W": q_salas, "t_ida": t_ida, "t_retorno": t_ret, "caudal_l_h": q_t, "acs": acs, "maquina": maq, "compara": compara, "por_colector": por_c, "critico": crit,
          "dp_kPa": sum(por_c[crit]) / 10, "disponible_kPa": disp, "vaso": ve, "volumen": vaso, "t_exterior": a["t_exterior"], "horas_acs": acs["kWh_dia"] / maq["P_menos7_kW"],
-         "acs_lejos": lejos, "ajustes": a}
+         "acs_lejos": lejos, "locales": locales, "retorno_acs": ret, "ajustes": a}
     out = Generador("BC1", "Bomba de calor y red general", g["planta"], ob.piezas, tramos, c, {"fuente": f"{cat['fuente']} {red['fuente']}"}, id=g["id"])
     out.materiales = materiales(out, red, a)
     out.avisos = _avisos(out, vs, cat, ext, g, L, cont)
     return out
+
+
+def _agua_caliente(vs, L, ac, a) -> tuple:
+    """(locales con agua caliente por el orden en que los sirve el tubo del pasillo, los que quedan a más de 15 m de tubo). La distancia es la del tubo, no
+    en línea recta: hasta el centro de su mueble (o del local), con la bajada al grifo."""
+    out = []
+    for z in {z.id: z for v in vs for z in v.zonas if z.sala.lower().startswith(HUMEDOS)}.values():
+        c = [L((*p, z.z)) for p in (z.muebles[0] if getattr(z, "muebles", None) else z.contorno)]
+        q = [sum(p[i] for p in c) / len(c) for i in (0, 1)]
+        y = min(L((*p, z.z))[1] for p in z.contorno) + a["entra_local"]
+        m = (a["alto_ac"] - ac[2]) + abs(y - ac[1]) + abs(q[1] - y) + abs(q[0] - ac[0]) + a["alto_ac"] - a["grifo"]
+        out.append({"sala": z.sala, "y": y, "m": m / 1000})
+    lejos = [(x["sala"], x["m"]) for x in out if x["m"] >= a["acs_retorno_m"]]
+    sirve = sorted((x for x in out if x["y"] > a["bomba_retorno"] + 300), key=lambda x: x["y"])
+    return sirve, (lejos if sirve else [])
 
 
 def _cara(g: dict, s: Pt) -> float:
@@ -672,7 +732,12 @@ def _avisos(g: Generador, vs, cat, ext, datos, L, cont) -> List[str]:
                    f"{_n(ve['une_l'])} l y bastaría el de {ve['trae_l']:.0f} que trae la unidad.")
     out.append(f"Volumen mínimo de agua de la serie M: {PENDIENTE}, no lo he encontrado en sus manuales (era de {cat['volumen_min_referencia']}). Con todos los termostatos cerrados circulan "
                f"{_n(vo['siempre'], 0)} l por el bypass. Panasonic dice que esta unidad no necesita depósito de inercia: pedírselo por escrito, o dejar los baños siempre abiertos.")
-    out += [f"{s} queda a unos {_n(d, 0)} m del depósito: con más de 15 m el CTE DB-HS 4 pide red de retorno de ACS. Es de fontanería y no está dibujada." for s, d in c["acs_lejos"]]
+    if c["retorno_acs"]:
+        r = c["retorno_acs"]
+        out.append("Retorno de ACS: el CTE DB-HS 4 lo pide con 15 m o más de tubo hasta un grifo, y hay " + " y ".join(f"{_n(d, 0)} m hasta {s}" for s, d in c["acs_lejos"])
+                   + f" (supuesto en el centro de su mueble). Va por el pasillo hasta el último local, con la bomba BR1 a {_n(r['l_h'], 0)} l/h. El anillo pierde {_n(r['kWh_dia'])} kWh al día si no para nunca, "
+                   "y ya cuentan al elegir la máquina; con el horario de la unidad interior, menos. Los ramales a cada local, desde sus tes, son de fontanería.")
+        out.append(f"Con el ACS por el pasillo, el falso techo queda por debajo de {_n((c['ajustes']['alto_ac'] - 37.5) / 1000, 2)} m.")
     z = ext["zona_R290_mm"]
     out.append(f"La unidad exterior lleva R290: en {z['ancho'] / 1000:.1f} x {z['delante_detras'] / 1000:.1f} m a su alrededor no puede haber ventanas, puertas, desagües ni focos de ignición. ".replace(".", ",", 2)
                + "Los pasamuros van sellados.")
@@ -727,7 +792,8 @@ def filas_calculo(g: Generador) -> List[tuple]:
     crit = c["por_colector"][c["critico"]]
     return [("Máquina", f"{m['ref']}, {_n(m['P_menos7_kW'], 0)} kW a {_n(c['t_exterior'], 0)} °C"), ("Calor que lleva el agua del suelo", f"{_n(c['q_agua_W'] / 1000)} kW ({_n(c['q_salas_W'] / 1000)} de las salas)"),
             ("Ida y retorno", f"{_n(c['t_ida'])} y {_n(c['t_retorno'])} °C"), ("Caudal", f"{_n(c['caudal_l_h'], 0)} l/h ({_n(c['caudal_l_h'] / 60)} l/min)"),
-            ("ACS", f"{acs['dormitorios']} dormitorios, {_n(acs['personas'], 0)} personas, {_n(acs['l_dia'], 0)} l/día a 60 °C"), ("Calor del ACS", f"{_n(acs['kWh_dia'])} kWh/día, unas {_n(c['horas_acs'])} h de máquina"),
+            ("ACS", f"{acs['dormitorios']} dormitorios, {_n(acs['personas'], 0)} personas, {_n(acs['l_dia'], 0)} l/día a 60 °C"), ("Calor del ACS", f"{_n(acs['kWh_dia'])} kWh/día, unas {_n(c['horas_acs'])} h de máquina" + (f", con {_n(acs['kWh_retorno'])} del retorno" if c["retorno_acs"] else "")),
+            *([("Retorno de ACS", f"{_n(c['retorno_acs']['l_h'], 0)} l/h en Ø{c['retorno_acs']['d']}; la bomba, {_n(c['retorno_acs']['dp_kPa'])} kPa más su válvula de retención")] if c["retorno_acs"] else []),
             (f"Pérdida hasta {c['critico']}, el peor", f"{_n(crit[0] / 10)} kPa de red + {_n(crit[1] / 10)} de colector y circuito = {_n(c['dp_kPa'])} kPa"),
             ("Bomba de la máquina", f"{_n(c['disponible_kPa'], 0)} kPa disponibles" if c["disponible_kPa"] else "Fuera de su curva"),
             ("Agua de la instalación", f"{_n(vo['total'], 0)} l ({_n(vo['suelo'], 0)} suelo, {_n(vo['red'], 0)} red, {_n(vo['maquina'], 0)} máquina)"),

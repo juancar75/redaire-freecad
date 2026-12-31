@@ -49,6 +49,11 @@ def _codigos(g, T, encima, tam=2.5, todo=False) -> None:
     for c in ("BC1", "UI1"):
         q = [T(x) for x in g.pieza(c).geo["planta"]]
         encima.append(sp._placa((sum(x[0] for x in q) / 4, sum(x[1] for x in q) / 4), c, 3.0, "RG_EQUIPOS"))
+    for p in g.de("te"):                                 # adónde va cada te de agua caliente
+        if p.geo.get("local"):
+            q = T(p.geo["planta"][0])
+            out_ = [sp._placa((q[0] + dx, q[1] + dy), f"{p.codigo} · {p.geo['local']}", tam, "RG_ACS") for dy in (-7, -10, 7, 10) for dx in (0, 14, -14)]
+            encima.append(sp._donde_quepa(out_, encima))
     tramos = sorted((p for p in g.de("tuberia")), key=lambda p: -_mayor(p)[2])
     for p in tramos:
         a, b, d = _mayor(p)
@@ -200,7 +205,9 @@ def _esquema(g, vs, info, tam: float) -> sheet.Sheet:
     tr = {t.codigo: t for t in g.tramos}
     n_c = len(vs)
     ancho = 2350 + 430 * n_c
-    pts = [(-330 * tam, (-420 - 45 * n_c) * tam), ((ancho + 60) * tam, 1130 * tam)]
+    con_ret, locales = g.calculo["retorno_acs"], g.calculo["locales"]
+    techo = 1190 if con_ret else 1095
+    pts = [(-330 * tam, (-420 - 45 * n_c) * tam), ((ancho + 60) * tam, (techo + 35) * tam)]
     por_te = {t.a.rsplit(".", 1)[0]: t for t in g.tramos if t.a.endswith(".A")}
     orden = [c for t in g.tramos if t.codigo[4] == "I" and t.a.endswith(".IG") for c in [t.a.split(".")[0]]]
     ultimo = orden[0]                                    # el tramo que sigue recto se escribe antes que las derivaciones
@@ -248,7 +255,31 @@ def _esquema(g, vs, info, tam: float) -> sheet.Sheet:
 
         def pendiente(x, y, txt, al):
             tx((x, y), txt.replace("Por conectar: ", "a "), 1.6, "RG_LIBRE", al)
-        tx((ancho / 2, 1095), "Esquema de principio: bomba de calor, ACS y red general", 3.5)
+        def retorno_acs(xf):
+            """Ida de ACS hasta el último local y su retorno, con la bomba."""
+            x2, xs_ = x_ui + 470, [1080 + 330 * k for k in range(len(locales))]
+            li("RG_ACS", (x2 + 330, 1030), (x2 + xs_[-1], 1030))
+            li("RG_ACS", (x2 + xs_[-1], 1030), (x2 + xs_[-1], 1110), (x2 + 120, 1110), (x2 + 120, 940), g_=0.4)
+            for k, (x, l_) in enumerate(zip(xs_, locales)):
+                _punto(out, T((x2 + x, 1030)), "RG_ACS")
+                tx((x2 + x - 12, 1052), l_["te"], 1.6, al="r")
+                fin = l_ is locales[-1]
+                q = (x2 + x + 60, 1030) if fin else (x2 + x, 975)
+                li("RG_ACS", (x2 + x, 1030), q, g_=0.4)
+                borne(l_["te"] + (".B" if fin else ".C"), *q, l_["te"] + (".B" if fin else ".C"))
+                tx((q[0] + 14, q[1] - 28), f"a fontanería, {l_['sala']}", 1.6, "RG_LIBRE", "l")
+                dato(f"TG1.C{k + 2:02d}", x2 + (x + (xs_[k - 1] if k else 330)) / 2 - 20, 1010)
+            for c, x in (("VC8", 230), ("RT2", 330), ("VC7", 560)):
+                valvula(c, x2 + x, 1110)
+            cy = T((x2 + 445, 1110))
+            circ = [(cy[0] + 22 * tam / esc * math.cos(i * math.pi / 12), cy[1] + 22 * tam / esc * math.sin(i * math.pi / 12)) for i in range(24)]
+            out.extend([P("poly", "RG_FONDO", circ, fill=True), P("poly", "RG_VALVULAS", circ)])
+            tx((x2 + 445, 1110), "BR1", 1.5, "RG_VALVULAS")
+            w = next(p for p in g.de("cable") if p.datos["Hasta"] == "BR1.E")
+            tx((x2 + 445, 1072), f"{w.codigo}, de {w.datos['Desde']}", 1.5, "RG_CABLE")
+            dato("TG1.H01", x2 + 760, 1130)
+            tx((x2 + 132, 1075), "TG1.H02", 1.6, al="l")
+        tx((ancho / 2, techo), "Esquema de principio: bomba de calor, ACS y red general", 3.5)
         yi, yr = 560, 360
         # exterior
         caja(0, 100, 360, 700)
@@ -309,19 +340,26 @@ def _esquema(g, vs, info, tam: float) -> sheet.Sheet:
         # ACS y agua fría, por arriba
         xh, xf = x_ui + 270, x_ui + 390
         li("RG_ACS", (xh, 770), (xh, 1030), (x2 + 330, 1030))
+        if con_ret:
+            retorno_acs(xf)
         li("RG_AGUA_FRIA", (xf, 770), (xf, 940), (x2 + 720, 940))
         borne("UI1.AC", xh, 860, al="r", dx=-12, dy=14)
         borne("UI1.AF", xf, 860, dy=14)
         valvula("VC6", x2 + 270, 1030)
-        dato("TG1.C01", x2 + 40, 1052)
-        borne("VC6.B", x2 + 330, 1030, "VC6.B")
-        pendiente(x2 + 430, 1030, pt["VC6.B"].nota, "l")
+        dato("TG1.C01", x2 - (45 if con_ret else -40), 1052)
+        if not con_ret:
+            borne("VC6.B", x2 + 330, 1030, "VC6.B")
+            pendiente(x2 + 430, 1030, pt["VC6.B"].nota, "l")
         li("RG_AGUA_FRIA", (x2 + 240, 940), (x2 + 240, 860), g_=0.4)
         caja(x2 + 170, 800, x2 + 310, 860, "RG_VALVULAS")
         tx((x2 + 240, 830), f"VE3 · {pz['VE3'].datos['Litros']} l", 1.6, "RG_VALVULAS")
         tx((x2 + 255, 885), "TG1.F03", 1.6, al="l")
         tx((x2 + 240, 962), "TE1.90", 1.6)
-        tx((x2 + 60, 962), "TG1.F02", 1.6)
+        tx((x2 + 185, 922) if con_ret else (x2 + 60, 962), "TG1.F02", 1.6)
+        if con_ret:
+            tx((x2 + 40, 922), "TG1.F04", 1.6)
+            _punto(out, T((x2 + 120, 940)), "RG_AGUA_FRIA")
+            tx((x2 + 108, 962), "TE1.91", 1.6, al="r")
         tx((x2 + 335, 916), "TG1.F01", 1.6)
         for c, x in (("RT1", 420), ("VR1", 530), ("VC5", 640)):
             valvula(c, x2 + x, 940)

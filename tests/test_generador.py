@@ -99,6 +99,28 @@ def test_repetir_no_cambia_nada_y_avisa_de_lo_que_falta(casa):
     assert "WH-WXG12ME8" in chica.pieza("BC1").tipo and any("no llega" in a for a in chica.avisos)
 
 
+def test_retorno_de_acs(casa):
+    """CTE DB-HS 4: con 15 m o más de tubo hasta un grifo, retorno con su bomba; y cuenta en la potencia."""
+    _, vs, g = casa
+    r, lejos = g.calculo["retorno_acs"], dict(g.calculo["acs_lejos"])
+    assert set(lejos) == {"Baño 1", "Cocina"} and all(m >= 15 for m in lejos.values()) and lejos["Baño 1"] > 20
+    assert gc.d_int(UPO["tubos"][r["d"]]) >= 16 and r["l_h"] == 250 and r["caida_C"] < 3
+    assert g.calculo["acs"]["kWh_dia"] == pytest.approx(gc.acs(4)["kWh_dia"] + r["kWh_dia"])
+    # el agua da la vuelta entera: del depósito a la última te, a la bomba y otra vez al depósito
+    q = {x.codigo: x.conecta for p in g.piezas for x in p.puertos}
+    p, vistos, pasa = "UI1.AC", [], {"TE1.94.A": "TE1.94.C", "TE1.91.C": "TE1.91.B"}
+    while p != "UI1.AF" and len(vistos) < 60:
+        p = q[p]
+        vistos.append(p.rsplit(".", 1)[0])
+        p = p if p == "UI1.AF" else pasa.get(p, p[:-1] + ("B" if p.endswith("A") else "?"))
+    assert p == "UI1.AF" and vistos.index("BR1") < vistos.index("RT2") < vistos.index("TE1.91")
+    assert {x.nota.split(", ")[1] for t in g.de("te") for x in t.puertos if "fontanería, " in x.nota} == {"Baño 1", "Baño 2", "Cocina"}
+    assert g.pieza("BR1").medicion == 1 and "circulador|acs" in {m.tipo for m in g.materiales}
+    corto = gn.generador({**SITIO, "acs_retorno_m": 50.0}, vs)                       # cerca: ni retorno ni bomba
+    assert corto.calculo["retorno_acs"] is None and not [p for p in corto.piezas if p.codigo == "BR1"] and iv.revisa(vs + [corto]) == []
+    gn.generador(SITIO, vs)
+
+
 def test_exterior_mal_puesta(casa):
     with pytest.raises(tz.Duda):
         gn.generador({**SITIO, "sentido_ext": (0., 1.)}, copy.deepcopy(casa[1]))
