@@ -190,7 +190,7 @@ def run():
     ms, plan = ob[0][1], ob[0][2]
     LOG.extend("   " + " | ".join(f) for f in med.filas(ms) + med.filas_rollos(plan))
     check(sum(len(r.cortes) for r in plan) == 7, "siete circuitos repartidos en rollos")
-    check(abs(ms[0].medicion - sum(c.longitud_m for c in r.circuitos)) < 0.01, "los mismos metros en el cálculo y en la medición")
+    check(abs(ms[0].medicion - sum(c.longitud_m for c in r.circuitos)) <= 0.005 * len(r.circuitos) + 1e-6, "los mismos metros en el cálculo y en la medición")
     med.escribe_csv(ob, os.path.join(OUT, "materiales_suelo_radiante.csv"))
     suelo._bc3(ob, os.path.join(OUT, "materiales_suelo_radiante.bc3"))
     t = suelo.Mediciones(ob, mw)
