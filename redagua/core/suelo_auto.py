@@ -6,6 +6,7 @@ Juancar (2026-12-31): «si ves un plano de arquitectura y te doy las cargas te e
 1. :func:`leer`: salas, puertas (y a qué dos salas dan), ventanas y muebles fijos de cocinas y baños.
 2. :func:`lee_cargas`: la lista de cargas (CSV o Excel) y :func:`casa`: cada carga con su sala.
 3. :func:`propon`: qué salas llevan tubo, paso, por dónde entra y dónde va el colector.
+4. :func:`ajusta`: más circuitos en las salas cuyo tubo pierda más de lo que recomienda el fabricante.
 
 Nada se supone en silencio: lo que falta para seguir sale en ``Propuesta.dudas`` y lo que se ha decidido, en ``avisos``. Los
 criterios (``DEFAULTS``) son HIPÓTESIS editables, no exigencias de norma. Coordenadas del plano, en mm.
@@ -13,6 +14,7 @@ criterios (``DEFAULTS``) son HIPÓTESIS editables, no exigencias de norma. Coord
 from __future__ import annotations
 
 import csv
+import dataclasses
 import io
 import itertools
 import math
@@ -24,6 +26,7 @@ from xml.etree import ElementTree
 
 from redaire.core import arq, plano_locales
 
+from . import suelo_calculo as calc
 from . import suelo_regulacion as reg
 from . import suelo_trazado as tz
 
@@ -65,6 +68,7 @@ class SalaPlano:
     ventanal: str = "Ninguna"
     paso_ventanal: float = 0.0
     termostato: Optional[Tuple[Pt, Pt]] = None           # punto de la pared y sentido hacia dentro
+    circuitos: int = 0                                   # 0: los que hagan falta por longitud de tubo
 
 
 @dataclass
@@ -413,7 +417,8 @@ def _ventanal(s: SalaPlano, minimo: float) -> str:
 
 
 def _espirales(s: SalaPlano, longitud_max: float):
-    return tz.circuitos(s.contorno, s.entrada, s.paso, s.muebles, s.ventanal, s.paso_ventanal, longitud_max_m=longitud_max).espirales
+    return tz.circuitos(s.contorno, s.entrada, s.paso, s.muebles, s.ventanal, s.paso_ventanal, n=s.circuitos,
+                        longitud_max_m=longitud_max).espirales
 
 
 def _candidatos(salas, puertas, ancho: float) -> List[Tuple[Pt, Pt]]:
@@ -448,7 +453,7 @@ def propon(salas: List[SalaPlano], modulo_mm: float = 0.0, colector: Optional[Tu
     p = Propuesta(salas)
     for s in salas:
         s.con_suelo = bool(s.carga_W) and s.tipo not in DE_PASO + SIN_SUELO
-        s.entrada, s.ventanal, s.paso_ventanal = None, "Ninguna", 0.0
+        s.entrada, s.ventanal, s.paso_ventanal, s.circuitos = None, "Ninguna", 0.0, 0
         dicho = (quiere or {}).get(s.n)
         if dicho is not None and dicho != s.con_suelo and s.carga_W:
             s.con_suelo = dicho
@@ -597,3 +602,87 @@ def _colectores(p: Propuesta, mias, datos, puertas, paso_, nc: int, a) -> List[C
     if mejor[0][0]:
         p.avisos.append(f"Los tubos atraviesan pared fuera de una puerta {mejor[0][0]} veces: hacen falta pasamuros.")
     return [ColectorPlano(q, v, [mias[i].n for i in ii]) for (q, v), ii in zip(mejor[1], mejor[2])]
+
+
+# ------------------------------------------------------------------ circuitos según el criterio de diseño del fabricante
+def traza(p: Propuesta, medidas: Optional[dict] = None, z: float = -55.0, longitud_max: float = 120.0, reserva: int = 0) -> List[List[tuple]]:
+    """Los circuitos de cada colector de una propuesta: [(sala, conexión, espiral, tramos)], con los tramos en cuatro partes (bajada y ida,
+    media espiral, la otra media, y retorno y subida). ``medidas``: las del colector del fabricante; ``reserva``: salidas libres."""
+    por_n, puestos, out = {s.n: s for s in p.salas}, [], []
+    datos = {s.n: tz.Sala(s.contorno, s.entrada, _espirales(s, longitud_max), s.muebles) for s in p.salas if s.con_suelo}
+    for c in p.colectores:
+        ds = [datos[n] for n in c.salas]
+        cs = tz.conectar(ds, c.punto, c.sentido, p.muros, ajenas=[x for n, x in datos.items() if n not in c.salas], obstaculos=puestos)
+        puestos, filas = puestos + tubos_de(cs), []
+        for x in cs:
+            e = ds[x.sala].espirales[x.espiral]
+            q, r = [(a, b, z) for a, b in e.puntos], tz.DEFAULTS["radio"]
+            m = len(q) // 2
+            ida, ret = (tz.bajante(f"C{x.salida + 1}-{k}", len(cs) + reserva, t[0], z, (*c.punto, 0.0), c.sentido, medidas) + [(a, b, z) for a, b in t]
+                        for k, t in (("ida", x.ida), ("retorno", x.retorno)))
+            filas.append((por_n[c.salas[x.sala]], x, e, [tz.curvado(ida, 40, 8), tz.curvado(q[:m + 1], r, 8), tz.curvado(q[m:], r, 8),
+                                                        tz.curvado(ret[::-1], 40, 8)]))
+        out.append(filas)
+    return out
+
+
+def calculo_de(s: SalaPlano, e, partes, total_m2: float, nombre: str = "", **suelo) -> calc.Circuito:
+    """Circuito de cálculo de una espiral de la sala ``s``. ``suelo``: lo que pisa y lo que hay debajo (campos de ``Circuito``)."""
+    tr = [t for r in partes for t in r]
+    return calc.Circuito(nombre or s.nombre, e.area_m2, e.area_fachada_m2, s.paso, s.paso_ventanal, sum(t.largo for t in tr) / 1000,
+                         s.carga_W * e.area_m2 / total_m2, s.t_interior, bano=s.tipo in MOJADOS, curvas=[(t.angulo, t.radio) for t in tr if t.radio], **suelo)
+
+
+def ajusta(p: Propuesta, cat: Optional[dict], acabado=lambda s: 0.10, suelo: Optional[dict] = None, longitud_max: float = 120.0, ajustes=None,
+           vueltas: int = 6) -> Propuesta:
+    """Añade circuitos a las salas cuyo tubo pierde más de lo que recomienda el fabricante (``diseno`` del catálogo), sin mover los colectores,
+    y lo dice en los avisos. Sin ese dato, o si no caben más circuitos, deja la propuesta como está: la norma no lo exige.
+    ``acabado``: sala → resistencia de su acabado; ``suelo``: debajo, t_debajo, r_aislante y mortero_m."""
+    tope = calc.dp_diseno(cat)
+    if not tope or not p.colectores or p.dudas:
+        return p
+    p = dataclasses.replace(p, avisos=list(p.avisos))
+    por_n, k, primera = {s.n: s for s in p.salas}, calc.del_catalogo(cat), {}
+    salidas = int({**DEFAULTS, **(ajustes or {})}["salidas_max"])
+    for s in p.salas:
+        s.circuitos = 0
+
+    def peores():
+        """Sala → (circuitos, mbar del peor)."""
+        out, grupos, de = {}, [], []
+        for filas in traza(p, ((cat or {}).get("colector") or {}).get("medidas"), longitud_max=longitud_max):
+            areas = {}
+            for s, _, e, _ in filas:
+                areas[s.n] = areas.get(s.n, 0.0) + e.area_m2
+            grupos.append(([calculo_de(s, e, partes, areas[s.n], r_acabado=acabado(s), **(suelo or {})) for s, _, e, partes in filas], k))
+            de.append([s.n for s, *_ in filas])
+        for ns, r in zip(de, calc.calcular_juntos(grupos)):
+            for n, c in zip(ns, r.circuitos):
+                a = out.get(n, (0, 0.0))
+                out[n] = (a[0] + 1, max(a[1], c.dp_mbar))
+        return out
+    hay, no_cabe = peores(), set()
+    for _ in range(vueltas):
+        mal = [n for n, (_, dp) in hay.items() if dp > tope and n not in no_cabe]
+        if not mal:
+            break
+        for n in mal:
+            antes = por_n[n].circuitos
+            por_n[n].circuitos = hay[n][0] + 1
+            col = next(c for c in p.colectores if n in c.salas)
+            try:
+                if sum(hay[x][0] for x in col.salas) + 1 > salidas:
+                    raise tz.Duda("el colector no tiene más salidas")
+                nuevo = peores()
+            except tz.Duda as e:
+                por_n[n].circuitos = antes
+                no_cabe.add(n)
+                p.avisos.append(f"{por_n[n].nombre}: su peor circuito pierde {hay[n][1]:.0f} mbar en el tubo y {cat['fabricante']} diseña con {tope:.0f}, pero no "
+                                f"cabe un circuito más ({e}). No es un incumplimiento de la norma.")
+                continue
+            primera.setdefault(n, hay[n])
+            hay = nuevo
+    for n, (cuantos, dp) in primera.items():
+        p.avisos.append(f"{por_n[n].nombre}: {hay[n][0]} circuitos en vez de {cuantos}, para que su tubo pierda {hay[n][1]:.0f} mbar y no {dp:.0f}. "
+                        f"{cat['fabricante']} diseña con {tope:.0f} como mucho; es criterio suyo, no de la norma.")
+    return p

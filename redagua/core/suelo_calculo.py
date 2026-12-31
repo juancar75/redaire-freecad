@@ -291,6 +291,18 @@ def calcular(cs: Sequence[Circuito], impulsion: float = 0.0, ajustes=None) -> Re
             c.laminar = True
 
 
+def dp_diseno(cat: Optional[dict]) -> float:
+    """mbar con que el fabricante diseña el tubo de un circuito, como mucho; 0 si no lo dice. No es un límite de la norma."""
+    return float(((cat or {}).get("diseno") or {}).get("dp_max_mbar") or 0.0)
+
+
+def sobre_diseno(cs: Sequence[Circuito], cat: Optional[dict]) -> List[str]:
+    """Circuitos cuyo tubo pierde más de lo que recomienda el fabricante. Es un criterio suyo, no un incumplimiento de la norma."""
+    d = dp_diseno(cat)
+    return [f"{c.nombre}: {c.dp_mbar:.0f} mbar en su tubo; {cat['fabricante']} diseña con {d:.0f} como mucho (criterio de diseño del fabricante, no de la "
+            f"norma: {cat['diseno']['fuente']}). Con un circuito más en la sala, baja." for c in cs if d and c.dp_mbar > d]
+
+
 def calcular_juntos(grupos: Sequence[Tuple[Sequence[Circuito], Optional[dict]]]) -> List[Resultado]:
     """Varios colectores, (circuitos, ajustes) de cada uno, con una sola impulsión: la del que más pide. Supone un generador sin mezcla por
     colector."""

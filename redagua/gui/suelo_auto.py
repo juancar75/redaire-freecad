@@ -52,8 +52,15 @@ def acabado(s) -> float:
 
 
 def proponer(salas, fabricante: str = med.SIN_ELEGIR) -> auto.Propuesta:
-    """Propuesta con el módulo del panel del fabricante elegido."""
-    return auto.propon(salas, **_panel(fabricante))
+    """Propuesta con el módulo del panel y el criterio de diseño del fabricante elegido."""
+    return ajustar(auto.propon(salas, **_panel(fabricante)), fabricante)
+
+
+def ajustar(p: auto.Propuesta, fabricante: str, suelo_de=None) -> auto.Propuesta:
+    """Más circuitos donde lo pida el criterio de diseño del fabricante. ``suelo_de``: como en :func:`dibujar`."""
+    d, de = suelo_de or {}, {"Debajo": ("debajo", 1), "TemperaturaDebajo": ("t_debajo", 1), "ResistenciaAislante": ("r_aislante", 1), "Mortero": ("mortero_m", 1000)}
+    return auto.ajusta(p, med.catalogo(fabricante), lambda s: s.r_acabado if s.r_acabado is not None else acabado(s),
+                       {k: d[n] / x if x != 1 else d[n] for n, (k, x) in de.items() if n in d})
 
 
 def dibujar(doc, planta, p: auto.Propuesta, fabricante: str = med.SIN_ELEGIR, suelo_de=None):
@@ -80,6 +87,7 @@ def dibujar(doc, planta, p: auto.Propuesta, fabricante: str = med.SIN_ELEGIR, su
             zs.append(zo)
         o.SinTubo = zs
         o.Paso, o.Ventanal, o.PasoVentanal = s.paso, s.ventanal, s.paso_ventanal
+        o.Circuitos = s.circuitos
         o.Carga, o.TemperaturaInterior, o.Bano = s.carga_W, s.t_interior, s.tipo in auto.MOJADOS
         o.ResistenciaAcabado = s.r_acabado if s.r_acabado is not None else acabado(s)
         for k, v in (suelo_de or {}).items():
@@ -173,6 +181,7 @@ class Cuadro(QtWidgets.QDialog):
     def __init__(self, doc, planta, parent=None):
         super().__init__(parent)
         self.doc, self.planta, self.p, self.clave = doc, planta, None, None
+        self.como = None
         self.setWindowTitle("RedAgua · Del plano y las cargas, todo")
         self.resize(980, 720)
         lay = QtWidgets.QVBoxLayout(self)
@@ -194,6 +203,7 @@ class Cuadro(QtWidgets.QDialog):
             w.setDecimals(dec)
             w.setSingleStep(paso)
             w.setValue(v)
+            w.setKeyboardTracking(False)                 # al acabar de escribir, no a cada tecla
             w.valueChanged.connect(lambda *_: self.revisar())
             fila.addWidget(QtWidgets.QLabel(txt))
             fila.addWidget(w)
@@ -285,7 +295,15 @@ class Cuadro(QtWidgets.QDialog):
             finally:
                 QtWidgets.QApplication.restoreOverrideCursor()
             self.clave = clave
-        self.p = dataclasses.replace(self.p0, avisos=list(self.p0.avisos), dudas=list(self.p0.dudas))
+        como = (self.clave, self.debajo.currentText(), self.td.value(), self.rais.value(), self.mortero.value(), [s.r_acabado for s in self.salas])
+        if como != self.como:                            # también cuesta: los circuitos se trazan de verdad para saber lo que pierden
+            QtWidgets.QApplication.setOverrideCursor(suelo.QtCore.Qt.WaitCursor)
+            try:
+                self.p1 = ajustar(self.p0, self.marca.currentText(), self.suelo_de()) if self.debajo.currentIndex() else self.p0
+            finally:
+                QtWidgets.QApplication.restoreOverrideCursor()
+            self.como = como
+        self.p = dataclasses.replace(self.p1, avisos=list(self.p1.avisos), dudas=list(self.p1.dudas))
         dudas = [d for d in self.sueltas if any(s.carga_W for s in self.salas) or "Cargas" not in d] + self.p.dudas
         if self.debajo.currentIndex() == 0:
             dudas.append("¿Qué hay debajo de la vivienda? De eso depende el aislante mínimo.")
@@ -304,11 +322,14 @@ class Cuadro(QtWidgets.QDialog):
                            + lista("Ten en cuenta", self.p.avisos, "#7a5b00"))
         self.b_traza.setEnabled(self.p.colector is not None and not dudas)
 
+    def suelo_de(self) -> dict:
+        """Lo contestado que vale para todas las salas."""
+        return {"Debajo": self.debajo.currentText(), "TemperaturaDebajo": self.td.value(), "ResistenciaAislante": self.rais.value(),
+                "Mortero": self.mortero.value()}
+
     def trazar(self):
         """Dibuja, calcula y ofrece la carpeta de entrega."""
-        dibujar(self.doc, self.planta, self.p, self.marca.currentText(),
-                {"Debajo": self.debajo.currentText(), "TemperaturaDebajo": self.td.value(), "ResistenciaAislante": self.rais.value(),
-                 "Mortero": self.mortero.value()})
+        dibujar(self.doc, self.planta, self.p, self.marca.currentText(), self.suelo_de())
         vs = suelo_piezas.poner_al_dia(self.doc)
         self.accept()
         c = QtWidgets.QFileDialog.getExistingDirectory(Gui.getMainWindow(), "Carpeta para planos, mediciones e IFC (cancelar: solo dibujar)")

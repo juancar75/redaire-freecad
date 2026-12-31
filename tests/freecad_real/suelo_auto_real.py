@@ -81,8 +81,9 @@ def run():
     def piezas(tipo):
         return {o.Codigo: o for o in suelo.de_tipo(doc, suelo_piezas.Pieza) if o.Tipo == tipo}
     tubo, cable = piezas("tubo"), piezas("cable")
-    check(len(tubo) == 17 and all(o.Label.startswith(k + " · ") for k, o in tubo.items()), f"un objeto por circuito: {[o.Label for o in tubo.values()]}")
-    check(sum(o.Sala == "Salón" for o in tubo.values()) == 4, "el salón, con sus cuatro circuitos")
+    check(len(tubo) == 18 and all(o.Label.startswith(k + " · ") for k, o in tubo.items()), f"un objeto por circuito: {[o.Label for o in tubo.values()]}")
+    check(sum(o.Sala == "Salón" for o in tubo.values()) == 5, "el salón, con cinco circuitos por el criterio de Uponor")
+    check(sorted(piezas("modulo")) == ["MX1", "MX2"], f"módulo que amplía cada caja: {sorted(piezas('modulo'))}")
     check(len(ters) == 10 and len(cable) == 10 and len(piezas("caja")) == 2, "termostato y cable por sala, y una caja por colector")
     LOG.append("   " + " | ".join(tubo["C1.03"].Datos))
     LOG.append("   " + " | ".join(tubo["C1.03"].Puertos))
@@ -140,7 +141,7 @@ def run():
     t0 = time.time()
     vs = suelo_piezas.poner_al_dia(d2)
     n = len(suelo.de_tipo(d2, suelo_piezas.Pieza))
-    check(len(vs) == 2 and n == 17 + 2 + 10 + 30, f"guardar y abrir: {n} piezas, al día en {time.time() - t0:.1f} s")
+    check(len(vs) == 2 and n == 18 + 2 + 2 + 10 + 30, f"guardar y abrir: {n} piezas, al día en {time.time() - t0:.1f} s")
     check(not suelo.exportar_ifc(d2, os.path.join(OUT, "otra_vez.ifc"), vs)["fallos"], "y su IFC sigue cuadrando")
     os.remove(os.path.join(OUT, "otra_vez.ifc"))
 

@@ -27,8 +27,8 @@ from . import suelo
 V = App.Vector
 VERDE, CREMA, NARANJA, MORTERO = (0.10, 0.50, 0.25), (1.0, 0.98, 0.92), (0.90, 0.55, 0.15), (0.72, 0.72, 0.70)
 #: tipos con objeto propio; racores, cabezales, válvulas y caudalímetros van dibujados en el colector y salen en el IFC uno a uno
-TIPOS = (iv.TUBO, iv.CAJA, iv.CABLE, iv.PANEL, iv.BANDA, iv.MORTERO)
-_ICONO = {iv.TUBO: "RedAgua_SueloSala", iv.CAJA: "RedAgua_SueloTermostato", iv.CABLE: "RedAgua_SueloTermostato"}
+TIPOS = (iv.TUBO, iv.CAJA, iv.MODULO, iv.CABLE, iv.PANEL, iv.BANDA, iv.MORTERO)
+_ICONO = {iv.TUBO: "RedAgua_SueloSala", iv.CAJA: "RedAgua_SueloTermostato", iv.MODULO: "RedAgua_SueloTermostato", iv.CABLE: "RedAgua_SueloTermostato"}
 
 
 class Pieza(objects._Proxy):
@@ -162,9 +162,10 @@ def _forma(p, obj) -> None:
         g = p.geo["partes"]
         suelo._pinta(obj, [(_solidos(g[0] + g[1], p.geo["radio"]), suelo.ROJO), (_solidos(g[2] + g[3], p.geo["radio"]), suelo.AZUL)])
         return
-    if p.tipo == iv.CAJA:
+    if p.tipo in (iv.CAJA, iv.MODULO):
         s, (x, y, z) = p.geo["sentido"], p.geo["pos"]
-        c = Part.makeBox(250, 60, 90, V(-125, -30, 0))
+        a = iv.ANCHO_CAJA[p.tipo]
+        c = Part.makeBox(a, 60, 90, V(-a / 2, -30, 0))
         c.rotate(V(0, 0, 0), V(0, 0, 1), math.degrees(math.atan2(s[1], s[0])) - 90)
         c.translate(V(x, y, z))
         obj.Shape, color = c, VERDE
@@ -325,7 +326,7 @@ def rotular(doc, vs) -> None:
             pon(p[0] + s[0] * 700, p[1] + s[1] * 700, p[2], t.codigo, VERDE, 13)
         r = v.planta_colector
         s = (r[1][0] - r[2][0], r[1][1] - r[2][1])
-        pon((r[0][0] + r[1][0]) / 2 + s[0], (r[0][1] + r[1][1]) / 2 + s[1], v.zonas[0].z + 1100, " + ".join([v.codigo] + [x.codigo for x in v.de(iv.CAJA)]))
+        pon((r[0][0] + r[1][0]) / 2 + s[0], (r[0][1] + r[1][1]) / 2 + s[1], v.zonas[0].z + 1100, " + ".join([v.codigo] + [x.codigo for x in v.de(iv.CAJA) + v.de(iv.MODULO)]))
 
 
 class TermostatoTool(suelo._Clics):

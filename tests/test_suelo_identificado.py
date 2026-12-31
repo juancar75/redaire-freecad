@@ -7,6 +7,7 @@ import pytest
 
 import planos_sinteticos as ps
 import suelo_ayuda as ayuda
+from redagua.core import suelo_auto as auto
 from redagua.core import suelo_calculo as calc
 from redagua.core import suelo_inventario as iv
 from redagua.core import suelo_medicion as med
@@ -18,8 +19,9 @@ from redaire.core import dxf
 
 @pytest.fixture(scope="module")
 def casa(tmp_path_factory):
-    """(líneas del plano, inventarios) de la vivienda grande: dos colectores."""
+    """(propuesta, líneas del plano, inventarios) de la vivienda grande: dos colectores."""
     d, p = ayuda.propuesta(ps.casa_grande(), ps.CARGAS_CASA, tmp_path_factory.mktemp("c") / "cargas.csv")
+    p = auto.ajusta(p, med.catalogo("Uponor"))
     return p, [x for pls in d.layers.values() for x in pls], ayuda.inventarios(p)
 
 
@@ -31,12 +33,41 @@ def vs(casa):
 def test_cada_circuito_sabe_su_zona_y_su_colector(vs):
     assert [v.codigo for v in vs] == ["C1", "C2"] and iv.revisa(vs) == []
     tubos = [p for v in vs for p in v.de(iv.TUBO)]
-    assert len({p.codigo for p in tubos}) == len(tubos) == 17
-    salon = next(z for v in vs for z in v.zonas if len(z.circuitos) == 4)
+    assert len({p.codigo for p in tubos}) == len(tubos) == 18
+    salon = next(z for v in vs for z in v.zonas if z.sala == "Salón")
     suyos = [p for p in tubos if p.codigo in salon.circuitos]
-    assert [p.datos["Parte"] for p in suyos] == ["1/4", "2/4", "3/4", "4/4"]
+    assert [p.datos["Parte"] for p in suyos] == ["1/5", "2/5", "3/5", "4/5", "5/5"]
     assert all(p.zona == salon.codigo and p.codigo.startswith(p.colector + ".") and salon.sala in p.nombre for p in suyos)
-    assert salon.termostato and len(salon.cabezales) == 4
+    assert salon.termostato and len(salon.cabezales) == 5
+
+
+def test_mas_circuitos_por_criterio_del_fabricante_y_no_de_la_norma(casa, vs):
+    a = next(x for x in casa[0].avisos if "Uponor diseña" in x)
+    assert "5 circuitos en vez de 4" in a and "no de la norma" in a
+    cs = [c for v in vs for c in v.resultado.circuitos]
+    assert max(c.dp_mbar for c in cs) <= calc.dp_diseno(med.catalogo("Uponor")) == 250
+    c = copy.copy(cs[0])
+    c.dp_mbar = 288.0
+    assert "criterio de diseño del fabricante" in calc.sobre_diseno([c], med.catalogo("Uponor"))[0]
+    assert calc.sobre_diseno([c], med.catalogo("Orkli")) == [] and auto.ajusta(casa[0], med.catalogo("Orkli")) is casa[0]
+
+
+def test_bornes_y_modulo_de_la_caja(vs):
+    cat = med.catalogo("Uponor")
+    base = cat["caja"]["bornes"]
+    assert reg.reparte_bornes([(1, 1), (2, 5), (3, 2)], base) == {1: ["03"], 2: ["01a", "01b", "02a", "02b", "04"], 3: ["05", "06"]}
+    assert reg.reparte_bornes([(i, 1) for i in range(1, 8)], base) is None            # un canal doble no se parte entre dos salas
+    assert not reg.con_modulo([(1, 4), (2, 2), (3, 1)], cat["caja"], cat["modulo"])
+    assert reg.con_modulo([(1, 5), (2, 4)], cat["caja"], cat["modulo"])
+    for v in vs:
+        m, n = v.de(iv.MODULO)[0], v.codigo[1:]
+        assert m.codigo == "MX" + n and m.datos["Referencia"] == "1093134" and m.medicion == 1
+        q = {p.codigo: p for x in v.piezas for p in x.puertos}
+        assert q[f"CX{n}.M"].conecta == f"MX{n}.E" and sum(bool(p.conecta) for p in m.puertos) == 2
+        for z in v.zonas:
+            assert [q[b].conecta for b in z.bornes] == [a + "/X" for a in z.cabezales]
+        assert any("lleva el módulo" in a for a in v.avisos) and not any("hace falta otra caja" in a for a in v.avisos)
+        assert any(x.tipo == iv.MODULO and x.referencia == "1093134" for x in v.materiales)
 
 
 def test_una_sola_impulsion_para_los_dos_colectores(vs):
@@ -102,6 +133,7 @@ def test_avisa_si_no_cabe_en_la_caja():
     assert reg.avisos([("CX1.01", "Salón", 4)], caja) == []
     a = reg.avisos([(f"CX1.{i:02d}", "Sala", 2) for i in range(1, 8)], caja)
     assert "7 canales" in a[0] and "14 cabezales" in a[1]
+    assert "su módulo" in reg.avisos([("CX1.01", "Salón", 15)], caja, {"canales": 6, "cabezales": 6})[0]
     assert "compruébalo con el fabricante" in reg.avisos([("CX1.01", "Salón", 4)], {})[0]
 
 
@@ -142,7 +174,7 @@ def test_planos_y_dxf_con_todo_identificado(casa, vs, tmp_path):
     crudo = open(ruta, "rb").read()
     txt = crudo.decode("cp1252")
     for v in vs:
-        for k in (iv.TUBO, iv.TERMOSTATO, iv.CAJA, iv.CABLE, iv.PANEL, iv.BANDA, iv.MORTERO):
+        for k in (iv.TUBO, iv.TERMOSTATO, iv.CAJA, iv.MODULO, iv.CABLE, iv.PANEL, iv.BANDA, iv.MORTERO):
             assert all(p.codigo in txt for p in v.de(k)), k
     assert "ATTRIB" in txt and {"RG-ZONAS", "RG-PANEL"} <= set(re.findall(r"RG-[A-Z]+", txt))
     p = vs[0].de(iv.TUBO)[0].geo["partes"][1][0].a

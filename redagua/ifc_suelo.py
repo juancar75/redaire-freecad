@@ -35,6 +35,7 @@ AVISO = f"Cálculo según {calc.NORMA}. "
 CLASE = {iv.TUBO: ("IfcPipeSegment", "FLEXIBLESEGMENT", "Circuito de suelo radiante"), iv.COLECTOR: ("IfcPipeFitting", "JUNCTION", "Colector de suelo radiante"),
          iv.RACOR: ("IfcPipeFitting", "CONNECTOR", "Racor"), iv.CABEZAL: ("IfcActuator", "ELECTRICACTUATOR", "Cabezal electrotérmico"),
          iv.TERMOSTATO: ("IfcUnitaryControlElement", "THERMOSTAT", "Termostato"), iv.CAJA: ("IfcController", "USERDEFINED", "Caja de conexiones"),
+         iv.MODULO: ("IfcController", "USERDEFINED", "Módulo que amplía la caja de conexiones"),
          iv.CABLE: ("IfcCableSegment", "CABLESEGMENT", "Cable de termostato"), iv.PANEL: ("IfcCovering", "INSULATION", "Panel aislante"),
          iv.BANDA: ("IfcCovering", "USERDEFINED", "Banda perimetral"), iv.MORTERO: ("IfcCovering", "USERDEFINED", "Mortero de suelo radiante"),
          "valvula": ("IfcValve", "REGULATING", "Válvula termostática"), "caudalimetro": ("IfcFlowMeter", "USERDEFINED", "Caudalímetro")}
@@ -203,9 +204,9 @@ def _geometria(a: _Archivo, p: iv.Pieza) -> list:
         return [a.disco(g["ruta"], R_CABLE, VERDE)]
     if p.tipo == iv.TERMOSTATO:
         return [a.prisma(_caja(g["pos"], g["sentido"], 85.0, 25.0), g["pos"][2] - 42.5, 85.0, BLANCO)]
-    if p.tipo == iv.CAJA:
+    if p.tipo in (iv.CAJA, iv.MODULO):
         s = g["sentido"]
-        return [a.prisma(_caja((g["pos"][0] - s[0] * 30, g["pos"][1] - s[1] * 30), s, 250.0, 60.0), g["pos"][2], 90.0, VERDE)]
+        return [a.prisma(_caja((g["pos"][0] - s[0] * 30, g["pos"][1] - s[1] * 30), s, iv.ANCHO_CAJA[p.tipo], 60.0), g["pos"][2], 90.0, VERDE)]
     c, bajo = g["contorno"], g["z"] - 63.0               # bajo el tubo (eje a 55 mm)
     if p.tipo == iv.PANEL:
         return [a.prisma(c, bajo - PANEL_MM, PANEL_MM, CREMA)]
@@ -371,11 +372,12 @@ def _sistemas(a: _Archivo, v: iv.Inventario, e_) -> None:
             suyo = [z.termostato, *z.cabezales, *([z.cable] if z.cable else [])]
             c = sistema("IfcDistributionCircuit", f"{z.canal} · {z.sala}", "CONTROL", [e_[x] for x in suyo], v.id, "canal", z.id)
             a.pset([c], IDENTIDAD, {"Codigo": z.canal, "Tipo": "Canal de regulación", "Colector": v.codigo, "Zona": z.codigo, "Sala": z.sala,
-                                    "Termostato": z.termostato, "Circuitos": ", ".join(z.circuitos), "Cabezales": ", ".join(z.cabezales)}, "canal", z.id)
+                                    "Termostato": z.termostato, "Circuitos": ", ".join(z.circuitos), "Cabezales": ", ".join(z.cabezales),
+                                    "Bornes": ", ".join(z.bornes)}, "canal", z.id)
             canales.append(c)
     if canales:
         cx = v.de(iv.CAJA)[0]
-        s = sistema("IfcDistributionSystem", f"{cx.codigo} · Regulación de {v.codigo}", "CONTROL", [e_[cx.codigo]], v.id, "regulacion")
+        s = sistema("IfcDistributionSystem", f"{cx.codigo} · Regulación de {v.codigo}", "CONTROL", [e_[x.codigo] for x in (cx, *v.de(iv.MODULO))], v.id, "regulacion")
         a.api("aggregate.assign_object", products=canales, relating_object=s)
 
 

@@ -31,6 +31,10 @@
     zócalo y aditivo. La pérdida del tubo sale de su gráfica y la del colector, de sus kvs; `fluids` queda para las curvas y como
     contraste. Orkli sigue como segunda opción.
   - Probado en FreeCAD real con dos viviendas inventadas (`suelo_real.py` y `suelo_auto_real.py`).
+  - **Criterio de diseño del fabricante**: si el tubo de un circuito pierde más de lo que recomienda el fabricante (Uponor, 250 mbar),
+    la sala lleva un circuito más. Se avisa como criterio suyo, no como fallo de norma.
+  - **Bornes y módulo de la caja**: cada cabezal con su borne (01a, 01b, 02a…), sin partir un canal doble entre dos salas. Si no caben,
+    se añade el módulo que amplía la caja (Uponor, M-242) en el plano, el DXF, la medición, el BC3 y el IFC.
 
 ## 0.188.0 — 2026-12-31
 

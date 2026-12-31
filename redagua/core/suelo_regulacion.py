@@ -8,7 +8,7 @@ largo de la pared del colector y luego recto hasta la sala. Alturas y distancias
 from __future__ import annotations
 
 import math
-from typing import List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from . import suelo_trazado as tz
 
@@ -66,21 +66,59 @@ def ruta_cable(caja: Sequence[float], sentido: Pt, termostato: Sequence[float], 
                       tuple(termostato)])
 
 
-def avisos(zonas: Sequence[Tuple[str, str, int]], cat: Optional[dict]) -> List[str]:
-    """Lo que no cabe en la caja de conexiones o no se sabe. ``zonas``: (código, sala, cabezales) de cada canal; ``cat``: la caja del catálogo."""
+def reparte_bornes(zonas: Sequence[Tuple[int, int]], bornes: Sequence[Sequence[str]]) -> Optional[Dict[int, List[str]]]:
+    """Bornes de los cabezales de cada sala. ``zonas``: (número, cabezales); ``bornes``: los de cada canal de la caja. Un canal es de una sola
+    sala, y una sala puede ocupar varios. ``None`` si no caben. Los canales dobles son para las salas con más cabezales."""
+    out: Dict[int, List[str]] = {z: [] for z, _ in zonas}
+    falta = dict(zonas)
+    dobles, simples = [list(c) for c in bornes if len(c) > 1], [list(c) for c in bornes if len(c) == 1]
+    for z, _ in sorted(zonas, key=lambda x: -x[1]):
+        while dobles and falta[z] >= len(dobles[0]):
+            falta[z] -= len(dobles[0])
+            out[z] += dobles.pop(0)
+    simples = sorted(simples + dobles, key=len)          # lo que quede de los dobles, a medias y al final
+    for z, _ in zonas:
+        while falta[z]:
+            if not simples:
+                return None
+            c = simples.pop(0)
+            out[z] += c[:falta[z]]
+            falta[z] -= min(falta[z], len(c))
+    return out
+
+
+def _cabe(zonas: Sequence[Tuple[int, int]], cajas: Sequence[dict]) -> bool:
+    """¿Caben todos los termostatos y cabezales en la caja (con su módulo, si va en la lista)? Lo que el catálogo no dice no cuenta."""
+    canales, total = (sum(c.get(k) or 0 for c in cajas) for k in ("canales", "cabezales"))
+    if (canales and len(zonas) > canales) or (total and sum(n for _, n in zonas) > total):
+        return False
+    return not all(c.get("bornes") for c in cajas) or reparte_bornes(zonas, [b for c in cajas for b in c["bornes"]]) is not None
+
+
+def con_modulo(zonas: Sequence[Tuple[int, int]], caja: Optional[dict], modulo: Optional[dict]) -> bool:
+    """¿Hay que poner el módulo que amplía la caja? ``zonas``: (número, cabezales)."""
+    return bool(caja and modulo and zonas) and not _cabe(zonas, [caja])
+
+
+def avisos(zonas: Sequence[Tuple[str, str, int]], cat: Optional[dict], modulo: Optional[dict] = None) -> List[str]:
+    """Lo que no cabe en la caja de conexiones o no se sabe. ``zonas``: (código, sala, cabezales) de cada canal; ``cat``: la caja del catálogo;
+    ``modulo``: el que la amplía, si se ha puesto."""
     c, out = cat or {}, []
     if not zonas:
         return out
-    x = c.get("ampliacion") or {}
-    mas = f"añadir el {x['nombre']} ({x['canales']} canales y {x['cabezales']} cabezales más)" if x else "otra caja"
-    canales, por_canal, total = c.get("canales"), c.get("cabezales_canal"), c.get("cabezales")
+    cajas = [c] + ([modulo] if modulo else [])
+    que = "la caja con su módulo" if modulo else "la caja"
+    por_canal = c.get("cabezales_canal")
+    canales, total = (sum(x.get(k) or 0 for x in cajas) for k in ("canales", "cabezales"))
     if canales and len(zonas) > canales:
-        out.append(f"Hacen falta {len(zonas)} canales y la caja tiene {canales}: hace falta {mas}.")
+        out.append(f"Hacen falta {len(zonas)} canales y {que} tiene {canales}: hace falta otra caja.")
     if por_canal:
         out += [f"{z} ({s}) mueve {n} cabezales y la caja admite {por_canal} por canal." for z, s, n in zonas if n > por_canal]
     n = sum(x[2] for x in zonas)
     if total and n > total:
-        out.append(f"Son {n} cabezales y la caja admite {total} en total: hace falta {mas}.")
+        out.append(f"Son {n} cabezales y {que} admite {total} en total: hace falta otra caja.")
+    if not out and not _cabe([(i, x[2]) for i, x in enumerate(zonas)], cajas):
+        out.append(f"Los {n} cabezales no se pueden repartir en los bornes de {que} sin juntar dos salas en un canal: hace falta otra caja.")
     if not canales or not (por_canal or total):
         out.append("El catálogo no dice " + " ni ".join(([] if canales else ["cuántos canales tiene la caja"]) + (
             [] if por_canal or total else ["cuántos cabezales admite"])) + ": compruébalo con el fabricante (" + f"hacen falta {len(zonas)} canales y "

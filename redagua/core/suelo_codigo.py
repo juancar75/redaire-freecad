@@ -9,6 +9,7 @@ C1        colector                        CX1         su caja de conexiones
 C1.03     circuito de la salida 3         Z1.02       zona 2 del colector C1 (y canal 2 de CX1)
 C1.I03    puerto de impulsión 3           T1.02       termostato de esa zona
 C1.R03    puerto de retorno 3             W1.02       su cable hasta la caja
+CX1.A01b  borne 01b de la caja            MX1         módulo que amplía la caja, si hace falta
 A1.03     cabezal del circuito C1.03      PA1.02      panel · BP1.02 banda perimetral · MO1.02 mortero
 ========  ==============================  ==========  ===========================================
 """
@@ -38,6 +39,11 @@ def de(prefijo: str, colector: str, n: int) -> str:
 def caja(colector: str) -> str:
     """CX1"""
     return "CX" + numero(colector)
+
+
+def modulo(colector: str) -> str:
+    """MX1"""
+    return "MX" + numero(colector)
 
 
 def puerto(colector: str, clave: str) -> str:

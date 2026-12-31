@@ -22,9 +22,14 @@
               "nota": "VERIFICAR: la ficha del Vario M admite actuadores hembra FT30x1,5 y el controlador Smatrix pide los de Uponor a 24 V"},
   "termostato": {"nombre": "Termostato Smatrix Base estándar T-145 Bus, por cable", "ref": "1086975", "pagina": null, "nota": "hay otros modelos por cable: T-141, T-143, T-144, T-146, T-148 y T-149"},
   "caja": {"nombre": "Controlador Smatrix Base Pulse X-245 BUS 6X", "ref": "1093017", "pagina": null, "canales": 6, "cabezales_canal": null, "cabezales": 8,
-           "ampliacion": {"nombre": "módulo secundario Smatrix Base M-242", "canales": 6, "cabezales": 6}},
+           "bornes": [["01a", "01b"], ["02a", "02b"], ["03"], ["04"], ["05"], ["06"]],
+           "nota": "bornes de los cabezales, según el manual Smatrix Base Pulse ES 1095345 v2"},
+  "modulo": {"nombre": "Módulo secundario Smatrix Base Pulse M-242 BUS 6X", "ref": "1093134", "pagina": null, "canales": 6, "cabezales": 6,
+             "bornes": [["07"], ["08"], ["09"], ["10"], ["11"], ["12"]],
+             "nota": "se encaja en el controlador, sin cableado propio; uno como mucho por controlador"},
   "cable": {"nombre": "Cable bus Smatrix Base A-145, de 4 hilos", "ref": "1071670", "pagina": null, "m_por_rollo": 50,
             "nota": "es un bus: los termostatos se pueden encadenar y saldrían menos metros que con un cable por termostato"},
   "aditivo": {"nombre": "Aditivo para mortero Multi", "ref": "1038297", "pagina": null, "kg_envase": 30, "kg_por_m3": 2.15,
-              "nota": "dosis de Uponor: 0,3 kg por 50 kg de cemento y 220 kg de arena; pasada a m³ con un mortero de 2.100 kg/m³ (HIPÓTESIS)"}
+              "nota": "dosis de Uponor: 0,3 kg por 50 kg de cemento y 220 kg de arena; pasada a m³ con un mortero de 2.100 kg/m³ (HIPÓTESIS)"},
+  "diseno": {"dp_max_mbar": 250, "fuente": "Uponor, principios de planificación 1186660-v1, pág. 27"}
 }

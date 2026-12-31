@@ -36,6 +36,7 @@ CRITERIOS = {
     "cabezal": "unidades, uno por circuito",
     "termostato": "unidades, uno por sala",
     "caja": "unidades, una por colector",
+    "modulo": "unidades, uno por cada caja en la que no caben todos los cabezales o termostatos",
     "cable": "longitud del recorrido propuesto, de la caja al termostato. Sin puntas ni reserva",
     "panel": "superficie de la sala entre paramentos, también bajo los muebles. Solo salas con circuitos: el pasillo por el que "
              "pasan los tubos no está incluido. Sin recortes, que van en la compra",
@@ -260,7 +261,8 @@ def _por_definir(cat: dict, mortero: Sequence[Tuple[str, float]]) -> List[Materi
 
 #: piezas de regulación que se miden: tipo, clave del catálogo, concepto si no hay catálogo, unidad
 _REGULACION = (("cabezal", "Cabezal electrotérmico", "ud"), ("termostato", "Termostato de sala", "ud"),
-               ("caja", "Caja de conexiones", "ud"), ("cable", "Cable de termostato (tipo y sección, según fabricante)", "m"))
+               ("caja", "Caja de conexiones", "ud"), ("modulo", "Módulo que amplía la caja de conexiones", "ud"),
+               ("cable", "Cable de termostato (tipo y sección, según fabricante)", "m"))
 
 
 def _regulacion(o: Obra, cat: dict) -> List[Material]:

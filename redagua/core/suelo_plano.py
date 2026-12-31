@@ -169,7 +169,7 @@ def lamina(vs: Sequence[iv.Inventario], arquitectura: Sequence[Sequence[Pt]], in
         for v in vs:
             col, cxs = [T(p) for p in v.planta_colector], v.de(iv.CAJA)
             m, s = ((col[0][0] + col[1][0]) / 2, (col[0][1] + col[1][1]) / 2), _unidad(col[2], col[1])      # s: hacia la pared
-            txt = v.codigo + (" + " + cxs[0].codigo if cxs else "")
+            txt = " + ".join([v.codigo] + [x.codigo for x in cxs + v.de(iv.MODULO)])
             u, w = (-s[1], s[0]), 0.32 * 3.0 * len(txt) + 1.5
             ancho = math.dist(col[0], col[1]) / 2 + w
             base = w if abs(s[0]) > 0.7 else 3.2
@@ -223,20 +223,25 @@ def centro(c: Sequence[Pt]) -> Pt:
 
 
 def esquema(v: iv.Inventario, info=None) -> sheet.Sheet:
-    """Esquema (sin escala) del colector y su caja: cada puerto con su código, y qué termostato manda en qué cabezales."""
+    """Esquema (sin escala) del colector y su caja, tan grande como quepa junto a sus tablas."""
+    return min(((h.scale / t, -t, h) for t in (1.6, 1.4, 1.2, 1.0) for h in [_esquema(v, info, t)]), key=lambda x: x[:2])[2]
+
+
+def _esquema(v: iv.Inventario, info, tam: float) -> sheet.Sheet:
+    """Esquema (sin escala) del colector y su caja, ampliado ``tam`` veces: cada puerto con su código, y qué termostato manda en qué cabezales."""
     n = int(v.pieza(v.codigo).datos["Salidas"])
     por_salida = {c.rel["salida"]: c for c in v.de(iv.TUBO)}
     zona_de = {c: z for z in v.zonas for c in z.circuitos}
     ds = 200.0                                           # separación en el esquema: en papel, mm × 10
     ancho = n * ds
-    pts = [(-420 * 1.6, -700 * 1.6), ((ancho + 420) * 1.6, 1000 * 1.6)]
+    pts = [(-420 * tam, -700 * tam), ((ancho + 420) * tam, 1000 * tam)]
     puertos = {q.codigo: q for p in v.piezas for q in p.puertos}
 
     def dibuja(T0, esc):
         out: List[P] = []
 
         def T(p):
-            return T0((p[0] * 1.6, p[1] * 1.6))
+            return T0((p[0] * tam, p[1] * tam))
 
         def li(capa, *q):
             q = [T(p) for p in q]
@@ -256,7 +261,7 @@ def esquema(v: iv.Inventario, info=None) -> sheet.Sheet:
             out.append(P("poly", capa if q.conecta else "RG_FONDO", circ, fill=True))
             out.append(P("poly", capa if q.conecta else "RG_LIBRE", circ))
         c = v.codigo
-        tx((ancho / 2, 960), f"{v.nombre if v.nombre == c else c + ' · ' + v.nombre} y caja de conexiones {cod.caja(c)}", 3.5)
+        tx((ancho / 2, 960), f"{v.nombre if v.nombre == c else c + ' · ' + v.nombre} y caja de conexiones {' + '.join(x.codigo for x in v.de(iv.CAJA) + v.de(iv.MODULO))}", 3.5)
         for clave, y, capa, txt in (("ida", 0, "RG_IDA", "IMPULSIÓN"), ("retorno", -260, "RG_RETORNO", "RETORNO")):
             caja(capa, -60, y - 28, ancho + 60, y + 28)
             tx((ancho / 2, y), txt, 2.0, capa)
@@ -305,14 +310,20 @@ def esquema(v: iv.Inventario, info=None) -> sheet.Sheet:
                 if not z.termostato:
                     continue
                 xs = []
-                for a in z.cabezales:
+                for a, codigo in zip(z.cabezales, z.bornes):
                     i = int(a.rsplit(".", 1)[1])
                     x = (i - 0.5) * ds + 45
                     xs.append(x)
-                    q = puertos[f"{cod.caja(c)}.A{i:02d}"]
-                    li("RG_CABLE", (x, 480), (x, -170))
-                    borne(q, x, 480, "RG_CAJA")
-                    tx((x + 14, 512), q.codigo.split(".")[1], 1.6, "RG_CAJA", "l")
+                    q = puertos[codigo]
+                    y = 480
+                    if codigo.startswith(cod.modulo(c) + "."):                 # el borne es del módulo, que cuelga de la caja
+                        y = 390
+                        caja("RG_CAJA", x - 85, y, x + 85, 480)
+                        li("RG_CAJA", (x, 480), (x, 535))
+                        tx((x - 8, 452), cod.modulo(c), 2.2, "RG_CAJA", "r")
+                    li("RG_CABLE", (x, y), (x, -170))
+                    borne(q, x, y, "RG_CAJA")
+                    tx((x + 14, y + 32), q.codigo.split(".")[1], 1.6, "RG_CAJA", "l")
                     caja("RG_TERMOSTATO", x - 34, -232, x + 34, -170)          # cabezal
                     tx((x - 14, -110), a, 1.6, "RG_TERMOSTATO", ang=90.0, al="l")
                 xm = sum(xs) / len(xs)
@@ -321,7 +332,7 @@ def esquema(v: iv.Inventario, info=None) -> sheet.Sheet:
                     li("RG_CAJA", (x, 535), (x, 560))
                 li("RG_CAJA", (xm, 560), (xm, 660))
                 tx((xm + 12, 600), f"Canal {z.n}", 1.8, "RG_CAJA", "l")
-                b = puertos[f"{cod.caja(c)}.T{z.n:02d}"]
+                b = next(p for p in puertos.values() if p.codigo.endswith(f".T{z.n:02d}"))
                 li("RG_CABLE", (xm, 660), (xm, 800))
                 borne(b, xm, 660, "RG_CAJA")
                 tx((xm + 14, 685), b.codigo.split(".")[1], 1.6, "RG_CAJA", "l")
@@ -515,7 +526,7 @@ def escribe_dxf(vs: Sequence[iv.Inventario], ruta: str, al_plano: Callable[[Pt],
 
 def _bloque_colector(d: _Dxf, v: iv.Inventario, cap, M, k, h, fondo, aparta):
     """Bloques del colector, con sus puertos rotulados (los libres, en amarillo), y de su caja de conexiones."""
-    col, cx = v.pieza(v.codigo), v.de(iv.CAJA)
+    col, cx = v.pieza(v.codigo), v.de(iv.CAJA) + v.de(iv.MODULO)
     a, b, e = v.planta_colector[:3]
     s = _unidad(b, e)                                    # hacia la sala
     m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
@@ -539,10 +550,11 @@ def _bloque_colector(d: _Dxf, v: iv.Inventario, cap, M, k, h, fondo, aparta):
         ("PUERTOS_LIBRES", col.datos["Puertos_libres"]), ("IMPULSION_C", f"{r.impulsion:.1f}"), ("PERDIDA_MBAR", f"{r.dp_mbar:.0f}"),
         ("MODELO", col.datos["Modelo"]), ("REFERENCIA", col.datos["Referencia"])], h, c, 250)
     for x in cx:
+        w, manda = iv.ANCHO_CAJA[x.tipo] / 2, [z.termostato for z in v.zonas if any(b.startswith(x.codigo + ".") for b in z.bornes)]
         o = x.geo["pos"]
-        q = [(o[0] + u[0] * i + s[0] * j, o[1] + u[1] * i + s[1] * j) for i, j in ((-125, -30), (125, -30), (125, 30), (-125, 30))]
+        q = [(o[0] + u[0] * i + s[0] * j, o[1] + u[1] * i + s[1] * j) for i, j in ((-w, -30), (w, -30), (w, 30), (-w, 30))]
         c = aparta(sitios(650, -650, 1150), x.codigo, h)
         d.bloque(cod.cad(x.codigo), M(o[:2]), d.poli(cap["CAJA"], [(M(p), 0.0) for p in q], True) + fondo(cap["CAJA"], c, x.codigo, h), cap["CAJA"], [
             ("CODIGO", x.codigo), ("COLECTOR", v.codigo), ("CANALES", x.datos["Canales"]), ("CANALES_USADOS", x.datos["Canales_usados"]),
-            ("CABEZALES", x.datos["Cabezales"]), ("TERMOSTATOS", ", ".join(z.termostato for z in v.zonas if z.termostato)),
+            ("CABEZALES", x.datos["Cabezales"]), ("TERMOSTATOS", ", ".join(manda)),
             ("MODELO", x.datos["Modelo"]), ("REFERENCIA", x.datos["Referencia"])], h, c, 3)
