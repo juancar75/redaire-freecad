@@ -1,5 +1,18 @@
 # Cambios de RedAire
 
+## Sin publicar
+
+- **Medición de CLIMAVER según la UNE 92315:2022** (Juancar: «Hay que medir según UNE»). Cambia los m² de todas las redes
+  de fibra (needs-engineering-review):
+  - Injertos y tes (3.4, fig. 5): L2 va hasta la cara exterior opuesta del principal. Antes se descontaba medio lado; ahora
+    se suma. En bajadas y subidas el lado es el alto del principal, no el ancho. En la te en T se alarga el que llega.
+  - Reducciones (3.3, fig. 4): sección mayor en todo su largo, también tras una te, y nunca más largas que su tramo.
+  - Finales de conducto pasada la última rejilla (3.1): se dibujaban y se medían como cero. También en el aislamiento
+    exterior de la chapa.
+  - Ya no se suman la tapa ni la cara a 45° del zapato: la norma no da fórmula para ellas.
+- **Zapato en retorno, extracción y admisión**: lleva la te convergente de SMACNA. Antes usaba la tabla del bisel del manual
+  CLIMAVER, que es de aire que se reparte, y la presión salía baja.
+
 ## 0.185.1 — 2026-12-30
 
 - Corregido: en el ambiente Gimnasios el panel «Pasos» fallaba al abrirse desde la 0.185.0. «Locales del plano» y «Trazar

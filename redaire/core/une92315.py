@@ -7,7 +7,7 @@ Solo valores y cláusulas (la norma no se guarda en el repositorio):
 * Cap. 3, conductos de material aislante (CLIMAVER): tramo recto, codos y reducciones
   S = 2·(a+b)·L; codo rectangular L = L1+L2+L3 por la cara exterior (fig. 3); reducción con la
   sección mayor en toda su longitud (fig. 4); injertos y tes S = 2(a1+b1)·L1 + 2(a2+b2)·L2 con
-  L2 hasta la cara exterior del conducto principal (fig. 5); pantalón, suma de las tres secciones.
+  L2 hasta la cara exterior OPUESTA del conducto principal (así lo acota la fig. 5); pantalón, suma de las tres secciones.
 * Cap. 4, aislamiento de conductos metálicos: recto S = 2·(a+b)·L, circular S = Pm·L; codos
   S = P·L con L la longitud mayor del arco (4.3); reducciones S = (Pm·L)·1,4 con Pm en la mitad
   (4.4); injertos y tes S = P1·L1 + P2·L2 con L2 hasta el eje del principal (4.5); pantalón ×1,4
@@ -19,7 +19,10 @@ Cómo lo aplica RedAire: cada tramo se mide por su eje entre nudos (perímetro e
 aislamiento × longitud) y las piezas añaden lo que la norma cuenta de más o de menos respecto
 del eje. Criterios propios (la norma no los fija): largo de reducción (``une100716`` /
 ``une100717`` ``reduction_length``), radio de codo (``fittings.rect_elbow_rw`` o R/D del codo
-circular), y el lado del principal que atraviesa el ramal (el ancho: ramal horizontal).
+circular) y reparto de la reducción, entera en el tramo que sale, como se dibuja. El injerto atraviesa el ancho
+del principal si es horizontal y el alto si es una bajada o subida.
+
+La norma no da fórmula para las tapas de los finales de conducto ni para la cara a 45° del zapato: no se suman.
 """
 from __future__ import annotations
 
@@ -76,6 +79,24 @@ def _zapato(net, res, f, si, so):
     return zapato_dims(si.section, so.section, u_in, d, neck_along(net, res.segments, so.id))
 
 
+def _vertical(net, sr) -> bool:
+    """¿El tramo es una bajada o subida? (sin posiciones: no)."""
+    if net is None or sr.n_from not in net.nodes or sr.n_to not in net.nodes:
+        return False
+    a, b = net.nodes[sr.n_from].xyz, net.nodes[sr.n_to].xyz
+    return abs(b[2] - a[2]) > 0.7 * (math.dist(a, b) or 1.0)
+
+
+def _bajada(net, si, so) -> bool:
+    """¿El injerto ``so`` atraviesa el alto del principal ``si`` (bajada o subida desde un conducto horizontal)?"""
+    return _vertical(net, so) and not _vertical(net, si) and si.section.shape != "circular"
+
+
+def _lado(net, si, so) -> float:
+    """Lado interior (mm) del principal que atraviesa el injerto."""
+    return (si.section.b or si.section.a) if _bajada(net, si, so) else si.section.a
+
+
 def fitting_lines(res, duct_type: str, cfg: dict, net=None) -> List[Line]:
     """Correcciones por pieza respecto de la medición por ejes (``net``: posiciones de los nudos, para el
     zapato de CLIMAVER)."""
@@ -87,6 +108,12 @@ def fitting_lines(res, duct_type: str, cfg: dict, net=None) -> List[Line]:
     rw = cfg.get("fittings", {}).get("rect_elbow_rw", 1.0)
     out: List[Line] = []
     c = lambda x: f"{x:.2f}".replace(".", ",")
+    tes_t: dict = {}                     # te en T sin zapatos: el que llega se abre a los dos lados
+    for f in res.fittings.values():
+        if f.kind == "derivacion":
+            tes_t.setdefault(f.node, []).append(f)
+    tes_t = {n: fs for n, fs in tes_t.items()
+             if len(fs) > 1 and not any(x.path == "recto" or x.subtype == "zapato" for x in fs)}
     for f in res.fittings.values():
         so, si = segs.get(f.seg_out), segs.get(f.seg_in)
         if m == "aislante" and f.kind == "derivacion" and f.path == "ramal" and so is not None and \
@@ -99,11 +126,13 @@ def fitting_lines(res, duct_type: str, cfg: dict, net=None) -> List[Line]:
                 e = si.insulation_mm or 25.0
                 lz = ZAPATO_MM / 1000
                 w, h = (zd[0] + 2 * e) / 1000, (zd[1] + 2 * e) / 1000
-                m2 = 2 * (w + h) * lz + lz * lz + (math.sqrt(2) - 1) * h * lz + w * h
+                side = (_lado(net, si, so) + 2 * e) / 1000
+                m2 = 2 * (w + h) * (lz + side)
                 out.append(Line(f.id, so.id, "zapato", m2,
-                                f"{UNE} 3.4 por la cara exterior: zapato {zd[0]:.0f}x{zd[1]:.0f} con tapa para el "
-                                f"manguito corona Ø{so.section.a:.0f} ({CORONA_SRC}): 2·({c(w)}+{c(h)})·{c(lz)} + cara a 45° "
-                                f"+ tapa {c(w)}·{c(h)} = {c(m2)} m² (medida del zapato: criterio RedAire, VERIFICAR)"))
+                                f"{UNE} 3.4 por la cara exterior: zapato {zd[0]:.0f}x{zd[1]:.0f} para el "
+                                f"manguito corona Ø{so.section.a:.0f} ({CORONA_SRC}), L2 hasta la cara opuesta del principal: "
+                                f"2·({c(w)}+{c(h)})·{c(lz + side)} = {c(m2)} m² (medida del zapato: criterio RedAire, "
+                                "VERIFICAR; la norma no cuenta la tapa)"))
             continue
         if so is None or so.section is None or not so.insulation_mm:
             continue
@@ -144,8 +173,9 @@ def fitting_lines(res, duct_type: str, cfg: dict, net=None) -> List[Line]:
                 d = max(abs(si.section.a - so.section.a), abs((si.section.b or 0) - (so.section.b or 0)))
                 l_red = reduction_length_mm(d, l_red * 1000) / 1000
             Pi = ext_perimeter_m(si.section, si.insulation_mm or e)
-            if m == "aislante":          # sección mayor en toda la reducción
-                extra = abs(Pi - P) * l_red / 2
+            if m == "aislante":          # sección mayor en toda la reducción, que va en el tramo que sale
+                l_red = min(l_red, so.length)
+                extra = max(0.0, Pi - P) * l_red
                 note = f"{UNE} 3.3: sección mayor en L = {c(l_red)} m (largo: criterio)"
             else:                        # (Pm·L)·1,4
                 extra = 0.4 * (Pi + P) / 2 * l_red
@@ -162,22 +192,40 @@ def fitting_lines(res, duct_type: str, cfg: dict, net=None) -> List[Line]:
             extra = 0.4 * (Pc + Pl) * l_red / 2
             out.append(Line(f.id, so.id, "pantalon", extra,
                             f"{UNE} 4.6: pantalón ×1,4 con L = {c(l_red)} m (largo: criterio)"))
+        elif f.kind == "derivacion" and f.path == "recto" and m == "aislante":
+            # la te lleva la medida del que llega y la reducción va detrás, entera en el tramo que sigue (core/geom3d)
+            if si is None or si.section is None or so.section == si.section or \
+                    (so.section.shape, si.section.shape) != ("rectangular", "rectangular") or \
+                    so.section.n != si.section.n:
+                continue
+            from .climaver import reduction_length_mm
+            d = max(abs(si.section.a - so.section.a), abs((si.section.b or 0) - (so.section.b or 0)))
+            l_red = min(reduction_length_mm(d, cfg.get("une100716", {}).get("reduction_length", 0.30) * 1000) / 1000,
+                        so.length)
+            extra = (ext_perimeter_m(si.section, si.insulation_mm or e) - P) * l_red * so.section.n
+            if extra > 1e-9:             # si el que sigue es mayor, ya está medido con la sección mayor
+                out.append(Line(f.id, so.id, "reduccion", extra,
+                                f"{UNE} 3.3: reducción tras la te, sección mayor en L = {c(l_red)} m (largo: criterio)"))
         elif f.kind == "derivacion" and f.path == "ramal" and m == "aislante" \
                 and si is not None and si.section is not None:
-            # L2 hasta la cara exterior del principal: se descuenta medio lado (ancho) del principal
-            half = ((si.section.a if si.section.shape != "circular" else si.section.a) + 2 * e) / 2000
-            out.append(Line(f.id, so.id, "derivacion", -P * min(half, so.length),
-                            f"{UNE} 3.4: ramal hasta la cara exterior del principal (−{c(half)} m; "
-                            "lado atravesado: el ancho, criterio)"))
-            zd = _zapato(net, res, f, si, so)
-            if zd is not None:
-                from .climaver import ZAPATO_MM
-                lz = ZAPATO_MM / 1000
-                hb = (zd[1] + 2 * e) / 1000
-                extra = lz * lz + (math.sqrt(2) - 1) * hb * lz
-                out.append(Line(f.id, so.id, "zapato", extra,
-                                f"{UNE} 3.4 por la cara exterior: zapato MTR (manual CLIMAVER 2.4.4), cara a 45° en "
-                                f"L = {c(lz)} m: + {c(extra)} m²"))
+            # fig. 5: L2 se acota hasta la cara exterior opuesta del principal: el eje cuenta hasta el centro y falta
+            # medio lado del principal
+            if f.node in tes_t:
+                continue                 # te en T: los dos ramales son el conducto que pasa y el injerto es el que llega
+            half = (_lado(net, si, so) + 2 * e) / 2000
+            out.append(Line(f.id, so.id, "derivacion", P * half,
+                            f"{UNE} 3.4, fig. 5: L2 hasta la cara exterior opuesta del principal (+{c(half)} m; lado "
+                            f"atravesado: el {'alto' if _bajada(net, si, so) else 'ancho'})"))
+    if m == "aislante":                  # te en T: el que llega se mide hasta la cara opuesta de los ramales
+        for node, fs in tes_t.items():
+            si = segs.get(fs[0].seg_in)
+            outs = [segs[x.seg_out] for x in fs if segs[x.seg_out].section is not None]
+            if si is None or si.section is None or si.section.shape != "rectangular" or not outs:
+                continue
+            e = si.insulation_mm or 25.0
+            half = max(_lado(net, x, si) + 2 * e for x in outs) / 2000
+            out.append(Line(fs[0].id, si.id, "derivacion", ext_perimeter_m(si.section, e) * half,
+                            f"{UNE} 3.4, fig. 5: te en T, el conducto que llega hasta la cara opuesta (+{c(half)} m)"))
     if m == "aislante":                  # te al final del principal con zapatos: el principal sigue y acaba en tapa
         tee_extra = cfg.get("une100717", {}).get("tee_body_extra", 0.10)
         nodes = {}
@@ -194,8 +242,7 @@ def fitting_lines(res, duct_type: str, cfg: dict, net=None) -> List[Line]:
             half = max(zd[0] for zd in zds if zd) / 2000 + tee_extra / 2
             e = si.insulation_mm or 25.0
             P = ext_perimeter_m(si.section, e)
-            w, h = (si.section.a + 2 * e) / 1000, ((si.section.b or si.section.a) + 2 * e) / 1000
-            out.append(Line(fs[0].id, si.id, "tapa", P * half + w * h,
-                            f"{UNE} 3.4: te al final del principal con zapatos: el principal sigue {c(half)} m pasado el "
-                            f"eje de los ramales y acaba en tapa {c(w)}·{c(h)} (largo: criterio RedAire)"))
+            out.append(Line(fs[0].id, si.id, "final", P * half,
+                            f"{UNE} 3.1: te al final del principal con zapatos: el principal sigue {c(half)} m pasado el "
+                            "eje de los ramales (largo: criterio RedAire; la norma no cuenta la tapa)"))
     return out

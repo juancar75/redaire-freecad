@@ -584,6 +584,29 @@ def _grille_clearance(net, res, cfg) -> Dict[str, str]:
     return out
 
 
+def _medir_puntas(segs, parent_seg, st):
+    """Puntas sin caudal con medida (el conducto sigue pasada la última rejilla hasta su tapa): se dibujan, así que
+    también se miden por UNE 92315, el conducto CLIMAVER o el aislamiento exterior del tramo que llega."""
+    from .une92315 import ext_perimeter_m
+    for sr in segs.values():
+        if sr.q > 0 or sr.section is None:
+            continue
+        sec = sr.section
+        if st.duct_type == "climaver" and sec.shape == "rectangular":
+            from . import climaver as cv
+            pr = cv.product(st.climaver)
+            sr.insulation_mm, sr.insulation_src = pr["e"], pr["label"]
+            sr.climaver_m2 = cv.measured_m2(sec.a, sec.b, pr["e"], sr.length) * sec.n
+            sr.panel_m2 = cv.panel_m2(sec.a, sec.b, pr["e"], sr.length) * sec.n
+            continue
+        par = segs.get(parent_seg.get(sr.n_from))
+        while par is not None and par.q <= 0:            # punta en varios tramos: el último con caudal
+            par = segs.get(parent_seg.get(par.n_from))
+        if par is not None and par.insulation_m2 > 0:
+            sr.insulation_mm, sr.insulation_src = par.insulation_mm, par.insulation_src
+            sr.insulation_m2 = ext_perimeter_m(sec, sr.insulation_mm) * sr.length * sec.n
+
+
 def solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
     """Calcula la red y aplica las reglas de colocación de rejillas (``_grille_fit``).
 
@@ -1385,13 +1408,20 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             zd = cv.zapato_dims(si, sb, u_in, dv, neck_along(net, segs, b))
             if zd is None:
                 continue
-            c, note = cv.zapato_c(f.v_out / f.v_in if f.v_in else 1.0)
-            f.k = c * max(1.0, (f.v_in / f.v_out) ** 2 if f.v_out > 0 else 1.0)
-            f.source, f.subtype = note, "zapato"
+            f.subtype = "zapato"
             f.detail = ("zapato MTR (manual de montaje CLIMAVER 2.4.4)" if sb.shape != "circular" else
                         f"zapato {zd[0]:.0f}x{zd[1]:.0f} y transformación excéntrica a Ø{sb.a:.0f} (el Ø no cabe en el "
                         "alto del principal)" if cv.zapato_transforma(sb, zd) else
                         "zapato con tapa y manguito corona (manual de montaje CLIMAVER 3.3)")
+            if getattr(lib, "converging", st.system not in POSITIVE_SYSTEMS):
+                # retorno, extracción y admisión: el aire se junta. La tabla del bisel es de flujo que se reparte (con
+                # flujo que se junta da de menos), así que queda la te convergente de la librería, sin contar el bisel
+                if f.source:
+                    f.source += "; zapato con flujo que se junta: el manual CLIMAVER no lo da, te convergente sin bisel"
+                continue
+            c, note = cv.zapato_c(f.v_out / f.v_in if f.v_in else 1.0)
+            f.k = c * max(1.0, (f.v_in / f.v_out) ** 2 if f.v_out > 0 else 1.0)
+            f.source = note
             f.dp = f.k * dynamic_pressure(f.v_out, st.air_temp)
 
     for n in order:
@@ -1634,6 +1664,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
         sr.section, sr.size_src = par.section, "tapa tras la última rejilla: medida del tramo que llega (criterio RedAire)"
         sr.thickness, sr.thickness_src = par.thickness, par.thickness_src      # misma chapa
         warnings[:] = [w for w in warnings if w != f"Tramo {sid} sin caudal" and w != f"Extremo {sr.n_to} sin terminal (fondo de saco)"]
+    _medir_puntas(segs, parent_seg, st)
 
     out_ids = {t.id for t in dis}
     suct = [t for t in terms.values() if t.id not in out_ids]
@@ -1683,7 +1714,7 @@ def _solve(net: Network, cfg: Optional[dict] = None, library=None) -> Result:
             Pi, P = ext_perimeter_m(Section("rectangular", W, H), e), ext_perimeter_m(sg.section, e)
             Lm = mm["len"] / 1000.0
             c = lambda x: f"{x:.2f}".replace(".", ",")      # noqa: E731
-            res.ins_lines.append(Line("EM", sg.id, "embocadura", abs(Pi - P) * Lm / 2,
+            res.ins_lines.append(Line("EM", sg.id, "embocadura", max(0.0, Pi - P) * Lm,
                                       f"{UNE} 3.3: embocadura a máquina (reducción a dos caras, manual de montaje "
                                       f"CLIMAVER 2.5.2) {mm['size']} → {mm['face']}, sección mayor en L = {c(Lm)} m"))
         elif res.une is not None:

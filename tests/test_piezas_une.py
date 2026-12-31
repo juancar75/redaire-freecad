@@ -223,16 +223,16 @@ def test_climaver_zapato():
     # el cuerpo de la te abarca la base del zapato (ancho del ramal + 45°)
     body = bodies[pos[(4000, 8000, 2600)]]
     assert body.start[1] <= 8000 - br.a / 2 - ZAPATO_MM
-    lines = [ln for ln in res.ins_lines if ln.kind == "zapato"]
-    assert len(lines) == 1
-    e = res.segments[z.seg_out].insulation_mm / 1000
-    lz = ZAPATO_MM / 1000
-    assert lines[0].m2 == pytest.approx(lz * lz + (math.sqrt(2) - 1) * (0.2 + 2 * e) * lz)
+    # la norma no cuenta la cara a 45°: se mide como injerto, hasta la cara opuesta del principal (UNE 92315 fig. 5)
+    assert not [ln for ln in res.ins_lines if ln.kind == "zapato"]
+    e = res.segments[z.seg_out].insulation_mm
+    ln = next(x for x in res.ins_lines if x.seg == z.seg_out and x.kind == "derivacion")
+    assert ln.m2 == pytest.approx(2 * (br.a + br.b + 4 * e) / 1000 * (trunk.a + 2 * e) / 2000)
     els = bim.network_elements(net, res, g, res.settings)
     j = [x for x in els if x.key[0] == "fit" and x.predefined == "JUNCTION"]
     zj = [x for x in j if any("zapato" in str(v[1]) for v in x.props.values())]
     assert len(zj) == 1 and zj[0].props["Correccion_UNE92315_m2"][1] == pytest.approx(
-        sum(ln.m2 for ln in res.ins_lines if ln.ref in {f.id for f in res.fittings.values()
+        sum(ln.m2 for ln in res.ins_lines if ln.kind == "derivacion" and ln.ref in {f.id for f in res.fittings.values()
                                                          if f.node == pos[(4000, 8000, 2600)]}), abs=1e-3)
 
 

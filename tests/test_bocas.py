@@ -350,6 +350,6 @@ def test_embocadura_a_maquina_del_fancoil():
     assert not any("salida del equipo" in g.reason for g in r.registros)      # fancoil: no (lo registra el aparato)
     zap = [f for f in r.fittings.values() if f.kind == "derivacion"]
     assert len(zap) == 2 and all(f.subtype == "zapato" for f in zap)        # te al final: zapato a cada lado
-    assert any(ln.kind == "tapa" for ln in r.ins_lines)
+    assert any(ln.kind == "final" for ln in r.ins_lines)
     parts = bc3.build_partidas(r, net.settings)
     assert any("PERFIVER H" in p.summary for ps in parts.values() for p in ps)

@@ -129,7 +129,11 @@ def test_une92315_piezas():
     from redaire.core.une92315 import ext_perimeter_m
     res = solve(_net())
     der = [ln for ln in res.ins_lines if ln.kind == "derivacion"]
-    assert der and all(ln.m2 < 0 for ln in der)                  # ramal hasta la cara del principal
+    assert der and all(ln.m2 > 0 for ln in der)                  # fig. 5: hasta la cara opuesta del principal
+    for ln in der:
+        f = res.fittings[ln.ref]
+        P, half = (ext_perimeter_m(res.segments[f.seg_out].section, 25), (res.segments[f.seg_in].section.a + 50) / 2000)
+        assert ln.m2 == pytest.approx(P * half)
     res = _codo_y_reduccion("climaver")
     red = next(ln for ln in res.ins_lines if ln.kind == "reduccion")
     f = res.fittings[red.ref]
@@ -137,7 +141,7 @@ def test_une92315_piezas():
     from redaire.core.climaver import reduction_length_mm
     si, so = res.segments[f.seg_in].section, res.segments[f.seg_out].section
     l_red = reduction_length_mm(max(abs(si.a - so.a), abs(si.b - so.b)), 300) / 1000   # 7 a 1, como se dibuja
-    assert red.m2 == pytest.approx(abs(pi - po) * l_red / 2)     # sección mayor en toda la pieza
+    assert red.m2 == pytest.approx((pi - po) * l_red)            # sección mayor en toda la pieza, en el tramo que sale
     from redaire.core.une_en1506 import rect_elbow_center_radius_mm
     codo = next(ln for ln in res.ins_lines if ln.kind == "codo")
     f = res.fittings[codo.ref]
@@ -162,6 +166,62 @@ def test_une92315_piezas():
     assert 0 < codo.m2 < ext_perimeter_m(steel.segments[steel.fittings[codo.ref].seg_out].section, 30) * 0.4
     assert math.isclose(sum(s.insulation_m2 for s in steel.segments.values() if s.section),
                         sum(ext_perimeter_m(s.section, 30) * s.length for s in steel.segments.values() if s.section))
+
+
+def _linea_con_punta(system="impulsion", z_rejilla=0.0, **kw):
+    """Principal de 600x300 que baja a 300x300, una derivación en cada nudo y una punta de 0,5 m hasta la tapa."""
+    from redaire.core.model import Network, Settings
+    st = Settings(shape="rectangular", fixed_height=300, system=system, **{"duct_type": "climaver", **kw})
+    y = 0 if z_rejilla else 2000
+    p = [(0, 0, 3000), (4000, 0, 3000), (8000, 0, 3000), (8500, 0, 3000)]
+    b = [(4000, y, 3000 + z_rejilla), (8000, y, 3000 + z_rejilla)]
+    net = Network.from_lines(list(zip(p, p[1:])) + [(p[1], b[0]), (p[2], b[1])], st)
+    for s in net.segments.values():
+        xs = sorted((net.nodes[s.n1].x, net.nodes[s.n2].x))
+        if xs[0] != xs[1]:
+            s.fixed_w, s.fixed_h = (600 if xs[1] <= 4000 else 300), 300
+        else:
+            s.fixed_w, s.fixed_h = 200, 200
+    for i, q in enumerate(b):
+        net.add_terminal(q, 600, name=f"R{i}", model="manual")
+    net.set_source(p[0])
+    return net, solve(net)
+
+
+def test_une92315_punta_reduccion_tras_te_y_bajadas():
+    """Lo que se dibuja se mide: la punta pasada la última rejilla (3.1), la reducción del paso recto de una te (3.3) y
+    el injerto hasta la cara opuesta del principal, que en una bajada es su alto (3.4, fig. 5)."""
+    net, res = _linea_con_punta(z_rejilla=-1000)
+    punta = next(s for s in res.segments.values() if s.q == 0)
+    assert punta.climaver_m2 == pytest.approx(cv.measured_m2(300, 300, 25, 0.5)) and punta.panel_m2 > 0
+    kinds = {k: [ln for ln in res.ins_lines if ln.kind == k] for k in ("reduccion", "derivacion")}
+    assert len(kinds["reduccion"]) == 1                          # 600 a 300: 7 a 1 = 2,1 m con la sección mayor
+    assert kinds["reduccion"][0].m2 == pytest.approx(2 * 0.3 * 2.1)
+    assert [ln.m2 for ln in kinds["derivacion"]] == pytest.approx([1.0 * 0.175] * 2)     # medio alto: 350/2
+    _, lado = _linea_con_punta()
+    assert sorted(ln.m2 for ln in lado.ins_lines if ln.kind == "derivacion") == pytest.approx([1.0 * 0.175, 1.0 * 0.325])
+    # la chapa aislada: la punta también lleva aislamiento
+    _, aisl = _linea_con_punta(duct_type="aislado_exterior", insulation_mm=30)
+    assert next(s for s in aisl.segments.values() if s.q == 0).insulation_m2 == pytest.approx(2 * 0.72 * 0.5)
+
+
+def test_reduccion_no_mas_larga_que_su_tramo():
+    from redaire.core.une92315 import ext_perimeter_m, fitting_lines
+    res = _codo_y_reduccion("climaver")
+    f = next(x for x in res.fittings.values() if x.kind == "reduccion")
+    si, so = res.segments[f.seg_in], res.segments[f.seg_out]
+    so.length = 0.38
+    ln = next(x for x in fitting_lines(res, "climaver", load_config()) if x.kind == "reduccion")
+    assert ln.m2 == pytest.approx((ext_perimeter_m(si.section, 25) - ext_perimeter_m(so.section, 25)) * 0.38)
+
+
+def test_zapato_en_retorno_con_te_convergente():
+    """En retorno el aire se junta: el zapato lleva la te convergente, no la tabla del bisel, que es de reparto."""
+    for system in ("impulsion", "retorno"):
+        _, res = _linea_con_punta(system)
+        z = [f for f in res.fittings.values() if f.subtype == "zapato"]
+        assert z and all(("14-13" in f.source) == (system == "retorno") for f in z), [f.source for f in z]
+        assert all(("bisel de 45°" in f.source) == (system == "impulsion") for f in z)
 
 
 def test_medicion_entre_ejes():
