@@ -7,7 +7,7 @@
                "salidas": {"2": "SM1002S", "3": "SM1003S", "4": "SM1004S", "5": "SM1005S", "6": "SM1006S", "7": "SM1007S",
                            "8": "SM1008S", "9": "SM1009S", "10": "SM1010S", "11": "SM1011S", "12": "SM1012S"}},
   "racor": {"nombre": "Racor 3/4\" Eurocono para tubo 16 x 1,8", "ref": "V-04226", "pagina": 49},
-  "panel": {"nombre": "Panel de tetones ARIMA24 de 1350 x 900 mm", "ref": "ARIMA24", "pagina": 45, "area_m2": 1.215, "placa_mm": [1350, 900], "modulo_mm": 75, "por_caja": 17},
+  "panel": {"nombre": "Panel de tetones ARIMA24 de 1350 x 900 mm", "ref": "ARIMA24", "pagina": 45, "area_m2": 1.215, "placa_mm": [1350, 900], "modulo_mm": 75, "fijacion": "tetones", "por_caja": 17},
   "banda": {"nombre": "Banda perimetral de 130 mm", "ref": "SRBAN-2", "pagina": 48, "m_por_rollo": 50,
             "nota": "VERIFICAR: el catálogo dice venta mínima 50, se ha leído como 50 m"},
   "cabezal": {"nombre": "Cabeza termoeléctrica M30x1,5 NC 230 V", "ref": "CT410800", "pagina": 60},

@@ -147,7 +147,7 @@ def inventarios(doc) -> list:
         gs.append({
             "id": c.Name, "codigo": c.Codigo, "nombre": c.Label if not c.Label.startswith("Colector ") else c.Codigo, "planta": f.Label if f else "Planta",
             "pos": tuple(c.Posicion), "sentido": suelo._sentido(c), "salidas": c.Salidas, "resultado": res[c.Name],
-            "catalogo": med.catalogo(c.Fabricante), "conexion": c.Conexion, "altura_cable": c.AlturaCable, "circuitos": cs,
+            "catalogo": suelo.catalogo(c), "conexion": c.Conexion, "altura_cable": c.AlturaCable, "circuitos": cs,
             "salas": [sala(s) for s in salas] + [{**q, "z": z0, "carga": 0.0, "paso": True, "contorno": [tuple(x) for x in q["contorno"]],
                                                   "mortero_mm": getattr(salas[0], "Mortero", med.DEFAULTS["mortero_mm"])} for q in (paso or {}).get("salas", [])],
             "puertas": paso["puertas"] if paso else None,

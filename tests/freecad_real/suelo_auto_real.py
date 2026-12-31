@@ -64,6 +64,7 @@ def run():
     c.grab().save(os.path.join(OUT, "cuadro.png"))
     LOG.append("   " + c.texto.toPlainText().replace("\n", "\n   "))
     check(c.b_traza.isEnabled(), "con todo contestado, se puede trazar")
+    check("Neorol G EPS DES 40-2" in c.texto.toPlainText() and c.panel.count() == 6, "propone el panel más barato que llega a 1,25 m²K/W, y deja elegir otro")
     dicho = []
     QtWidgets.QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: OUT)
     QtWidgets.QMessageBox.information = staticmethod(lambda *a, **k: dicho.append(a[2]))
@@ -118,6 +119,12 @@ def run():
     n1 = sum(o.Medicion for o in piezas("tubo").values())
     check(n1 < n0 - 20, f"cambiar el paso pone al día los circuitos solo: {n0:.0f} → {n1:.0f} m")
     s.Paso = 150.0
+    # otro panel, con su tubo
+    cols[0].Panel = "Panel Nubos PLUS IB de 40 mm, 1450 x 850 mm"
+    doc.recompute()
+    pump(2500)
+    check(all("Referencia: 1135104" in o.Datos for k, o in piezas("panel").items() if k.startswith("PA1.")), "elegir otro panel lo pone al día")
+    cols[0].Panel = suelo.med.MAS_BARATO
     # radio y vuelta al cable
     cols[0].Conexion = "Radio"
     doc.recompute()

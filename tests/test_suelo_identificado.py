@@ -227,6 +227,18 @@ def test_curva_guia_armario_y_llaves(casa, vs):
     assert o.de(iv.ARMARIO)[0].datos["Referencia"] == med.PENDIENTE and not o.de(iv.CURVA) and not o.de(iv.LLAVES)
 
 
+def test_panel_mas_barato_que_cumple_o_el_que_se_elija():
+    for r, ref, tubo in ((0.75, "1063322", "1087303"), (1.25, "1087307", "1087303"), (1.5, "1092658", "1087303")):
+        c = med.catalogo("Uponor", r_min=r)
+        assert (c["panel"]["ref"], c["tubo"]["rollos"]["640"]) == (ref, tubo) and "aviso_panel" not in c
+        assert c["tubo"]["perdida"] and c["tubo"]["radio_min_mm"] == 80
+    c = med.catalogo("Uponor", "Panel Nubos PLUS IB de 24 mm, 1450 x 850 mm", 1.25)     # manda el técnico, y se le avisa
+    assert (c["panel"]["ref"], c["tubo"]["rollos"]["640"]) == ("1135103", "1062046") and "0,75" in c["aviso_panel"]
+    assert "aviso_panel" in med.catalogo("Uponor", r_min=2.0)
+    assert med.paneles("Orkli") == [med.MAS_BARATO] and med.catalogo("Orkli")["panel"]["ref"] == "ARIMA24"
+    assert [a for a, _ in med.no_lleva(c)] == ["Codos", "Grapas", "Cinta de unión", "Film de polietileno"]
+
+
 def test_sin_puertas_conocidas_se_avisa():
     c = [(0, 0), (4000, 0), (4000, 3000), (0, 3000)]
     assert jun.por_tamano(c) == ([], False)
@@ -243,7 +255,7 @@ def test_lo_pequeno_va_en_el_descompuesto_y_no_dos_veces(vs):
     desc = {c: d for c, d in re.findall(r"~D\|(SR1\.\d+)\|([^|]*)\|", txt)}
     dentro = {con[k]: float(r) for k, _, r in re.findall(r"(SRM\.\d+)\\(1)\\([\d.]+)", desc[partidas["Mortero"]])}
     assert next(r for n, r in dentro.items() if "1038297" in n) == pytest.approx(2.15, abs=0.001)
-    tubo = desc[next(c for n, c in partidas.items() if n.startswith("Comfort"))]
+    tubo = desc[next(c for n, c in partidas.items() if n.startswith("Klett Comfort"))]
     assert len(re.findall(r"SRM", tubo)) == 4                                           # tubo, racor, curva guía y funda
 
 

@@ -68,9 +68,27 @@ def fabricantes() -> Dict[str, dict]:
     return out
 
 
-def catalogo(nombre: str) -> Optional[dict]:
-    """Catálogo de un fabricante, o ``None`` si no se ha elegido."""
-    return fabricantes().get(nombre)
+#: qué panel, si no se dice otro
+MAS_BARATO = "El más barato que cumpla"
+
+
+def paneles(nombre: str) -> List[str]:
+    """Lo que se puede elegir como panel de un fabricante; lo primero, lo que va por defecto."""
+    return [MAS_BARATO] + [q["nombre"] for q in (fabricantes().get(nombre) or {}).get("paneles", ())]
+
+
+def catalogo(nombre: str, panel: str = MAS_BARATO, r_min: float = 0.75) -> Optional[dict]:
+    """Catálogo de un fabricante, o ``None`` si no se ha elegido. Si tiene varios paneles (de más barato a más caro), ``panel`` es el que se quiere;
+    por defecto, el primero que llega a ``r_min`` (m²K/W). El tubo es el que pide ese panel."""
+    cat = fabricantes().get(nombre)
+    ops = (cat or {}).get("paneles")
+    if ops:
+        p = next((q for q in ops if q["nombre"] == panel), None) or next((q for q in ops if q["r_m2K_W"] >= r_min - 1e-6), None) or max(ops, key=lambda q: q["r_m2K_W"])
+        cat["panel"], cat["tubo"] = p, {**cat["tubo"], **p.get("tubo", {})}
+        if p["r_m2K_W"] < r_min - 1e-6:
+            cat["aviso_panel"] = (f"El panel ({p['nombre']}) tiene {_coma(p['r_m2K_W'], 2)} m²K/W y el suelo está calculado con {_coma(r_min, 2)}: "
+                                  "falta otra capa de aislante debajo o un panel mejor.")
+    return cat
 
 
 # ------------------------------------------------------------------ rollos
@@ -219,12 +237,12 @@ def materiales(o: Obra, cat: Optional[dict], ajustes=None) -> Tuple[List[Materia
                  lineas=[(s[0], s[1]) for s in o.salas], nota="colocado en todo el suelo, también bajo los muebles", tipo="panel")
     if c and c["area_m2"]:
         k = math.ceil(area * (1 + a["recorte_panel"]) / c["area_m2"] - 1e-9)
-        m.compra = f"{k} paneles" + (f" ({math.ceil(k / c['por_caja'])} cajas de {c['por_caja']})" if c["por_caja"] else "")
+        m.compra = f"{k} {c.get('envase', 'paneles')}" + (f" ({math.ceil(k / c['por_caja'])} cajas de {c['por_caja']})" if c["por_caja"] else "")
         m.nota += (f"; se compran {_coma(k * c['area_m2'])} m², con un {a['recorte_panel'] * 100:.0f} % de recortes supuesto: "
                    f"{_coma(k * c['area_m2'] - area)} m² sobran o se van en recortes")
     mod = c.get("modulo_mm") if c else None
     malos = sorted({p for p in o.pasos if mod and p % mod})
-    pasos = c.get("pasos_mm") if c else None
+    pasos = c.get("pasos_mm") if c and not c.get("paso_libre") else None
     fuera = sorted({p for p in o.pasos if pasos and p not in pasos})
     if c and c.get("nota"):
         m.nota += f". {c['nota']}"
@@ -278,9 +296,15 @@ _ACCESORIOS = (("curva", "Curva guía del tubo", "ud"), ("funda", "Funda aislant
 DENTRO_DE = {"racor": "tubo", "curva": "tubo", "funda": "tubo", "llaves": "colector", "marco": "armario", "aditivo": "mortero"}
 #: por qué no lleva otras piezas que se ven en un suelo radiante
 NO_LLEVA = (("Codos", "cada circuito es un tubo continuo que se curva, sin uniones bajo el mortero"),
-            ("Grapas", "el panel de tetones ya sujeta el tubo; son para panel liso"),
-            ("Cinta de unión", "los paneles de tetones solapan unos con otros"),
             ("Film de polietileno", "solo si puede subir humedad del forjado: a decidir en obra"))
+#: y lo que depende de cómo sujete el panel el tubo
+_NO_LLEVA = {"tetones": (("Grapas", "el panel de tetones ya sujeta el tubo; son para panel liso"), ("Cinta de unión", "los paneles de tetones solapan unos con otros")),
+             "autofijación": (("Grapas", "el tubo lleva una cinta que se agarra sola al tejido del panel"), ("Cinta de unión aparte", "cada rollo de panel trae su cinta de solape"))}
+
+
+def no_lleva(cat: Optional[dict]) -> List[Tuple[str, str]]:
+    """Las piezas que este sistema no lleva, y por qué."""
+    return list(NO_LLEVA[:1]) + list(_NO_LLEVA.get(((cat or {}).get("panel") or {}).get("fijacion"), ())) + list(NO_LLEVA[1:])
 
 
 def _accesorios(o: Obra, cat: dict) -> List[Material]:

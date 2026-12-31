@@ -56,16 +56,16 @@ def proponer(salas, fabricante: str = med.SIN_ELEGIR) -> auto.Propuesta:
     return ajustar(auto.propon(salas, **_panel(fabricante)), fabricante)
 
 
-def ajustar(p: auto.Propuesta, fabricante: str, suelo_de=None) -> auto.Propuesta:
+def ajustar(p: auto.Propuesta, fabricante: str, suelo_de=None, panel: str = med.MAS_BARATO) -> auto.Propuesta:
     """Más circuitos donde lo pida el criterio de diseño del fabricante. ``suelo_de``: como en :func:`dibujar`."""
     d, de = suelo_de or {}, {"Debajo": ("debajo", 1), "TemperaturaDebajo": ("t_debajo", 1), "ResistenciaAislante": ("r_aislante", 1), "Mortero": ("mortero_m", 1000)}
-    return auto.ajusta(p, med.catalogo(fabricante), lambda s: s.r_acabado if s.r_acabado is not None else acabado(s),
+    return auto.ajusta(p, med.catalogo(fabricante, panel, d.get("ResistenciaAislante", 0.75)), lambda s: s.r_acabado if s.r_acabado is not None else acabado(s),
                        {k: d[n] / x if x != 1 else d[n] for n, (k, x) in de.items() if n in d})
 
 
-def dibujar(doc, planta, p: auto.Propuesta, fabricante: str = med.SIN_ELEGIR, suelo_de=None):
+def dibujar(doc, planta, p: auto.Propuesta, fabricante: str = med.SIN_ELEGIR, suelo_de=None, panel: str = med.MAS_BARATO):
     """Crea los objetos de una propuesta sin dudas. Se recalcula todo una sola vez, al final. ``suelo_de``: propiedades iguales en
-    todas las salas (Debajo, TemperaturaDebajo, ResistenciaAislante, Mortero). Devuelve [(colector, tubos)]."""
+    todas las salas (Debajo, TemperaturaDebajo, ResistenciaAislante, Mortero). ``panel``: el del fabricante. Devuelve [(colector, tubos)]."""
     if p.colector is None:
         raise ValueError("Falta decidir dónde va el colector.")
     z = float(planta.Cota)
@@ -109,6 +109,8 @@ def dibujar(doc, planta, p: auto.Propuesta, fabricante: str = med.SIN_ELEGIR, su
         c.Label = f"Colector {c.Codigo[1:]}"
         c.Posicion, c.Sentido = V(*a, z), V((b[0] - a[0]) / L, (b[1] - a[1]) / L, 0)
         c.Fabricante, c.Salas = fabricante, [salas[n] for n in cp.salas]
+        suelo.al_dia(c)
+        c.Panel = panel
         t = suelo._nuevo(doc, suelo.Tubos, "RedAgua_SueloTubos", f"Tubos del {c.Label.lower()}")
         t.Muros = [V(x, y, z) for w in p.muros for x, y in m(w)]
         t.Colector, t.Salas = c, c.Salas
@@ -196,10 +198,15 @@ class Cuadro(QtWidgets.QDialog):
         self.b_cargas.clicked.connect(lambda *_: self.elegir())
         self.marca = QtWidgets.QComboBox()
         self.marca.addItems([med.SIN_ELEGIR] + list(med.fabricantes()))
-        self.marca.currentIndexChanged.connect(lambda *_: self.revisar())
+        self.marca.currentIndexChanged.connect(lambda *_: self.cambia_marca())
+        self.panel = QtWidgets.QComboBox()
+        self.panel.addItems(med.paneles(med.SIN_ELEGIR))
+        self.panel.currentIndexChanged.connect(lambda *_: self.revisar())
         fila.addWidget(self.b_cargas, 2)
         fila.addWidget(QtWidgets.QLabel("Fabricante"))
         fila.addWidget(self.marca, 1)
+        fila.addWidget(QtWidgets.QLabel("Panel"))
+        fila.addWidget(self.panel, 1)
         lay.addLayout(fila)
         fila = QtWidgets.QHBoxLayout()
 
@@ -259,6 +266,14 @@ class Cuadro(QtWidgets.QDialog):
         self.llenar()
         self.revisar()
 
+    def cambia_marca(self):
+        """Los paneles del fabricante elegido."""
+        self.panel.blockSignals(True)
+        self.panel.clear()
+        self.panel.addItems(med.paneles(self.marca.currentText()))
+        self.panel.blockSignals(False)
+        self.revisar()
+
     def llenar(self):
         """Pone las salas en la tabla."""
         t = self.tabla
@@ -301,11 +316,11 @@ class Cuadro(QtWidgets.QDialog):
             finally:
                 QtWidgets.QApplication.restoreOverrideCursor()
             self.clave = clave
-        como = (self.clave, self.debajo.currentText(), self.td.value(), self.rais.value(), self.mortero.value(), [s.r_acabado for s in self.salas])
+        como = (self.clave, self.debajo.currentText(), self.td.value(), self.rais.value(), self.panel.currentText(), self.mortero.value(), [s.r_acabado for s in self.salas])
         if como != self.como:                            # también cuesta: los circuitos se trazan de verdad para saber lo que pierden
             QtWidgets.QApplication.setOverrideCursor(suelo.QtCore.Qt.WaitCursor)
             try:
-                self.p1 = ajustar(self.p0, self.marca.currentText(), self.suelo_de()) if self.debajo.currentIndex() else self.p0
+                self.p1 = ajustar(self.p0, self.marca.currentText(), self.suelo_de(), self.panel.currentText()) if self.debajo.currentIndex() else self.p0
             finally:
                 QtWidgets.QApplication.restoreOverrideCursor()
             self.como = como
@@ -317,6 +332,10 @@ class Cuadro(QtWidgets.QDialog):
             r = calc.aislante_min(self.debajo.currentText(), self.td.value())
             if self.rais.value() < r:
                 self.p.avisos.append(f"El aislante tiene {self.rais.value():.2f} m²K/W y hacen falta {r:.2f}.".replace(".", ",", 2))
+        cat = med.catalogo(self.marca.currentText(), self.panel.currentText(), self.rais.value()) or {}
+        if cat.get("paneles"):
+            self.p.avisos.append(cat.get("aviso_panel") or f"Panel: {cat['panel']['nombre']}" + (
+                f", el más barato con {self.rais.value():.2f} m²K/W o más, contando su tubo.".replace(".", ",", 1) if self.panel.currentText() == med.MAS_BARATO else "."))
         if self.marca.currentText() == med.SIN_ELEGIR:
             self.p.avisos.append("Sin fabricante: saldrán los planos y el cálculo, pero no las referencias ni los rollos.")
 
@@ -335,7 +354,7 @@ class Cuadro(QtWidgets.QDialog):
 
     def trazar(self):
         """Dibuja, calcula y ofrece la carpeta de entrega."""
-        dibujar(self.doc, self.planta, self.p, self.marca.currentText(), self.suelo_de())
+        dibujar(self.doc, self.planta, self.p, self.marca.currentText(), self.suelo_de(), self.panel.currentText())
         vs = suelo_piezas.poner_al_dia(self.doc)
         self.accept()
         c = QtWidgets.QFileDialog.getExistingDirectory(Gui.getMainWindow(), "Carpeta para planos, mediciones e IFC (cancelar: solo dibujar)")

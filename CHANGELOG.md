@@ -32,6 +32,9 @@
     de Uponor. Plano de juntas y sección del suelo. En el BC3, lo pequeño va en el descompuesto de su partida, también la parte
     proporcional de aditivo del mortero. Cada plano dice lo que no lleva y por qué. El pasillo por donde pasan los tubos cuenta en
     panel, banda y mortero. Los tubos de conexión giran a su radio real (80 mm).
+  - **Panel: el más barato que cumpla** (Juancar: «El más barato»), contando el tubo que pide y con el
+    aislante mínimo de la UNE-EN 1264-4 según lo que haya debajo; con Uponor sale el Klett Autofijación. Se puede elegir otro (Nubos PLUS) y se avisa si no
+    llega. El colector más barato de la tarifa es el Vario M. El catálogo lleva el orden, no los precios.
   - **Uponor (Georg Fischer)** (Juancar: «nosotros trabajamos con Uponor» y «todas las tablas de pérdida de carga […] las sacamos de
     Uponor»): catálogo completo con tubo, colector Vario M con sus medidas, panel Nubos PLUS y sus pasos, Smatrix por cable,
     zócalo y aditivo. La pérdida del tubo sale de su gráfica y la del colector, de sus kvs; `fluids` queda para las curvas y como

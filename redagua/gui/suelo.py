@@ -224,6 +224,19 @@ def al_dia(col) -> None:
         col.addProperty("App::PropertyEnumeration", "Conexion", g, "Cómo van los termostatos a la caja de conexiones").Conexion = list(reg.CONEXIONES)
         col.addProperty("App::PropertyFloat", "AlturaCable", g, "Altura del recorrido del cable sobre el suelo (mm)")
         col.AlturaCable = reg.DEFAULTS["altura_cable"]
+    if not hasattr(col, "Panel"):
+        col.addProperty("App::PropertyEnumeration", "Panel", "Colector", "Panel aislante, con el tubo que pide")
+        col.Panel = [med.MAS_BARATO]
+    ops = med.paneles(col.Fabricante)
+    if col.getEnumerationsOfProperty("Panel") != ops:    # ha cambiado de fabricante
+        antes = col.Panel
+        col.Panel = ops
+        col.Panel = antes if antes in ops else ops[0]
+
+
+def catalogo(col):
+    """Catálogo del fabricante de un colector, con su panel: el elegido o el más barato que llegue al aislante de sus salas."""
+    return med.catalogo(col.Fabricante, col.Panel, max([s.ResistenciaAislante for s in col.Salas] or [0.75]))
 
 
 def medidas(col) -> dict:
@@ -407,7 +420,8 @@ def calcular(doc) -> list:
                 s.TemperaturaDebajo, s.Bano, [(x.angulo, x.radio) for x in tramos if x.radio],
                 getattr(s, "Mortero", 0.0) / 1000, getattr(s, "Debajo", calc.DEBAJO[0])))
         if cs:
-            cat = med.catalogo(t.Colector.Fabricante)
+            al_dia(t.Colector)
+            cat = catalogo(t.Colector)
             cols.append(t.Colector)
             grupos.append((cs, calc.del_catalogo(cat)))
     return list(zip(cols, calc.calcular_juntos(grupos)))

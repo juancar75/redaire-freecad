@@ -347,7 +347,7 @@ def inventario(g: dict) -> Inventario:
     if ampliada:
         avisos.append(f"{cx} lleva el módulo que la amplía ({mx}, {mcat['modulo']['nombre']}): son {len(mandos)} termostatos y {sum(n for _, n in cuantos)} cabezales, "
                       "y no caben en los bornes de la caja sola.")
-    avisos += calc.sobre_diseno(r.circuitos, cat)
+    avisos += calc.sobre_diseno(r.circuitos, cat) + ([cat["aviso_panel"]] if cat.get("aviso_panel") else [])
     avisos += [f"{z.codigo} ({z.sala}) no tiene termostato: sus circuitos quedan siempre abiertos." for z in zonas if z.circuitos and not z.termostato]
     justas = sum(p.datos["Curvas_mas_cerradas"] for p in piezas if p.tipo == TUBO)
     if justas:

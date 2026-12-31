@@ -107,12 +107,7 @@ def _leyenda(vs) -> List[tuple]:
         ps = [p for v in vs for p in v.de(tipo)]
         if ps:
             filas.append((color, nombre, ps[0].codigo + ("…" if len(ps) > 1 else ""), ", ".join(dict.fromkeys(str(p.datos["Referencia"]) for p in ps))))
-    return [("Leyenda", ("Color", "Qué es", "Código", "Referencia"), filas), ("No lleva", ("Pieza", "Por qué"), list(med.NO_LLEVA if _tetones(vs) else med.NO_LLEVA[:1]))]
-
-
-def _tetones(vs) -> bool:
-    """¿Sujeta el panel el tubo?"""
-    return all((v.catalogo.get("panel") or {}).get("sujeta_tubo") for v in vs)
+    return [("Leyenda", ("Color", "Qué es", "Código", "Referencia"), filas), ("No lleva", ("Pieza", "Por qué"), med.no_lleva(vs[0].catalogo))]
 
 
 # ------------------------------------------------------------------ láminas
@@ -306,7 +301,7 @@ def _detalle(v: iv.Inventario, info, tam: float) -> sheet.Sheet:
     """La sección, ampliada ``tam`` veces."""
     cat, d = v.catalogo, 2 * v.de(iv.TUBO)[0].geo["radio"]
     pan = cat.get("panel") or {}
-    base, teton = pan.get("base_mm") or iv.MEDIDAS["panel"][0], pan.get("tetones_mm") or iv.MEDIDAS["panel"][1]
+    base, teton = pan.get("base_mm") or iv.MEDIDAS["panel"][0], pan.get("tetones_mm", iv.MEDIDAS["panel"][1])
     sobre = v.de(iv.MORTERO)[0].datos["Sobre_el_tubo_mm"]
     bg, ba = (cat.get("banda") or {}).get("medidas_mm") or iv.MEDIDAS["banda"]
     jg = ((cat.get("junta") or {}).get("medidas_mm") or iv.MEDIDAS["junta"])[0]
@@ -321,7 +316,7 @@ def _detalle(v: iv.Inventario, info, tam: float) -> sheet.Sheet:
     capas = [("Acabado", "El que diga el proyecto", "—", "Dibujado con 15 mm"), ("Mortero con aditivo", f"{med._coma(sobre)} mm sobre el tubo", (cat.get("aditivo") or {}).get("ref", med.PENDIENTE),
              f"{med._coma(d + sobre)} mm en total; la UNE-EN 1264-4 pide 30 mm como mínimo sobre el tubo"),
              (*ref("tubo", "Tubo")[:2], " / ".join((cat.get("tubo") or {}).get("rollos", {}).values()) or med.PENDIENTE, f"cada {paso:.0f} mm en este dibujo"),
-             (*ref("panel", "Panel con tetones"), f"base de {med._coma(base)} mm y tetones de {med._coma(teton)}"),
+             (*ref("panel", "Panel con tetones" if teton else "Panel aislante"), f"base de {med._coma(base)} mm y tetones de {med._coma(teton)}" if teton else f"{med._coma(base)} mm, liso"),
              (*ref("banda", "Banda perimetral"), f"{med._coma(bg)} x {med._coma(ba)} mm, del forjado al acabado; lo que sobra se corta al final"),
              (*ref("junta", "Junta"), "sobre el panel, hasta la cara del mortero"), (*ref("funda", "Funda del tubo"), "centrada en la junta")]
 
@@ -347,7 +342,7 @@ def _detalle(v: iv.Inventario, info, tam: float) -> sheet.Sheet:
         caja(bg, base, fin, cara, "RG_MORTERO")
         caja(bg, 0, fin, base, "RG_PANEL")
         x = bg + 60.0
-        while x < fin - 20:                                              # tetones, cada 50 mm
+        while teton and x < fin - 20:                                              # tetones, cada 50 mm
             if abs(x - xj) > 25:
                 caja(x - 9, base, x + 9, base + teton, "RG_PANEL", None)
             x += 50.0
@@ -368,10 +363,10 @@ def _detalle(v: iv.Inventario, info, tam: float) -> sheet.Sheet:
         # nombres
         yt = cara + 60
         nota((bg / 2, ba - 5), (60, cara + 112), "Banda perimetral")
-        nota((xs[0], base + d / 2), (130, yt + 26), "Tubo, sujeto por los tetones")
+        nota((xs[0], base + d / 2), (130, yt + 26), "Tubo, sujeto por los tetones" if teton else "Tubo, agarrado al panel por su cinta" if pan.get("fijacion") == "autofijación" else "Tubo")
         nota((xj, cara - 5), (xj + 40, yt + 26), "Junta de movimiento, solo donde marca el plano")
         nota((xj + 120, base + d + 2), (xj + 170, yt), "Funda de 0,3 m")
-        for y, t in ((cara + aca / 2, "Acabado"), (base + d + sobre / 2, f"Mortero, {med._coma(d + sobre)} mm"), (base / 2, f"Panel, {med._coma(base)} mm + tetones"), (-forj / 2, "Forjado")):
+        for y, t in ((cara + aca / 2, "Acabado"), (base + d + sobre / 2, f"Mortero, {med._coma(d + sobre)} mm"), (base / 2, f"Panel, {med._coma(base)} mm" + (" + tetones" if teton else "")), (-forj / 2, "Forjado")):
             nota((fin - 10, y), (fin + 25, y), t)
 
         def cota(x, y0, y1, txt):
@@ -384,7 +379,7 @@ def _detalle(v: iv.Inventario, info, tam: float) -> sheet.Sheet:
         out.append(P("text", "RG_ROTULOS", [T((bg + 85 + paso / 2, -forj - 25))], f"Primer tubo a {med._coma(85 + bg)} mm de la pared (50 como mínimo, UNE-EN 1264-4)", 2.2, 0.0, "l"))
         return out
     return _monta("Sección del suelo radiante", pts, [("Capas, de arriba abajo", ("Capa", "Producto", "Referencia"), [c[:3] for c in capas]), ("Cómo va", ("Capa", "Nota"), [(c[0], c[3]) for c in capas]),
-                                                      ("No lleva", ("Pieza", "Por qué"), list(med.NO_LLEVA if _tetones([v]) else med.NO_LLEVA[:1]))], dibuja, info, preferida=20)
+                                                      ("No lleva", ("Pieza", "Por qué"), med.no_lleva(cat))], dibuja, info, preferida=20)
 
 
 def centro(c: Sequence[Pt]) -> Pt:
