@@ -46,6 +46,9 @@ class Generador(objects._Proxy):
         obj.Maquina = [AUTO] + [m["ref"] for d in gc.generadores().values() for m in d["maquinas"]]
         obj.addProperty("App::PropertyInteger", "Dormitorios", g, "Para el ACS (CTE DB-HE, anejo F). 0: los que se reconozcan por el nombre de las salas")
         obj.addProperty("App::PropertyFloat", "AguaFria", g, "Temperatura del agua de la red (°C)").AguaFria = gc.DEFAULTS["t_fria"]
+        obj.addProperty("App::PropertyFloat", "TemperaturaACS", g, "Del agua del depósito (°C)").TemperaturaACS = gc.DEFAULTS["t_acs"]
+        obj.addProperty("App::PropertyFloat", "SondaDeposito", g, "Altura de la sonda del depósito, de 0 (abajo) a 1 (arriba). Del fabricante; la mitad es una hipótesis").SondaDeposito = gc.DEFAULTS["sonda"]
+        obj.addProperty("App::PropertyStringList", "AparatosACS", g, "Aparatos con agua caliente, un local por línea: «Baño 1: lavabo, ducha, bidé». Lo que no se diga, se supone y se avisa")
         g = "3. Resultado"
         obj.addProperty("App::PropertyStringList", "Calculo", g, "Resumen del cálculo")
         obj.addProperty("App::PropertyStringList", "Avisos", g, "Lo que hay que saber o decidir")
@@ -71,7 +74,8 @@ def generadores(doc, vs) -> list:
         z = next((z for v in suyos for z in v.zonas if tz.dentro(p, z.contorno)), None)
         g = {"id": o.Name, "planta": planta, "pos_int": tuple(o.PosInterior), "sentido_int": tuple(o.SentidoInterior)[:2], "pos_ext": tuple(o.PosExterior), "sentido_ext": tuple(o.SentidoExterior)[:2],
              "sala": z.contorno if z else None, "nombre_sala": z.sala if z else "", "fabricante": o.Fabricante, "fabricante_red": o.FabricanteRed, "maquina": "" if o.Maquina == AUTO else o.Maquina,
-             "dormitorios": o.Dormitorios, "t_fria": o.AguaFria, "pared_ext": o.GruesoFachada, "alto_ida": o.AlturaIda, "alto_retorno": o.AlturaRetorno}
+             "dormitorios": o.Dormitorios, "t_fria": o.AguaFria, "t_acs": o.TemperaturaACS, "sonda": o.SondaDeposito,
+             "aparatos": {k: v.split(",") for k, _, v in (x.partition(":") for x in o.AparatosACS) if v.strip()}, "pared_ext": o.GruesoFachada, "alto_ida": o.AlturaIda, "alto_retorno": o.AlturaRetorno}
         try:
             out.append(gn.generador(g, suyos))
         except (ValueError, tz.Duda) as e:

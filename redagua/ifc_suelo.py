@@ -407,8 +407,10 @@ def _generador(a: _Archivo, g) -> None:
     a.pset([e_["BC1"], s1], CIRCUITO, datos, g.id)
     acs, ra = c["acs"], c["retorno_acs"]
     a.pset([e_["UI1"], s2], "RedAgua_ACS", {"Dormitorios": acs["dormitorios"], "Personas": float(acs["personas"]), "Demanda_l_dia_a_60C": float(acs["l_dia"]), "Calor_kWh_dia": round(acs["kWh_dia"], 2),
-                                            "Horas_de_maquina_al_dia": round(c["horas_acs"], 2),
-                                            **({"Retorno_l_h": round(ra["l_h"], 1), "Retorno_DP_kPa": round(ra["dp_kPa"], 2), "Retorno_kWh_dia": round(ra["kWh_dia"], 2)} if ra else {}), "Norma": "CTE DB-HE, HE 4 y anejo F"}, g.id)
+                                            "Horas_de_maquina_al_dia": round(c["horas_acs"], 2), "Deposito_margen_kWh": round(c["deposito"]["margen_kWh"], 3),
+                                            "Deposito_cumple": c["deposito"]["cumple"], "Sonda_altura_relativa_HIPOTESIS": c["deposito"]["sonda"],
+                                            "Caudal_instalado_l_s": round(c["tubo_acs"]["l_s_instalado"], 3), "Caudal_calculo_l_s": round(c["tubo_acs"]["l_s"], 3),
+                                            **({"Retorno_l_h": round(ra["l_h"], 1), "Retorno_DP_kPa": round(ra["dp_kPa"], 2), "Retorno_kWh_dia": round(ra["kWh_dia"], 2)} if ra else {}), "Norma": "CTE DB-HE, HE 4 y anejo F; UNE-EN 12831-3; UNE 149201"}, g.id)
 
 
 def _sistemas(a: _Archivo, v: iv.Inventario, e_) -> None:

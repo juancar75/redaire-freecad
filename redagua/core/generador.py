@@ -36,7 +36,7 @@ AGUA, AFS, ACS, SANEA, SENAL, ELEC = "Agua", "Agua fría", "ACS", "Desagüe", "S
 #: mm sobre el suelo de la planta, y separaciones
 DEFAULTS = {"alto_ida": 2350.0, "alto_retorno": 2250.0, "alto_ext_ida": 2170.0, "alto_ext_retorno": 2050.0, "alto_ac": 2170.0, "alto_af": 2070.0, "alto_cable": 2480.0,
             "entre_ejes": 300.0, "separa_ida": 250.0, "separa_retorno": 140.0, "bypass": 600.0, "llenado": 1100.0, "vaso": 600.0, "vaso_acs": 1460.0, "fin_acs": 2000.0,
-            "pared_ext": 250.0, "d_acs": "25", "d_llenado": "20", "recorte_barra": 0.05, "acs_retorno_m": 15.0,
+            "pared_ext": 250.0, "d_acs": "", "aparatos": {}, "k_retencion": 4.5, "k_llave": 0.5, "d_llenado": "20", "recorte_barra": 0.05, "acs_retorno_m": 15.0,
             "grifo": 1000.0, "entra_local": 500.0, "separa_retorno_acs": 220.0, "une_retorno": 700.0, "bomba_retorno": 2600.0}
 #: salas con agua caliente, por su nombre
 HUMEDOS = ("baño", "aseo", "cocina", "lavadero")
@@ -180,7 +180,7 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     q_agua, q_salas, t_ret = gc.potencia_suelo([v.resultado for v in vs])
     t_ida = vs[0].resultado.impulsion
     n_dorm = int(g.get("dormitorios") or 0) or dormitorios(vs)
-    acs = gc.acs(n_dorm, a)
+    acs = gc.acs(n_dorm, a, inte["acs_bruto_l"])
     caudal = {v.codigo: sum(calc.caudal_l_h(v.resultado, c) for c in v.resultado.circuitos) for v in vs}
     q_t = sum(caudal.values())
     pi, si, pe, se = tuple(g["pos_int"]), tuple(g["sentido_int"]), tuple(g["pos_ext"]), tuple(g["sentido_ext"])
@@ -204,7 +204,10 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     soporte = acc["soporte"]["alto_mm"]
     be = {k: L(tz.al_mundo((-x, -ext["saliente_mm"], h + soporte), pe, se)) for k, (x, h) in ext["puertos"].items()}
     # agua caliente: hasta dónde llega y si hace falta retorno. De su consumo sale la máquina
-    locales, lejos = _agua_caliente(vs, L, ui["AC"], a)
+    locales, lejos, humedos = _agua_caliente(vs, L, ui["AC"], a)
+    qi_acs = sum(x["l_s"] for x in humedos)              # lo que pueden pedir todos los grifos, y lo que pasa a la vez (UNE 149201)
+    qc_acs = gc.caudal_calculo(qi_acs)
+    a["d_acs"] = a["d_acs"] or gc.diametro_acs(red, qc_acs, a)
     ret = None
     if lejos:
         af0, ac0, x_h = ui["AF"], ui["AC"], ui["AC"][0] + a["separa_retorno_acs"]
@@ -212,11 +215,13 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
         p_h1 = [(ac0[0], y_h, a["alto_ac"]), (x_h, y_h, a["alto_ac"]), (x_h, a["bomba_retorno"], a["alto_ac"])]
         p_h2 = [(x_h, a["bomba_retorno"] - 440, a["alto_ac"]), (x_h, a["une_retorno"], a["alto_ac"]), (x_h, a["une_retorno"], a["alto_af"]), (af0[0], a["une_retorno"], a["alto_af"])]
         m_ida = (a["alto_ac"] - ac0[2] + y_h - ac0[1]) / 1000
-        ret = gc.retorno_acs(red, a["d_acs"], m_ida, (_largo(p_h1) + _largo(p_h2)) / 1000, 4, len(locales) + 1, 6, a)
+        ret = gc.retorno_acs(red, a["d_acs"], m_ida, (_largo(p_h1) + _largo(p_h2)) / 1000, 4, len(locales) + 1, 6, a, qc_acs * 3600)
         acs = {**acs, "kWh_retorno": ret["kWh_dia"], "kWh_dia": acs["kWh_dia"] + ret["kWh_dia"]}
-    maq, compara = gc.elige(cat, q_agua, acs["kWh_dia"])
+    maq, compara = gc.elige(cat, q_agua, acs, ret["kWh_dia"] if ret else 0.0, a)
     if g.get("maquina"):
         maq = next(m for m in cat["maquinas"] if m["ref"] == g["maquina"])
+    dep = (inte["acs_l"], maq["P_menos7_kW"], inte["t_carga_max"], acs, ret["kWh_dia"] if ret else 0.0, a)
+    deposito = {**gc.deposito_acs(*dep), "sonda": a["sonda"], "sonda_max": gc.sonda_mas_alta(*dep)}
     w_e, f_e, h_e = maq["medidas_mm"]
     dv, r25 = 110.0, 28.0                                # llave: largo y radio con que se dibujan (HIPÓTESIS)
 
@@ -338,24 +343,26 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     x_s = (x_s + lado * 125.0) if x_s is not None else ui["AF"][0] - lado * 90.0
     af, ac, ya, yf = ui["AF"], ui["AC"], a["vaso_acs"], a["fin_acs"]
     zaf, zac, dac = a["alto_af"], a["alto_ac"], a["d_acs"]
-    tramo("F01", "RT1.B", "TE1.90.A", dac, 0.0, [(af[0], ya + 200, zaf), (af[0], ya, zaf)], AFS)
+    q_acs = qc_acs * 3600
+    tramo("F01", "RT1.B", "TE1.90.A", dac, q_acs, [(af[0], ya + 200, zaf), (af[0], ya, zaf)], AFS)
     if ret:
         p = (af[0], a["une_retorno"], zaf)
-        tramo("F02", "TE1.90.B", "TE1.91.A", dac, 0.0, [(af[0], ya, zaf), p], AFS)
-        tramo("F04", "TE1.91.B", "UI1.AF", dac, 0.0, [p, (af[0], af[1], zaf), af], AFS)
-        tes.append(("TE1.91", dac, ret["d"], p, (1, 0, 0), 0.0, "af", None))
+        tramo("F02", "TE1.90.B", "TE1.91.A", dac, q_acs, [(af[0], ya, zaf), p], AFS)
+        tramo("F04", "TE1.91.B", "UI1.AF", dac, q_acs, [p, (af[0], af[1], zaf), af], AFS)
+        tes.append(("TE1.91", dac, ret["d"], p, (1, 0, 0), q_acs, "af", None))
     else:
-        tramo("F02", "TE1.90.B", "UI1.AF", dac, 0.0, [(af[0], ya, zaf), (af[0], af[1], zaf), af], AFS)
+        tramo("F02", "TE1.90.B", "UI1.AF", dac, q_acs, [(af[0], ya, zaf), (af[0], af[1], zaf), af], AFS)
     tramo("F03", "TE1.90.C", "VE3.A", dac, 0.0, [(af[0], ya, zaf), (af[0], ya, zaf - 90), (x_s, ya, zaf - 90), (x_s, ya, 1760.0)], AFS)
-    tramo("C01", "UI1.AC", "VC6.A", dac, 0.0, [ac, (ac[0], ac[1], zac), (ac[0], yf - 90, zac)], ACS)
+    tramo("C01", "UI1.AC", "VC6.A", dac, q_acs, [ac, (ac[0], ac[1], zac), (ac[0], yf - 90, zac)], ACS)
     if ret:                                              # ida hasta el último local, con una te en cada uno, y vuelta al agua fría del depósito
-        de, y = "VC6.B", yf
+        de, y, qi = "VC6.B", yf, qi_acs
         for k, x in enumerate(locales):
             te, p = f"TE1.{92 + k}", (ac[0], x["y"], zac)
-            tramo(f"C{k + 2:02d}", de, te + ".A", dac, 0.0, [(ac[0], y, zac), p], ACS)
+            q = gc.caudal_calculo(qi) * 3600
+            tramo(f"C{k + 2:02d}", de, te + ".A", dac, q, [(ac[0], y, zac), p], ACS)
             fin = x is locales[-1]                       # la última: de frente al local y, de lado, el retorno
-            tes.append((te, dac, ret["d"] if fin else dac, p, (1, 0, 0) if fin else (0, 0, -1), 0.0, "acs", {**x, "fin": fin}))
-            x["te"], de, y = te, te + ".B", x["y"]
+            tes.append((te, dac, ret["d"] if fin else dac, p, (1, 0, 0) if fin else (0, 0, -1), q, "acs", {**x, "fin": fin}))
+            x["te"], de, y, qi = te, te + ".B", x["y"], qi - x["l_s"]
         tramo("H01", te + ".C", "VC7.A", ret["d"], ret["l_h"], p_h1, ACS)
         tramo("H02", "VC8.B", "TE1.91.C", ret["d"], ret["l_h"], p_h2, ACS)
 
@@ -410,7 +417,7 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
         ob.pone(cod_, tipo, nom, 0, {"Fabricante": marca, "Modelo": "Incluido en " + en, **dat}, solidos=[sol], en=en, sala="Exterior" if en == "BC1" else sal)
 
     # ---------------------------------------------------------------- tes, tramos, codos, adaptadores y aislamiento
-    tes.append(("TE1.90", dac, dac, (af[0], ya, zaf), (0, 0, -1), 0.0, "af", None))
+    tes.append(("TE1.90", dac, dac, (af[0], ya, zaf), (0, 0, -1), q_acs, "af", None))
     te_de = {t[0]: t for t in tes}
     for te, d, d2, p, der, q, lado_, loc_ in tes:
         eje = (0, 1, 0) if lado_ in ("ida", "acs") else (0, -1, 0)
@@ -428,11 +435,11 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
         pts = [W(q) for q in t.pts]
         giros = [i for i in range(1, len(pts) - 1)]
         t.codos, t.metros = len(giros), round(_largo(pts) / 1000, 2)
-        temp = a["t_acs"] if t.red == ACS else t_ret if t.codigo[4] == "R" else t_ida
+        temp = a["t_acs"] if t.red == ACS else a["t_fria"] if t.red == AFS else t_ret if t.codigo[4] == "R" else t_ida
         z_ = c.get("zeta") or {}
         if t.l_h:
             t.v_ms = gc.velocidad(c, t.l_h)
-            t.r_mbar_m = gc.mbar_m(c, t.l_h, temp, red.get("factor_60C", 1.0)) or 0.0
+            t.r_mbar_m = gc.mbar_m(c, t.l_h, temp, red.get("factor_60C", 1.0)) or (gc.mbar_m_formula(c, t.l_h, temp, a) if t.red in (ACS, AFS) else 0.0)
             loc = gc.perdida_local(z_.get("codo", 0) * len(giros), c, t.l_h, temp)
             for otro in (t.de, t.a):
                 te = te_de.get(otro.rsplit(".", 1)[0])
@@ -449,7 +456,7 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
         que = {"I": "Ida general", "R": "Retorno general", "B": "Bypass", "L": "Llenado", "V": "Expansión", "F": "Agua fría al depósito", "C": "Ida de ACS", "H": "Retorno de ACS"}[t.codigo[4]]
         s_ent, s_sal = t.de, t.a
         hid = {"Caudal_l_h": round(t.l_h, 1), "Velocidad_ms": round(t.v_ms, 3), "DP_por_metro_mbar": round(t.r_mbar_m, 2), "DP_accesorios_kPa": round(t.dp_local_mbar / 10, 3),
-               "DP_tramo_kPa": round(t.dp_mbar / 10, 3)} if t.l_h else {"Caudal_l_h": "Sin caudal en proyecto" if t.red == AGUA else "PENDIENTE: lo fija la fontanería"}
+               "DP_tramo_kPa": round(t.dp_mbar / 10, 3)} if t.l_h else {"Caudal_l_h": "Sin caudal en proyecto" if t.red == AGUA else "Sin caudal en proyecto: solo absorbe la dilatación"}
         ob.pone(t.codigo, "tuberia|" + t.d, f"{que}, {t.de.rsplit('.', 1)[0]} a {t.a.rsplit('.', 1)[0]}", t.metros,
                 {**ob.fab(c, mred, ""), "Seccion": f"Ø{c['d_ext']:g} x {c['espesor']:g}".replace(".", ","), "Longitud_m": t.metros, "Codos": t.codos, **hid, "Da_servicio_a": t.circula or "—",
                  "Desde": s_ent, "Hasta": s_sal, "Recorrido": "PROPUESTA"},
@@ -601,8 +608,15 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     por_c = {c["v"].codigo: (sum(t.dp_mbar for t in tramos if c["v"].codigo in t.circula.split(", ")), c["v"].resultado.dp_mbar) for c in cs}
     crit = max(por_c, key=lambda k: sum(por_c[k]))
     disp = gc.altura_bomba(cat, q_t)
+    # presión del agua caliente hasta el último local, desde la reductora; sin el depósito ni el ramal del local, que no tienen dato
+    suyos = [t for t in tramos if t.red in (ACS, AFS) and t.l_h and t.codigo[4] in "FC"]
+    v34 = qc_acs / 0.314                                 # valvulería de 3/4", 20 mm de paso
+    baja = sum(t.dp_mbar for t in suyos) / 10 + (a["k_retencion"] + 2 * a["k_llave"]) * v34 ** 2 / 2
+    sube = (a["alto_ac"] - a["alto_af"]) / 1000 * 9.81
+    tubo_acs = {"l_s_instalado": qi_acs, "l_s": qc_acs, "d": a["d_acs"], "v_ms": gc.velocidad(red["tubos"][a["d_acs"]], qc_acs * 3600) if qc_acs else 0.0, "dp_kPa": baja, "kPa_final": a["p_reductora_kPa"] - baja - sube,
+                "humedos": humedos}
     c = {"q_agua_W": q_agua, "q_salas_W": q_salas, "t_ida": t_ida, "t_retorno": t_ret, "caudal_l_h": q_t, "acs": acs, "maquina": maq, "compara": compara, "por_colector": por_c, "critico": crit,
-         "dp_kPa": sum(por_c[crit]) / 10, "disponible_kPa": disp, "vaso": ve, "volumen": vaso, "t_exterior": a["t_exterior"], "horas_acs": acs["kWh_dia"] / maq["P_menos7_kW"],
+         "dp_kPa": sum(por_c[crit]) / 10, "disponible_kPa": disp, "vaso": ve, "volumen": vaso, "t_exterior": a["t_exterior"], "horas_acs": deposito["h_dia"], "deposito": deposito, "tubo_acs": tubo_acs,
          "acs_lejos": lejos, "locales": locales, "retorno_acs": ret, "ajustes": a}
     out = Generador("BC1", "Bomba de calor y red general", g["planta"], ob.piezas, tramos, c, {"fuente": f"{cat['fuente']} {red['fuente']}"}, id=g["id"])
     out.materiales = materiales(out, red, a)
@@ -611,18 +625,19 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
 
 
 def _agua_caliente(vs, L, ac, a) -> tuple:
-    """(locales con agua caliente por el orden en que los sirve el tubo del pasillo, los que quedan a más de 15 m de tubo). La distancia es la del tubo, no
+    """(locales con agua caliente por el orden en que los sirve el tubo del pasillo, los que quedan a más de 15 m de tubo, todos). La distancia es la del tubo, no
     en línea recta: hasta el centro de su mueble (o del local), con la bajada al grifo."""
-    out = []
+    out, dichos = [], {k.strip().lower(): v for k, v in a["aparatos"].items()}
     for z in {z.id: z for v in vs for z in v.zonas if z.sala.lower().startswith(HUMEDOS)}.values():
         c = [L((*p, z.z)) for p in (z.muebles[0] if getattr(z, "muebles", None) else z.contorno)]
         q = [sum(p[i] for p in c) / len(c) for i in (0, 1)]
         y = min(L((*p, z.z))[1] for p in z.contorno) + a["entra_local"]
         m = (a["alto_ac"] - ac[2]) + abs(y - ac[1]) + abs(q[1] - y) + abs(q[0] - ac[0]) + a["alto_ac"] - a["grifo"]
-        out.append({"sala": z.sala, "y": y, "m": m / 1000})
+        q_ls, aps = gc.caudal_instalado(z.sala, dichos.get(z.sala.lower()))
+        out.append({"sala": z.sala, "y": y, "m": m / 1000, "l_s": q_ls, "aparatos": aps, "supuesto": z.sala.lower() not in dichos})
     lejos = [(x["sala"], x["m"]) for x in out if x["m"] >= a["acs_retorno_m"]]
     sirve = sorted((x for x in out if x["y"] > a["bomba_retorno"] + 300), key=lambda x: x["y"])
-    return sirve, (lejos if sirve else [])
+    return sirve, (lejos if sirve else []), out
 
 
 def _cara(g: dict, s: Pt) -> float:
@@ -711,15 +726,44 @@ def _n(x: float, d: int = 1) -> str:
     return iv.fijo(x, d)
 
 
+def _veredicto(d: dict) -> str:
+    """Cumple o no el depósito, y por cuánto."""
+    if not d["cumple"]:
+        return f"NO CUMPLE, le faltan {_n(-d['margen_kWh'], 2)} kWh"
+    return "cumple al límite, sin margen" if d["margen_kWh"] < 0.1 else f"cumple, con {_n(d['margen_kWh'], 2)} kWh de margen"
+
+
 def _avisos(g: Generador, vs, cat, ext, datos, L, cont) -> List[str]:
     """Lo que tiene que saber quien proyecta: por qué esa máquina, lo que va justo y lo que falta."""
     c, m = g.calculo, g.calculo["maquina"]
     out = [f"La situación de {g.codigo} y UI1 y el recorrido de la red son una PROPUESTA: tubo por el techo del pasillo, con falso techo (HIPÓTESIS)."]
-    pide = c["compara"][0]["pide_kWh"]
+    t24 = lambda f: f"{f['ref']}, {_n(f['h_suelo'])} h de suelo y {_n(f['h_acs'])} de ACS" + ("" if f["basta"] else ", no llega")          # noqa: E731
     out.append(f"Máquina: a {_n(c['t_exterior'], 0)} °C el agua del suelo lleva {_n(c['q_agua_W'] / 1000)} kW ({_n(c['q_salas_W'] / 1000)} de las salas y el resto hacia abajo) y el ACS pide "
-               f"{_n(c['acs']['kWh_dia'])} kWh al día: {_n(pide, 0)} kWh. " + "; ".join(f"{f['ref']} da {_n(f['da_kWh'], 0)}" + ("" if f["basta"] else ", no llega") for f in c["compara"]) + ".")
-    if m["P_menos7_kW"] * 24 < pide:
-        out.append(f"{m['ref']} no llega: el resto lo pondría la resistencia de apoyo RE1.")
+               f"{_n(c['acs']['kWh_dia'])} kWh al día. En las 24 h del día de proyecto: " + "; ".join(t24(f) for f in c["compara"]) + ".")
+    f = next(f for f in c["compara"] if f["ref"] == m["ref"])
+    if not f["basta"]:
+        falta = (f["h_dia"] - 24) * m["P_menos7_kW"]
+        out.append(f"{m['ref']} no llega: ese día faltan {_n(f['h_dia'] - 24)} h de máquina, {_n(falta, 0)} kWh, que pondría la resistencia de apoyo RE1, de {_n(cat['interior']['resistencia_kW'], 0)} kW"
+                   + (f". El retorno de ACS pierde {_n(c['acs']['kWh_retorno'])} kWh al día: con su bomba por horario, falta menos" if c["retorno_acs"] else "") + ".")
+    d, t = c["deposito"], c["tubo_acs"]
+    tope = f"cumple con la sonda a {_n(d['sonda_max'] * 100, 0)} % de la altura o más abajo" if d["sonda_max"] else "no cumple con la sonda a ninguna altura"
+    out.append(f"Depósito de ACS por la UNE-EN 12831-3: {_veredicto(d)}. La altura de la sonda es una HIPÓTESIS "
+               f"({_n(d['sonda'] * 100, 0)} %): {tope}. PENDIENTE de Panasonic. Lleno da {_n(d['l_grifo_lleno'], 0)} l de agua a {_n(c['ajustes']['t_grifo'], 0)} °C, y {_n(d['l_grifo_arranca'], 0)} l "
+               "cuando vuelve a calentar. La norma reparte el agua por horas: dos bañeras seguidas piden más.")
+    tope = cat["interior"].get("recarga_max_min") or math.inf
+    if d["recarga_min"] > tope:
+        out.append(f"La recarga más larga del depósito dura {d['recarga_min']} min, y la máquina sale de fábrica con un tope de {tope}: subirlo en su mando, o volverá a calefacción con el depósito a medias.")
+    sup = [x for x in t["humedos"] if x["supuesto"]]
+    if sup:
+        out.append("Aparatos con agua caliente supuestos (HIPÓTESIS): " + "; ".join(f"{x['sala']}, {' y '.join(x['aparatos'])}" for x in sup) + ". De ellos sale el caudal del ACS; se cambian en la propiedad AparatosACS.")
+    if t["humedos"]:
+        if not 0.5 <= t["v_ms"] <= 3.5:
+            out.append(f"El agua caliente va a {_n(t['v_ms'], 2)} m/s, fuera de los 0,5 a 3,5 m/s de la UNE 149201.")
+        out.append(f"Presión del agua caliente: con 3,5 bar en la reductora llegan {_n(t['kPa_final'], 0)} kPa al final de la ida, sin contar lo que pierde el depósito (PENDIENTE de Panasonic) ni el ramal del local. "
+                   "La UNE 149201 pide 100 kPa en el grifo. Falta la presión de la red.")
+    fuera_ = [x["sala"] for x in t["humedos"] if c["retorno_acs"] and x["sala"] not in [y["sala"] for y in c["locales"]]]
+    if fuera_:
+        out.append(f"{', '.join(fuera_)}: su agua caliente cuenta en el caudal, pero queda antes de la primera te; su ramal hay que trazarlo aparte.")
     if c["disponible_kPa"] is None:
         out.append(f"El caudal ({_n(c['caudal_l_h'], 0)} l/h) se sale de la curva de la bomba de la máquina.")
     elif c["dp_kPa"] > c["disponible_kPa"]:
@@ -792,7 +836,9 @@ def filas_calculo(g: Generador) -> List[tuple]:
     crit = c["por_colector"][c["critico"]]
     return [("Máquina", f"{m['ref']}, {_n(m['P_menos7_kW'], 0)} kW a {_n(c['t_exterior'], 0)} °C"), ("Calor que lleva el agua del suelo", f"{_n(c['q_agua_W'] / 1000)} kW ({_n(c['q_salas_W'] / 1000)} de las salas)"),
             ("Ida y retorno", f"{_n(c['t_ida'])} y {_n(c['t_retorno'])} °C"), ("Caudal", f"{_n(c['caudal_l_h'], 0)} l/h ({_n(c['caudal_l_h'] / 60)} l/min)"),
-            ("ACS", f"{acs['dormitorios']} dormitorios, {_n(acs['personas'], 0)} personas, {_n(acs['l_dia'], 0)} l/día a 60 °C"), ("Calor del ACS", f"{_n(acs['kWh_dia'])} kWh/día, unas {_n(c['horas_acs'])} h de máquina" + (f", con {_n(acs['kWh_retorno'])} del retorno" if c["retorno_acs"] else "")),
+            ("ACS", f"{acs['dormitorios']} dormitorios, {_n(acs['personas'], 0)} personas, {_n(acs['l_dia'], 0)} l/día a 60 °C"), ("Calor del ACS", f"{_n(acs['kWh_dia'])} kWh/día, {_n(c['horas_acs'])} h de máquina" + (f", con {_n(acs['kWh_retorno'])} del retorno" if c["retorno_acs"] else "")),
+            ("Depósito de ACS, UNE-EN 12831-3", f"{_veredicto(c['deposito'])}, sobre un mínimo de {_n(c['deposito']['minimo_kWh'], 1)}, con la sonda a {_n(c['deposito']['sonda'] * 100, 0)} % (HIPÓTESIS); recarga de {c['deposito']['recarga_min']} min"),
+            ("Tubo de ACS, UNE 149201", f"{_n(c['tubo_acs']['l_s_instalado'], 2)} l/s instalados, {_n(c['tubo_acs']['l_s'], 2)} de cálculo; Ø{c['tubo_acs']['d']} a {_n(c['tubo_acs']['v_ms'], 2)} m/s; {_n(c['tubo_acs']['dp_kPa'], 0)} kPa hasta el final"),
             *([("Retorno de ACS", f"{_n(c['retorno_acs']['l_h'], 0)} l/h en Ø{c['retorno_acs']['d']}; la bomba, {_n(c['retorno_acs']['dp_kPa'])} kPa más su válvula de retención")] if c["retorno_acs"] else []),
             (f"Pérdida hasta {c['critico']}, el peor", f"{_n(crit[0] / 10)} kPa de red + {_n(crit[1] / 10)} de colector y circuito = {_n(c['dp_kPa'])} kPa"),
             ("Bomba de la máquina", f"{_n(c['disponible_kPa'], 0)} kPa disponibles" if c["disponible_kPa"] else "Fuera de su curva"),

@@ -42,12 +42,42 @@ def test_acs_segun_el_cte():
 
 
 def test_la_maquina_puede_con_el_dia_entero():
-    assert gc.elige(PANA, 14400, 9.1)[0]["ref"] == "WH-WXG16ME8"
-    assert gc.elige(PANA, 11000, 9.1)[0]["ref"] == "WH-WXG12ME8"
-    m, filas = gc.elige(PANA, 40000, 9.1)
+    assert gc.elige(PANA, 14400, gc.acs(4))[0]["ref"] == "WH-WXG16ME8"
+    assert gc.elige(PANA, 10000, gc.acs(4))[0]["ref"] == "WH-WXG12ME8"
+    m, filas = gc.elige(PANA, 40000, gc.acs(4))
     assert m["ref"] == "WH-WXG16ME8" and not any(f["basta"] for f in filas)
     for m in PANA["maquinas"]:                            # las dos se pueden dibujar
         assert len(m["medidas_mm"]) == 3 and m["pagina"]
+
+
+def test_deposito_de_acs_une_en_12831_3():
+    """Energías hechas a mano con las fórmulas de la norma; y el sentido de cada dato."""
+    d = gc.deposito_acs(185, 16, 75, gc.acs(4))
+    k = 185 * 0.96 * 1.163 / 1000
+    assert d["lleno_kWh"] == pytest.approx(k * 50) and d["arranca_kWh"] == pytest.approx(k * 25) and d["minimo_kWh"] == pytest.approx(k * 0.75 * 32)
+    assert gc.acs(4)["kWh_deposito"] == pytest.approx(0.11 * 200 ** 0.5 * 40 / 45)
+
+    def m(litros=185, kw=16, ret=6.5, **a):
+        return gc.deposito_acs(litros, kw, 75, gc.acs(4, a), ret, a)
+    assert m(sonda=0.3)["margen_kWh"] > 1 > m()["margen_kWh"] and not m(sonda=0.6)["cumple"] and not m(t_acs=52.0)["cumple"]
+    assert m()["h_dia"] > m(ret=0)["h_dia"] and m(kw=12)["h_dia"] > m()["h_dia"]
+    # en régimen, lo que mete la máquina es lo que sale: agua, depósito y retorno
+    assert 1.2 < m()["h_dia"] < 4 and gc.sonda_mas_alta(185, 16, 75, gc.acs(4), 6.5) in (0.45, 0.5)
+    assert not gc.deposito_acs(185, 1, 75, gc.acs(6), 20)["cumple"]                  # una máquina ridícula no llega, y termina
+
+
+def test_caudal_del_acs_une_149201():
+    assert gc.caudal_instalado("Baño 1", ["Lavabo", " ducha"]) == (pytest.approx(0.165), ("lavabo", "ducha"))
+    assert gc.caudal_instalado("Cocina")[0] == pytest.approx(0.2)
+    with pytest.raises(ValueError):
+        gc.caudal_instalado("Baño", ["jacuzzi"])
+    assert gc.caudal_calculo(0.73) == pytest.approx(0.682 * 0.73 ** 0.45 - 0.14) and gc.caudal_calculo(0) == 0
+    assert all(gc.caudal_calculo(q) <= q for q in (0.03, 0.1, 0.5, 2))
+    t = UPO["tubos"]["25"]                                # la fórmula de la norma y la tabla de Uponor, de acuerdo
+    for q in (1000, 1700):
+        assert gc.mbar_m_formula(t, q, 60) == pytest.approx(gc.mbar_m(t, q, 60, UPO["factor_60C"]), rel=0.15)
+    assert gc.diametro_acs(UPO, 0.45) == "25" and gc.diametro_acs(UPO, 0.8) == "32"
+    assert gc.retorno_acs(UPO, "32", 20, 20, l_h_ida=3600)["l_h"] == 360
 
 
 def test_diametro_perdida_y_bomba():
@@ -106,6 +136,7 @@ def test_retorno_de_acs(casa):
     assert set(lejos) == {"Baño 1", "Cocina"} and all(m >= 15 for m in lejos.values()) and lejos["Baño 1"] > 20
     assert gc.d_int(UPO["tubos"][r["d"]]) >= 16 and r["l_h"] == 250 and r["caida_C"] < 3
     assert g.calculo["acs"]["kWh_dia"] == pytest.approx(gc.acs(4)["kWh_dia"] + r["kWh_dia"])
+    assert g.calculo["horas_acs"] > 1
     # el agua da la vuelta entera: del depósito a la última te, a la bomba y otra vez al depósito
     q = {x.codigo: x.conecta for p in g.piezas for x in p.puertos}
     p, vistos, pasa = "UI1.AC", [], {"TE1.94.A": "TE1.94.C", "TE1.91.C": "TE1.91.B"}
@@ -118,6 +149,20 @@ def test_retorno_de_acs(casa):
     assert g.pieza("BR1").medicion == 1 and "circulador|acs" in {m.tipo for m in g.materiales}
     corto = gn.generador({**SITIO, "acs_retorno_m": 50.0}, vs)                       # cerca: ni retorno ni bomba
     assert corto.calculo["retorno_acs"] is None and not [p for p in corto.piezas if p.codigo == "BR1"] and iv.revisa(vs + [corto]) == []
+    gn.generador(SITIO, vs)
+
+
+def test_agua_caliente_dimensionada(casa):
+    _, vs, g = casa
+    c, q = g.calculo, {t.codigo[4:]: t.l_h for t in g.tramos}
+    assert q["C02"] == pytest.approx(c["tubo_acs"]["l_s"] * 3600) and q["C02"] > q["C03"] > q["C04"] > q["H01"] > 0 and q["F04"] == q["C02"]
+    assert 0.5 <= c["tubo_acs"]["v_ms"] <= 2 and c["tubo_acs"]["kPa_final"] > 100
+    txt = " ".join(g.avisos)
+    assert "AparatosACS" in txt and "UNE-EN 12831-3" in txt and "sonda" in txt
+    otra = gn.generador({**SITIO, "sonda": 0.3, "aparatos": {"Baño 1": ["ducha"], "baño 2": ["lavabo", "ducha"], "Cocina": ["fregadero"]}}, vs)
+    assert otra.calculo["tubo_acs"]["l_s_instalado"] == pytest.approx(0.365) and "AparatosACS" not in " ".join(otra.avisos)
+    gordo = gn.generador({**SITIO, "d_acs": "32"}, vs)    # con otro diámetro, todo sigue unido
+    assert iv.revisa(vs + [gordo]) == []
     gn.generador(SITIO, vs)
 
 

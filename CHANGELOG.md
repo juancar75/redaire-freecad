@@ -49,6 +49,9 @@
     la ida y el retorno hasta cada colector y calcula diámetro, pérdida, aislamiento (RITE), agua, vaso (UNE 100155) y bomba. Panasonic T-CAP serie M
     y tubo Uponor. Tres láminas (planta, detalle y esquema de principio), DXF, tablas, capítulo propio en el BC3 e IFC, con los mismos códigos. Lo
     que el fabricante no publica sale PENDIENTE. Prueba en FreeCAD real: `generador_real.py`.
+  - **Depósito y tubo de ACS por norma** (Juancar subió las dos). UNE-EN 12831-3: el depósito se comprueba minuto a minuto, con el perfil L del Reglamento
+    (UE) 814/2013 y los litros del CTE, y de ahí salen las horas de máquina; la bomba de calor se elige sumando horas de suelo y de ACS. UNE 149201: caudal
+    de cálculo, velocidad y pérdida de cada tramo. Propiedades nuevas: temperatura del ACS, altura de la sonda y aparatos de cada local.
   - **Retorno de ACS** (CTE DB-HS 4) cuando algún grifo queda a 15 m o más de tubo del depósito: ida por el pasillo con una te en cada baño y en la cocina,
     retorno, bomba con su cable, retención y llaves; lo que pierde el anillo cuenta al elegir la máquina.
 
