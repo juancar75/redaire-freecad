@@ -1,5 +1,12 @@
 # Cambios de RedIFC (RedAire y RedAgua)
 
+## Sin publicar
+
+- **Sectores de incendio posibles** (Juancar: «que me ubicara los sectores de incendio posibles»): `core/sectores.py` propone
+  desde los recintos, puertas y plazas del plano los sectores, los locales de riesgo especial, las escaleras y los vestíbulos,
+  con su EI (CTE DB-SI, SI 1 y SI 3) y lo que queda en duda. Es una propuesta que valida el técnico. Solo el cálculo: aún no
+  tiene botón.
+
 ## 0.188.0 — 2026-12-31
 
 - **Todos los datos del cálculo en el IFC** (Juancar: «hacer el IFC con los datos de los circuitos, pérdida de carga,
