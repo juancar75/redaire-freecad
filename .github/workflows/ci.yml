@@ -27,6 +27,7 @@ jobs:
       - name: Dependencias
         run: pip install pytest pyflakes PySide6 ifcopenshell ifctester
       - name: Errores de código
+        shell: bash            # en Windows, PowerShell no desarrolla el asterisco
         run: python -m pyflakes redaire redagua/*.py redagua/core redagua/gui redgas installer
       - name: Pruebas
         env:
