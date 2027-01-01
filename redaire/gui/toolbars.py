@@ -14,7 +14,7 @@ PROFILES = {
 #: barras comunes a todos los perfiles (las de cada perfil van entre Edificio y Documentos)
 COMMON_TOP = [("RedAire · Inicio", ["RedAire_WhatsThis", "RedAire_Start", "RedAire_CheatSheet", "RedAire_Assistant"]), ("RedAire · Edificio", ["RedAire_Ambiente", "RedAire_Floors", "RedAire_Structure", "RedAire_Organizer", "RedAire_Components", "RedAire_Library"])]
 COMMON_BOTTOM = [
-    ("RedAire · Documentos", ["RedAire_AllDocs", "RedAire_Report", "RedAire_Labels", "RedAire_Text", "RedAire_Dimension", "RedAire_Sheet", "RedAire_CutLine", "RedAire_ExportView",
+    ("RedAire · Documentos", ["RedAire_AllDocs", "RedAire_Report", "RedAire_Labels", "RedAire_Text", "RedAire_Dimension", "RedAire_Sheet", "RedAire_Joint", "RedAire_CutLine", "RedAire_ExportView",
                               "RedAire_Workshop", "RedAire_ExportBC3"]),
     ("RedAire · BIM", ["RedAire_BIM", "RedAire_IFC"]),
 ]
@@ -56,7 +56,7 @@ BY_AMBIENTE = {
                                                            "RedAire_Warnings", "RedAire_FireDampers",
                                                            "RedAire_FireDamper",
                                                            "RedAire_Silencer", "RedAire_Noise"]),
-                      ("RedAire · Documentos zonas comunes", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet",
+                      ("RedAire · Documentos zonas comunes", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet", "RedAire_Joint",
                                                              "RedAire_ExportBC3"])],
 }
 # climatización (oficinas, residencias, viviendas) y ventilación de viviendas: como zonas comunes, solo lo que
@@ -69,7 +69,7 @@ _CLIMA = [("RedAire · Trazado climatización", ["RedAire_Guide", "RedAire_Clima
                                                 "RedAire_Balance", "RedAire_FireDampers", "RedAire_FireDamper",
                                                 "RedAire_Clash", "RedAire_Simulate", "RedAire_Thermal",
                                                 "RedAire_Noise"]),
-          ("RedAire · Documentos climatización", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet",
+          ("RedAire · Documentos climatización", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet", "RedAire_Joint",
                                                   "RedAire_ExportBC3"])]
 #: ambientes de climatización (comparten barras, pasos y menú)
 CLIMAS = ("clima_oficinas", "clima_residencias", "clima_viviendas", "clima_gimnasio", "clima_colegio")
@@ -82,7 +82,7 @@ BY_AMBIENTE["ventilacion_viviendas"] = [
                                        "RedAire_Branch", "RedAire_RoofRiser", "RedAire_Place"]),
     ("RedAire · Calcular ventilación", ["RedAire_Calculate", "RedAire_Results", "RedAire_Warnings",
                                         "RedAire_FireDampers", "RedAire_FireDamper", "RedAire_Noise"]),
-    ("RedAire · Documentos ventilación", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet", "RedAire_ExportBC3"])]
+    ("RedAire · Documentos ventilación", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet", "RedAire_Joint", "RedAire_ExportBC3"])]
 # as-built de garaje: la red sale del DWG; luego, lo del garaje que aplica (datos, comprobar, CFD) y editar la red
 BY_AMBIENTE["asbuilt_garaje"] = [
     ("RedAire · As-built", ["RedAire_Guide", "RedAire_AsBuiltLayers", "RedAire_AsBuiltBuild", "RedAire_AsBuiltAlign",
@@ -92,7 +92,7 @@ BY_AMBIENTE["asbuilt_garaje"] = [
                                    "RedAire_GarageCheck", "RedAire_GarageZones", "RedAire_GarageCFD"]),
     ("RedAire · Modificar as-built", ["RedAire_Route", "RedAire_Branch", "RedAire_Place", "RedAire_Terminal",
                                       "RedAire_LockSize", "RedAire_Query", "RedAire_Results"]),
-    ("RedAire · Documentos as-built", ["RedAire_Report", "RedAire_ExportBC3", "RedAire_Labels", "RedAire_IFC"])]
+    ("RedAire · Documentos as-built", ["RedAire_Report", "RedAire_ExportBC3", "RedAire_Labels", "RedAire_Joint", "RedAire_IFC"])]
 #: barras que sobran en un ambiente (garaje: sin UTA, fancoils ni recuperadores)
 HIDE_IN_AMBIENTE = {
     "garaje": ["RedAire · Trazado", "RedAire · Climatización"],

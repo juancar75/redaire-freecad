@@ -1,5 +1,14 @@
 # Cambios de RedIFC (RedAire y RedAgua)
 
+## 0.191.0 — 2027-01-01
+
+- **Plano conjunto con la arquitectura en gris** (Juancar: «si los planos de arquitectura vienen con colores, ¿los puedo poner en
+  un color apagado para que las instalaciones se vean?»): botón nuevo en Documentos y en RedAgua.
+  - Por cada planta, un DXF y un PDF: el plano de arquitectura en gris, venga de DXF, DWG, PDF o IFC, y encima las instalaciones
+    de todos los bancos, cada sistema en su color y con leyenda.
+  - Se eligen plantas, sistemas, colores, tono de gris, papel y escala. Dos sistemas nunca salen con el mismo color de fábrica.
+  - El archivo del arquitecto no se modifica.
+
 ## 0.188.0 — 2026-12-31
 
 - **Todos los datos del cálculo en el IFC** (Juancar: «hacer el IFC con los datos de los circuitos, pérdida de carga,

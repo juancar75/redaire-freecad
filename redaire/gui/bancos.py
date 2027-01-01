@@ -9,7 +9,7 @@ pero solo se modifica desde el suyo.
 * Con uno de los tres bancos activo, lo de otro no se deja seleccionar (``Candado``): en FreeCAD borrar, mover o
   cambiar propiedades parte de la selección. No se guarda nada en el proyecto. En los demás bancos no actúa.
 
-Botones propios de RedAgua y RedGas: Inicio, Plantas y Buscar actualizaciones.
+Botones propios de RedAgua y RedGas: Inicio, Plantas, Plano conjunto y Buscar actualizaciones.
 """
 from __future__ import annotations
 
@@ -146,6 +146,21 @@ class CmdPlantas:
         floors.start()
 
 
+class CmdConjunto:
+    """Plano conjunto de todos los bancos: el mismo de RedAire (gui/conjunto.py)."""
+
+    def GetResources(self):
+        return {"Pixmap": os.path.join(_ICONS, "RedAire_Joint.svg"), "MenuText": "Plano conjunto (arquitectura en gris)",
+                "ToolTip": "Por cada planta, un DXF y un PDF con la arquitectura en gris y las instalaciones de RedAire y RedAgua en color"}
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        from .conjunto import dialogo
+        dialogo(App.ActiveDocument)
+
+
 class CmdActualizar:
     """Busca una versión nueva. RedAire, RedAgua y RedGas se instalan y actualizan juntos."""
 
@@ -248,7 +263,7 @@ def poner_candado():
 def register(banco) -> list:
     """Registra los botones de un banco y devuelve sus nombres, en el orden de la barra."""
     cmds = {f"{banco.NOMBRE}_Inicio": CmdInicio(banco), f"{banco.NOMBRE}_Plantas": CmdPlantas(),
-            f"{banco.NOMBRE}_Actualizar": CmdActualizar()}
+            f"{banco.NOMBRE}_Conjunto": CmdConjunto(), f"{banco.NOMBRE}_Actualizar": CmdActualizar()}
     for name, cmd in cmds.items():
         Gui.addCommand(name, cmd)
     return list(cmds)

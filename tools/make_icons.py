@@ -355,6 +355,13 @@ ICONS["RedAire_Sheet"] = svg(
     + '<path d="M22 22l4 4-4 4" fill="none" stroke="#1667b8" stroke-width="1.8"/>'
     + f'<path d="M34 38h20v8H34zM34 42h20M44 38v8" fill="#fff" stroke="{INK}" stroke-width="1.4"/>'
     + badge("pdf"))
+ICONS["RedAire_Joint"] = svg(
+    paper(4, 8, 56, 44)
+    + '<path d="M10 14h44v32H10zM10 30h16M34 14v12M34 36v10" fill="none" stroke="#b4bcc4" stroke-width="2.4"/>'
+    + '<path d="M14 21h34" fill="none" stroke="#1667b8" stroke-width="3.4"/>'
+    + '<path d="M18 21v19h14" fill="none" stroke="#d02018" stroke-width="2.6"/>'
+    + '<path d="M44 21v14" fill="none" stroke="#1f9a55" stroke-width="2.6"/>'
+    + badge("pdf"))
 ICONS["RedAire_Workshop"] = svg(
     f'<path d="M6 40l16-26h28l-16 26z" fill="url(#st)" stroke="{INK}" stroke-width="2" stroke-linejoin="round"/>'
     + f'<path d="M6 40v8h28l16-26v-8" fill="#8ea2b4" stroke="{INK}" stroke-width="2" stroke-linejoin="round"/>'
@@ -435,7 +442,7 @@ GROUPS = [
     ("Climatización", ["RedAire_Diffuser", "RedAire_Flex", "RedAire_Fancoil", "RedAire_Recovery"]),
     ("Cálculo", ["RedAire_Calculate", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Results",
                  "RedAire_Query", "RedAire_Warnings", "RedAire_Balance", "RedAire_Clash", "RedAire_FireDampers"]),
-    ("Documentos", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet", "RedAire_CutLine", "RedAire_ExportView", "RedAire_Workshop",
+    ("Documentos", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet", "RedAire_Joint", "RedAire_CutLine", "RedAire_ExportView", "RedAire_Workshop",
                     "RedAire_ExportBC3"]),
     ("BIM", ["RedAire_BIM", "RedAire_IFC"]),
     ("Otros", ["RedAire_CheatSheet", "RedAire_Help", "RedAire_Update", "RedAire_Demo"]),

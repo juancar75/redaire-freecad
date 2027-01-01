@@ -53,8 +53,9 @@ def content(sheet) -> bytes:
     """Flujo de contenido de la página (coordenadas en mm, con la matriz de cambio a puntos)."""
     out: List[bytes] = [f"{MM:.6f} 0 0 {MM:.6f} 0 0 cm 1 J 1 j".encode()]
     cur = None
+    propios = getattr(sheet, "estilos", None) or {}
     for p in sheet.prims:
-        lw, (r, g, b), dash = _style(p.layer)
+        lw, (r, g, b), dash = propios.get(p.layer) or _style(p.layer)
         if p.kind in ("line", "poly"):
             key = (lw, r, g, b, dash)
             if key != cur:

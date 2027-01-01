@@ -676,6 +676,18 @@ en las coordenadas del plano de arquitectura (insértalo como referencia en el o
 RA_*, con **marcas cortas** junto a cada elemento y la **leyenda aparte** (conductos, terminales y una tabla de
 garaje, equipos y accesorios con marcas y unidades). Los montantes salen en la tabla de conductos.
 
+**Plano conjunto (arquitectura en gris)** (barra Documentos; también en RedAgua): por cada planta, un DXF y un PDF con el plano
+de arquitectura en gris y encima las instalaciones de todos los sistemas, cada uno en su color y con leyenda.
+- **Qué eliges**: plantas, sistemas, el color de cada uno (se recuerda), el gris (claro, medio u oscuro), papel, escala y si
+  salen los textos del plano.
+- **El plano de base** puede ser DXF, DWG, PDF o IFC. Salen las capas que se ven en la planta (*Capas…* en el panel Plantas). De un
+  IFC sale la planta cortada a la altura elegida al cargarlo. El archivo original no se toca.
+- **DXF**: en milímetros y en las coordenadas del plano de arquitectura. Ya lleva la arquitectura dentro, en capas que empiezan
+  por ARQ_. Para cambiar el gris, cambia el color de esas capas. Los rótulos van en capas aparte, acabadas en _TXT.
+- **Al imprimir el DXF**, usa una tabla de plumillas en color (acad.ctb). Con monochrome.ctb el gris sale negro.
+- **No salen** los sombreados, las cotas ni las curvas spline o elipses del plano de arquitectura; si hay de estas últimas, avisa.
+- En planta van la medida de cada conducto y el nombre de los equipos. El resto de datos está en los planos de cada sistema.
+
 **Exportar IFC** (R, I): el cuadro enseña lo que va a salir (tramos, montantes, pantalones, tramos con medida
 bloqueada, piezas, terminales, ventiladores, silenciadores, detección, cuadros, admisión natural, zonas y
 estructura) y si quieres las zonas de garaje como **IfcSpace** y las vigas y pilares dibujados en RedAire (los

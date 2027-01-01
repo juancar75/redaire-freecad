@@ -40,6 +40,7 @@ class Text:
     text: str
     pos: Pt
     height: float = 0.0
+    angle: float = 0.0                 # grados, en el plano
 
 
 @dataclass
@@ -393,7 +394,8 @@ def _text(dwg: Drawing, etype: str, g, d: dict, layer: str, t: _T) -> None:
     cx = x + dx * math.cos(rot) - dy * math.sin(rot)
     cy = y + dx * math.sin(rot) + dy * math.cos(rot)
     k = math.hypot(t.m[0], t.m[1]) or 1.0
-    dwg.texts.append(Text(layer, txt, t((cx, cy)), h * k))
+    u, o = t((math.cos(rot), math.sin(rot))), t((0.0, 0.0))
+    dwg.texts.append(Text(layer, txt, t((cx, cy)), h * k, math.degrees(math.atan2(u[1] - o[1], u[0] - o[0]))))
 
 
 def _record_insert(dwg: Drawing, name: str, layer: str, d: dict, t: _T, before: Dict[str, int], depth: int) -> None:
