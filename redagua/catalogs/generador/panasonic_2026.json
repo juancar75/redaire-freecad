@@ -11,7 +11,7 @@
                "libre_mm": {"detras": 300, "delante": 1000}, "zona_R290_mm": {"delante_detras": 2200, "ancho": 3200}},
   "interior": {"nombre": "Aquarea All in One serie M, 185 l, resistencia de 9 kW", "ref": "WH-ADC0316M9E82", "pagina": 24, "medidas_mm": [599.2, 602, 1642], "peso_kg": 89,
                "electrica": "Trifásica; protección de 20 A y cable de 5 x 1,5 mm² (manual de servicio): a comprobar por el proyecto eléctrico",
-               "acs_l": 185, "acs_bruto_l": 200, "serpentin_m2": 1.8, "t_carga_max": 75, "recarga_max_min": 60, "scop_acs": 2.85, "vaso_l": 10, "precarga_bar": 1.0, "agua_propia_l": 5, "agua_max_l": 200, "caudal_prueba_l_min": 25, "resistencia_kW": 9,
+               "acs_l": 185, "acs_bruto_l": 200, "serpentin_m2": 1.8, "t_carga_max": 75, "recarga_max_min": 60, "scop_acs": 2.85, "vaso_l": 10, "precarga_bar": 1.0, "seguridad_cierra_bar": 2.8, "agua_propia_l": 5, "agua_max_l": 200, "caudal_prueba_l_min": 25, "resistencia_kW": 9,
                "fondo_puertos_mm": 62.8, "puertos": {"RG": 74.6, "IG": 146.6, "IB": 218.6, "RB": 290.6, "AF": 488.1, "AC": 541.4}, "alto_puertos_mm": {"RG": 65, "IG": 115, "IB": 65, "RB": 115, "AF": 65, "AC": 115},
                "medida": "R 1 1/4\"", "medida_acs": "R 3/4\"", "libre_mm": {"lados": 100, "delante": 700, "encima": 350},
                "nota": "lleva dentro el depósito de ACS, la válvula de tres vías, la resistencia de apoyo y un vaso de 10 l; Panasonic dice que no necesita depósito de inercia (tarifa 2026, pág. 22)"},

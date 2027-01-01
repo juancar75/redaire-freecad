@@ -395,7 +395,7 @@ def _generador(a: _Archivo, g) -> None:
     datos = {"Circuito": "BC1", "Caudal_total_l_h": round(c["caudal_l_h"], 1), "Terminal_critico": c["critico"], "DP_red_kPa": round(c["por_colector"][c["critico"]][0] / 10, 2),
              "DP_critico_kPa": round(c["dp_kPa"], 2), "Presion_disponible_kPa": round(c["disponible_kPa"], 1) if c["disponible_kPa"] else PENDIENTE,
              "Longitud_total_m": round(sum(t.metros for t in g.tramos if t.red == "Agua"), 2), "Potencia_W": round(c["q_agua_W"], 1), "Temp_ida_C": round(c["t_ida"], 1),
-             "Temp_retorno_C": round(c["t_retorno"], 1), "Agua_total_l": round(vo["total"], 1), "Vaso_UNE_100155_l": round(ve["une_l"], 2), "Vaso_fabricante_l": round(ve["fabricante_l"], 2),
+             "Temp_retorno_C": round(c["t_retorno"], 1), "Agua_total_l": round(vo["total"], 1), "Vaso_UNE_100155_l": round(ve["une_l"], 2), "Vaso_UNE_EN_12828_l": round(ve["en_12828_l"], 2), "Vaso_fabricante_l": round(ve["fabricante_l"], 2),
              "Volumen_minimo_maquina_l": PENDIENTE, "Fuente_coeficientes": "Tablas de Uponor", "Aviso": f"Cálculo según {gcalc.NORMAS}. Situación y recorrido, propuesta."}
     s1 = a.ent("IfcDistributionSystem", "BC1 · Red general de calefacción", "sistema", g.id, "red")
     s2 = a.ent("IfcDistributionSystem", "BC1 · Agua caliente sanitaria", "sistema", g.id, "acs")

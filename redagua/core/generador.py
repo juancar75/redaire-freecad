@@ -272,7 +272,9 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
         if sen > 0:
             tramo("I01", "VA1.B", "VC3.A", d_e, q_t, pts, circula=todos, corte=s_f)
         else:
-            tramo("R01", "VC4.B", "VA2.A", d_e, q_t, pts[::-1], circula=todos, corte=total - s_f)
+            pts[-1] = u_                                 # sin llave: el camino a la válvula de seguridad y al vaso no se puede cerrar (UNE-EN 12828)
+            total = _largo(pts)
+            tramo("R01", "UI1.RB", "VA2.A", d_e, q_t, pts[::-1], circula=todos, corte=total - s_f)
     # ida: de la unidad interior al colector más lejano
     pos_te: Dict[str, tuple] = {}
     ini, de = [(xi, ui["IG"][1], ui["IG"][2] + dv), (xi, ui["IG"][1], zi)], "VC1.B"
@@ -505,16 +507,15 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     inline("VC1", "llave|1 1/4", "Llave de corte de la ida general", ui["IG"], arriba["IG"], AGUA, inte["medida"], generico(llave.format('1 1/4"')))
     inline("VC2", "llave|1 1/4", "Llave de corte del retorno general", arriba["RG"], ui["RG"], AGUA, inte["medida"], generico(llave.format('1 1/4"')))
     inline("VC3", "llave|1 1/4", "Llave de corte de la llegada de la exterior", arriba["IB"], ui["IB"], AGUA, inte["medida"], generico(llave.format('1 1/4"')))
-    inline("VC4", "llave|1 1/4", "Llave de corte de la vuelta a la exterior", ui["RB"], arriba["RB"], AGUA, inte["medida"], generico(llave.format('1 1/4"')))
     an = {**ob.fab(acc["anticongelante"], marca, ""), "Nota": acc["anticongelante"]["nota"] + ". Rosca de 1\": su unión con el tubo de 40 está por definir, VERIFICAR"}
     inline("VA1", "anticongelante", "Válvula anticongelante de la ida", be["I"], (be["I"][0], be["I"][1] + 60, be["I"][2]), AGUA, '1"', an, mando=False)
     inline("VA2", "anticongelante", "Válvula anticongelante del retorno", (be["R"][0], be["R"][1] + 60, be["R"][2]), be["R"], AGUA, '1"', an, mando=False)
     inline("VD1", "diferencial", "Válvula de presión diferencial (bypass)", (xm - lado * 45, yb, zr), (xm + lado * 45, yb, zr), AGUA, PENDIENTE,
            generico("Válvula de presión diferencial regulable", "abre cuando los termostatos cierran circuitos, para que la máquina no se quede sin caudal"))
     vaso = _volumenes(vs, tramos, red, inte)
-    ve = gc.vaso(vaso["total"], t_ida, cat, a)
+    ve = gc.vaso(vaso["total"], t_ida, cat, a, vaso["red_maquina"])
     ob.pone("VE2", "vaso|calefaccion", f"Vaso de expansión de calefacción de {ve['anadir_l']} l", 1, {
-        **generico(f"Vaso de expansión de membrana de {ve['anadir_l']} l, para calefacción"), "Litros": ve["anadir_l"], "Precarga_bar": inte["precarga_bar"], "Norma": "UNE 100155"},
+        **generico(f"Vaso de expansión de membrana de {ve['anadir_l']} l, para calefacción"), "Litros": ve["anadir_l"], "Precarga_bar": inte["precarga_bar"], "Norma": "UNE 100155 y UNE-EN 12828"},
             [("A", "Conexión al retorno", AMB, AGUA, PENDIENTE, M(x_v, a["vaso"], z_ve), "")],
             [_barra(M(x_v, a["vaso"], z_ve - 300), M(x_v, a["vaso"], z_ve - 20), 115 + ve["anadir_l"], "rojo"), _barra(M(x_v, a["vaso"], z_ve - 20), M(x_v, a["vaso"], z_ve), 10, "laton")], sala=sal,
             planta=[M(x_v, a["vaso"], 0)[:2]])
@@ -592,7 +593,7 @@ def generador(g: dict, vs: Sequence[iv.Inventario]) -> Generador:
     ob.pone("RB1", "bandeja", "Resistencia de la bandeja de BC1", 1, ob.fab(acc["resistencia_bandeja"], marca, ""), solidos=[caja_e(-w_e / 2 + 100, w_e / 2 - 100, 60, f_e - 60, soporte, 15, "naranja")], sala="Exterior")
 
     # ---------------------------------------------------------------- uniones
-    for x, y in (("BC1.I", "VA1.A"), ("VA2.B", "BC1.R"), ("VC3.B", "UI1.IB"), ("UI1.RB", "VC4.A"), ("UI1.IG", "VC1.A"), ("VC2.B", "UI1.RG"), ("VC5.B", "VR1.A"), ("VR1.B", "RT1.A"),
+    for x, y in (("BC1.I", "VA1.A"), ("VA2.B", "BC1.R"), ("VC3.B", "UI1.IB"), ("UI1.IG", "VC1.A"), ("VC2.B", "UI1.RG"), ("VC5.B", "VR1.A"), ("VR1.B", "RT1.A"),
                  *((("VC7.B", "BR1.A"), ("BR1.B", "RT2.A"), ("RT2.B", "VC8.A")) if ret else ())):
         ob.une(x, y)
     for t in tramos:
@@ -670,12 +671,12 @@ def _rosca(d: str, pieza: str, puerto: str, red: dict) -> str:
     """Clave del adaptador que hace falta entre un tubo y una pieza."""
     if puerto.endswith((".IG", ".RG")) and pieza != "UI1":
         return d + "-G1 tuerca"
-    if pieza in ("VC1", "VC2", "VC3", "VC4"):
+    if pieza in ("VC1", "VC2", "VC3"):
         return d + "-R1 1/4 macho"
     if pieza == "VD1":
         return d + "-R1 macho"
     if pieza == "UI1":
-        return d + "-R3/4 hembra"
+        return d + ("-R1 1/4 hembra" if puerto.endswith("B") else "-R3/4 hembra")
     return d + {"VA1": "-1 pulgada", "VA2": "-1 pulgada"}.get(pieza, "-R3/4 macho")
 
 
@@ -690,7 +691,7 @@ def _volumenes(vs, tramos, red, inte) -> dict:
     te_b, te_r = tramos[yb].a[:6], next(t.a[:6] for t in tramos if t.codigo == "TG1.B02")
     fuera = {t.codigo for t in tramos if t.de == te_b + ".B" or t.a == te_r + ".A" or (len(t.circula.split(", ")) == 1 and t.de.endswith(".C")) or (t.a.endswith(".C") and t.codigo[4] == "R")}
     siempre = sum(x for k, x in lit.items() if k not in fuera and k[4] in "IRB") + inte["agua_propia_l"]
-    return {"suelo": suelo, "red": sum(lit.values()), "maquina": float(inte["agua_propia_l"]), "total": suelo + sum(lit.values()) + inte["agua_propia_l"], "siempre": siempre}
+    return {"suelo": suelo, "red": sum(lit.values()), "maquina": float(inte["agua_propia_l"]), "red_maquina": inte["agua_propia_l"] + lit["TG1.I01"] + lit["TG1.R01"], "total": suelo + sum(lit.values()) + inte["agua_propia_l"], "siempre": siempre}
 
 
 def materiales(g: Generador, red: dict, a: dict) -> List[med.Material]:
@@ -773,7 +774,12 @@ def _avisos(g: Generador, vs, cat, ext, datos, L, cont) -> List[str]:
     ve, vo = c["vaso"], c["volumen"]
     if ve["agua_l"] > ve["agua_max_l"]:
         out.append(f"Agua de la instalación: {_n(ve['agua_l'], 0)} l, y Panasonic pide otro vaso por encima de {ve['agua_max_l']:.0f}: se añade VE2, de {ve['anadir_l']} l. Por la UNE 100155 solo harían falta "
-                   f"{_n(ve['une_l'])} l y bastaría el de {ve['trae_l']:.0f} que trae la unidad.")
+                   f"{_n(ve['une_l'])} l, y por la UNE-EN 12828, {_n(ve['en_12828_l'])}.")
+    suma = ve["trae_l"] + ve["anadir_l"]
+    out.append(f"Vaso por la UNE-EN 12828: hacen falta {_n(ve['en_12828_l'])} l y hay {_n(suma, 0)}. Con toda el agua a {_n(cat['interior']['t_carga_max'], 0)} °C, que no pasa porque el suelo va a {_n(c['t_ida'], 0)}, pediría "
+               f"{_n(ve['en_12828_max_l'])}" + (", y también cabe." if suma >= ve["en_12828_max_l"] else "."))
+    out.append(f"Seguridad por la UNE-EN 12828: entre BC1 y UI1 solo lleva llave la ida (VC3), para que la resistencia RE1 no se pueda quedar sin la válvula de seguridad VS1, que está en BC1. VS1 abre a {_n(c['ajustes']['p_valvula_bar'], 0)} bar; "
+               f"su tamaño es {PENDIENTE} (mínimo DN 15) y su desagüe tiene que quedar a la vista. El manómetro del llenado, hasta {_n(1.5 * c['ajustes']['p_valvula_bar'], 0)} bar como poco. La llave de VE2, si se pone, bloqueada en abierto.")
     out.append(f"Volumen mínimo de agua de la serie M: {PENDIENTE}, no lo he encontrado en sus manuales (era de {cat['volumen_min_referencia']}). Con todos los termostatos cerrados circulan "
                f"{_n(vo['siempre'], 0)} l por el bypass. Panasonic dice que esta unidad no necesita depósito de inercia: pedírselo por escrito, o dejar los baños siempre abiertos.")
     if c["retorno_acs"]:
@@ -843,5 +849,5 @@ def filas_calculo(g: Generador) -> List[tuple]:
             (f"Pérdida hasta {c['critico']}, el peor", f"{_n(crit[0] / 10)} kPa de red + {_n(crit[1] / 10)} de colector y circuito = {_n(c['dp_kPa'])} kPa"),
             ("Bomba de la máquina", f"{_n(c['disponible_kPa'], 0)} kPa disponibles" if c["disponible_kPa"] else "Fuera de su curva"),
             ("Agua de la instalación", f"{_n(vo['total'], 0)} l ({_n(vo['suelo'], 0)} suelo, {_n(vo['red'], 0)} red, {_n(vo['maquina'], 0)} máquina)"),
-            ("Vaso de expansión", f"{_n(ve['une_l'])} l por UNE 100155, {_n(ve['fabricante_l'])} por Panasonic; trae {ve['trae_l']:.0f} y se añade uno de {ve['anadir_l']}"),
+            ("Vaso de expansión", f"{_n(ve['une_l'])} l por UNE 100155, {_n(ve['en_12828_l'])} por UNE-EN 12828, {_n(ve['fabricante_l'])} por Panasonic; trae {ve['trae_l']:.0f} y se añade uno de {ve['anadir_l']}"),
             ("Volumen siempre abierto", f"{_n(vo['siempre'], 0)} l; mínimo de la serie M: {PENDIENTE}")]

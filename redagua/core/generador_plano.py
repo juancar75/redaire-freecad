@@ -310,7 +310,6 @@ def _esquema(g, vs, info, tam: float) -> sheet.Sheet:
             li("RG_VALVULAS", (900, y), (900, y + 45), g_=0.3)
             tx((900, y + 58), c, 1.7, "RG_VALVULAS")
         valvula("VC3", 985, yi)
-        valvula("VC4", 985, yr)
         # interior
         caja(x_ui, 60, x_ui + 470, 860)
         tx((x_ui + 120, 830), "UI1", 3.0, "RG_EQUIPOS")

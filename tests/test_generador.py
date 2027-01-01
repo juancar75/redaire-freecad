@@ -92,6 +92,13 @@ def test_vaso_y_dilatacion_une_100155():
     assert gc.dilatacion(70) == pytest.approx((-1.75 + 0.064 * 70 + 0.0036 * 4900) / 1000)
     with pytest.raises(ValueError):
         gc.dilatacion(20)
+    # UNE-EN 12828, a mano: 216 l, de ellos 12 a 75 °C; de 1 a 2,8 bar
+    v, rho = gc.vaso(216, 42, PANA, maquina_l=12), lambda t: gc.calc.agua(t)[0]
+    ex = 204 * (1 - rho(42) / rho(10)) + 12 * (1 - rho(75) / rho(10))
+    f = 3.8 / 1.8
+    assert v["en_12828_l"] == pytest.approx(ex * f / (1 - 0.2 * f)) and v["en_12828_l"] < 10
+    assert v["en_12828_max_l"] == pytest.approx((216 * (1 - rho(75) / rho(10)) + 3) * f) and v["trae_l"] + v["anadir_l"] >= v["en_12828_max_l"]
+    assert gc.vaso_12828(1000, 20, 1.0, 1.1) > 400        # casi sin margen de presión
     assert gc.vaso(100, 42, PANA)["anadir_l"] == 0 < gc.vaso(215, 42, PANA)["anadir_l"]
 
 
@@ -150,6 +157,14 @@ def test_retorno_de_acs(casa):
     corto = gn.generador({**SITIO, "acs_retorno_m": 50.0}, vs)                       # cerca: ni retorno ni bomba
     assert corto.calculo["retorno_acs"] is None and not [p for p in corto.piezas if p.codigo == "BR1"] and iv.revisa(vs + [corto]) == []
     gn.generador(SITIO, vs)
+
+
+def test_la_resistencia_no_se_queda_sin_valvula_de_seguridad(casa):
+    """UNE-EN 12828: de UI1 a BC1 hay un camino sin llaves."""
+    g = casa[2]
+    q = {x.codigo: x.conecta for p in g.piezas for x in p.puertos}
+    assert q["UI1.RB"] == "TG1.R01.A" and q["TG1.R01.B"] == "VA2.A" and q["VA2.B"] == "BC1.R"
+    assert not [p for p in g.piezas if p.codigo == "VC4"] and "VS1" in " ".join(g.avisos)
 
 
 def test_agua_caliente_dimensionada(casa):

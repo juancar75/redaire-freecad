@@ -7,7 +7,7 @@
 * **Potencia**: las horas que pide el agua del suelo radiante (salas más lo que se va hacia abajo) en el día de proyecto, más las que pide el ACS, en 24 h.
 * **Red**: pérdida del tubo y coeficientes de los accesorios, del fabricante (``catalogs/red``); diámetro, el menor que cumple los topes de
   :data:`DEFAULTS`, que son criterio propio.
-* **Vaso**: UNE 100155, y el método del fabricante de la máquina si lo da. Manda el que pide más.
+* **Vaso**: UNE 100155, UNE-EN 12828 (anexo D) y el método del fabricante de la máquina si lo da. Manda el que pide más.
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ PERSONAS = {1: 1.5, 2: 3.0, 3: 4.0, 4: 5.0, 5: 6.0, 6: 6.0}
 VASOS = (8, 12, 18, 25, 35, 50, 80)
 #: espesor mínimo del aislamiento (mm) con agua de 40 a 60 °C y 0,040 W/(m·K): RITE, IT 1.2.4.2.1; diámetro hasta, interior, exterior
 AISLANTE = ((35.0, 25.0, 35.0), (60.0, 30.0, 40.0), (90.0, 30.0, 40.0))
-NORMAS = "CTE DB-HE (HE 4 y anejo F), CTE DB-HS 4, UNE-EN 12831-3, UNE 149201, RITE (IT 1.2.4.2.1) y UNE 100155"
+NORMAS = "CTE DB-HE (HE 4 y anejo F), CTE DB-HS 4, UNE-EN 12831-3, UNE 149201, RITE (IT 1.2.4.2.1), UNE-EN 12828 y UNE 100155"
 
 
 def _lee(carpeta: str, nombre: str) -> dict:
@@ -260,8 +260,19 @@ def dilatacion(t: float) -> float:
     return (-1.75 + 0.064 * t + 0.0036 * t * t if t <= 70 else -33.48 + 0.738 * t) / 1000.0
 
 
-def vaso(litros: float, t: float, cat: Optional[dict] = None, a=None) -> dict:
-    """Vaso de expansión de membrana: litros por la UNE 100155 y por el fabricante, los que trae la máquina y el que hay que añadir."""
+def vaso_12828(litros: float, expansion_l: float, p0: float, p_fin: float) -> float:
+    """Litros que pide la UNE-EN 12828 (anexo D) a un vaso de membrana: la expansión más su reserva de agua (la quinta parte del vaso hasta 15 l; por
+    encima, el 0,5 % del agua y 3 l como poco), entre la presión de precarga y la final, las dos relativas."""
+    f = (p_fin + 1) / (p_fin - p0)
+    v = expansion_l * f / (1 - 0.2 * f) if 0.2 * f < 1 else math.inf
+    return v if v <= 15 else max(15.0, (expansion_l + max(3.0, 0.005 * litros)) * f)
+
+
+def vaso(litros: float, t: float, cat: Optional[dict] = None, a=None, maquina_l: float = 0.0) -> dict:
+    """Vaso de expansión de membrana: litros por la UNE 100155, por la UNE-EN 12828 y por el fabricante, los que trae la máquina y el que hay que añadir.
+
+    La 12828 se calcula con la temperatura real de cada parte: el suelo a ``t`` y los ``maquina_l`` litros de la máquina a la que calienta el ACS. Aparte
+    sale su caso más desfavorable, con toda el agua a esa temperatura. La presión final es la de cierre de la válvula de seguridad, no la de apertura."""
     a = {**DEFAULTS, **(a or {})}
     pvs = a["p_valvula_bar"]
     pM, pm = min(0.9 * pvs + 1, pvs + 0.65), a["p_llenado_bar_abs"]
@@ -269,6 +280,14 @@ def vaso(litros: float, t: float, cat: Optional[dict] = None, a=None) -> dict:
     f, inte = (cat or {}).get("vaso"), (cat or {}).get("interior") or {}
     fab = f["epsilon"] * litros / (1 - (98 + f["p1_kPa"]) / (98 + f["p2_kPa"])) * f["margen"] if f else 0.0
     trae, tope = float(inte.get("vaso_l") or 0), float(inte.get("agua_max_l") or math.inf)
-    falta = max(une, fab if litros > tope else 0.0) - trae
+    t_max = max(float(inte.get("t_carga_max") or t), t)
+    p0, cierra = float(inte.get("precarga_bar") or pm - 1), float(inte.get("seguridad_cierra_bar") or 0.9 * pvs)
+
+    def e(temp):
+        """Lo que se dilata un litro desde el agua fría."""
+        return 1 - calc.agua(temp)[0] / calc.agua(a["t_fria"])[0]
+    en = vaso_12828(litros, (litros - maquina_l) * e(t) + maquina_l * e(t_max), p0, cierra)
+    en_max = vaso_12828(litros, litros * e(t_max), p0, cierra)
+    falta = max(une, en, fab if litros > tope else 0.0) - trae
     otro = next((v for v in VASOS if v >= falta), VASOS[-1]) if falta > 0 or litros > tope else 0
-    return {"agua_l": litros, "une_l": une, "fabricante_l": fab, "trae_l": trae, "agua_max_l": tope, "anadir_l": otro, "p_max_bar_abs": pM, "p_min_bar_abs": pm}
+    return {"agua_l": litros, "une_l": une, "en_12828_l": en, "en_12828_max_l": en_max, "fabricante_l": fab, "trae_l": trae, "agua_max_l": tope, "anadir_l": otro, "p_max_bar_abs": pM, "p_min_bar_abs": pm}
