@@ -2,6 +2,13 @@
 
 ## Sin publicar: suelo radiante (rama suelo-radiante)
 
+- **Fancoils para refrescar** (rama `fancoils`; Juancar: «Qué más cosas necesitas si quisieses poner un fancoil»). Botón nuevo, después de la bomba de calor: con la
+  carga de verano de cada sala elige los fancoils (Panasonic de pared), los cuelga en el tabique que tiene desagüe al otro lado, traza su agua fría con la misma
+  bomba de calor y una válvula que cambia de suelo a fancoils, los condensados y los mandos por cable. Calcula caudal, pérdida, máquina en frío y aislamiento (RITE y
+  condensación por la UNE-EN ISO 12241). Marca, tipo, modelo, tabique y salas se cambian en su cuadro. Dos láminas, DXF, tablas, capítulo en el BC3, memoria
+  (MC31 a MC37) e IFC, con los mismos códigos. Solo de pared por ahora. Prueba en FreeCAD real: `fancoil_real.py`.
+- **Clasificación GuBIMClass v1.2 en el IFC del agua**, con el mismo mecanismo que los conductos. Cada pieza dice si su entrada es exacta o, si la tabla no la tiene, el
+  criterio usado (`redagua/core/clasificacion.py`).
 - **Memoria de cálculo** (Juancar: «Todo tiene que estar documentado y todos los cálculos también»): PDF y CSV con cada cálculo del suelo radiante, la bomba de
   calor y el agua caliente: norma y apartado, datos, supuestos, resultado, exigencia y si cumple, con los códigos del plano. El IFC lleva lo mismo en cada pieza
   (grupos `RedAgua_MCnn`) y la memoria como documento del proyecto, y al exportar se relee y se coteja (`redagua/core/memoria.py`).

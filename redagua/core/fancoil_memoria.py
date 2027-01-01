@@ -55,7 +55,7 @@ def memoria(x, gen) -> List[Calculo]:
         pon(Fila(u["c"], [("Caudal total", "l/h", round(c["caudal_l_h"], 1), 0), ("DP tramo común", "kPa", round(c["dp_comun_mbar"] / 10, 2), 1), ("DP tubos", "kPa", round(c["caminos"][u["c"]] / 10 - u["dp_kPa"], 2), 1), ("DP batería", "kPa", u["dp_kPa"], 1)],
                  [("DP total", "kPa", round(tot, 2), 1)], f"Hasta {n(disp, 0)} kPa (fabricante)" if disp else "Dentro de la curva de la bomba", NO if not disp or tot > disp else PENDIENTE,
                  ("El más desfavorable" if k else f"Le sobran {n((c['caminos'][c['critico']] - c['caminos'][u['c']]) / 10)} kPa frente al peor: se quitan en su llave de retorno") + "; faltan las válvulas", ("BA1",) if k else ()))
-    pon = nuevo("MC35", "Aislamiento de los tubos de agua fría", "RITE y UNE-EN ISO 12241", "RITE, IT 1.2.4.2.1; UNE-EN ISO 12241, 4.1 y 5", "El mayor de dos mínimos: el del RITE para agua fría y el que deja la superficie por encima del punto de rocío.",
+    pon = nuevo("MC35", "Aislamiento de los tubos de agua fría", "RITE y UNE-EN ISO 12241", "RITE, IT 1.2.4.2.1; UNE-EN ISO 12241, 4.1.3 y 4.5", "El mayor de dos mínimos: el del RITE para agua fría y el que deja la superficie por encima del punto de rocío.",
                 [f"Aire alrededor del tubo: {n(a['t_aire'], 0)} °C y {n(a['hr_aire'] * 100, 0)} % dentro, {n(a['t_fuera'], 0)} °C y {n(a['hr_fuera'] * 100, 0)} % fuera (HIPÓTESIS).", f"Material de {n(a['lambda_aislante'], 3)} W/(m·K), acabado mate; con aluminio brillante haría falta más del doble contra la condensación.",
                  "Aire quieto y tubo horizontal; no se cuenta la pared del tubo.", "Juntas pegadas y sin cortes en llaves, tes y soportes."])
 

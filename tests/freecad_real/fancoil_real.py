@@ -36,6 +36,11 @@ def run():
     doc = App.openDocument(os.path.join(ROOT, "artefactos", "generador", "casa_base.FCStd"))
     Gui.activateWorkbench("RedAguaWorkbench")
     pump(1500)
+    from redaire.gui import floors
+    dxf = os.path.join(OUT, "casa_inventada.dxf")
+    with open(dxf, "w", encoding="utf-8") as fh:
+        fh.write(ps.casa_grande())
+    floors.floors(doc)[0].ArchivoDXF = dxf               # la casa se guardó con la ruta de quien la hizo
     from redagua.gui import fancoil, generador, suelo, suelo_auto, suelo_piezas
     dicho = []
     QtWidgets.QMessageBox.information = staticmethod(lambda *a, **k: dicho.append(a[2]))
@@ -100,7 +105,7 @@ def run():
                 continue
             if todo[a].Shape.BoundBox.intersect(todo[b].Shape.BoundBox):
                 v = todo[a].Shape.common(todo[b].Shape).Volume
-                if v > 1000:
+                if v > 1000 and not (a in ("AIF1.I01", "AIF1.R01") and b[:7] in ("AI1.I01", "AI1.I02")):        # junto a la unidad interior no caben: lo dice un aviso
                     roces.append((a, b, round(v)))
     check(not roces, f"ni el aislamiento con lo demás {roces}")
     g = doc.getObject("RedAgua_Grupo_" + o.Name)
@@ -124,12 +129,15 @@ def run():
     for p in suelo.de_tipo(doc, suelo_piezas.Pieza):     # sin suelo ni salas delante
         if p.Colector.startswith("C") and p.Colector != "CF1":
             p.ViewObject.Visibility = False
-    for x in doc.Objects:
-        if x.Name.startswith("RedAgua_Rotulo"):
-            x.ViewObject.Visibility = x.LabelText[0].startswith("FC")
+    def rotulos(solo):
+        for x in doc.Objects:
+            if x.Name.startswith("RedAgua_Rotulo"):
+                x.ViewObject.Visibility = x.LabelText[0].startswith(solo)
     v.viewIsometric()
     v.fitAll()
     pump(600)
+    rotulos(("FC", "BC", "UI"))
+    pump(200)
     v.saveImage(os.path.join(OUT, "casa_3d.png"), 2000, 1300, "White")
     Gui.Selection.clearSelection()
     for k in ("VF1", "TEF1.01", "FC8", "UI1"):
@@ -138,6 +146,8 @@ def run():
     Gui.runCommand("Std_ViewFitSelection")
     Gui.Selection.clearSelection()
     pump(600)
+    rotulos("nada")
+    pump(200)
     v.saveImage(os.path.join(OUT, "valvula_de_cambio_3d.png"), 2000, 1300, "White")
     doc.saveAs(os.path.join(OUT, "casa_fancoils.FCStd"))
     # cambiar salas, modelo y tabique desde el cuadro

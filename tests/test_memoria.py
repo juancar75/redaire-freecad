@@ -107,3 +107,27 @@ def test_el_ifc_lleva_cada_calculo(casa, tmp_path):
     next(x for x in p.HasProperties if x.Name == "Veredicto").NominalValue = f.create_entity("IfcLabel", "NO CUMPLE")
     f.write(r)
     assert any("MC19" in x for x in ifc_suelo.comprobar(r, [*vs, g]))
+
+
+def test_cada_pieza_lleva_su_gubimclass(casa, tmp_path):
+    from redagua.core import clasificacion as gub
+    from redaire.core import gubimclass as gbc
+    vs, g, _ = casa
+    cod = {p.codigo: gub.codigo(p, v.piezas) for v in [*vs, g] for p in v.piezas}
+    assert all(c in gbc.TITLES for c, _ in cod.values()), [k for k, c in cod.items() if not c[0]]
+    for k, c in {"C1.01": "50.30.50.30", "BC1": "50.30.10.20", "UI1": "50.30.10.30", "DA1": "50.10.10.30", "TG1.I01": "50.30.30.20", "TG1.C01": "50.10.20.30", "AI1.C01": "50.10.20.30",
+                 "VC1": "50.30.20.60", "VC6": "50.10.20.10", "BA1": "50.30.20.10", "WB1": "50.30.60.10", "WB4": "50.60.30.60", "GL1": "50.30.20.60"}.items():
+        assert cod[k][0] == c, k
+    assert not cod["BC1"][1] and cod["VE2"][1] and cod["BR1"][1]     # lo que no tiene entrada exacta lo dice
+    ifc = pytest.importorskip("ifcopenshell")
+    from redagua import ifc_suelo
+    r = str(tmp_path / "c.ifc")
+    ifc_suelo.escribir(r, vs, {}, [g])
+    f = ifc.open(r)
+    c, = f.by_type("IfcClassification")
+    assert (c.Name, c.Edition) == ("GuBIMClass", "1.2")
+    assert sum(len(x.RelatedObjects) for x in f.by_type("IfcRelAssociatesClassification")) == len(f.by_type("IfcElement")) == len(cod)
+    x = f.by_type("IfcRelAssociatesClassification")[0]
+    x.RelatedObjects = x.RelatedObjects[1:]
+    f.write(r)
+    assert any("GuBIMClass" in a for a in ifc_suelo.comprobar(r, [*vs, g]))

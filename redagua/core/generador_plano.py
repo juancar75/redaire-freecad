@@ -370,6 +370,11 @@ def _esquema(g, vs, info, tam: float) -> sheet.Sheet:
         li("RG_RED_RETORNO", (x2, yr), (x_fin + 70, yr))
         valvula("VC1", x2 + 65, yi)
         valvula("VC2", x2 + 65, yr)
+        if any(t.de == "VF1.B" for t in g.tramos):       # aquí salen y entran los fancoils
+            for y, y1, capa, txt in ((yi, yi + 95, "RF_IDA", "VF1.C: a los fancoils"), (yr, yr - 65, "RF_RETORNO", "TEF1.00.C: de los fancoils")):
+                li(capa, (x2 + 105, y), (x2 + 105, y1), g_=0.4)
+                _punto(out, T((x2 + 105, y)), capa)
+                tx((x2 + 105, y1 + (10 if y == yi else -10)), txt, 1.5)
         for c, y in (("PU1", yi), ("PU2", yr)):
             li("RG_VALVULAS", (x2 + 140, y), (x2 + 140, y + 45), g_=0.3)
             tx((x2 + 140, y + 58), c, 1.7, "RG_VALVULAS")
@@ -442,11 +447,11 @@ def _esquema(g, vs, info, tam: float) -> sheet.Sheet:
             c = (t.a if t.de == te + ".C" else t.de).split(".")[0]
             return sitio[c] + (70 if retorno else 0)
         for te, t in por_te.items():
-            if t.codigo[4] not in "IR" or not te.startswith("TE"):
+            if t.codigo[4] not in "IR" or not te.startswith("TE1"):
                 continue
             ret = t.codigo[4] == "R"
             o = t.de.rsplit(".", 1)[0]
-            xa, xb_ = x_de(te, ret), (x_de(o, ret) if o.startswith("TE") else x2 + 65 if not ret else None)
+            xa, xb_ = x_de(te, ret), (x_de(o, ret) if o.startswith("TE1") else x2 + 65 if not ret else None)
             if xb_ is not None:
                 m = (xa + xb_) / 2
                 corto = abs(xa - xb_) < 330

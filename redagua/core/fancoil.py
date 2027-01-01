@@ -27,7 +27,6 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from . import fancoil_calculo as fc
 from . import generador as gn
 from . import generador_calculo as gc
-from . import suelo_calculo as calc
 from . import suelo_inventario as iv
 from . import suelo_medicion as med
 from . import suelo_trazado as tz
@@ -129,12 +128,13 @@ def _sitios(z: iv.Zona, zonas, L, pasillo) -> List[_Sitio]:
 
 
 def _elige_sitio(ss: List[_Sitio], largo: float, a: dict, pared, L) -> Optional[_Sitio]:
-    """El que ha señalado el técnico o, si no, uno en el que quepa: antes con desagüe y, entre iguales, el más cercano a la máquina."""
+    """El que ha señalado el técnico o, si no, uno en el que quepa: antes con desagüe; si no, mejor fuera de la pared de la
+    unidad interior, por donde bajan sus cables y salen sus tubos; y, entre iguales, el más cercano a la máquina."""
     if pared is not None:
         y = L((*pared, 0.0))[1]
         return min(ss, key=lambda q: abs(q.y - y)) if ss else None
     caben = [q for q in ss if q.hasta >= a["al_pasillo"] + largo + a["baja"] + 50]
-    return min(caben, key=lambda q: (not q.desagua, q.y)) if caben else None
+    return min(caben, key=lambda q: (not q.desagua, abs(q.y) < 300, q.y)) if caben else None
 
 
 def tabiques(g: dict, vs: Sequence[iv.Inventario]) -> Dict[str, List[Tuple[str, tuple]]]:
@@ -239,7 +239,7 @@ def _fancoils(g: dict, gen: gn.Generador, vs, f: dict, a: dict) -> Fancoils:
 
         def ramal(u, k, a_mano, pre, sen=sen, y_k=y_k):
             """Del pasillo al fancoil, por el techo."""
-            st, j = u["st"], 0 if sen == "I" else 1
+            j = 0 if sen == "I" else 1
             y, zp, x_c, k_ = u[y_k], a["z_fancoil"] + a["z_puertos"][j], u["x_con"], u["k"]
             x_b = x_c + k_ * a["baja"]
             pts = pre + [(x_b, y, zc), (x_b, y, zp), (x_c + k_ * a["llave"], y, zp)]
@@ -489,7 +489,7 @@ def _avisos(x: Fancoils, gen) -> List[str]:
     out.append(f"Pérdida de carga: faltan las válvulas de tres vías (VF1 y las de los fancoils) y las llaves, {PENDIENTE} del fabricante. Quedan {_n((c['disponible_kPa'] or 0) - c['dp_kPa'], 0)} kPa de margen para ellas.")
     out.append(f"En verano circulan {_n(c['circula_l'], 0)} l, sin contar lo de dentro de los fancoils. El mínimo de la serie M está {PENDIENTE} (era de {c['volumen_referencia']}): puede hacer falta un depósito de inercia.")
     out.append("Mientras la máquina calienta el agua sanitaria no refresca: programarlo de noche o a primera hora. En cada sala hay dos mandos, el del suelo y el del fancoil.")
-    out.append("El aislamiento va continuo y con las juntas pegadas, también en válvulas, tes y soportes: por una junta abierta condensa aunque el espesor sea el bueno. No están medidas las piezas de aislar válvulas.")
+    out.append("El aislamiento va continuo y con las juntas pegadas, también en válvulas, tes y soportes: por una junta abierta condensa aunque el espesor sea el bueno. Las conexiones de la unidad interior están muy juntas y allí no caben dos coquillas enteras: envolverlas con una plancha. No están medidas las piezas de aislar válvulas.")
     faltan = sorted({p.datos["Modelo"] for p in x.piezas if p.clase == "te" and p.datos["Referencia"] == PENDIENTE})
     if faltan:
         out.append(f"{', '.join(faltan)}: sin referencia en el catálogo de RedAgua. Si no existe, una te mayor con su reducción.")

@@ -178,6 +178,7 @@ class Cuadro(QtWidgets.QDialog):
     def llenar(self):
         """Pone las salas en la tabla."""
         t = self.tabla
+        t.setRowCount(0)                                 # fuera los desplegables de antes
         t.setRowCount(len(self.salas))
         ms = [m["modelo"] for m in fc.catalogos()[self.marca.currentText()]["modelos"] if m["tipo"] == self.tipo.currentText()]
         for i, s in enumerate(self.salas):
