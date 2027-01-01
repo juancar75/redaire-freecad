@@ -70,6 +70,11 @@ class Fancoils:
     de = gn.Generador.de
     pieza = gn.Generador.pieza
 
+    @property
+    def pieza_de_rotulo(self) -> tuple:
+        """Las que llevan su código escrito sobre la planta en FreeCAD."""
+        return tuple(u["c"] for u in self.calculo["us"])
+
 
 class _Obra(gn._Obra):
     """Las piezas, con el código de este circuito."""
@@ -93,6 +98,7 @@ class _Sitio:
     s: int
     x0: float                                    # cara de la sala en la pared del pasillo
     hasta: float                                 # largo del tabique
+    junto: str = ""                              # sala del otro lado
     desagua: str = ""                            # sala con desagüe al otro lado, o la suya
 
 
@@ -118,7 +124,7 @@ def _sitios(z: iv.Zona, zonas, L, pasillo) -> List[_Sitio]:
         mira = 1 if tz.dentro((m[0], m[1] + 50), c) else -1
         otra = next((o.sala for o in zonas if o.id != z.id and tz.dentro((m[0], m[1] - mira * 250), [L((*p, o.z))[:2] for p in o.contorno])), "")
         moj = [x for x in (otra, z.sala) if x.lower().startswith(gn.HUMEDOS)]
-        out.append(_Sitio(z, a[1], mira, s, x0, abs(a[0] - b[0]), moj[0] if moj else ""))
+        out.append(_Sitio(z, a[1], mira, s, x0, abs(a[0] - b[0]), otra, moj[0] if moj else ""))
     return out
 
 
@@ -129,6 +135,18 @@ def _elige_sitio(ss: List[_Sitio], largo: float, a: dict, pared, L) -> Optional[
         return min(ss, key=lambda q: abs(q.y - y)) if ss else None
     caben = [q for q in ss if q.hasta >= a["al_pasillo"] + largo + a["baja"] + 50]
     return min(caben, key=lambda q: (not q.desagua, q.y)) if caben else None
+
+
+def tabiques(g: dict, vs: Sequence[iv.Inventario]) -> Dict[str, List[Tuple[str, tuple]]]:
+    """Los tabiques de cada sala en los que se puede colgar un fancoil: sala → [(junto a qué sala está, un punto suyo)]. El punto es lo que pide ``pared``."""
+    pi, si = tuple(g["pos_int"]), tuple(g["sentido_int"])
+
+    def L(p):
+        dx, dy = p[0] - pi[0], p[1] - pi[1]
+        return (si[1] * dx - si[0] * dy, si[0] * dx + si[1] * dy, p[2] - pi[2])
+    zonas = list({z.id: z for v in vs for z in v.zonas}.values())
+    pasillo = [L((*p, pi[2]))[:2] for p in g["sala"]]
+    return {z.sala: [("Junto a " + s.junto if s.junto else "El que no tiene sala detrás", tuple(tz.al_mundo((s.x0 + s.s * 800.0, s.y, 0.0), pi, si)[:2])) for s in _sitios(z, zonas, L, pasillo)] for z in zonas}
 
 
 def con_fancoils(g: dict, vs: Sequence[iv.Inventario], f: dict) -> Tuple[gn.Generador, Fancoils]:
@@ -161,7 +179,6 @@ def _fancoils(g: dict, gen: gn.Generador, vs, f: dict, a: dict) -> Fancoils:
     zonas = list({z.id: z for v in vs for z in v.zonas}.values())
     ter = {t.zona: t for v in vs for t in v.de(iv.TERMOSTATO)}
     pasillo = [L((*p, z0))[:2] for p in g["sala"]]
-    avisos: List[str] = []
 
     # ---------------------------------------------------------------- salas, modelos y sitios
     us, fallan = [], []
@@ -378,7 +395,9 @@ def _fancoils(g: dict, gen: gn.Generador, vs, f: dict, a: dict) -> Fancoils:
          "disipa_W": [u["total_W"] for u in us]}
     out = Fancoils(CODIGO, "Fancoils para refrescar", gen.planta, ob.piezas, tramos, c, {"fuente": f"{cat['fuente']} {red['fuente']}", "marca": marca, "condiciones": cat["condiciones"]}, id=f["id"])
     out.materiales = gn.materiales(out, red, {**gn.DEFAULTS, **a})
-    out.avisos = avisos + _avisos(out, gen)
+    out.avisos = _avisos(out, gen)
+    from .fancoil_memoria import memoria
+    out.memoria = memoria(out, gen)
     return out
 
 

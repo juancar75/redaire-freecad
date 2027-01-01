@@ -62,6 +62,12 @@ STYLE: Dict[str, Tuple[float, Tuple[float, float, float], object]] = {
     "RG_EQUIPOS": (0.35, (0.10, 0.10, 0.10), None),
     "RG_VALVULAS": (0.18, (0.05, 0.30, 0.15), None),
     "RG_LIBRE": (0.25, (0.55, 0.55, 0.55), None),
+    "RF_IDA": (0.35, (0.20, 0.62, 0.90), None),             # fancoils (redagua/core/fancoil_plano.py)
+    "RF_RETORNO": (0.35, (0.10, 0.30, 0.70), None),
+    "RF_MANDO": (0.18, (0.05, 0.45, 0.20), None),
+    "RF_DESAGUE": (0.35, (0.35, 0.55, 0.25), None),
+    "RF_FANCOIL": (0.35, (0.45, 0.10, 0.50), None),
+    "RF_VALVULAS": (0.18, (0.70, 0.35, 0.05), None),
     "RG_MEMORIA_TITULO": (0.18, (0.10, 0.28, 0.45), None),  # memoria de cálculo (redagua/core/memoria.py)
     "RG_MEMORIA_CABEZA": (0.13, (0.90, 0.94, 0.97), None),
     "RG_MEMORIA_RAYA": (0.10, (0.72, 0.76, 0.80), None),

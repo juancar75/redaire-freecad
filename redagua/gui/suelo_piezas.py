@@ -325,7 +325,7 @@ def poner_al_dia(doc) -> list:
                 g.Group = de_col[v.id]
         for v in gs:
             g = doc.getObject("RedAgua_Grupo_" + v.id) or doc.addObject("App::DocumentObjectGroup", "RedAgua_Grupo_" + v.id)
-            g.Label = f"{v.codigo} · bomba de calor, ACS y red general"
+            g.Label = f"{v.codigo} · " + ("bomba de calor, ACS y red general" if v.pieza_de_rotulo[0] == "BC1" else "fancoils para refrescar")
             if set(g.Group) != set(de_col[v.id]):
                 g.Group = de_col[v.id]
         for o in [o for o in doc.Objects if o.Name.startswith("RedAgua_Grupo_") and o.Name[14:] not in {v.id for v in vs + gs}]:
@@ -362,8 +362,8 @@ def rotular(doc, vs, gs=()) -> None:
         r = v.planta_colector
         s = (r[1][0] - r[2][0], r[1][1] - r[2][1])
         pon((r[0][0] + r[1][0]) / 2 + s[0], (r[0][1] + r[1][1]) / 2 + s[1], v.zonas[0].z + 1100, " + ".join([v.codigo] + [x.codigo for x in v.de(iv.CAJA) + v.de(iv.MODULO)]))
-    for g in gs:                                         # las dos unidades; cada tramo lleva su código en el objeto y en su lámina
-        for c in ("BC1", "UI1"):
+    for g in gs:                                         # las dos unidades y los fancoils; cada tramo lleva su código en el objeto y en su lámina
+        for c in g.pieza_de_rotulo:
             p = g.pieza(c)
             q = p.geo["planta"]
             pon(sum(a[0] for a in q) / len(q), sum(a[1] for a in q) / len(q), max(k[2] + k[3] for k in p.geo["solidos"] if k[0] == "prisma") + 200, c)

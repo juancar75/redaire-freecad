@@ -22,6 +22,7 @@ from typing import Dict, List, Sequence
 from redaire import __version__
 from redaire.core.ifcguid import stable
 
+from . import ifc_fancoil
 from .core import generador_calculo as gcalc
 from .core import memoria as mem
 from .core import suelo_calculo as calc
@@ -58,8 +59,8 @@ CLASE = {iv.TUBO: ("IfcPipeSegment", "FLEXIBLESEGMENT", "Circuito de suelo radia
          "diferencial": ("IfcValve", "USERDEFINED", "Válvula de presión diferencial"), "llenado": ("IfcValve", "USERDEFINED", "Grupo de llenado con desconector"),
          "retencion": ("IfcValve", "CHECK", "Válvula de retención"), "reductora": ("IfcValve", "PRESSUREREDUCING", "Válvula reductora de presión"),
          "purgador": ("IfcValve", "AIRRELEASE", "Purgador manual"), "pasamuros": ("IfcDiscreteAccessory", "USERDEFINED", "Pasamuros sellado"),
-         "soporte": ("IfcDiscreteAccessory", "USERDEFINED", "Base de suelo"), "bandeja": ("IfcElectricAppliance", "USERDEFINED", "Resistencia de la bandeja")}
-SISTEMA_RED = {"Agua": "HEATING", "Agua fría": "DOMESTICCOLDWATER", "ACS": "DOMESTICHOTWATER", "Desagüe": "DRAINAGE", "Señal": "CONTROL"}
+         "soporte": ("IfcDiscreteAccessory", "USERDEFINED", "Base de suelo"), "bandeja": ("IfcElectricAppliance", "USERDEFINED", "Resistencia de la bandeja"), **ifc_fancoil.CLASE}
+SISTEMA_RED = {"Agua": "HEATING", "Agua fría": "DOMESTICCOLDWATER", "ACS": "DOMESTICHOTWATER", "Desagüe": "DRAINAGE", "Señal": "CONTROL", **ifc_fancoil.SISTEMA}
 EN_SALA = (iv.TUBO, iv.TERMOSTATO, iv.PANEL, iv.BANDA, iv.MORTERO, iv.JUNTA)
 #: HIPÓTESIS de representación (mm): altura de la sala si la planta no la da y radio del cable
 ALTO_SALA, R_CABLE = 2500.0, 4.0
@@ -241,7 +242,7 @@ def _geometria(a: _Archivo, p: iv.Pieza) -> list:
 def _normalizadas(p: iv.Pieza) -> tuple:
     """(nombre del Qto_* normalizado, cantidades) de una pieza, o ``None``."""
     m = p.medicion
-    return {iv.TUBO: ("Qto_PipeSegmentBaseQuantities", [("Length", "m", m)]), iv.CABLE: ("Qto_CableSegmentBaseQuantities", [("Length", "m", m)]), "tuberia": ("Qto_PipeSegmentBaseQuantities", [("Length", "m", m)]),
+    return {iv.TUBO: ("Qto_PipeSegmentBaseQuantities", [("Length", "m", m)]), iv.CABLE: ("Qto_CableSegmentBaseQuantities", [("Length", "m", m)]), "tuberia": ("Qto_PipeSegmentBaseQuantities", [("Length", "m", m)]), "desague": ("Qto_PipeSegmentBaseQuantities", [("Length", "m", m)]),
             iv.PANEL: ("Qto_CoveringBaseQuantities", [("Width", "m", p.geo.get("base", 0) / 1000), ("GrossArea", "m²", m), ("NetArea", "m²", m)]),
             iv.MORTERO: ("Qto_CoveringBaseQuantities", [("Width", "m", p.geo.get("espesor", 0) / 1000), ("GrossArea", "m²", round(
                 tz.area(p.geo["contorno"]) / 1e6, 2) if "contorno" in p.geo else 0.0)])}.get(p.clase)
@@ -256,7 +257,10 @@ def escribir(ruta: str, vs: Sequence[iv.Inventario], contexto: dict, gs: Sequenc
     for v in vs:
         _colector(a, v)
     for g in gs:
-        _generador(a, g)
+        if "acs" in g.calculo:
+            _generador(a, g)
+        else:
+            ifc_fancoil.escribe(a, g, _pieza, _red)
     _memoria(a, mem.calculos(vs, gs))
     a.f.write(ruta)
     return {"colectores": len(vs), "circuitos": sum(len(v.de(iv.TUBO)) for v in vs), "piezas": sum(len(v.piezas) for v in [*vs, *gs])}
@@ -372,12 +376,8 @@ def _pieza(a: _Archivo, v, p: iv.Pieza, comun: dict):
     return e
 
 
-def _generador(a: _Archivo, g) -> None:
-    """La bomba de calor, el ACS y la red general hasta los colectores (``core/generador.py``)."""
-    st, c = a.planta(g.planta), g.calculo
-    comun = {"TipoRed": "Calefacción y ACS", "SistemaIfc": "HEATING", "Planta": g.planta, "Programa": f"RedAgua {__version__}"}
-    e_ = {p.codigo: _pieza(a, g, p, comun) for p in g.piezas}
-    a.api("spatial.assign_container", products=[e_[p.codigo] for p in g.piezas if not p.incluida_en], relating_structure=st)
+def _red(a: _Archivo, g, e_) -> None:
+    """Lo que tienen en común la red de la bomba de calor y la de los fancoils: qué va dentro de qué, qué aislamiento cubre cada tramo y los puertos unidos."""
     for u in dict.fromkeys(p.incluida_en for p in g.piezas if p.incluida_en):
         a.api("aggregate.assign_object", products=[e_[p.codigo] for p in g.piezas if p.incluida_en == u], relating_object=e_[u])
     for t in g.de("tuberia"):                            # cada aislamiento cubre su tramo
@@ -393,6 +393,15 @@ def _generador(a: _Archivo, g) -> None:
                 y = a.puertos[x.conecta][1]
                 de, al = (x, y) if x.sentido == iv.SALIDA or y.sentido == iv.ENTRADA else (y, x)
                 a.rel("IfcRelConnectsPorts", a.puertos[de.codigo][0], a.puertos[al.codigo][0], None)
+
+
+def _generador(a: _Archivo, g) -> None:
+    """La bomba de calor, el ACS y la red general hasta los colectores (``core/generador.py``)."""
+    st, c = a.planta(g.planta), g.calculo
+    comun = {"TipoRed": "Calefacción y ACS", "SistemaIfc": "HEATING", "Planta": g.planta, "Programa": f"RedAgua {__version__}"}
+    e_ = {p.codigo: _pieza(a, g, p, comun) for p in g.piezas}
+    a.api("spatial.assign_container", products=[e_[p.codigo] for p in g.piezas if not p.incluida_en], relating_structure=st)
+    _red(a, g, e_)
 
     def de_red(*redes):
         return [e_[p.codigo] for p in g.piezas if p.codigo != "BC1" and any(x.red in redes for x in p.puertos)

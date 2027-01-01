@@ -27,7 +27,7 @@ from ..core import suelo_inventario as iv
 from ..core import suelo_medicion as med
 from ..core import suelo_plano as plano
 from ..core import suelo_trazado as tz
-from . import generador, suelo, suelo_piezas
+from . import fancoil, generador, suelo, suelo_piezas
 
 V = App.Vector
 
@@ -157,12 +157,15 @@ def entregar(doc, carpeta: str, info=None) -> list:
         donde = f" · {f.Label}" if f else ""
         base = os.path.join(carpeta, "suelo_radiante" + sufijo)
         g = next((g for g in gs if g.planta == ds[0].planta), None)
+        x = next((x for x in gs if x.planta == ds[0].planta and x is not g), None)          # sus fancoils
         if g:
             notas.append(f"{g.codigo}, su unidad interior y la red general (trazo grueso), en la lámina «red general».")
         rutas += plano.escribe_lamina(plano.lamina(ds, arq_, {**(info or {}), "plano": "Suelo radiante" + donde}, notas,
                                                    **(generador.en_lamina(g) if g else {})), base)
         if g:
             rutas += generador.entregar(g, ds, arq_, info, carpeta, sufijo)
+        if x:
+            rutas += fancoil.entregar(x, g, ds, arq_, info, carpeta, sufijo)
         rutas += plano.escribe_lamina(plano.lamina_panel(ds, arq_, info), os.path.join(carpeta, "panel_aislante" + sufijo))
         rutas += plano.escribe_lamina(plano.lamina_juntas(ds, arq_, info), os.path.join(carpeta, "plano_de_juntas" + sufijo))
         rutas += plano.escribe_lamina(plano.detalle(ds[0], info), os.path.join(carpeta, "seccion_del_suelo" + sufijo))
@@ -170,7 +173,7 @@ def entregar(doc, carpeta: str, info=None) -> list:
             rutas += plano.escribe_lamina(plano.esquema(v, info), os.path.join(carpeta, "esquema_" + v.codigo))
         rutas.append(plano.escribe_dxf(ds, base + "_sobre_plano.dxf",
                                        (lambda p, f=f: arq_tool.to_dxf(f, [p])[0]) if f is not None else (lambda p: p),
-                                       **(generador.en_dxf(g) if g else {})))
+                                       **(fancoil.en_dxf(x, g) if x else generador.en_dxf(g) if g else {})))
     for n, cab, filas in (("circuitos", iv.CAB_CIRCUITOS, iv.filas_circuitos), ("zonas", iv.CAB_ZONAS, iv.filas_zonas),
                           ("conexiones", iv.CAB_CONEXIONES, iv.filas_conexiones), ("puertos", iv.CAB_PUERTOS, iv.filas_puertos)):
         with open(ruta(n + ".csv"), "w", encoding="utf-8-sig", newline="") as fh:       # una sola tabla: se filtra por colector o sala

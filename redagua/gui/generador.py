@@ -61,23 +61,32 @@ class Generador(objects._Proxy):
         pide_poner_al_dia(obj.Document)
 
 
+def datos(doc, o, vs) -> tuple:
+    """(lo que pide ``core/generador.py`` de una bomba de calor, inventarios de los colectores de su planta)."""
+    f = floors.floor_for_z(doc, o.PosInterior.z + 1.0)
+    planta = f.Label if f else "Planta"
+    suyos = [v for v in vs if v.planta == planta]
+    p = (o.PosInterior.x + o.SentidoInterior.x * 300, o.PosInterior.y + o.SentidoInterior.y * 300)
+    z = next((z for v in suyos for z in v.zonas if tz.dentro(p, z.contorno)), None)
+    return {"id": o.Name, "planta": planta, "pos_int": tuple(o.PosInterior), "sentido_int": tuple(o.SentidoInterior)[:2], "pos_ext": tuple(o.PosExterior), "sentido_ext": tuple(o.SentidoExterior)[:2],
+            "sala": z.contorno if z else None, "nombre_sala": z.sala if z else "", "fabricante": o.Fabricante, "fabricante_red": o.FabricanteRed, "maquina": "" if o.Maquina == AUTO else o.Maquina,
+            "dormitorios": o.Dormitorios, "t_fria": o.AguaFria, "t_acs": o.TemperaturaACS, "sonda": o.SondaDeposito,
+            "aparatos": {k: v.split(",") for k, _, v in (x.partition(":") for x in o.AparatosACS) if v.strip()}, "pared_ext": o.GruesoFachada, "alto_ida": o.AlturaIda, "alto_retorno": o.AlturaRetorno}, suyos
+
+
 def generadores(doc, vs) -> list:
-    """Las bombas de calor del proyecto, ya calculadas con los inventarios de los colectores de su planta, a los que conectan sus puertos."""
+    """Las bombas de calor del proyecto y, detrás de cada una, sus fancoils si los tiene, ya calculados con los inventarios de los colectores de su planta, a los
+    que conectan sus puertos."""
+    from . import fancoil
     out = []
     for o in suelo.de_tipo(doc, Generador):
-        f = floors.floor_for_z(doc, o.PosInterior.z + 1.0)
-        planta = f.Label if f else "Planta"
-        suyos = [v for v in vs if v.planta == planta]
+        g, suyos = datos(doc, o, vs)
         if not suyos:
             continue
-        p = (o.PosInterior.x + o.SentidoInterior.x * 300, o.PosInterior.y + o.SentidoInterior.y * 300)
-        z = next((z for v in suyos for z in v.zonas if tz.dentro(p, z.contorno)), None)
-        g = {"id": o.Name, "planta": planta, "pos_int": tuple(o.PosInterior), "sentido_int": tuple(o.SentidoInterior)[:2], "pos_ext": tuple(o.PosExterior), "sentido_ext": tuple(o.SentidoExterior)[:2],
-             "sala": z.contorno if z else None, "nombre_sala": z.sala if z else "", "fabricante": o.Fabricante, "fabricante_red": o.FabricanteRed, "maquina": "" if o.Maquina == AUTO else o.Maquina,
-             "dormitorios": o.Dormitorios, "t_fria": o.AguaFria, "t_acs": o.TemperaturaACS, "sonda": o.SondaDeposito,
-             "aparatos": {k: v.split(",") for k, _, v in (x.partition(":") for x in o.AparatosACS) if v.strip()}, "pared_ext": o.GruesoFachada, "alto_ida": o.AlturaIda, "alto_retorno": o.AlturaRetorno}
         try:
-            out.append(gn.generador(g, suyos))
+            fans = fancoil.de_maquina(doc, o)
+            con = fancoil.calcula(fans, g, suyos) if fans else None
+            out += con or [gn.generador(g, suyos)]
         except (ValueError, tz.Duda) as e:
             for v in suyos:                              # se ha podido quedar a medias: sus puertos vuelven a estar por conectar
                 for q in [q for p in v.piezas for q in p.puertos if q.conecta.startswith(("TG", "WB"))]:
@@ -89,10 +98,11 @@ def generadores(doc, vs) -> list:
 
 
 def apunta(doc, gs) -> None:
-    """El resumen del cálculo, en las propiedades de cada bomba de calor."""
+    """El resumen del cálculo, en las propiedades de cada bomba de calor y de sus fancoils."""
+    from ..core import fancoil
     for g in gs:
         o = doc.getObject(g.id)
-        c = [": ".join(f) for f in gn.filas_calculo(g)]
+        c = [": ".join(f) for f in (gn if isinstance(g, gn.Generador) else fancoil).filas_calculo(g)]
         if list(o.Calculo) != c or list(o.Avisos) != g.avisos:
             o.Calculo, o.Avisos = c, g.avisos
 
@@ -166,9 +176,14 @@ class GeneradorTool(suelo._Clics):
         self.cerrar()
         objects.begin(self.doc, "Bomba de calor")
         try:
-            for o in [o for o in suelo.de_tipo(self.doc, Generador) if abs(o.PosInterior.z - self.z) < 1000]:         # una por planta: la nueva sustituye a la que hubiera
+            from .fancoil import de_maquina
+            viejas = [o for o in suelo.de_tipo(self.doc, Generador) if abs(o.PosInterior.z - self.z) < 1000]         # una por planta: la nueva sustituye a la que hubiera
+            fans = [f for f in (de_maquina(self.doc, o) for o in viejas) if f]
+            for o in viejas:
                 self.doc.removeObject(o.Name)
             o = crear(self.doc, *a)
+            for f in fans:                               # y se queda con sus fancoils
+                f.Maquina = o
             o.Dormitorios, o.GruesoFachada = dorm, muro
             self.doc.recompute()
             from .suelo_piezas import poner_al_dia

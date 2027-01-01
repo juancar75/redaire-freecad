@@ -250,7 +250,7 @@ def _generador(g) -> List[Calculo]:
 def calculos(vs: Sequence[iv.Inventario], gs: Sequence = ()) -> List[Calculo]:
     """Todos los cálculos de los colectores y de sus bombas de calor, por su código. Si un inventario lleva una lista ``memoria``, se añade la suya."""
     out = {c.codigo: c for c in _suelo(vs)} if vs else {}
-    for g in gs:
+    for g in (g for g in gs if "acs" in g.calculo):
         for c in _generador(g):
             if c.codigo in out:
                 out[c.codigo].filas += c.filas

@@ -240,3 +240,17 @@ Despacho;8,2;20;480;500
 Pasillo;15,1;20;180;
 Total;103,1;;5.870;6.600
 """
+
+
+#: carga de verano de la misma casa (inventada): total y sensible en la peor orientación, y la de toda la vivienda a la vez
+CARGAS_VERANO = """Local;Refrigeración total W;Refrigeración sensible W;Hora
+Dormitorio 1;770;650;17:00
+Dormitorio 2;530;470;17:00
+Dormitorio 3;530;470;17:00
+Dormitorio 4;540;480;17:00
+Salón;2260;1970;17:00
+Cocina;1010;940;17:00
+Despacho;680;620;17:00
+Gimnasio;1220;860;17:00
+Simultánea;7457;;17:00
+"""

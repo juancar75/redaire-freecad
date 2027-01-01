@@ -83,6 +83,9 @@ class Generador:
     rollos: list = field(default_factory=list)
     id: str = ""
 
+    #: las que llevan su código escrito sobre la planta en FreeCAD
+    pieza_de_rotulo = ("BC1", "UI1")
+
     def de(self, clase: str) -> List[iv.Pieza]:
         """Piezas de una clase."""
         return [p for p in self.piezas if p.clase == clase]
