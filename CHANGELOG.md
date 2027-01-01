@@ -2,6 +2,8 @@
 
 ## Sin publicar: suelo radiante (rama suelo-radiante)
 
+- **Clasificación GuBIMClass v1.2 en el IFC del agua**, con el mismo mecanismo que los conductos. Cada pieza dice si su entrada es exacta o, si la tabla no la tiene, el
+  criterio usado (`redagua/core/clasificacion.py`).
 - **Memoria de cálculo** (Juancar: «Todo tiene que estar documentado y todos los cálculos también»): PDF y CSV con cada cálculo del suelo radiante, la bomba de
   calor y el agua caliente: norma y apartado, datos, supuestos, resultado, exigencia y si cumple, con los códigos del plano. El IFC lleva lo mismo en cada pieza
   (grupos `RedAgua_MCnn`) y la memoria como documento del proyecto, y al exportar se relee y se coteja (`redagua/core/memoria.py`).

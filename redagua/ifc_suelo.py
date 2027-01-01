@@ -13,15 +13,19 @@ código en ``Tag`` y al principio del nombre:
 Datos: «RedAgua_Identificacion» en todo, «RedAgua_Calculo» y «RedAgua_Circuito» con los nombres de RedAire. Cantidades: el Qto_* normalizado si lo
 hay y, siempre, «RedAgua_Medicion» con la cifra de la medición y el BC3. Longitudes en metros.
 Cálculos: cada pieza lleva un grupo «RedAgua_MCnn» por cada cálculo de la memoria (``core/memoria.py``) en el que sale: norma, apartado, cómo se hace,
-lo que se supone, sus datos, su resultado, lo que se le exige y si cumple. :func:`comprobar` relee el archivo y lo coteja.
+lo que se supone, sus datos, su resultado, lo que se le exige y si cumple.
+Clasificación: GuBIMClass v1.2, como los conductos (``core/clasificacion.py``); «GuBIMClass_criterio» dice si la entrada es exacta. :func:`comprobar` relee el archivo y lo coteja.
 """
 from __future__ import annotations
 
 from typing import Dict, List, Sequence
 
 from redaire import __version__
+from redaire.core import gubimclass as gbc
 from redaire.core.ifcguid import stable
+from redaire.ifc_post import clasifica
 
+from .core import clasificacion as gub
 from .core import generador_calculo as gcalc
 from .core import memoria as mem
 from .core import suelo_calculo as calc
@@ -116,7 +120,7 @@ class _Archivo:
         self.f = f = ifcopenshell.file(schema="IFC4")
         self.api = lambda que, **k: ifcopenshell.api.run(que, f, **k)
         self.nuevo_guid = ifcopenshell.guid.new
-        self.plantas, self.estilos, self.puertos, self.piezas = {}, {}, {}, {}
+        self.plantas, self.estilos, self.puertos, self.piezas, self.clases = {}, {}, {}, {}, {}
         proy = self.espacial("IfcProject", "proyecto", "Proyecto")
         self.api("unit.assign_unit", units=[self.api("unit.add_si_unit", unit_type=u) for u in ("LENGTHUNIT", "AREAUNIT", "VOLUMEUNIT")])
         ctx = self.api("context.add_context", context_type="Model")
@@ -258,6 +262,7 @@ def escribir(ruta: str, vs: Sequence[iv.Inventario], contexto: dict, gs: Sequenc
     for g in gs:
         _generador(a, g)
     _memoria(a, mem.calculos(vs, gs))
+    clasifica(a.f, None, a.clases)
     a.f.write(ruta)
     return {"colectores": len(vs), "circuitos": sum(len(v.de(iv.TUBO)) for v in vs), "piezas": sum(len(v.piezas) for v in [*vs, *gs])}
 
@@ -336,6 +341,10 @@ def _pieza(a: _Archivo, v, p: iv.Pieza, comun: dict):
         ide.update({"Termostato": z.termostato or "No tiene", "Canal": z.canal or "No tiene"})
     if p.medicion:
         ide["Criterio_medicion"] = med.criterio(p.tipo)
+    c, criterio = gub.codigo(p, v.piezas)
+    if c:
+        a.clases.setdefault(c, []).append(e)
+        ide.update({"GuBIMClass": f"{c} {gbc.TITLES[c]}", "GuBIMClass_criterio": criterio or gub.EXACTA})
     a.pset([e], IDENTIDAD, ide, p.tipo, p.id)
     # tubo y colector llevan el mismo grupo RedAgua_Calculo que las redes de RedAire
     datos = {k: (x if isinstance(x, (int, float)) else str(x)) for k, x in p.datos.items()}
@@ -490,6 +499,7 @@ def comprobar(ruta: str, vs: Sequence[iv.Inventario]) -> List[str]:
     puertos = {p.Name: p for p in f.by_type("IfcDistributionPort")}
     unidos = {frozenset((x.RelatingPort.Name, x.RelatedPort.Name)) for x in f.by_type("IfcRelConnectsPorts")}
     salas = {ue.get_psets(s).get(IDENTIDAD, {}).get("Codigo") for s in f.by_type("IfcSpace")}
+    clase = {e.Tag: x.RelatingClassification.Identification for x in f.by_type("IfcRelAssociatesClassification") for e in x.RelatedObjects}
     suma: Dict[tuple, float] = {}
     for v in vs:
         out += [f"Falta en el IFC la sala {z.codigo} ({z.sala})." for z in v.zonas if z.codigo not in salas]
@@ -502,6 +512,8 @@ def comprobar(ruta: str, vs: Sequence[iv.Inventario]) -> List[str]:
             ide = ps.get(IDENTIDAD, {})
             if (ide.get("Codigo"), ide.get("Colector"), ide.get("Zona")) != (p.codigo, p.colector, p.zona or "Todas"):
                 out.append(f"{p.codigo}: en el IFC no lleva bien su código, su colector o su zona.")
+            if not clase.get(p.codigo) or clase[p.codigo] != gub.codigo(p, v.piezas)[0]:
+                out.append(f"{p.codigo}: en el IFC no lleva bien su clasificación GuBIMClass.")
             if not e.Representation:
                 out.append(f"{p.codigo}: en el IFC no tiene geometría.")
             q = ps.get(MEDICION, {}).get("Medicion", 0.0)
