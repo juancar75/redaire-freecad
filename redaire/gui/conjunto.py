@@ -113,7 +113,7 @@ def _de_redaire(doc, planta_de, avisos) -> dict:
         its = commands.apply_adjustments(commands._label_items(doc, nets, cfg)[0], commands.label_adjustments(doc))
     else:
         its = []
-    puestos = set()
+    rotulados = []                                               # equipos que ya llevan su nombre
     for it in its:
         planta, nombre = planta_de(it.z), it.key.split(":")[0]
         s = equipos(planta) if it.kind in ("equipo", "equipo_caja") else red(planta, nombre)
@@ -128,7 +128,8 @@ def _de_redaire(doc, planta_de, avisos) -> dict:
             x, y = it.node_xy
             s.lineas.append([(x - 150, y - 150), (x + 150, y - 150), (x + 150, y + 150), (x - 150, y + 150), (x - 150, y - 150)])
         if it.text and not it.hidden:
-            puestos.add(it.text)
+            if it.kind in ("equipo", "equipo_caja"):
+                rotulados.append((it.x, it.y))
             s.rotulos.append(cj.Rotulo(" ".join(it.text.split("\n")), it.x, it.y, it.angle))
     from ..core import plan_extras as px
     for e in plan_extras.collect(doc, {px.KINDS[k][0] for k in EXTRAS}):
@@ -138,7 +139,7 @@ def _de_redaire(doc, planta_de, avisos) -> dict:
             continue                                             # ya está dibujado con su caja
         s = m.de(planta_de(e.z), *EXTRAS[e.kind])
         s.lineas += [list(q) + ([q[0]] if e.closed else []) for q in e.polys]
-        if e.mark and e.at and e.mark not in puestos:
+        if e.mark and e.at and not (e.kind == "equipo" and any(abs(x - e.at[0]) + abs(y - e.at[1]) < 2000 for x, y in rotulados)):
             s.rotulos.append(cj.Rotulo(e.mark, e.at[0], e.at[1] + 450.0))
     return m.salida()
 

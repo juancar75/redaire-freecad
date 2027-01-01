@@ -1,6 +1,6 @@
 # Cambios de RedIFC (RedAire y RedAgua)
 
-## 0.191.0 — 2027-01-01
+## 0.192.0 — 2027-01-01
 
 - **Plano conjunto con la arquitectura en gris** (Juancar: «si los planos de arquitectura vienen con colores, ¿los puedo poner en
   un color apagado para que las instalaciones se vean?»): botón nuevo en Documentos y en RedAgua.

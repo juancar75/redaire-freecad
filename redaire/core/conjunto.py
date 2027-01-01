@@ -33,7 +33,7 @@ RESERVA: List[RGB] = [(0.55, 0.27, 0.07), (0.85, 0.10, 0.55), (0.00, 0.45, 0.45)
                       (0.35, 0.00, 0.35), (0.00, 0.75, 0.45), (0.75, 0.60, 0.00), (0.40, 0.40, 1.00)]
 PARECIDO = 0.25                     # dos colores a menos de esta distancia (RGB 0-1) se confunden en el plano
 FONDO, GRUESO, GRUESO_ARQ = "FONDO", 0.35, 0.13
-CAPA_LEYENDA, CAPA_TEXTOS_ARQ = "CJ_LEYENDA", "ARQ_TEXTOS"
+CAPA_LEYENDA, CAPA_MUESTRA, CAPA_TEXTOS_ARQ = "CJ_LEYENDA", "CJ_ARQ", "ARQ_TEXTOS"
 
 
 @dataclass
@@ -179,7 +179,7 @@ def _leyenda(x0: float, y0: float, h: float, sistemas: Sequence[Sistema], hay_ar
         out += [P("poly", s.capa, q, fill=True), P("text", CAPA_LEYENDA, [(x0 + 17, y)], s.nombre, h, 0.0, "l")]
         y -= h * 2.0
     if hay_arq:
-        out += [P("line", CAPA_TEXTOS_ARQ, [(x0 + 2, y), (x0 + 14, y)]), P("text", CAPA_LEYENDA, [(x0 + 17, y)], "Arquitectura (plano de base)", h, 0.0, "l")]
+        out += [P("line", CAPA_MUESTRA, [(x0 + 2, y), (x0 + 14, y)]), P("text", CAPA_LEYENDA, [(x0 + 17, y)], "Arquitectura (plano de base)", h, 0.0, "l")]
         y -= h * 2.0
     y -= h * 0.6
     for n in notas:
@@ -235,7 +235,7 @@ def lamina(arq: Arquitectura, sistemas: Sequence[Sistema], info: Optional[Dict[s
             q, h = T((t.x, t.y)), t.alto / esc
             if h >= 0.5 and _dentro([q], hueco):                     # menos de medio milímetro no se lee: mancha
                 prims.append(P("text", CAPA_TEXTOS_ARQ, [q], t.texto, h, t.angulo))
-    estilos = {"RA_ARQ": (GRUESO_ARQ, gris, None), CAPA_TEXTOS_ARQ: (GRUESO_ARQ, gris, None), FONDO: (0.05, (1.0, 1.0, 1.0), None),
+    estilos = {**dict.fromkeys(("RA_ARQ", CAPA_MUESTRA, CAPA_TEXTOS_ARQ), (GRUESO_ARQ, gris, None)), FONDO: (0.05, (1.0, 1.0, 1.0), None),
                CAPA_LEYENDA: (0.18, (0.0, 0.0, 0.0), None)}
     for s in sistemas:
         estilos[s.capa] = estilos[s.capa + "_TXT"] = (GRUESO, s.color, None)
@@ -326,7 +326,7 @@ def escribe_dxf(ruta: str, arq: Arquitectura, sistemas: Sequence[Sistema], al_pl
         for pl in pls:
             ents += _poli(n, [M(p) for p in pl])
     if arq.capas or arq.textos:
-        capas[CAPA_TEXTOS_ARQ] = gris
+        capas[CAPA_TEXTOS_ARQ] = capas[CAPA_MUESTRA] = gris
     for t in arq.textos if textos else ():
         ents += _texto(CAPA_TEXTOS_ARQ, M((t.x, t.y)), t.alto * k, t.texto, t.angulo - giro)
     th = alto_papel * escala
