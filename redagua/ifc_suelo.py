@@ -11,7 +11,9 @@ código en ``Tag`` y al principio del nombre:
 * **Puertos**: todos (IfcDistributionPort), con código y sentido; los unidos, con IfcRelConnectsPorts, y el racor como pieza que hace la unión.
 
 Datos: «RedAgua_Identificacion» en todo, «RedAgua_Calculo» y «RedAgua_Circuito» con los nombres de RedAire. Cantidades: el Qto_* normalizado si lo
-hay y, siempre, «RedAgua_Medicion» con la cifra de la medición y el BC3. Longitudes en metros. :func:`comprobar` relee el archivo y lo coteja.
+hay y, siempre, «RedAgua_Medicion» con la cifra de la medición y el BC3. Longitudes en metros.
+Cálculos: cada pieza lleva un grupo «RedAgua_MCnn» por cada cálculo de la memoria (``core/memoria.py``) en el que sale: norma, apartado, cómo se hace,
+lo que se supone, sus datos, su resultado, lo que se le exige y si cumple. :func:`comprobar` relee el archivo y lo coteja.
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ from redaire import __version__
 from redaire.core.ifcguid import stable
 
 from .core import generador_calculo as gcalc
+from .core import memoria as mem
 from .core import suelo_calculo as calc
 from .core import suelo_codigo as cod
 from .core import suelo_inventario as iv
@@ -113,7 +116,7 @@ class _Archivo:
         self.f = f = ifcopenshell.file(schema="IFC4")
         self.api = lambda que, **k: ifcopenshell.api.run(que, f, **k)
         self.nuevo_guid = ifcopenshell.guid.new
-        self.plantas, self.estilos, self.puertos = {}, {}, {}
+        self.plantas, self.estilos, self.puertos, self.piezas = {}, {}, {}, {}
         proy = self.espacial("IfcProject", "proyecto", "Proyecto")
         self.api("unit.assign_unit", units=[self.api("unit.add_si_unit", unit_type=u) for u in ("LENGTHUNIT", "AREAUNIT", "VOLUMEUNIT")])
         ctx = self.api("context.add_context", context_type="Model")
@@ -173,7 +176,8 @@ class _Archivo:
         """Un solo grupo de propiedades compartido por varios objetos."""
         f = self.f
         props = [f.create_entity("IfcPropertySingleValue", k, None, f.create_entity(
-            "IfcInteger" if isinstance(v, int) else "IfcReal" if isinstance(v, float) else "IfcLabel", v), None) for k, v in datos.items()]
+            "IfcBoolean" if isinstance(v, bool) else "IfcInteger" if isinstance(v, int) else "IfcReal" if isinstance(v, float) else "IfcLabel" if len(v) < 256 else "IfcText", v), None)
+            for k, v in datos.items()]
         self.rel("IfcRelDefinesByProperties", list(prods), f.create_entity("IfcPropertySet", stable(self.doc, "suelo", nombre, *clave), None, nombre, None, props))
 
     def cantidades(self, e, nombre, qs, *clave, metodo=None):
@@ -253,6 +257,7 @@ def escribir(ruta: str, vs: Sequence[iv.Inventario], contexto: dict, gs: Sequenc
         _colector(a, v)
     for g in gs:
         _generador(a, g)
+    _memoria(a, mem.calculos(vs, gs))
     a.f.write(ruta)
     return {"colectores": len(vs), "circuitos": sum(len(v.de(iv.TUBO)) for v in vs), "piezas": sum(len(v.piezas) for v in [*vs, *gs])}
 
@@ -318,6 +323,7 @@ def _pieza(a: _Archivo, v, p: iv.Pieza, comun: dict):
     cls, pre, que = CLASE[p.clase]
     e = a.ent(cls, p.nombre if p.nombre.startswith(p.codigo) else f"{p.codigo} · {p.nombre}", p.tipo, p.id)
     e.PredefinedType, e.Tag = pre, p.codigo
+    a.piezas[p.codigo] = e
     if pre == "USERDEFINED" or p.tipo == iv.COLECTOR:
         e.ObjectType = que
     a.pone(e, _geometria(a, p))
@@ -413,6 +419,17 @@ def _generador(a: _Archivo, g) -> None:
                                             **({"Retorno_l_h": round(ra["l_h"], 1), "Retorno_DP_kPa": round(ra["dp_kPa"], 2), "Retorno_kWh_dia": round(ra["kWh_dia"], 2)} if ra else {}), "Norma": "CTE DB-HE, HE 4 y anejo F; UNE-EN 12831-3; UNE 149201"}, g.id)
 
 
+def _memoria(a: _Archivo, ms: Sequence[mem.Calculo]) -> None:
+    """Cada cálculo, en las piezas a las que afecta, y la memoria como documento del proyecto si se entrega con el IFC (``contexto["memoria"]``: su archivo)."""
+    filas = mem.por_pieza(ms)
+    for cod_, m, x in filas:
+        a.pset([a.piezas[cod_]], "RedAgua_" + m.codigo, mem.propiedades(m, x), cod_)
+    archivo = a.contexto.get("memoria")
+    if archivo and filas:
+        d = a.f.create_entity("IfcDocumentInformation", "MC", "Memoria de cálculo", "Todos los cálculos, con los códigos de este IFC", archivo)
+        a.rel("IfcRelAssociatesDocument", [a.f.by_type("IfcProject")[0], *dict.fromkeys(a.piezas[c] for c, _, _ in filas)], d)
+
+
 def _sistemas(a: _Archivo, v: iv.Inventario, e_) -> None:
     """Sistema del colector con un circuito por tubo, y sistema de control de la caja con uno por canal."""
     r = v.resultado
@@ -458,8 +475,8 @@ def _sistemas(a: _Archivo, v: iv.Inventario, e_) -> None:
 
 # ------------------------------------------------------------------ comprobación
 def comprobar(ruta: str, vs: Sequence[iv.Inventario]) -> List[str]:
-    """Relee el IFC y lo coteja con el inventario y con la medición: lo que falta, lo que no tiene código, y las cantidades, puertos o uniones que no
-    cuadran. Lista vacía si todo está bien."""
+    """Relee el IFC y lo coteja con el inventario, la medición y la memoria: lo que falta, lo que no tiene código, y las cantidades, puertos, uniones o
+    cálculos que no cuadran. Lista vacía si todo está bien."""
     import ifcopenshell
     import ifcopenshell.util.element as ue
     f, out = ifcopenshell.open(ruta), []
@@ -504,6 +521,11 @@ def comprobar(ruta: str, vs: Sequence[iv.Inventario]) -> List[str]:
             q = suma.get((v.codigo, m.tipo), 0.0)
             if abs(q - m.medicion) > 5e-3:
                 out.append(f"{v.codigo}, {m.concepto}: la medición dice {m.medicion:g} {m.unidad} y el IFC suma {q:g}.")
+    for c, m, x in mem.por_pieza(mem.calculos([v for v in vs if hasattr(v, "resultado")], [v for v in vs if not hasattr(v, "resultado")])):
+        ps = ue.get_psets(por[c]).get("RedAgua_" + m.codigo, {}) if c in por else {}
+        mal = [k for k, y in mem.propiedades(m, x).items() if ps.get(k) != y]
+        if mal:
+            out.append(f"{c}: en el IFC no está bien el cálculo {m.codigo} ({', '.join(mal[:3])}).")
     sobran = set(por) - {p.codigo for v in vs for p in v.piezas} - {None}
     out += [f"En el IFC sobra {c}: no está en la medición." for c in sorted(sobran)]
     return out

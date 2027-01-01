@@ -2,6 +2,9 @@
 
 ## Sin publicar: suelo radiante (rama suelo-radiante)
 
+- **Memoria de cálculo** (Juancar: «Todo tiene que estar documentado y todos los cálculos también»): PDF y CSV con cada cálculo del suelo radiante, la bomba de
+  calor y el agua caliente: norma y apartado, datos, supuestos, resultado, exigencia y si cumple, con los códigos del plano. El IFC lleva lo mismo en cada pieza
+  (grupos `RedAgua_MCnn`) y la memoria como documento del proyecto, y al exportar se relee y se coteja (`redagua/core/memoria.py`).
 - **Primer ambiente de RedAgua con herramientas: Suelo radiante** (Juancar: «poder dibujar las espirales en FreeCAD y los
   colectores con todos los puertos»).
   El cálculo está cotejado con la UNE-EN 1264, partes 2, 3 y 4 (2022).

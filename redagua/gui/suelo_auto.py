@@ -4,7 +4,7 @@
 * :func:`preparar`: lee el plano de la planta y las cargas, y propone.
 * :class:`Cuadro`: enseña lo que ha entendido, sala por sala, y pregunta **solo** lo que falta. El técnico corrige en la tabla.
 * :func:`dibujar`: colector, salas, muebles y tubos.
-* :func:`entregar`: plano en PDF y DXF, tabla de circuitos, materiales (CSV y BC3) e IFC en una carpeta.
+* :func:`entregar`: plano en PDF y DXF, tabla de circuitos, materiales (CSV y BC3), memoria de cálculo (PDF y CSV) e IFC en una carpeta.
 """
 from __future__ import annotations
 
@@ -16,9 +16,11 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from redaire.core import pdf_out
 from redaire.gui import arq_tool, floors, objects
 from redaire.gui.qt import QtWidgets
 
+from ..core import memoria as mem
 from ..core import suelo_auto as auto
 from ..core import suelo_calculo as calc
 from ..core import suelo_inventario as iv
@@ -179,8 +181,11 @@ def entregar(doc, carpeta: str, info=None) -> list:
     med.escribe_csv(ob, ruta("materiales.csv"))
     suelo._bc3(ob, ruta("mediciones.bc3"))
     fallos = suelo_piezas.revision(vs, gs) + [f"{c.nombre}: {a}." for v in vs for c in v.resultado.circuitos for a in c.avisos]
+    ms = mem.calculos(vs, gs)
+    mem.escribe_csv(ms, ruta("memoria_de_calculo.csv"))
+    pdf_out.write(mem.hojas(ms, info, [x for v in [*vs, *gs] for x in v.avisos]), ruta("memoria_de_calculo.pdf"), "Memoria de cálculo")
     try:
-        fallos += suelo.exportar_ifc(doc, ruta("suelo_radiante.ifc"), vs, gs)["fallos"]
+        fallos += suelo.exportar_ifc(doc, ruta("suelo_radiante.ifc"), vs, gs, "memoria_de_calculo.pdf")["fallos"]
     except ImportError as e:
         rutas.pop()
         fallos.append(str(e))

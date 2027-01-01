@@ -128,7 +128,7 @@ def run():
     rutas = suelo_auto.entregar(doc, OUT)
     LOG.append(f"   entregar: {time.time() - t0:.1f} s")
     for n in ("red_general_planta_1.pdf", "bomba_de_calor_detalle_planta_1.pdf", "esquema_de_principio_planta_1.pdf", "red_general_planta_1.csv", "bomba_de_calor_planta_1.csv",
-              "equipos_planta_1.csv", "puertos_red_general_planta_1.csv", "suelo_radiante_planta_1.pdf", "suelo_radiante_planta_1_sobre_plano.dxf", "mediciones.bc3", "suelo_radiante.ifc"):
+              "equipos_planta_1.csv", "puertos_red_general_planta_1.csv", "suelo_radiante_planta_1.pdf", "suelo_radiante_planta_1_sobre_plano.dxf", "mediciones.bc3", "memoria_de_calculo.pdf", "memoria_de_calculo.csv", "suelo_radiante.ifc"):
         r = os.path.join(OUT, n)
         check(r in rutas and os.path.getsize(r) > 100, f"entrega {n}")
     rev = open(os.path.join(OUT, "revision.txt"), encoding="utf-8").read()

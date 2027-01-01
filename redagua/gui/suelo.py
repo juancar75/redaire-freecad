@@ -550,8 +550,9 @@ def mostrar_mediciones():
     d.exec()
 
 
-def exportar_ifc(doc, ruta: str, vs=None, gs=None) -> dict:
-    """IFC con todo lo que hay en el inventario, y su comprobación: en «fallos», lo que falte o no cuadre con la medición."""
+def exportar_ifc(doc, ruta: str, vs=None, gs=None, memoria: str = "") -> dict:
+    """IFC con todo lo que hay en el inventario y sus cálculos, y su comprobación: en «fallos», lo que falte o no cuadre. ``memoria``: archivo de la memoria
+    de cálculo que va con él."""
     from redaire.gui import openbim
     from ..ifc_suelo import comprobar, escribir
     from .suelo_piezas import con_generador, inventarios
@@ -559,7 +560,7 @@ def exportar_ifc(doc, ruta: str, vs=None, gs=None) -> dict:
     gs = con_generador(doc, vs) if gs is None else gs
     if not vs:
         raise ValueError("Faltan el colector o alguna sala.")
-    n = escribir(ruta, vs, openbim.export_context(doc), gs)
+    n = escribir(ruta, vs, {**openbim.export_context(doc), "memoria": memoria}, gs)
     n["fallos"] = comprobar(ruta, [*vs, *gs])
     return n
 
