@@ -146,6 +146,12 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                                "derivaciones, reflexión final E.4); codos: UFC 3-450-01 tabla 7-6; tramos rectos 0 dB.",
                                "Absorción del local: UNE-EN 12354-6:2004, tablas B.1 (materiales), C.1 (personas) "
                                "y 1 (aire)."]),
+        "RedAire_AlignFloors": ([], ["Reconocimiento (no son exigencias, criterio RedAire): pilar de 0,15-2,00 m de lado; un "
+                                     "pilar casa si su centro queda a menos de 150 mm (cambian de medida entre plantas) y "
+                                     "«cuadra» a menos de 25 mm. Clara: al menos 4 pilares y el 30 % de los del plano que "
+                                     "menos tiene, sin otra colocación parecida.",
+                                     "Si los ascensores piden mover el plano más de 50 mm respecto a los pilares, se avisa y "
+                                     "elige el técnico. Las vigas no se usan y un plano en espejo no se reconoce."]),
         "RedAire_ReadPlan": ([], ["Rol de cada capa propuesto por su nombre (español e inglés, AIA) o por lo que "
                                   "contiene; siempre lo confirma el técnico (criterio RedAire)."]),
         "RedAire_CountParking": ([], ["Reconocimiento (no son exigencias): coche o plaza de 1,5-3,6 × 3,5-6,0 m, "

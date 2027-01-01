@@ -75,6 +75,12 @@ jobs:
             xvfb-run -a -s "-screen 0 1600x1000x24" freecad tests/freecad_real/bancos_real.py || true
           cat bancos_real_result.txt
           grep -q "RESULTADO: TODO OK" bancos_real_result.txt
+      - name: Alinear solas las plantas (interfaz real)
+        run: |
+          LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 300 \
+            xvfb-run -a -s "-screen 0 1600x1000x24" freecad tests/freecad_real/alinear_real.py || true
+          cat alinear_real_result.txt
+          grep -q "RESULTADO: TODO OK" alinear_real_result.txt
       - name: Garaje completo con clics de verdad (interfaz real) y tiempos por paso
         run: |
           sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0

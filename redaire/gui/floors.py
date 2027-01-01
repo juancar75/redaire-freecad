@@ -314,6 +314,8 @@ def import_plan(floor, path: str, units: str = "auto", layers=None, opts: dict =
     ensure_props(floor)
     d, plan = read_plan(path, units, opts)
     d.ifc = plan
+    if path != floor.ArchivoDXF and getattr(floor, "Alineada", ""):
+        floor.Alineada = ""                        # plano nuevo: lo alineado era el de antes
     floor.ArchivoDXF = path
     floor.TipoPlano = plan_kind(path)
     floor.OpcionesPlano = json.dumps({k: v for k, v in (opts or {}).items() if k != "conversor"}, ensure_ascii=False)
@@ -940,6 +942,11 @@ class FloorsPanel:
         form.addRow("Origen X (punto del DXF que va a 0)", self.ox)
         form.addRow("Origen Y", self.oy)
         lay.addLayout(form)
+        ali = QtWidgets.QPushButton("Alinear solas las plantas…")
+        ali.setToolTip("Busca los pilares, ascensores y escaleras que se repiten en los planos y te propone cómo cuadrar "
+                       "cada planta con la de referencia, con el error en milímetros. Lo ves superpuesto y lo confirmas.")
+        ali.clicked.connect(self.align_dialog)
+        lay.addWidget(ali)
         # alinear, escalar, girar y mover la plantilla de la planta seleccionada
         box = QtWidgets.QGroupBox("Colocar la plantilla (planta seleccionada)")
         bl = QtWidgets.QVBoxLayout(box)
@@ -1127,6 +1134,16 @@ class FloorsPanel:
         self.status.setText(" ".join(msgs) + " Siguiente: activa la planta de trabajo (doble clic) y sigue los Pasos.")
         return msgs
 
+    def align_dialog(self):
+        """Alinear solas las plantas: propuesta, superposición y confirmación (gui/alinear_tool.py)."""
+        from . import alinear_tool
+        self._apply_table()
+        msg = alinear_tool.run(self.doc, self.form)
+        self.refresh()
+        self.show_values()
+        self.status.setText(msg or "No se ha movido ningún plano.")
+        return msg
+
     def add(self):
         """Añadir planta, guiado: nombre, debajo (sótano) o encima, cota del suelo y altura libre."""
         if self.doc is None:
@@ -1199,7 +1216,10 @@ class FloorsPanel:
             self.status.setText(f"No se pudo leer: {e}")
             return None
         self.last = d
-        self.status.setText(plan_message(f, d, opts))
+        msg = plan_message(f, d, opts)
+        if sum(1 for x in floors(self.doc) if template_of(x) is not None) > 1:
+            msg += " Siguiente: «Alinear solas las plantas…» para cuadrarlo con las demás."
+        self.status.setText(msg)
         for w in d.warnings:
             App.Console.PrintWarning(f"RedAire plano: {w}\n")
         self.refresh()

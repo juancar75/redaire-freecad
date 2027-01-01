@@ -1,5 +1,17 @@
 # Cambios de RedIFC (RedAire y RedAgua)
 
+## 0.190.0 — 2027-01-01
+
+- **Alinear solas las plantas** (Juancar: «si yo te doy 3 DXF, uno de cada planta, ¿cómo sabes el origen?»): botón nuevo
+  en el panel Plantas, la barra Edificio y Pasos; vale igual desde RedAire y desde RedAgua.
+  - Busca los pilares que se repiten en los planos y dice cómo cuadrar cada planta con la de referencia, aunque un plano
+    venga desplazado, girado o en otras unidades. Comprueba con ascensores, escaleras y patinillos, que ahora reconoce.
+  - Enseña las plantas superpuestas, cuántos pilares coinciden y la separación en milímetros. Nada se mueve hasta que el
+    técnico acepta, y se deshace con un solo Ctrl+Z.
+  - Si hay dos colocaciones casi iguales, pocos pilares o los ascensores no dicen lo mismo que los pilares, lo avisa y
+    pregunta: se elige en la tabla o se marca el mismo punto en los dos planos.
+  - El asistente de plantas lo abre al terminar si los planos no cuadran entre sí.
+
 ## 0.188.0 — 2026-12-31
 
 - **Todos los datos del cálculo en el IFC** (Juancar: «hacer el IFC con los datos de los circuitos, pérdida de carga,

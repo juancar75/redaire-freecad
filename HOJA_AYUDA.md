@@ -35,6 +35,18 @@ Para Claude Code sale la línea `claude mcp add redaire -- …`. También aquí 
    conductos). Cada plano se carga a la cota de su planta y, si cambias la cota, el plano va con ella. El eje de los
    conductos se pone dentro de la altura libre de cada planta. *Añadir planta* y *Cargar plano* también preguntan
    dónde (sótano), la cota y la altura libre.
+
+   **Alinear solas las plantas** (panel Plantas, barra Edificio y paso de Pasos; vale igual desde RedAgua): con dos planos o
+   más, busca los **pilares** que se repiten y dice cómo cuadrar cada planta con la de referencia, aunque un plano venga
+   desplazado, girado o en otras unidades. Comprueba con ascensores, escaleras y patinillos. Ves las dos plantas superpuestas,
+   cuántos pilares coinciden y la separación en milímetros; solo se mueven las marcadas, con un solo Ctrl+Z.
+   - **Ya cuadra**: no hay nada que mover. **Clara**: viene marcada. **Dudosa**: hay pocos pilares, dos colocaciones casi
+     iguales o los ascensores no dicen lo mismo que los pilares; elige la colocación en la tabla.
+   - **Marcar el mismo punto en los dos planos**: dos clics, y RedIFC lo afina con los pilares de alrededor.
+   - Lo ya dibujado no se mueve con el plano: hazlo antes de dibujar. Si una planta ya tiene cosas, no viene marcada.
+   - Las vigas no se usan (cambian de una planta a otra). Un plano en espejo no se reconoce.
+   - El asistente de plantas lo abre solo si los planos no cuadran.
+
    Carga el plano de arquitectura y colócalo (*Origen*, *Escala*, *Alinear*, *Mover*). *Activar* o doble clic =
    planta de trabajo (marcada ▶). El panel queda fijo a la izquierda, como en EasyDuct.
 

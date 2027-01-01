@@ -2,8 +2,8 @@
 <package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
   <name>RedIFC</name>
   <description>Redes de instalaciones sobre el mismo proyecto BIM: RedAire (conductos de aire) y RedAgua (tuberías de agua, en preparación)</description>
-  <version>0.188.0</version>
-  <date>2026-12-31</date>
+  <version>0.190.0</version>
+  <date>2027-01-01</date>
   <maintainer email="">RedIFC</maintainer>
   <license file="LICENSE">GPL-3.0-or-later</license>
   <url type="repository" branch="main">https://github.com/juancar75/redifc</url>
