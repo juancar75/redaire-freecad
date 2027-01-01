@@ -72,6 +72,28 @@ def run():
     ifcopenshell.validate.validate(f, log)
     errs = [m for m in log.statements if m.get("level") == "error"]
     check(not errs, f"oficina: IFC válido ({len(errs)} errores) {errs[:2]}")
+    # 1 bis) con el plano de un IFC en coordenadas reales, el IFC que sale cae sobre él
+    import ifcopenshell.util.placement as up
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    import ifc_sinteticos
+    from redaire.gui import floors
+    arq = ifc_sinteticos.variante(os.path.join(OUT, "arquitectura.ifc"), (26, *ifc_sinteticos.UTM), None, (0.6, 0.8))
+    p1 = floors.make_floor(doc, "Planta 1", 0.0)
+    floors.load_plan(p1, arq, opts={"planta": "Planta baja", "vigas": False})
+    path1 = os.path.join(OUT, "oficina_en_su_sitio.ifc")
+    ex1 = bim.export_ifc(doc, path1)
+    g, fa = ifcopenshell.open(path1), ifcopenshell.open(arq)
+    sitio = up.get_local_placement(fa.by_type("IfcSite")[0].ObjectPlacement)
+    antes = {e.GlobalId: up.get_local_placement(e.ObjectPlacement) for e in f.by_type("IfcElement")}
+    mal = [e.Name for e in g.by_type("IfcElement") if e.GlobalId in antes and
+           abs(up.get_local_placement(e.ObjectPlacement) - sitio @ antes[e.GlobalId]).max() > 1e-3]
+    check(len(antes) > 20 and not mal, f"coordenadas: {len(antes)} elementos sobre la arquitectura {mal[:3]}")
+    check(len(g.by_type("IfcSite")) == 1 and g.by_type("IfcSite")[0].GlobalId == fa.by_type("IfcSite")[0].GlobalId
+          and "Coordenadas: las mismas" in ex1["coordenadas"], f"coordenadas: mismo emplazamiento ({ex1['coordenadas']})")
+    log = ifcopenshell.validate.json_logger()
+    ifcopenshell.validate.validate(g, log)
+    errs = [m for m in log.statements if m.get("level") == "error"]
+    check(not errs, f"coordenadas: IFC válido ({len(errs)} errores) {errs[:2]}")
     ports = f.by_type("IfcDistributionPort")
     conns = f.by_type("IfcRelConnectsPorts")
     LOG.append(f"oficina puertos {len(ports)}, conexiones {len(conns)}")

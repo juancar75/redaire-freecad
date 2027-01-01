@@ -70,6 +70,9 @@ Para Claude Code sale la línea `claude mcp add redaire -- …`. También aquí 
      crea además las **vigas y pilares** de RedAire (avisos de descuelgue al trazar) y un **local** por cada
      espacio (IfcSpace), con su nombre y contorno: luego les pones tipo y datos en *Datos de los locales*. Volver
      a cargar el IFC los pone al día (no los duplica). Hace falta ifcopenshell (viene con FreeCAD 1.0+).
+     **Origen y norte**: Revit, ArchiCAD y otros los guardan cada uno a su manera. El primer IFC se pone junto al origen y sin
+     girar; los siguientes, encima, y te dice por qué dato han casado (coordenadas reales, las del archivo u origen de
+     proyecto). Si la posición, las cotas o los pilares no cuadran, avisa: míralo con *Alinear solas las plantas…*.
 2. **Traza el conducto** (R, T): eliges circuito (impulsión, retorno, extracción, admisión, expulsión).
    Cada circuito va a su red y con su color. *Sección* y cotas con 🔒: ancho, alto o Ø fijados (sin candado los
    calcula RedAire); se cambian luego en la línea (*RedAire · medida*).
@@ -191,6 +194,7 @@ de otros oficios. Cubos rojos en los choques y lista de **pasos de muro** con el
 ## openBIM
 
 - Panel Plantas → *Plantas del IFC de arquitectura*: mismas plantas, cotas y GlobalId que el arquitecto.
+- Con un plano IFC de arquitectura cargado, el IFC que exportas sale en **sus mismas coordenadas**: se abren uno sobre otro.
 - El IFC conserva los **GlobalId** entre entregas; cada elemento lleva su rótulo en *Tag*.
 - Interferencias → *Exportar BCF*: incidencias para BIMcollab, Solibri, Navisworks, Bonsai…
 - Al exportar IFC se comprueba el IDS de RedAire (si está ifctester).

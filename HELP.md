@@ -509,6 +509,13 @@ Cada elemento lleva sus **puertos IFC** (IfcDistributionPort) en sus bocas, con 
 
 Ábrelo en un visor (BIMvision, Navisworks, Revit) para coordinar con arquitectura y estructura.
 
+### Coordenadas
+
+Si alguna planta tiene como plano un IFC de arquitectura, el IFC que sale lleva sus mismas coordenadas: colocación y nombre del
+emplazamiento (IfcSite), norte (TrueNorth) y georreferenciación (IfcMapConversion e IfcProjectedCRS) si la trae. En FreeCAD se
+trabaja junto al origen. Si una planta se ha movido respecto a las demás del mismo archivo, al exportar dice cuál y cuánto. Sin
+ningún plano IFC, el modelo sale con el origen del dibujo.
+
 ### Datos de cálculo en el IFC
 
 Al pinchar un elemento en el visor salen dos conjuntos de propiedades, con las mismas cifras que el informe de cálculo:

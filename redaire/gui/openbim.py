@@ -4,7 +4,7 @@
 - **Plantas desde el IFC de arquitectura**: lee proyecto, emplazamiento, edificio y plantas
   (IfcBuildingStorey: nombre, cota y GlobalId) y crea o actualiza las plantas de RedAire con esos nombres y
   cotas. Al exportar, el IFC de RedAire usa los mismos nombres y GlobalId de plantas, edificio, emplazamiento
-  y proyecto: los visores y el coordinador federan los dos modelos sin duplicar plantas.
+  y proyecto, y sus mismas coordenadas (gui/coordenadas.py): los visores y el coordinador federan los dos modelos sin duplicar plantas.
 - **Contexto de exportación** para ifc_post.postprocess: identificador del documento (GlobalId estables) y
   plantas con su cota.
 
@@ -120,6 +120,9 @@ def export_context(doc) -> dict:
            "plantas": {f.Label: {"cota": float(f.Cota), "guid": getattr(f, "IfcGuidPlanta", "") or None}
                        for f in fl.floors(doc)}}
     ctx.update({k: v for k, v in project_info(doc).items() if k in ("proyecto", "emplazamiento", "edificio")})
+    from . import coordenadas
+    datos, frase = coordenadas.de_exportacion(doc)
+    ctx["coordenadas"], ctx["frase_coordenadas"] = datos, frase
     return ctx
 
 

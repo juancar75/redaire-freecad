@@ -53,6 +53,8 @@ def apply_plan(doc, rows, units: str = "auto") -> list:
                 bits = [f"{v} {k}" for k, v in made.items() if v]
                 if bits:
                     msgs.append(f"{f.Label}: del IFC, " + ", ".join(bits) + ".")
+                if getattr(d, "ifc", None) is not None:          # dónde ha caído y qué no cuadra
+                    msgs += [f"{f.Label}: {t}" for t in [getattr(d, "coordenadas", "")] + list(d.warnings) if t]
             except (OSError, ValueError) as e:
                 msgs.append(f"{f.Label}: no se pudo leer el plano ({e}).")
     doc.recompute()

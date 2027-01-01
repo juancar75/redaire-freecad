@@ -86,7 +86,7 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     ``context`` (openBIM, opcional): {"doc": identificador del documento, "plantas": {nombre: {"cota": mm,
     "guid": GlobalId de la planta de arquitectura o None}}, "proyecto" / "emplazamiento" / "edificio":
     {"nombre", "guid"}}: GlobalId estables, plantas con su cota y los mismos nombres y GlobalId que el modelo
-    de arquitectura, para que se federen. "circuitos": totales de cálculo de cada red (ver _circuits)."""
+    de arquitectura, para que se federen. "coordenadas": dónde va el modelo (core/georef.escribe). "circuitos": totales de cálculo de cada red (ver _circuits)."""
     import ifcopenshell
     import ifcopenshell.guid
     context = context or {}
@@ -146,13 +146,17 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     n_cls = _classify(f, owner)
     _dbg("colores")
     painted = _colors(f)
+    if context.get("coordenadas"):
+        _dbg("coordenadas")
+        from .core import georef
+        georef.escribe(f, context["coordenadas"])
     _dbg("escribir")
     f.write(out_path or path)
     _dbg("fin")
     return {"sistemas": list(systems), "tipos": typed, "puertos": n_ports, "conexiones": n_links,
             "plantas": storeys, "estandar": std, "colores": painted,
             "aislamientos": n_cov, "materiales": n_mat, "clasificados": n_cls, "globalid_estables": n_guid,
-            "circuitos": n_circ}
+            "circuitos": n_circ, "coordenadas": context.get("frase_coordenadas", "")}
 
 
 def _add_pset(f, owner, objs, name, properties):

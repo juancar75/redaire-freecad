@@ -200,6 +200,9 @@ def build_template(floor, drawing, layers=None):
         doc.removeObject(old.Name)
     z = float(floor.Cota)
     kw = placement_args(floor)
+    if getattr(floor, "CoordenadasIFC", ""):
+        from . import coordenadas
+        coordenadas.lleva_objetos(floor)           # las vigas, pilares y locales del IFC van con su plano
     data = {n: [[dxf.place_point(p, **kw) for p in pl] for pl in pls]
             for n, pls in drawing.layers.items() if layers is None or n in layers}
     wires = []
@@ -316,12 +319,18 @@ def import_plan(floor, path: str, units: str = "auto", layers=None, opts: dict =
     d.ifc = plan
     if path != floor.ArchivoDXF and getattr(floor, "Alineada", ""):
         floor.Alineada = ""                        # plano nuevo: lo alineado era el de antes
+    if plan is not None:
+        from . import coordenadas
+        coordenadas.coloca(floor, path, d, plan, opts or {})
     floor.ArchivoDXF = path
     floor.TipoPlano = plan_kind(path)
     floor.OpcionesPlano = json.dumps({k: v for k, v in (opts or {}).items() if k != "conversor"}, ensure_ascii=False)
     floor.Unidades = units or "auto"
     floor.Capas = sorted(layers) if layers else []
     o = build_template(floor, d, layers)
+    if plan is not None:
+        from . import arq_tool
+        arq_tool.recuerda(floor, d)                # lo piden ahora la alineación y los locales: no se lee dos veces
     return d, o
 
 
@@ -339,24 +348,28 @@ def reload(floor):
 
 def ifc_objects(floor, plan, members: bool = True, spaces: bool = True) -> dict:
     """Crea (o pone al día, por GlobalId) las vigas y pilares de RedAire y los locales de los IfcSpace de la
-    planta. Cotas: las del IFC relativas a su suelo, sobre la cota de la planta de RedAire. Devuelve
+    planta, colocados como su plano. Cotas: las del IFC relativas a su suelo, sobre la cota de la planta de RedAire. Devuelve
     {"vigas", "pilares", "locales"} con cuántos."""
     out = {"vigas": 0, "pilares": 0, "locales": 0}
     if plan is None:
         return out
     doc = floor.Document
     z = float(floor.Cota)
+    kw = placement_args(floor)
+
+    def pon(poly):
+        return [dxf.place_point(p, **kw) for p in poly]
     if members and plan.members:
         from . import structure_tool as stt
         have = {getattr(o, "OrigenIFC", ""): o for o in doc.Objects if hasattr(o, "OrigenIFC")}
         for m in plan.members:
             o = have.get(m.guid)
             if o is None:
-                o = stt.make_element(m.kind, m.poly, floor, doc, name=m.name)
+                o = stt.make_element(m.kind, pon(m.poly), floor, doc, name=m.name)
                 o.addProperty("App::PropertyString", "OrigenIFC", "Estructura", "GlobalId del elemento en el IFC")
                 o.OrigenIFC = m.guid
             else:
-                o.Puntos = [App.Vector(x, y, z + m.z0) for x, y in m.poly]
+                o.Puntos = [App.Vector(x, y, z + m.z0) for x, y in pon(m.poly)]
             o.Suelo, o.Techo = z + m.z0, z + m.z1
             o.Descuelgue = (m.z1 - m.z0) if m.kind == "viga" else 0.0
             o.Proxy.execute(o)
@@ -367,16 +380,19 @@ def ifc_objects(floor, plan, members: bool = True, spaces: bool = True) -> dict:
         for sp in plan.spaces:
             o = have.get(sp.guid)
             if o is None:
-                o = zonas.make_room(sp.poly, floor, doc)
+                o = zonas.make_room(pon(sp.poly), floor, doc)
                 o.addProperty("App::PropertyString", "OrigenIFC", "Local", "GlobalId del IfcSpace del que sale")
                 o.OrigenIFC = sp.guid
                 o.Label = sp.name
                 if hasattr(o, "EtiquetaPropuesta"):
                     o.EtiquetaPropuesta = o.Label
             else:
-                o.Puntos = [App.Vector(x, y, z + 5.0) for x, y in sp.poly]
+                o.Puntos = [App.Vector(x, y, z + 5.0) for x, y in pon(sp.poly)]
                 o.Proxy.execute(o)
             out["locales"] += 1
+    if getattr(floor, "CoordenadasIFC", ""):
+        from . import coordenadas
+        coordenadas.objetos_en(floor)
     doc.recompute()
     return out
 
@@ -870,6 +886,8 @@ def plan_message(floor, d, opts=None) -> str:
             msg += " Del IFC: " + ", ".join(bits) + "."
             if made.get("locales"):
                 msg += " Pon el tipo y los datos de cada local en «Datos de los locales»."
+    if getattr(d, "coordenadas", ""):
+        msg += " " + d.coordenadas
     if d.warnings:
         msg += " " + " ".join(d.warnings)
     return msg
@@ -882,6 +900,10 @@ def load_plan(floor, path: str, units: str = "auto", layers=None, opts: dict = N
     if plan is not None:
         o = opts or {}
         d.creado = ifc_objects(floor, plan, bool(o.get("vigas", True)), bool(o.get("locales", False)))
+        from . import coordenadas
+        aviso = coordenadas.aviso_pilares(floor)
+        if aviso:
+            d.warnings.append(aviso)
     return d
 
 
@@ -936,7 +958,7 @@ class FloorsPanel:
         self.ox = QtWidgets.QDoubleSpinBox()
         self.oy = QtWidgets.QDoubleSpinBox()
         for sp in (self.ox, self.oy):
-            sp.setRange(-1e9, 1e9)
+            sp.setRange(-1e11, 1e11)                 # una UTM en mm pasa de 4·10⁹
             sp.setDecimals(0)
             sp.setSuffix(" mm")
         form.addRow("Origen X (punto del DXF que va a 0)", self.ox)
@@ -979,7 +1001,7 @@ class FloorsPanel:
         self.dx = QtWidgets.QDoubleSpinBox()
         self.dy = QtWidgets.QDoubleSpinBox()
         for sp in (self.dx, self.dy):
-            sp.setRange(-1e9, 1e9)
+            sp.setRange(-1e11, 1e11)
             sp.setDecimals(0)
             sp.setSuffix(" mm")
         vf.addRow("Escala", self.k)
@@ -1223,6 +1245,7 @@ class FloorsPanel:
         for w in d.warnings:
             App.Console.PrintWarning(f"RedAire plano: {w}\n")
         self.refresh()
+        self.show_values()
         self.doc.recompute()
         return d
 

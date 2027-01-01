@@ -57,16 +57,25 @@ def has_plan(floor) -> bool:
     return floor is not None and bool(getattr(floor, "ArchivoDXF", "")) and os.path.exists(floor.ArchivoDXF)
 
 
+def _clave(floor):
+    path = floor.ArchivoDXF
+    return path, os.path.getmtime(path), getattr(floor, "Unidades", "auto"), getattr(floor, "OpcionesPlano", "")
+
+
 def drawing(floor):
     """Plano entero de la planta (todas las capas, con textos y bloques), leído una vez y guardado."""
     from . import floors as fl
-    path = floor.ArchivoDXF
-    key = (path, os.path.getmtime(path), getattr(floor, "Unidades", "auto"), getattr(floor, "OpcionesPlano", ""))
+    key = _clave(floor)
     if key not in _CACHE:
-        _CACHE.clear()
-        d, _ = fl.read_plan(path, getattr(floor, "Unidades", "auto"), fl.plan_options(floor))
-        _CACHE[key] = d
+        d, _ = fl.read_plan(floor.ArchivoDXF, getattr(floor, "Unidades", "auto"), fl.plan_options(floor))
+        recuerda(floor, d)
     return _CACHE[key]
+
+
+def recuerda(floor, d) -> None:
+    """Guarda el plano recién leído de la planta (solo el último: son grandes)."""
+    _CACHE.clear()
+    _CACHE[_clave(floor)] = d
 
 
 def remembered() -> dict:
