@@ -886,6 +886,11 @@ las llaves, el vaso y el llenado. Si algún baño o la cocina queda a 15 m o má
 UNE-EN 12831-3 y el tubo de agua caliente con la UNE 149201. En sus propiedades se cambian la máquina, los dormitorios, los aparatos con agua caliente de cada
 local, la altura de la sonda del depósito y las alturas del tubo. La situación y el recorrido son una propuesta: léete los avisos antes de darla por buena.
 
+**Memoria de cálculo** (RedAgua, suelo radiante): al entregar sale también `memoria_de_calculo.pdf` (y su tabla en CSV). Cada cálculo, de MC01 en adelante, dice
+su norma y apartado, cómo se hace, lo que supone y, pieza a pieza, sus datos, su resultado, lo que se le exige y si cumple. Empieza por lo que hay que mirar.
+Los códigos son los del plano, y en el IFC cada pieza lleva lo mismo en su grupo `RedAgua_MC01`, `RedAgua_MC02`… REVISAR no es incumplir una norma: es no llegar
+a una recomendación o a un criterio propio.
+
 ## Numeración
 
 | Elemento | Al calcular | Al copiar |

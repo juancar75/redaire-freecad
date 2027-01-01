@@ -62,6 +62,12 @@ STYLE: Dict[str, Tuple[float, Tuple[float, float, float], object]] = {
     "RG_EQUIPOS": (0.35, (0.10, 0.10, 0.10), None),
     "RG_VALVULAS": (0.18, (0.05, 0.30, 0.15), None),
     "RG_LIBRE": (0.25, (0.55, 0.55, 0.55), None),
+    "RG_MEMORIA_TITULO": (0.18, (0.10, 0.28, 0.45), None),  # memoria de cálculo (redagua/core/memoria.py)
+    "RG_MEMORIA_CABEZA": (0.13, (0.90, 0.94, 0.97), None),
+    "RG_MEMORIA_RAYA": (0.10, (0.72, 0.76, 0.80), None),
+    "RG_MEMORIA_BIEN": (0.18, (0.08, 0.45, 0.20), None),
+    "RG_MEMORIA_MAL": (0.18, (0.75, 0.10, 0.08), None),
+    "RG_MEMORIA_OJO": (0.18, (0.72, 0.38, 0.0), None),
 }
 
 
@@ -110,18 +116,18 @@ def content(sheet) -> bytes:
 
 
 def write(sheet, path: str, title: str = "") -> str:
-    """Escribe el PDF de la lámina en ``path``."""
-    W, H = sheet.width * MM, sheet.height * MM
-    stream = zlib.compress(content(sheet))
-    objs = [
-        b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {W:.2f} {H:.2f}] /Resources << /Font << /F1 4 0 R >> >> "
-        f"/Contents 5 0 R >>".encode(),
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
-        f"<< /Length {len(stream)} /Filter /FlateDecode >>\nstream\n".encode() + stream + b"\nendstream",
-        b"<< /Producer (RedAire) /Title (" + _esc(title or sheet.info.get("plano", "")) + b") >>",
-    ]
+    """Escribe el PDF en ``path``: una lámina, o una lista de ellas, cada una en su página."""
+    hojas = list(sheet) if isinstance(sheet, (list, tuple)) else [sheet]
+    n = len(hojas)
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            f"<< /Type /Pages /Kids [{' '.join(f'{5 + 2 * i} 0 R' for i in range(n))}] /Count {n} >>".encode(),
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+            b"<< /Producer (RedAire) /Title (" + _esc(title or hojas[0].info.get("plano", "")) + b") >>"]
+    for i, h in enumerate(hojas):
+        stream = zlib.compress(content(h))
+        objs += [f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {h.width * MM:.2f} {h.height * MM:.2f}] /Resources << /Font << /F1 3 0 R >> >> "
+                 f"/Contents {6 + 2 * i} 0 R >>".encode(),
+                 f"<< /Length {len(stream)} /Filter /FlateDecode >>\nstream\n".encode() + stream + b"\nendstream"]
     data = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offs = []
     for i, o in enumerate(objs, 1):
@@ -131,7 +137,7 @@ def write(sheet, path: str, title: str = "") -> str:
     data += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
     for o in offs:
         data += f"{o:010d} 00000 n \n".encode()
-    data += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R /Info 6 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    data += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R /Info 4 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
     with open(path, "wb") as fh:
         fh.write(bytes(data))
     return path
