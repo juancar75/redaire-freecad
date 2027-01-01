@@ -429,8 +429,14 @@ CAPITULOS = {"SR1#": "Suelo radiante", "SR2#": "Bomba de calor, ACS y red genera
 _DEL_GENERADOR = ("anticongelante", "diferencial", "llenado", "retencion", "reductora", "purgador", "pasamuros", "soporte", "bandeja")
 
 
+#: los suyos los añade core/fancoil.py
+DEL_FANCOIL: set = set()
+
+
 def capitulo(tipo: str) -> str:
     """En qué capítulo del BC3 va un material."""
+    if tipo.split("|")[0] in DEL_FANCOIL:
+        return "SR3#"
     return "SR2#" if "|" in tipo or tipo in _DEL_GENERADOR else "SR1#"
 
 

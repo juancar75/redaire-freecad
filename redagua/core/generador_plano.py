@@ -451,7 +451,7 @@ def _esquema(g, vs, info, tam: float) -> sheet.Sheet:
                 m = (xa + xb_) / 2
                 corto = abs(xa - xb_) < 330
                 tx((m, (yi + 42 if not ret else yr - 24)), t.codigo if corto else f"{t.codigo} · Ø{t.d} · {gn._n(t.metros)} m · {gn._n(t.l_h, 0)} l/h", 1.6)
-        ult = next(t for t in g.tramos if t.a == "VC2.A")
+        ult = next(t for t in g.tramos if t.a in ("VC2.A", "TEF1.00.A"))
         tx(((x2 + 65 + xs["V"]) / 2, yr - 24), ult.codigo, 1.6)
         # señal entre unidades
         out.extend(sp._trazos([T((180, 100)), T((180, 0)), T((x_ui + 60, 0)), T((x_ui + 60, 60))], "RG_CABLE"))

@@ -1,0 +1,18 @@
+{
+  "fabricante": "Panasonic",
+  "fuente": "Panasonic: Aquarea range 2025-2026 (págs. 105 y 128), fancoils de pared; y folleto de la serie M T-CAP de 2025 (pág. 21), potencia en frío de la bomba de calor. Consultado el 2027-01-01. Los precios no están aquí.",
+  "condiciones": "agua a 7/12 °C y aire a 27 °C y 19 °C de bulbo húmedo; total, sensible, caudal y pérdida a velocidad mínima, media y máxima",
+  "modelos": [
+    {"modelo": "P-FMM10", "tipo": "pared", "pagina": 105, "ref": {"derecha": "P-FMM10DC-RNE", "izquierda": "P-FMM10SC-R0E"}, "total_W": [490, 880, 1240], "sensible_W": [370, 700, 980], "l_h": [84, 150.8, 212.4], "dp_kPa": [4.8, 10.5, 11.7],
+     "presion_sonora_dBA": [25, 33, 40], "consumo_W": [5, 8, 19], "m3_h": [84, 155, 228], "medidas_mm": [815, 128, 335], "peso_kg": 14, "valvula": "PCZ-V30688"},
+    {"modelo": "P-FMM15", "tipo": "pared", "pagina": 105, "ref": {"derecha": "P-FMM15DC-RNE", "izquierda": "P-FMM15SC-R0E"}, "total_W": [620, 1080, 1610], "sensible_W": [520, 860, 1270], "l_h": [106.2, 185, 275.8], "dp_kPa": [4.7, 5.6, 5.1],
+     "presion_sonora_dBA": [25, 34, 41], "consumo_W": [5, 9, 20], "m3_h": [124, 229, 331], "medidas_mm": [1015, 128, 335], "peso_kg": 16, "valvula": "PCZ-V30688"},
+    {"modelo": "P-FMM20", "tipo": "pared", "pagina": 105, "ref": {"derecha": "P-FMM20DC-RNE", "izquierda": "P-FMM20SC-R0E"}, "total_W": [700, 1210, 1940], "sensible_W": [570, 1020, 1520], "l_h": [119.9, 207.3, 332.4], "dp_kPa": [5.5, 5.4, 5.3],
+     "presion_sonora_dBA": [26, 34, 42], "consumo_W": [5, 11, 29], "m3_h": [138, 283, 440], "medidas_mm": [1215, 128, 335], "peso_kg": 19, "valvula": "PCZ-V30688"},
+    {"modelo": "P-FMM40", "tipo": "pared", "pagina": 105, "ref": {"derecha": "P-FMM40DC-RNE"}, "total_W": [1320, 2660, 3940], "sensible_W": [1080, 2050, 2920], "l_h": [226.4, 455.3, 674.3], "dp_kPa": [1.8, 6.0, 12.1],
+     "presion_sonora_dBA": [27, 37, 51], "consumo_W": [8, 23, 30], "m3_h": [230, 480, 788], "medidas_mm": [1215, 215, 335], "peso_kg": 24, "valvula": "PCZ-V30718"}],
+  "conexion": "Eurokonus 3/4\"",
+  "nota_valvula": "los de conexiones a la derecha la traen montada; los de la izquierda, con su kit",
+  "mando": {"nombre": "Mando de pared con Modbus", "ref": "PCZ-EEB749", "pagina": 105},
+  "maquinas_frio": {"WH-WXG16ME8": {"eficiencia": [9.0, 3.61], "confort": [14.5, 2.87], "pagina": 21, "nota": "el modo frío viene bloqueado de fábrica: lo activa el instalador o el servicio técnico"}}
+}
