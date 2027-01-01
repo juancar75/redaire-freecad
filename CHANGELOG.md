@@ -1,8 +1,12 @@
 # Cambios de RedIFC (RedAire y RedAgua)
 
-## Sin publicar: suelo radiante (rama suelo-radiante)
+## 0.189.0 — 2027-01-01
 
-- **Fancoils para refrescar** (rama `fancoils`; Juancar: «Qué más cosas necesitas si quisieses poner un fancoil»). Botón nuevo, después de la bomba de calor: con la
+**RedAgua: suelo radiante, bomba de calor y fancoils para refrescar, los tres «en pruebas».** Solo se han probado con viviendas inventadas: revisa el
+resultado antes de usarlo en una obra. RedAire y los proyectos que ya tienes no cambian.
+
+
+- **Fancoils para refrescar** (Juancar: «Qué más cosas necesitas si quisieses poner un fancoil»). Botón nuevo, después de la bomba de calor: con la
   carga de verano de cada sala elige los fancoils (Panasonic de pared), los cuelga en el tabique que tiene desagüe al otro lado, traza su agua fría con la misma
   bomba de calor y una válvula que cambia de suelo a fancoils, los condensados y los mandos por cable. Calcula caudal, pérdida, máquina en frío y aislamiento (RITE y
   condensación por la UNE-EN ISO 12241). Marca, tipo, modelo, tabique y salas se cambian en su cuadro. Dos láminas, DXF, tablas, capítulo en el BC3, memoria

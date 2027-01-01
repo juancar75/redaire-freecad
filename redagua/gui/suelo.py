@@ -867,9 +867,9 @@ def register() -> list:
                                         "quieres: su cable y su medición se rehacen", _mover_termostato),
         "RedAgua_SueloCalcular": _Cmd("RedAgua_SueloCalcular", "Calcular circuitos", "Impulsión, caudal, pérdida de carga y "
                                       "equilibrado de cada circuito", mostrar_calculo),
-        "RedAgua_BombaCalor": _Cmd("RedAgua_BombaCalor", "Bomba de calor y red general", "Dos clics: dónde va la unidad interior con su depósito "
+        "RedAgua_BombaCalor": _Cmd("RedAgua_BombaCalor", "Bomba de calor y red general (en pruebas)", "Dos clics: dónde va la unidad interior con su depósito "
                                    "de ACS y dónde la exterior. Sale la red hasta los colectores", _generador),
-        "RedAgua_Fancoils": _Cmd("RedAgua_Fancoils", "Fancoils para refrescar", "Con la carga de verano de cada sala: elige los fancoils, los coloca, traza su "
+        "RedAgua_Fancoils": _Cmd("RedAgua_Fancoils", "Fancoils para refrescar (en pruebas)", "Con la carga de verano de cada sala: elige los fancoils, los coloca, traza su "
                                  "agua fría, sus desagües y sus mandos, y los calcula. Púlsalo otra vez para cambiar marca, tipo, modelo o salas", _fancoils),
         "RedAgua_SueloMedir": _Cmd("RedAgua_SueloMedir", "Mediciones y materiales", "Materiales del fabricante, reparto de los "
                                    "circuitos en rollos, CSV y BC3", mostrar_mediciones),

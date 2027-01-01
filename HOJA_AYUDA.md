@@ -877,7 +877,13 @@ cada una es un IfcFan. El ventilador va inmerso F300 60 y la sala es E300 60, o 
 **Comprobar CTE del garaje**: informe por planta (HS 3 3.1.4.2 y SI 3-8: caudal, aberturas, separación < 10 m,
 2/3 cerca del techo, dos redes, F300 60, detección) con CUMPLE / NO CUMPLE / PENDIENTE y su fuente.
 
-**RedAgua**: las tuberías de agua son un banco aparte, en el desplegable de bancos de FreeCAD (en preparación). En RedAire, un garaje no enseña las barras de climatización.
+**RedAgua**: las tuberías de agua son un banco aparte, en el desplegable de bancos de FreeCAD. Tiene el ambiente Suelo radiante, con la bomba de calor y los fancoils, **en pruebas**: solo se ha probado con viviendas inventadas, así que revisa el resultado antes de usarlo en una obra. Los demás están en preparación. En RedAire, un garaje no enseña las barras de climatización.
+
+**Suelo radiante** (RedAgua): crea la planta y carga su plano en «Plantas y planos», y sigue uno de estos dos caminos.
+«Del plano y las cargas, todo»: elige la lista de cargas por sala (Excel o CSV) y la carpeta; lee salas, puertas y muebles, pregunta lo que falte y entrega
+planos, DXF, tablas, medición, BC3, memoria e IFC.
+A mano, con los botones en orden: «Colector» (dos clics), «Mueble o zona sin tubo», «Espiral de una sala» (dentro de la sala y en su puerta), «Mover un
+termostato», «Calcular circuitos», «Mediciones y materiales» y «Exportar IFC». Al cambiar el paso o mover un mueble se rehace todo.
 
 **Bomba de calor y red general** (RedAgua, suelo radiante): después de trazar los circuitos, pincha dentro de la casa la pared de fachada donde va la
 unidad interior, con su depósito de ACS, y luego fuera, detrás de esa pared, donde va la exterior. Sale la máquina que hace falta (el calor que lleva el
