@@ -1447,6 +1447,22 @@ class CmdClash(_Cmd):
             _mark("interferencias")
 
 
+class CmdFireSectors(_Cmd):
+    """Propone sobre el plano los sectores de incendio, el riesgo especial, las escaleras y los vestíbulos (CTE DB-SI, SI 1)."""
+    ICON = "RedAire_FireSectors.svg"
+    MENU = "Sectores de incendio"
+    TIP = ("Propone sobre el plano de la planta los sectores de incendio, los locales de riesgo especial, las escaleras y los "
+           "vestíbulos, con su EI y por qué (CTE DB-SI, SI 1). Te pregunta lo que el plano no dice y tú lo confirmas. Sus paredes "
+           "cuentan en «Sectorización: compuertas cortafuegos» y salen en el DXF y en el IFC.")
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        from . import sectores_tool
+        sectores_tool.start(App.ActiveDocument)
+
+
 class CmdFireDampers(_Cmd):
     """Compuertas cortafuegos en los pasos por muros de sector y forjados sectorizadores (CTE DB-SI SI 1-3)."""
     ICON = "RedAire_FireDampers.svg"
@@ -3535,6 +3551,7 @@ COMMANDS = {
     "RedAire_Components": CmdComponents(),
     "RedAire_Balance": CmdBalance(),
     "RedAire_Clash": CmdClash(),
+    "RedAire_FireSectors": CmdFireSectors(),
     "RedAire_FireDampers": CmdFireDampers(),
     "RedAire_FireDamper": CmdFireDamper(),
     "RedAire_FireDuct": CmdFireDuct(),

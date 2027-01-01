@@ -183,6 +183,27 @@ de otros oficios. Cubos rojos en los choques y lista de **pasos de muro** con el
 - Interferencias → *Exportar BCF*: incidencias para BIMcollab, Solibri, Navisworks, Bonsai…
 - Al exportar IFC se comprueba el IDS de RedAire (si está ifctester).
 
+## Sectores de incendio
+
+**Sectores de incendio** (barras Cálculo y Calcular zonas comunes, con su paso opcional en Pasos; en climatización y viviendas, menú
+RedAire): propone sobre el plano de la planta los sectores, los locales de riesgo especial, las escaleras y los vestíbulos, con la EI de cada uno y por
+qué (CTE DB-SI, SI 1, tablas 1.1, 1.2, 2.1 y 2.2). **Es una propuesta**: la sectorización es del proyecto y la valida el técnico.
+
+1. Ten cargado el plano de la planta y, mejor, pasado por «Reconocer plano»: uso las capas de superficies, muros y puertas. Si
+   el plano trae la planta dibujada varias veces, te pregunto cuál.
+2. Arriba, los datos del edificio: uso principal, si la planta está bajo rasante (lo propongo por su cota), altura de evacuación,
+   rociadores y altura libre. Con varias plantas, di también si los sectores siguen en las otras: un garaje unido por la rampa es uno.
+3. En la tabla, di qué es cada zona (en amarillo, lo que tiene dudas), con cuál va, y marca *Confirmo* en lo que supongo por la forma.
+4. Los cuartos que el DB-SI no clasifica (bombas de PCI, telecomunicaciones, extractores) los decides tú en *Compartimentación*:
+   dentro del sector que los rodea, o aparte y con qué EI.
+5. Abajo salen las puertas que dan a algo que el plano no deja reconocer (P1, P2…, en la vista): di si hay un vestíbulo de
+   independencia, una escalera, el exterior u otro local.
+
+Lo que no contestes se guarda en *Dudas*, en cada zona. Al volver a pulsar el botón se conserva lo que elegiste. Las paredes con
+EI cuentan como muros de sector en «Sectorización: compuertas cortafuegos», van al DXF en la capa RA_SECTORES y al IFC como
+IfcSpatialZone de tipo FIRESAFETY, juntas por sector en un IfcZone. Los forjados no salen de una planta: márcalos en
+*ForjadoSectoriza*.
+
 ## Sectorización (barra Cálculo)
 
 Capas de sector en el DXF (SECTOR, EI 90…) o forjados con *ForjadoSectoriza*: dibuja la compuerta cortafuegos
@@ -193,6 +214,9 @@ de 12 m/s o si el Ø no es un DN del catálogo. Si usas otra compuerta, escribe 
 **En las redes de humos de garaje no hay compuertas** (cerrarían la extracción de humos): el tramo que cruza el sector
 queda con **conducto EI** 60 o el del elemento si es mayor (CTE DB-SI SI 3-8 c y SI 1 3.2 b), foseado de placa rosa
 por defecto. Cámbialo con «Conducto EI (foseado)».
+
+Las tuberías de RedAgua que cruzan un sector también se miran: no llevan compuerta. Con 50 cm² de sección o menos, la norma no pide
+nada; con más, dispositivo intumescente o sellado ensayado, EI t (i↔o). De momento RedAgua solo dibuja las del suelo radiante.
 
 **Conducto EI (foseado)** (barras Trazado garaje y Editar red; paso opcional de Pasos): pincha el tramo (cada clic
 añade otro) y elige el motivo y dónde va. **Interior**: foseado de placa de yeso resistente al fuego («placa rosa»);

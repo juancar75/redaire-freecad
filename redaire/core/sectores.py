@@ -22,7 +22,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from . import arq
 from . import locales as L
@@ -46,6 +46,7 @@ TRASTERO_M2 = (1.5, 15.0)    # recinto sin rótulo que puede ser un trastero
 TRASTEROS_MIN = 3            # puertas a recintos así para creer que es su pasillo
 VESTIBULO_M2 = 25.0          # un recinto mayor no se propone como vestíbulo
 PLAZAS_MIN = 2
+GRUESO_MM = 500.0            # un recinto más estrecho de media es el grueso de una pared
 CERCA = 0.10                 # a menos del 10 % de un umbral se avisa: la norma mide superficie construida
 MALLA = (500.0, 0.6)         # contorno con otros recintos pegados por dentro (mm) en este tanto de su perímetro: son tabiques
 
@@ -72,6 +73,7 @@ USOS: Dict[str, str] = {
     "lavanderia": "Lavandería, vestuario de personal o camerino",
     "bombas": "Sala de bombas contra incendios",
     "riti": "Recinto de telecomunicaciones",
+    "extractores": "Sala de extractores",
     "escalera": "Escalera",
     "vestibulo": "Vestíbulo de independencia",
     "ascensor": "Ascensor o patinillo",
@@ -91,7 +93,13 @@ _BAJO_SIEMPRE = {"maquinaria_ascensor": "maquinaria de ascensores", "climatizaci
 #: riesgo especial por superficie, volumen o potencia: (bajo desde, medio desde, alto desde, unidad)
 _ESCALA = {"calderas": (70, 200, 600, "kW"), "cocina": (20, 30, 50, "kW"), "almacen": (100, 200, 400, "m³"),
            "lavanderia": (20, 100, 200, "m²")}
-RIESGO = ("trasteros", "basuras", "contadores", "ct", "grupo", "bombas", "riti") + tuple(_BAJO_SIEMPRE) + tuple(_ESCALA)
+RIESGO = ("trasteros", "basuras", "contadores", "ct", "grupo") + tuple(_BAJO_SIEMPRE) + tuple(_ESCALA)
+#: cuartos que el DB-SI no clasifica: el técnico dice si van dentro del sector que los rodea o aparte, y con qué EI
+SIN_TABLA = ("bombas", "riti", "extractores")
+EI_ELEGIBLES = (30, 45, 60, 90, 120, 180, 240)
+#: qué puede haber al otro lado de una puerta que da a algo que el plano no deja reconocer
+DETRAS: Dict[str, str] = {"": "(sin decir)", "vestibulo": "Vestíbulo de independencia", "escalera": "Escalera, sin vestíbulo",
+                          "exterior": "Exterior", "otro": "Otro local"}
 
 #: rótulo → uso; manda la primera que encaja
 _RX = [(re.compile(rx), k) for rx, k in (
@@ -105,6 +113,7 @@ _RX = [(re.compile(rx), k) for rx, k in (
     (r"\bCENTRO DE TRANSF|\bTRANSFORMADOR|\bC\.?T\.?\b$", "ct"),
     (r"\bGRUPO ELECTR|\bG\.? ?ELECTROGENO", "grupo"),
     (r"\bBOMBAS\b.*\b(INCENDIO|PCI)|\bPCI\b", "bombas"), (r"\bRIT[ISUM]\b|\bTELECOM", "riti"),
+    (r"\bEXTRACTOR|\bSALA DE VENTILADOR|\bCUARTO DE VENTILA", "extractores"),
     (r"\bCALDERA", "calderas"),
     (r"\bCLIMATIZACION|\bSALA DE MAQUINAS\b", "climatizacion"),
     (r"\bALMACEN|\bARCHIVO|\bTALLER", "almacen"),
@@ -143,6 +152,15 @@ class Sala:
     supuesto: bool = False       # el uso lo supone RedAire por la forma
     malla: bool = False          # no es un local: contorno exterior de los tabiques de un núcleo o de un bloque
 
+    def __post_init__(self):
+        xs, ys = [p[0] for p in self.contorno], [p[1] for p in self.contorno]
+        self.caja = (min(xs), min(ys), max(xs), max(ys))
+
+    def contiene(self, p: Pt) -> bool:
+        """¿Está el punto dentro del contorno?"""
+        c = self.caja
+        return c[0] <= p[0] <= c[2] and c[1] <= p[1] <= c[3] and arq.point_in_polygon(p, self.contorno)
+
 
 @dataclass
 class Puerta:
@@ -150,15 +168,22 @@ class Puerta:
     punto: Pt
     a: Optional[int]
     b: Optional[int]
+    hacia: Pt = (0.0, 0.0)       # hacia el lado que no se reconoce
+    dice: str = ""               # lo que dice el técnico que hay en ese lado (clave de DETRAS)
+
+    @property
+    def sala(self) -> Optional[int]:
+        """La sala conocida de una puerta con un lado sin reconocer; None si se reconocen los dos."""
+        return (self.a or self.b) if self.a is None or self.b is None else None
 
 
 @dataclass
 class Zona:
-    """Un sector, local de riesgo especial, escalera o vestíbulo propuesto."""
+    """Un sector, local de riesgo especial, escalera o vestíbulo propuesto. ``dentro`` y ``ei_tecnico`` los elige el técnico."""
     n: int
     uso: str
     salas: List[int]
-    clase: str = ""              # sector | riesgo | escalera | vestibulo | hueco | nada | duda
+    clase: str = ""              # sector | riesgo | aparte | escalera | vestibulo | hueco | nada | duda
     nivel: str = ""              # bajo | medio | alto | PENDIENTE (riesgo especial)
     ei: int = 0                  # minutos; 0 = no se sabe o no se pide
     puertas: str = ""
@@ -168,12 +193,15 @@ class Zona:
     porque: str = ""
     fuente: str = ""
     dudas: List[str] = field(default_factory=list)
-    dato: float = 0.0            # kW o m³ que escribe el técnico cuando la tabla los pide
+    dato: float = 0.0            # kW, kVA o m³ que escribe el técnico cuando la tabla los pide
+    dentro: bool = False         # va dentro del sector que la rodea
+    ei_tecnico: int = 0          # EI que pone el técnico; 0 = la de la norma
+    parte_de: Optional[int] = None     # zona a la que pertenece si va dentro de otra
 
     @property
     def nombre(self) -> str:
         """«S-1 Aparcamiento», «R-2 Trasteros de viviendas»…"""
-        letra = {"sector": "S", "riesgo": "R", "escalera": "E", "vestibulo": "V"}.get(self.clase, "Z")
+        letra = {"sector": "S", "riesgo": "R", "aparte": "C", "escalera": "E", "vestibulo": "V"}.get(self.clase, "Z")
         return f"{letra}-{self.n} {USOS.get(self.uso) if self.uso else 'Uso por decir'}"
 
     @property
@@ -189,7 +217,7 @@ class Limite:
     b: Pt
     zona: int
     otra: Optional[int]          # None: al otro lado no hay nada reconocido
-    ei: int
+    ei: int                      # 0: hace falta y no se sabe cuál
 
 
 # ------------------------------------------------------------------ recintos y puertas
@@ -214,6 +242,35 @@ def salas_de(contornos: Sequence[Sequence[Pt]], nombres: Sequence[str] = ()) -> 
     return out
 
 
+def es_pared(c: Sequence[Pt]) -> bool:
+    """¿Es el hueco entre las dos caras de una pared y no un local? (menos de GRUESO_MM de ancho medio)"""
+    per = sum(math.dist(a, b) for a, b in zip(c, list(c[1:]) + [c[0]]))
+    return per <= 0 or 2.0 * arq.polygon_area(c) / per < GRUESO_MM
+
+
+def dibujos(contornos: Sequence[Sequence[Pt]], hueco: float = 5000.0) -> List[List[int]]:
+    """Índices de los contornos de cada dibujo separado del plano (muchos planos traen la planta dos veces: arquitectura e
+    instalación), de mayor a menor superficie. Los de menos de un quinto del mayor no cuentan."""
+    grupos: List[Tuple[List[float], List[int]]] = []
+    for i, c in enumerate(contornos):
+        caja, idx = [min(p[0] for p in c), min(p[1] for p in c), max(p[0] for p in c), max(p[1] for p in c)], [i]
+        otra = True
+        while otra:                                        # al crecer la caja puede tocar otro grupo
+            otra = False
+            for g in list(grupos):
+                b = g[0]
+                if caja[0] - hueco <= b[2] and b[0] <= caja[2] + hueco and caja[1] - hueco <= b[3] and b[1] <= caja[3] + hueco:
+                    caja = [min(caja[0], b[0]), min(caja[1], b[1]), max(caja[2], b[2]), max(caja[3], b[3])]
+                    idx, otra = idx + g[1], True
+                    grupos.remove(g)
+        grupos.append((caja, idx))
+
+    def m2(g):
+        return max(arq.polygon_area(contornos[i]) for i in g[1])
+    grupos.sort(key=m2, reverse=True)
+    return [sorted(g[1]) for g in grupos if m2(g) >= 0.2 * m2(grupos[0])]
+
+
 def locales(salas: Sequence[Sala]) -> List[Sala]:
     """Las salas que son locales (sin las mallas de tabiques)."""
     return [s for s in salas if not s.malla]
@@ -235,7 +292,7 @@ def sala_en(p: Pt, salas: Sequence[Sala]) -> Optional[int]:
     """Número de la sala más pequeña que contiene el punto; None en la pared de un núcleo o de un bloque."""
     mejor = None
     for s in salas:
-        if (mejor is None or s.bruta < mejor.bruta) and arq.point_in_polygon(p, s.contorno):
+        if (mejor is None or s.bruta < mejor.bruta) and s.contiene(p):
             mejor = s
     return mejor.n if mejor and not mejor.malla else None
 
@@ -269,9 +326,32 @@ def puertas_de(polylines: Iterable[Sequence[Pt]], salas: Sequence[Sala]) -> List
                 continue
             nota = (a is None or b is None, da + db)
             if mejor is None or nota < mejor[0]:
-                mejor = (nota, Puerta(m, a, b))
+                mejor = (nota, Puerta(m, a, b, n if a is None else (-n[0], -n[1]) if b is None else (0.0, 0.0)))
         if mejor and not any(math.dist(mejor[1].punto, q.punto) < 200.0 for q in out):
             out.append(mejor[1])
+    return out
+
+
+def recupera(puertas: Sequence[Puerta], salas: Sequence[Sala], recinto_en: Callable[[Pt], Optional[Sequence[Pt]]]
+             ) -> List[List[Pt]]:
+    """Recintos pequeños que no estaban entre las salas y a los que da una puerta (vestíbulos previos sin su contorno de
+    superficie). ``recinto_en(p)``: contorno cerrado alrededor de un punto, leído de los muros, o None."""
+    from .plano_locales import punto_dentro
+    out: List[List[Pt]] = []
+    for p in puertas:
+        if p.sala is None:
+            continue
+        for d in (500.0, 900.0, 1300.0):
+            q = (p.punto[0] + p.hacia[0] * d, p.punto[1] + p.hacia[1] * d)
+            if sala_en(q, salas) is not None or any(arq.point_in_polygon(q, c) for c in out):
+                break
+            c = recinto_en(q)
+            if not c or not 1.0 <= arq.polygon_area(c) / 1e6 <= VESTIBULO_M2:
+                continue
+            if sala_en(punto_dentro(c), salas) is None and not any(arq.point_in_polygon(punto_dentro(s.contorno), c)
+                                                                   for s in salas):
+                out.append(list(c))
+                break
     return out
 
 
@@ -355,7 +435,7 @@ def agrupa(salas: Sequence[Sala], puertas: Sequence[Puerta]) -> List[Zona]:
     zs = [Zona(0, por[g[0]].uso, g) for g in grupos.values()]
 
     def orden(z):
-        t = 0 if z.uso in SECTOR_MAX else 1 if z.uso in RIESGO else 2 if z.uso == "escalera" else \
+        t = 0 if z.uso in SECTOR_MAX else 1 if z.uso in RIESGO + SIN_TABLA else 2 if z.uso == "escalera" else \
             3 if z.uso == "vestibulo" else 4
         return t, -sum(por[k].neta for k in z.salas)
     zs.sort(key=orden)
@@ -430,8 +510,6 @@ def _riesgo(z: Zona, d: Datos) -> None:
         nivel, porque = f.level, f.why
         if nivel == "PENDIENTE":
             z.dudas.append(f.why)
-        if z.uso in ("bombas", "riti"):
-            z.dudas.append("no está en la tabla 2.1: di si se compartimenta y con qué EI")
         for u in {"trasteros": (50, 100, 500), "basuras": (5, 15, 30)}.get(z.uso, ()):
             if abs(z.construida_m2 - u) <= CERCA * u:
                 z.dudas.append(f"está cerca del límite de {u} m²: compruébalo con la superficie construida del proyecto")
@@ -441,10 +519,37 @@ def _riesgo(z: Zona, d: Datos) -> None:
     z.clase = "riesgo" if nivel else "nada"
 
 
+def _anfitrionas(zonas: Sequence[Zona], por: Dict[int, Sala], de: Dict[int, Zona], salas: Sequence[Sala],
+                 puertas: Sequence[Puerta]) -> None:
+    """Pone ``parte_de`` a las zonas que van dentro de otra: la de su puerta o, sin puerta, la que más pared comparte."""
+    for z in zonas:
+        z.parte_de = None
+    sueltas = [z for z in zonas if z.dentro or z.uso == "sin_riesgo"]
+
+    def vale(o):
+        return o is not None and o not in sueltas and (o.uso in SECTOR_MAX or o.uso in RIESGO)
+    for z in sueltas:
+        peso: Dict[int, float] = {}
+        for p in puertas:
+            for a, b in ((p.a, p.b), (p.b, p.a)):
+                if a in z.salas and vale(de.get(b)):
+                    peso[de[b].n] = peso.get(de[b].n, 0.0) + 1e9 * (1 if de[b].uso in SECTOR_MAX else 0.5)
+        if not peso:
+            for k in z.salas:
+                for a, b, n in _tramos(por[k]):
+                    o, _g = _mira(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), n, salas)
+                    if o is not None and vale(de.get(o)):
+                        peso[de[o].n] = peso.get(de[o].n, 0.0) + math.dist(a, b)
+        if peso:
+            z.parte_de = max(peso, key=lambda k: peso[k])
+
+
 def evalua(zonas: Sequence[Zona], salas: Sequence[Sala], puertas: Sequence[Puerta], d: Datos) -> List[Zona]:
     """Rellena clase, EI, puertas, motivo y dudas de cada zona según su uso. Se puede repetir al cambiar un uso o un dato."""
     por = {s.n: s for s in locales(salas)}
     de = {k: z for z in zonas for k in z.salas}
+    _anfitrionas(zonas, por, de, salas, puertas)
+    nombre_de = {z.n: z for z in zonas}
     for z in zonas:
         z.clase = z.nivel = z.puertas = z.porque = z.fuente = ""
         z.ei, z.vestibulo, z.dudas = 0, False, []
@@ -456,11 +561,22 @@ def evalua(zonas: Sequence[Zona], salas: Sequence[Sala], puertas: Sequence[Puert
                     o, g = _mira(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), n, salas)
                     if o != k and o in z.salas:
                         tab += math.dist(a, b) * g / 2e6
+        metida = [o for o in zonas if o.parte_de == z.n]
+        z.util_m2 += sum(por[k].neta for o in metida for k in o.salas)
         z.construida_m2 = z.util_m2 + tab
         if any(por[k].supuesto and por[k].uso == z.uso for k in z.salas):
             z.dudas.append(f"uso supuesto ({next(por[k].porque for k in z.salas if por[k].supuesto)}): confírmalo")
         m2 = z.construida_m2
-        if z.uso == "aparcamiento" and m2 <= 100.0:
+        if z.dentro or z.uso == "sin_riesgo":
+            z.clase = "nada"
+            if z.parte_de is None:
+                z.porque = "sin riesgo especial, lo dice el técnico"
+                z.dudas.append("no encuentro el sector que lo rodea")
+            else:
+                z.porque = f"dentro de la zona {z.parte_de}, {USOS[nombre_de[z.parte_de].uso]}: lo dice el técnico"
+            if z.uso in RIESGO:
+                z.dudas.append("la tabla 2.1 puede darlo por local de riesgo especial, y entonces va aparte: compruébalo")
+        elif z.uso == "aparcamiento" and m2 <= 100.0:
             z.clase, z.nivel, (z.ei, z.puertas, z.vestibulo) = "riesgo", "bajo", L.SI_T22["bajo"]
             z.porque, z.fuente = f"aparcamiento de {m2:.0f} m² ≤ 100", SRC_T21
         elif z.uso in SECTOR_MAX:
@@ -484,6 +600,13 @@ def evalua(zonas: Sequence[Zona], salas: Sequence[Sala], puertas: Sequence[Puert
                 z.dudas.append("el límite cuenta todas las plantas del sector, no solo esta")
         elif z.uso in RIESGO:
             _riesgo(z, d)
+        elif z.uso in SIN_TABLA:
+            z.clase = "aparte" if z.ei_tecnico else "duda"
+            z.porque = f"{USOS[z.uso].lower()}: la tabla 2.1 no la incluye" if z.uso != "riti" else \
+                "los recintos de telecomunicaciones no están en la tabla 2.1"
+            z.fuente = SRC_T21
+            if not z.ei_tecnico:
+                z.dudas.append("no está en la tabla 2.1: di si va dentro del sector que lo rodea o aparte, y con qué EI")
         elif z.uso == "escalera":
             z.clase = "escalera"
         elif z.uso == "vestibulo":
@@ -492,12 +615,17 @@ def evalua(zonas: Sequence[Zona], salas: Sequence[Sala], puertas: Sequence[Puert
         elif z.uso == "ascensor":
             z.clase, z.porque, z.fuente = "hueco", "hueco vertical", SRC_ASC
             z.dudas.append("si comunica sectores distintos, va compartimentado")
-        elif z.uso == "sin_riesgo":
-            z.clase, z.porque = "nada", "lo dice el técnico"
         else:
             z.clase = "duda"
             z.dudas.append("sin rótulo que diga qué es: elige su uso" if not por[z.salas[0]].nombre else
                            f"no sé qué uso es «{por[z.salas[0]].nombre}»: elígelo")
+        if z.ei_tecnico and z.clase != "nada":
+            if z.ei > z.ei_tecnico:
+                z.dudas.append(f"has puesto EI {z.ei_tecnico} y la norma pide EI {z.ei}")
+            z.ei = z.ei_tecnico
+            if z.clase == "duda" and z.uso:
+                z.clase = "aparte"
+            z.porque = (z.porque + "; " if z.porque else "") + f"EI {z.ei} puesta por el técnico"
     for z in zonas:                                        # puertas entre zonas
         toca = [(de.get(a), de.get(b)) for p in puertas for a, b in ((p.a, p.b), (p.b, p.a))
                 if a in z.salas and b not in z.salas]
@@ -507,18 +635,28 @@ def evalua(zonas: Sequence[Zona], salas: Sequence[Sala], puertas: Sequence[Puert
                 o.uso == "vestibulo" and any(de[k].uso == "aparcamiento" for p in puertas for h, k in ((p.a, p.b), (p.b, p.a))
                                              if h in o.salas and k in de) for o in otras)
             if garaje:
-                z.ei, z.vestibulo, z.fuente = 120, True, f"{SRC_T51}; {SRC_VEST}"
+                z.ei, z.vestibulo, z.fuente = z.ei_tecnico or 120, True, f"{SRC_T51}; {SRC_VEST}"
                 z.porque = "sirve a un aparcamiento: especialmente protegida"
                 z.puertas = "vestíbulo de independencia en cada acceso"
             else:
                 z.porque, z.fuente = "depende del uso, la altura de evacuación y las personas", SRC_T51
                 z.dudas.append("tipo de protección de la escalera: dilo tú con la tabla 5.1")
         if z.vestibulo and z.clase in ("riesgo", "escalera", "sector"):
-            directas = sorted({o.n for o in otras if o.uso != "vestibulo"})
+            directas = sorted({o.n for o in otras if o.uso != "vestibulo" and o.parte_de != z.n})
             if z.clase != "sector" and directas:
                 z.dudas.append("necesita vestíbulo y veo puerta directa a la zona " + ", ".join(map(str, directas)))
+            if z.clase == "sector" and directas:
+                z.dudas.append("veo puerta directa, sin vestíbulo, a la zona " + ", ".join(map(str, directas))
+                               + ": si es de otro uso, la tabla 1.1 pide vestíbulo de independencia")
             if z.clase != "sector" and not toca:
                 z.dudas.append("no encuentro su puerta en el plano")
+            sin = [p for p in puertas if p.sala in z.salas]
+            n = sum(1 for p in sin if p.dice in ("", "otro"))
+            if n:
+                z.dudas.append(("una de sus puertas da" if n == 1 else f"{n} de sus puertas dan")
+                               + " a algo que no reconozco: ¿es un vestíbulo de independencia?")
+            if any(p.dice == "escalera" for p in sin):
+                z.dudas.append("una puerta da a una escalera sin vestíbulo, y lo necesita")
         if z.uso == "vestibulo":
             sirve = sorted({o.n for o in otras})
             if len(sirve) > 2:
@@ -544,11 +682,12 @@ def evalua(zonas: Sequence[Zona], salas: Sequence[Sala], puertas: Sequence[Puert
 
 def limites(zonas: Sequence[Zona], salas: Sequence[Sala]) -> List[Limite]:
     """Tramos de pared que separan zonas, una sola vez cada uno (los da la sala más pequeña), con la EI mayor de las dos."""
-    por, de = {s.n: s for s in locales(salas)}, {k: z for z in zonas for k in z.salas}
+    por, num = {s.n: s for s in locales(salas)}, {z.n: z for z in zonas}
+    de = {k: num.get(z.parte_de, z) for z in zonas for k in z.salas}      # lo que va dentro de un sector es ese sector
     out: List[Limite] = []
-    for z in zonas:
-        for k in z.salas:
-            s = por[k]
+    for y in zonas:
+        for k in y.salas:
+            s, z = por[k], de[k]
             for a, b, n in _tramos(s):
                 o, _g = _mira(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), n, salas)
                 if o == k:
@@ -557,7 +696,7 @@ def limites(zonas: Sequence[Zona], salas: Sequence[Sala]) -> List[Limite]:
                 if w is z or (w is not None and (por[o].bruta, o) < (s.bruta, k)):
                     continue
                 ei = max(z.ei, w.ei if w else 0)
-                if not ei:
+                if not ei and "PENDIENTE" not in (z.resistencia, w.resistencia if w else ""):
                     continue
                 u = out[-1] if out else None
                 if u and u.zona == z.n and u.otra == (w.n if w else None) and u.ei == ei and math.dist(u.b, a) < 1.0 and \

@@ -97,6 +97,12 @@ jobs:
           cat clics_real_result.txt
           cp clics_real_result.txt artefactos/flexible_difusor_result.txt
           grep -q "RESULTADO: TODO OK" clics_real_result.txt
+      - name: Sectores de incendio sobre un sótano inventado (cuadro, DXF, IFC y cruce con conductos)
+        run: |
+          LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 300 \
+            xvfb-run -a -s "-screen 0 1600x1000x24" freecad tests/freecad_real/sectores_real.py || true
+          cat sectores_real_result.txt
+          grep -q "RESULTADO: TODO OK" sectores_real_result.txt
       - name: Guardar STEP e imagen de comprobación
         if: always()
         uses: actions/upload-artifact@v4

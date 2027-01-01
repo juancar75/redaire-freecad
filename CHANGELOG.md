@@ -2,10 +2,16 @@
 
 ## Sin publicar
 
-- **Sectores de incendio posibles** (Juancar: «que me ubicara los sectores de incendio posibles»): `core/sectores.py` propone
-  desde los recintos, puertas y plazas del plano los sectores, los locales de riesgo especial, las escaleras y los vestíbulos,
-  con su EI (CTE DB-SI, SI 1 y SI 3) y lo que queda en duda. Es una propuesta que valida el técnico. Solo el cálculo: aún no
-  tiene botón.
+- **Sectores de incendio posibles** (Juancar: «que me ubicara los sectores de incendio posibles»): botón nuevo «Sectores de
+  incendio», con su paso en Pasos. Propone desde los recintos, puertas y plazas del plano los sectores, los locales de riesgo
+  especial, las escaleras y los vestíbulos, con su EI (CTE DB-SI, SI 1 y SI 3). Es una propuesta que valida el técnico.
+  - Pregunta lo que el plano no dice: datos del edificio, cuartos sin rótulo, si un cuarto que el DB-SI no clasifica (bombas,
+    telecomunicaciones, extractores) va dentro del sector o aparte y con qué EI, y qué hay tras las puertas que no reconoce. Lo que
+    no se contesta queda en *Dudas*.
+  - Las paredes con EI cuentan como muros de sector en «Sectorización: compuertas cortafuegos»; van al DXF (RA_SECTORES) y al IFC
+    (IfcSpatialZone FIRESAFETY, juntas por sector en un IfcZone).
+- **Sectorización**: mira también las tuberías de RedAgua (sin compuerta; exentas hasta 50 cm²) y un conducto que cruza una pared
+  dibujada con sus dos caras cuenta un solo paso.
 
 ## 0.188.0 — 2026-12-31
 

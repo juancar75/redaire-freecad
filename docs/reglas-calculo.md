@@ -511,3 +511,20 @@ Trazar local (`trazar_local.py`), propuesta de partida; las medidas las pone des
 
 Ejemplo a mano: cardio de 100 m², sin personas. DB-SI, 100/5 = 20 personas × 8 = 160 l/s. Entrenando, 100/8 = 13 personas
 × max(8; 0,00417 × 5/0,0008 = 26,06) = 338,8 l/s. Manda el segundo: 338,8 × 3,6 = 1.219,8 m³/h.
+
+## 18. Sectores de incendio (`sectores.py`, `fire.py`)
+
+Propuesta sobre la planta; la valida el técnico. Lo que no se sabe sale como duda o PENDIENTE.
+
+| Qué | Valor | Fuente |
+|---|---|---|
+| Sector por uso y su máximo | m² construidos | CTE DB-SI, SI 1, tabla 1.1 |
+| EI de paredes y techos del sector | por uso, altura de evacuación y rasante | CTE DB-SI, SI 1, tabla 1.2 |
+| Riesgo especial: nivel, EI, puertas, vestíbulo | por superficie, volumen o potencia | CTE DB-SI, SI 1, tablas 2.1 y 2.2 |
+| Escalera que sirve a un aparcamiento | especialmente protegida | CTE DB-SI, SI 3, tabla 5.1 |
+| Bombas de PCI, telecomunicaciones, extractores | dentro del sector o aparte, con su EI | lo elige el técnico: la tabla 2.1 no los incluye |
+| Paso de tubería exento | sección ≤ 50 cm² | CTE DB-SI, SI 1, 3.2 |
+| Trastero sin rótulo | de 1,5 a 15 m², con una puerta, tres o más a un mismo pasillo | HIPÓTESIS, sale como duda |
+| Vestíbulo sin rótulo | hasta 25 m², entre dos zonas | HIPÓTESIS, sale como duda |
+| Recinto que es el grueso de una pared | menos de 0,50 m de ancho medio | criterio RedAire |
+| Superficie construida | útil más los tabiques de dentro | aproximada: avisa a menos del 10 % de un límite |

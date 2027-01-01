@@ -437,6 +437,14 @@ _insert_after(STEPS_VENT, "equipo", RECUPERADOR)
 _insert_after(STEPS_VENT, "vertical", _BY_KEY["sectorizacion"], _BY_KEY["compuerta_iman"])
 _insert_after(STEPS_VENT, "planos", LAMINAS)
 
+SECTORES = Step("sectores", "Sectores de incendio posibles (opcional)",
+                "Propongo sobre el plano los sectores, los locales de riesgo especial, las escaleras y los vestíbulos, con su EI "
+                "(CTE DB-SI SI 1). Me dices el uso del edificio, qué son los cuartos sin rótulo y qué hay tras las puertas que no "
+                "reconozco. Lo valida el proyecto; sus paredes cuentan luego en el paso de sectorización.",
+                "RedAire_FireSectors", optional=True)
+for _s in (STEPS, STEPS_GARAJE, STEPS_ZONAS):         # los ambientes con el botón en su barra; en los demás, en el menú
+    _s.insert(next(i for i, s in enumerate(_s) if s.key == "sectorizacion"), SECTORES)
+
 
 #: pasos del as-built de garaje (ambiente «asbuilt_garaje»): la red de un proyecto ya hecho, sacada de su DWG, para
 #: medir materiales, calcularla tal cual está y modificarla
@@ -539,6 +547,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "pendiente": n("pendientes"),
             "estructura": n("estructura"), "montante": n("montantes"), "plantas": n("plantas"),
             "equilibrar": bool(state.get("equilibrar")), "sectorizacion": bool(state.get("sectorizacion")),
+            "sectores": n("zonas_incendio"),
             "compuerta_iman": n("cf_mano"), "sala": n("salas_ventiladores"), "conducto_ei": n("conductos_ei"),
             "interferencias": bool(state.get("interferencias")), "planos": bool(state.get("planos")),
             "ifc": bool(state.get("ifc")), "ruido": n("ruido"), "simular": bool(state.get("simular")),
