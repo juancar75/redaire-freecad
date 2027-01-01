@@ -100,7 +100,9 @@ def patch_dialogs(tmp):
 class Mouse:
     """Clics de verdad en la vista 3D: coordenadas del modelo (mm) → píxel → QTest."""
 
-    def __init__(self):
+    def __init__(self, mm_px=None):
+        """``mm_px``: escala fija de la vista. El imán coge a 12 px: con la planta lejos (150 mm/px) son 1,8 m, y un clic se
+        engancha a la red de al lado según lo que midan ese día la ventana y sus paneles."""
         import FreeCADGui as Gui
         from PySide6 import QtOpenGLWidgets
         self.view = Gui.ActiveDocument.ActiveView
@@ -117,6 +119,11 @@ class Mouse:
                 mw.resizeDocks(docks, [320] * len(docks), QtCore.Qt.Horizontal)
                 pump(200)
         a, b = self.view.getPoint(0, 0), self.view.getPoint(100, 0)
+        if mm_px:
+            alto = self.view.getCameraNode().height
+            alto.setValue(alto.getValue() * mm_px * 100 / (b - a).Length)
+            pump(200)
+            a, b = self.view.getPoint(0, 0), self.view.getPoint(100, 0)
         LOG.append(f"  vista 3D: {self.gl.width()}×{self.gl.height()} px, {(b - a).Length / 100:.0f} mm/px")
 
     def px(self, x, y, z=0.0):
@@ -870,7 +877,7 @@ def garaje_menu():
     floors.activate(f)
     z = float(f.Cota)
     frame(doc, -1000, -1000, 41000, 21000, z)
-    m = Mouse()
+    m = Mouse(mm_px=75)
     press("RedAire_ReadPlan")
     LOG.append(f"    capas: {arq_tool.saved_roles(f)}")
     arq_tool.LAST.clear()
