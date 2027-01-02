@@ -97,7 +97,7 @@ def _pci(doc, de, rotulo) -> None:
     for b in de_tipo(doc, pci.Bie):
         p, n, w, h = b.Posicion, b.Sentido, pci.ARMARIO[0] / 2, pci.ARMARIO[1]
         de(p.z, "pci_bie").rellenos.append([(p.x - n.y * i + n.x * j, p.y + n.x * i + n.y * j) for i, j in ((-w, 0), (w, 0), (w, h), (-w, h))])
-        rotulo(de(p.z, "pci_bie"), b.Codigo, (p.x + n.x * 700, p.y + n.y * 700))
+        rotulo(de(p.z, "pci_bie"), b.Codigo, (p.x + n.x * 1400, p.y + n.y * 700))            # el rótulo es más ancho que alto
     for g in de_tipo(doc, pci.Grupo):
         p = g.Posicion
         de(p.z, "pci_grupo").lineas.append([(p.x + x, p.y + y) for x, y in ((-500, -500), (500, -500), (500, 500), (-500, 500), (-500, -500))])
@@ -108,8 +108,10 @@ def _pci(doc, de, rotulo) -> None:
         for t in pci.red_de(o).tramos:
             for a, b in zip(t.pts, t.pts[1:]):
                 s = de(min(a[2], b[2]), "pci_tubo")
-                if math.dist(a[:2], b[:2]) < 1.0:                     # montante: un círculo
-                    s.lineas.append(_circulo(a[:2], 60.0))
+                if math.dist(a[:2], b[:2]) < 1.0:                     # montante: un círculo en las plantas de sus dos extremos
+                    otra = de(max(a[2], b[2]), "pci_tubo")
+                    for x in [s] if otra is s else [s, otra]:
+                        x.lineas.append(_circulo(a[:2], 60.0 if x is s is otra else 120.0))
                     continue
                 s.lineas.append([tuple(a[:2]), tuple(b[:2])])
                 if math.dist(a[:2], b[:2]) > 3000:
