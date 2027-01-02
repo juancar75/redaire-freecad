@@ -334,6 +334,9 @@ def escribe(f, datos: dict) -> None:
         if edificios:
             f.createIfcRelAggregates(ifcopenshell.guid.new(), owner, None, None, sitio, edificios)
     emp = m.emplazamiento
+    if emp.get("guid") and emp["guid"] not in {r.GlobalId for r in f.by_type("IfcRoot")}:
+        sitio.GlobalId = emp["guid"]
+        sitio.Name = emp.get("nombre") or sitio.Name
     if emp.get("latitud") and emp.get("longitud"):
         sitio.RefLatitude, sitio.RefLongitude = tuple(emp["latitud"]), tuple(emp["longitud"])
     if emp.get("elevacion") is not None:

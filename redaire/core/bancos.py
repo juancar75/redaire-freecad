@@ -14,6 +14,12 @@ class Ambiente:
     descripcion: str
     normas: str
     listo: bool = False
+    en_pruebas: bool = False         # ya tiene herramientas, pero solo se ha probado con ejemplos inventados
+
+    @property
+    def rotulo(self) -> str:
+        """Nombre con su marca, si está en pruebas."""
+        return f"{self.nombre} (en pruebas)" if self.en_pruebas else self.nombre
 
 
 CLAVE_META = "{banco}.ambiente"      # dato del documento de FreeCAD (Document.Meta) con el ambiente elegido
@@ -21,7 +27,10 @@ CLAVE_META = "{banco}.ambiente"      # dato del documento de FreeCAD (Document.M
 
 def resumen_html(nombre: str, descripcion: str, ambientes) -> str:
     """Texto de la ventana de inicio de un banco."""
-    if not any(a.listo for a in ambientes):
+    if any(a.en_pruebas for a in ambientes):
+        pie = ("<p>¿Qué vas a hacer?</p><p><b>En pruebas</b>: ya tiene herramientas, pero solo se ha probado con viviendas inventadas. Revisa el resultado "
+               "antes de usarlo en una obra. <b>En preparación</b>: los demás ambientes se pueden elegir, pero todavía no tienen herramientas.</p>")
+    elif not any(a.listo for a in ambientes):
         pie = "<p>¿Qué vas a hacer? En preparación: se puede elegir el ambiente, pero todavía no hay herramientas.</p>"
     else:
         pie = "<p>¿Qué vas a hacer?</p>"

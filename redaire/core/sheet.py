@@ -440,8 +440,10 @@ def build(make_items: Callable[[Optional[float]], list], info: Optional[Dict[str
 
 
 # ------------------------------------------------------------------ DXF
-def write_dxf(sheet: Sheet, path: str) -> str:
-    """DXF R12 de la lámina en mm de papel (insertar a escala 1:1 en el espacio papel o imprimir)."""
+def write_dxf(sheet: Sheet, path: str, capas: Optional[Dict[str, int]] = None) -> str:
+    """DXF R12 de la lámina en mm de papel (insertar a escala 1:1 en el espacio papel o imprimir). ``capas``: otras además de
+    las de RedAire, con su color."""
+    layers = {**LAYERS, **(capas or {})}
     from .dxf_out import _ascii, _ent, _line, _solid
     ents: List[str] = []
     for p in sheet.prims:
@@ -462,8 +464,8 @@ def write_dxf(sheet: Sheet, path: str) -> str:
     head = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "9", "$DWGCODEPAGE", "3",
             "ANSI_1252", "9", "$INSUNITS", "70", "4", "9", "$EXTMIN", "10", "0.0", "20", "0.0", "30", "0.0",
             "9", "$EXTMAX", "10", f"{sheet.width:.1f}", "20", f"{sheet.height:.1f}", "30", "0.0",
-            "0", "ENDSEC", "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", str(len(LAYERS))]
-    for name, color in LAYERS.items():
+            "0", "ENDSEC", "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", str(len(layers))]
+    for name, color in layers.items():
         head += ["0", "LAYER", "2", name, "70", "0", "62", str(color), "6", "CONTINUOUS"]
     head += ["0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES"]
     with open(path, "w", encoding="cp1252", errors="replace", newline="\r\n") as fh:

@@ -250,7 +250,6 @@ def _units(f) -> None:
 def _classify(f, owner) -> int:
     """Clasificación GuBIMClass v1.2 (core/gubimclass.py): IfcClassification + una IfcClassificationReference por
     código, asociada a sus elementos. Devuelve cuántos elementos quedan clasificados."""
-    import ifcopenshell.guid
     from .core import gubimclass as gbc
     items = []
     smoke = set()
@@ -265,6 +264,13 @@ def _classify(f, owner) -> int:
         c = gbc.code(prod.is_a(), getattr(prod, "PredefinedType", None), props, bool(circs & smoke))
         if c:
             groups.setdefault(c, []).append(prod)
+    return clasifica(f, owner, groups)
+
+
+def clasifica(f, owner, groups) -> int:
+    """Escribe la clasificación de ``groups`` (código → elementos); también la usa el IFC de RedAgua."""
+    import ifcopenshell.guid
+    from .core import gubimclass as gbc
     if not groups:
         return 0
     cls = f.createIfcClassification(gbc.SOURCE, gbc.EDITION, None, gbc.NAME,

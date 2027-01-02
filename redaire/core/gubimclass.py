@@ -2,7 +2,7 @@
 """Clasificación GuBIMClass v1.2 (GuBIMCat) de los elementos que RedAire lleva al IFC.
 
 Fuente: tabla oficial de GuBIMCat, https://github.com/GuBIMCat/GuBIMClass, «GuBIMClass v.1.2_ES»
-(código y título de cada entrada). Solo se copian los códigos que usa RedAire.
+(código y título de cada entrada). Solo se copian los códigos que usan RedAire y RedAgua.
 
 GuBIMClass clasifica elementos constructivos por su función: los espacios (IfcSpace) no tienen entrada.
 Criterios de RedAire donde la tabla no tiene entrada exacta (marcados «criterio» abajo):
@@ -43,6 +43,22 @@ TITLES: Dict[str, str] = {
     "50.50.30.20": "Cuadros de mando para contra incendios",
     "50.60.20.20": "Cuadros de mando eléctrico",
     "50.80.50": "Elementos de aviso y alarma",
+    # agua (redagua/core/clasificacion.py)
+    "50.10.10.30": "Depósitos, acumuladores y calentadores",
+    "50.10.20.10": "Válvulas e instrumentos de medida y control de flujo de fontanería",
+    "50.10.20.20": "Dispositivos de fontanería",
+    "50.10.20.30": "Canalizaciones de agua sanitaria",
+    "50.20.20.30": "Canalizaciones de aguas grises",
+    "50.30.10.20": "Unidades exteriores de instalaciones térmicas",
+    "50.30.20": "Equipos secundarios de instalaciones térmicas",
+    "50.30.20.10": "Equipos de bombeo de instalaciones térmicas",
+    "50.30.20.60": "Válvulas e instrumentos de medida y control de flujo de climatización",
+    "50.30.30.20": "Líneas hidráulicas",
+    "50.30.50.30": "Suelo radiante",
+    "50.30.60.10": "Cableado / BUS de climatización",
+    "50.60.30.60": "Cableado eléctrico",
+    "50.100.10": "Elementos comunes de instalaciones",
+    "50.100.10.10": "Elementos de apoyo",
 }
 
 # Tipo de red (propiedad TipoRed) -> conducto

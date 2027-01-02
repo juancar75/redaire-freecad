@@ -893,7 +893,30 @@ cada una es un IfcFan. El ventilador va inmerso F300 60 y la sala es E300 60, o 
 **Comprobar CTE del garaje**: informe por planta (HS 3 3.1.4.2 y SI 3-8: caudal, aberturas, separación < 10 m,
 2/3 cerca del techo, dos redes, F300 60, detección) con CUMPLE / NO CUMPLE / PENDIENTE y su fuente.
 
-**RedAgua**: las tuberías de agua son un banco aparte, en el desplegable de bancos de FreeCAD (en preparación). En RedAire, un garaje no enseña las barras de climatización.
+**RedAgua**: las tuberías de agua son un banco aparte, en el desplegable de bancos de FreeCAD. Tiene el ambiente Suelo radiante, con la bomba de calor y los fancoils, **en pruebas**: solo se ha probado con viviendas inventadas, así que revisa el resultado antes de usarlo en una obra. Los demás están en preparación. En RedAire, un garaje no enseña las barras de climatización.
+
+**Suelo radiante** (RedAgua): crea la planta y carga su plano en «Plantas y planos», y sigue uno de estos dos caminos.
+«Del plano y las cargas, todo»: elige la lista de cargas por sala (Excel o CSV) y la carpeta; lee salas, puertas y muebles, pregunta lo que falte y entrega
+planos, DXF, tablas, medición, BC3, memoria e IFC.
+A mano, con los botones en orden: «Colector» (dos clics), «Mueble o zona sin tubo», «Espiral de una sala» (dentro de la sala y en su puerta), «Mover un
+termostato», «Calcular circuitos», «Mediciones y materiales» y «Exportar IFC». Al cambiar el paso o mover un mueble se rehace todo.
+
+**Bomba de calor y red general** (RedAgua, suelo radiante): después de trazar los circuitos, pincha dentro de la casa la pared de fachada donde va la
+unidad interior, con su depósito de ACS, y luego fuera, detrás de esa pared, donde va la exterior. Sale la máquina que hace falta (el calor que lleva el
+agua del suelo a la temperatura exterior de proyecto más el ACS del CTE), la ida y el retorno hasta cada colector con su diámetro, pérdida y aislamiento,
+las llaves, el vaso y el llenado. Si algún baño o la cocina queda a 15 m o más de tubo del depósito, sale también el retorno de agua caliente con su bomba. La unidad interior tiene que mirar a los colectores. El depósito se comprueba con la
+UNE-EN 12831-3 y el tubo de agua caliente con la UNE 149201. En sus propiedades se cambian la máquina, los dormitorios, los aparatos con agua caliente de cada
+local, la altura de la sonda del depósito y las alturas del tubo. La situación y el recorrido son una propuesta: léete los avisos antes de darla por buena.
+
+**Fancoils para refrescar** (RedAgua, suelo radiante): después de colocar la bomba de calor, elige la lista de cargas de verano (una columna con la sala y otra con la
+refrigeración total; mejor también la sensible y una fila «Simultánea») o escríbelas a mano, y marca las salas. Sale en cada una el fancoil más pequeño que llega, en
+el tabique que tiene un baño o una cocina al otro lado, con su agua fría, su desagüe y su mando. Para cambiar marca, tipo, modelo, tabique o salas, pulsa otra vez el
+botón. Por ahora son de pared, y el tabique tiene que arrancar del pasillo donde está la unidad interior. En verano la válvula VF1 manda el agua a los fancoils y no al suelo.
+
+**Memoria de cálculo** (RedAgua, suelo radiante): al entregar sale también `memoria_de_calculo.pdf` (y su tabla en CSV). Cada cálculo, de MC01 en adelante, dice
+su norma y apartado, cómo se hace, lo que supone y, pieza a pieza, sus datos, su resultado, lo que se le exige y si cumple. Empieza por lo que hay que mirar.
+Los códigos son los del plano, y en el IFC cada pieza lleva lo mismo en su grupo `RedAgua_MC01`, `RedAgua_MC02`… REVISAR no es incumplir una norma: es no llegar
+a una recomendación o a un criterio propio.
 
 ## Numeración
 
