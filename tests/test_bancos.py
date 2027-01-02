@@ -18,9 +18,9 @@ def test_estructura(b):
     assert "En preparación" in resumen_html(b.NOMBRE, b.DESCRIPCION, b.AMBIENTES)
 
 
-def test_suelo_radiante_dice_que_esta_en_pruebas():
-    """Juancar (2027-01-01) lo publicó con esa marca, hasta que se haga una vivienda real."""
-    assert [a.rotulo for a in redagua.AMBIENTES if a.en_pruebas] == ["Suelo radiante (en pruebas)"]
+def test_los_ambientes_con_botones_dicen_que_estan_en_pruebas():
+    """Juancar (2027-01-01) publicó el suelo radiante con esa marca, hasta que se haga una vivienda real; el PCI, igual."""
+    assert [a.rotulo for a in redagua.AMBIENTES if a.en_pruebas] == ["Suelo radiante (en pruebas)", "PCI (en pruebas)"]
     assert "En pruebas" in resumen_html(redagua.NOMBRE, redagua.DESCRIPCION, redagua.AMBIENTES)
     src = open(os.path.join(ROOT, "redagua", "gui", "suelo.py"), encoding="utf-8").read()
     assert "Bomba de calor y red general (en pruebas)" in src and "Fancoils para refrescar (en pruebas)" in src

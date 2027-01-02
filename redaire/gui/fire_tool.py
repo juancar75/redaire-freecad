@@ -91,13 +91,20 @@ def find_walls(doc, notes=None):
 
 def _pipes(doc) -> list:
     """Tuberías dibujadas en RedAgua: [(nombre, [puntos], Ø exterior con su aislamiento, mm)]. Las del suelo radiante, la red general
-    de la bomba de calor y las de los fancoils, con sus desagües."""
+    de la bomba de calor, las de los fancoils, con sus desagües, y las de las BIE."""
     import json
     out = []
     if any(objects.proxy_type(o) == "RedAgua_Generador" for o in doc.Objects):
         from redagua.core import tuberias
         from redagua.gui import suelo_piezas
         out += tuberias.lineas(suelo_piezas.con_generador(doc, suelo_piezas.inventarios(doc)))
+    for o in doc.Objects:
+        if objects.proxy_type(o) != "RedAgua_PciRed":
+            continue
+        from redagua.core import pci_normas
+        from redagua.gui import pci
+        if pci.trazada(o):
+            out += [(f"BIE T{k:02d}", [tuple(p) for p in t.pts], pci_normas.EN10255_M[t.dn][0]) for k, t in enumerate(pci.red_de(o).tramos, 1)]
     for o in doc.Objects:
         if objects.proxy_type(o) != "RedAgua_SueloTubos":
             continue

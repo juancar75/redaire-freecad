@@ -300,3 +300,33 @@ Despacho;680;620;17:00
 Gimnasio;1220;860;17:00
 Simultánea;7457;;17:00
 """
+
+
+def garaje_bie() -> str:
+    """Garaje inventado de 60 × 40 m para el PCI: una salida a cada lado, un núcleo de escalera en medio con su puerta, pilares y plazas."""
+    L = []
+
+    def pared(a, b, *huecos):
+        """Pared con puertas de 900 mm: (distancia desde ``a``)."""
+        k = math.dist(a, b)
+        u = ((b[0] - a[0]) / k, (b[1] - a[1]) / k)
+        g = math.degrees(math.atan2(u[1], u[0]))
+        ini = 0.0
+        for h in huecos:
+            p, q = ((a[0] + u[0] * x, a[1] + u[1] * x) for x in (h, h + 900))
+            L.append(line("MUROS", (a[0] + u[0] * ini, a[1] + u[1] * ini), p))
+            L.append(line("PUERTAS", p, (p[0] - u[1] * 900, p[1] + u[0] * 900)))
+            L.append(arc("PUERTAS", p, 900, g % 360, (g + 90) % 360))
+            ini = h + 900
+        L.append(line("MUROS", (a[0] + u[0] * ini, a[1] + u[1] * ini), b))
+    pared((0, 0), (60000, 0))
+    pared((60000, 0), (60000, 40000), 4500)
+    pared((60000, 40000), (0, 40000))
+    pared((0, 40000), (0, 0), 19500)
+    pared((25000, 15000), (32000, 15000), 2500)
+    pared((32000, 15000), (32000, 24000))
+    pared((32000, 24000), (25000, 24000))
+    pared((25000, 24000), (25000, 15000))
+    L += [poly("PILARES", [(x - 200, y - 200), (x + 200, y - 200), (x + 200, y + 200), (x - 200, y + 200)]) for x in range(7500, 60000, 7500) for y in (7500, 30000)]
+    L += [poly("PLAZAS", [(x, 100), (x + 2500, 100), (x + 2500, 5100), (x, 5100)]) for x in range(10000, 50000, 2500)]
+    return make("".join(L))

@@ -931,7 +931,7 @@ cada una es un IfcFan. El ventilador va inmerso F300 60 y la sala es E300 60, o 
 **Comprobar CTE del garaje**: informe por planta (HS 3 3.1.4.2 y SI 3-8: caudal, aberturas, separación < 10 m,
 2/3 cerca del techo, dos redes, F300 60, detección) con CUMPLE / NO CUMPLE / PENDIENTE y su fuente.
 
-**RedAgua**: las tuberías de agua son un banco aparte, en el desplegable de bancos de FreeCAD. Tiene el ambiente Suelo radiante, con la bomba de calor y los fancoils, **en pruebas**: solo se ha probado con viviendas inventadas, así que revisa el resultado antes de usarlo en una obra. Los demás están en preparación. En RedAire, un garaje no enseña las barras de climatización.
+**RedAgua**: las tuberías de agua son un banco aparte, en el desplegable de bancos de FreeCAD. Tiene dos ambientes **en pruebas**: Suelo radiante, con la bomba de calor y los fancoils, probado solo con viviendas inventadas, y PCI, de momento con las BIE. Revisa el resultado antes de usarlo en una obra. Los demás están en preparación. En RedAire, un garaje no enseña las barras de climatización.
 
 **Suelo radiante** (RedAgua): crea la planta y carga su plano en «Plantas y planos», y sigue uno de estos dos caminos.
 «Del plano y las cargas, todo»: elige la lista de cargas por sala (Excel o CSV) y la carpeta; lee salas, puertas y muebles, pregunta lo que falte y entrega
@@ -955,6 +955,23 @@ botón. Por ahora son de pared, y el tabique tiene que arrancar del pasillo dond
 su norma y apartado, cómo se hace, lo que supone y, pieza a pieza, sus datos, su resultado, lo que se le exige y si cumple. Empieza por lo que hay que mirar.
 Los códigos son los del plano, y en el IFC cada pieza lleva lo mismo en su grupo `RedAgua_MC01`, `RedAgua_MC02`… REVISAR no es incumplir una norma: es no llegar
 a una recomendación o a un criterio propio.
+
+**Sector y BIE** (RedAgua, PCI): en cada planta, elige BIE 25 o 45 y la manguera, y pincha dentro del sector. Saca su contorno del plano y marca sus puertas en gris:
+pincha las que son salida del sector, o el borde si falta alguna. Si el plano no se cierra, di qué capa son los muros o marca tú las esquinas. Propone las BIE a 5 m o menos
+de cada salida y pinta en rojo lo que la manguera (más 5 m de chorro) no alcanza andando, sin atravesar paredes.
+
+**Poner o mover una BIE** (RedAgua, PCI): pincha una BIE y luego su sitio, o una pared para añadir otra. Si el plano no da esa pared (un tabique o un cuarto que no cierra), pide un segundo clic hacia dónde mira. Lo que cubre se rehace al momento.
+
+**Cuarto de bombas y tubería** (RedAgua, PCI): pincha el cuarto de bombas y, si hay varias plantas, por dónde sube o baja el tubo. Traza la tubería hasta cada BIE con
+sus diámetros, y avisa si choca con un conducto de RedAire o si va por dentro de una pared.
+
+**Por dónde pasa la tubería** (RedAgua, PCI): pincha, en orden, los puntos por los que quieres que pase el tubo común. Se vuelve a trazar por ellos.
+
+**Depósito, aspiración y bomba** (RedAgua, PCI): los datos del cuarto de bombas. Lo que no sepas, déjalo sin rellenar y saldrá PENDIENTE. La bomba la elige del catálogo
+(EBARA EVMS) o se escribe la curva de la ficha de otro fabricante.
+
+**Calcular la red de BIE** (RedAgua, PCI): abre todas las parejas de BIE, y también cada una sola, con EPANET 2.2. Comprueba la presión mínima y máxima en cada BIE (RIPCI), el depósito, la aspiración
+y el grupo (UNE 23500), y dice qué cambiar si algo falla. Las tablas se guardan en CSV. Salen también en el plano conjunto. Todavía no hace medición, láminas propias, memoria ni IFC de las BIE, ni extintores.
 
 ## Numeración
 
