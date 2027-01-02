@@ -1,6 +1,6 @@
 # Cambios de RedIFC (RedAire y RedAgua)
 
-## 0.189.0 — 2027-01-01
+## 0.189.0 — 2027-01-02
 
 **RedAgua: suelo radiante, bomba de calor y fancoils para refrescar, los tres «en pruebas».** Solo se han probado con viviendas inventadas: revisa el
 resultado antes de usarlo en una obra. RedAire y los proyectos que ya tienes no cambian.

@@ -3,7 +3,7 @@
   <name>RedIFC</name>
   <description>Redes de instalaciones sobre el mismo proyecto BIM: RedAire (conductos de aire) y RedAgua (tuberías de agua, en pruebas)</description>
   <version>0.189.0</version>
-  <date>2027-01-01</date>
+  <date>2027-01-02</date>
   <maintainer email="">RedIFC</maintainer>
   <license file="LICENSE">GPL-3.0-or-later</license>
   <url type="repository" branch="main">https://github.com/juancar75/redifc</url>
