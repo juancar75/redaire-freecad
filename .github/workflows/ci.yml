@@ -92,6 +92,13 @@ jobs:
             grep -q "RESULTADO: TODO OK" ${p}_result.txt
           done
           rm -rf artefactos/suelo artefactos/suelo_auto artefactos/generador artefactos/fancoils   # solo la prueba; no se publican
+      - name: RedAgua, PCI con BIE (interfaz real)
+        run: |
+          LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 900 \
+            xvfb-run -a -s "-screen 0 2200x1400x24" freecad tests/freecad_real/pci_real.py || true
+          cat pci_real_result.txt                # si no llegó a ejecutarse, este paso falla
+          grep -q "RESULTADO: TODO OK" pci_real_result.txt
+          rm -rf artefactos/pci                  # solo la prueba; no se publica
       - name: Garaje completo con clics de verdad (interfaz real) y tiempos por paso
         run: |
           sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0

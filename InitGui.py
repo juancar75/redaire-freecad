@@ -81,7 +81,7 @@ Gui.addWorkbench(RedAireWorkbench())
 class RedAguaWorkbench(Gui.Workbench):
     """Banco RedAgua: redes de tuberías de agua. De momento, solo la estructura (ver ``redagua/``)."""
     MenuText = "RedAgua"
-    ToolTip = "RedIFC · RedAgua: redes de tuberías de agua (suelo radiante, en pruebas)"
+    ToolTip = "RedIFC · RedAgua: redes de tuberías de agua (suelo radiante y PCI con BIE, en pruebas)"
 
     def __init__(self):
         import redagua
@@ -98,6 +98,10 @@ class RedAguaWorkbench(Gui.Workbench):
         cmds = suelo.register()
         self.appendToolbar("RedAgua · Suelo radiante (en pruebas)", cmds)
         self.appendMenu(["RedAgua", "Suelo radiante (en pruebas)"], cmds)
+        from redagua.gui import pci_tools
+        cmds = pci_tools.register()
+        self.appendToolbar("RedAgua · PCI con BIE (en pruebas)", cmds)
+        self.appendMenu(["RedAgua", "PCI con BIE (en pruebas)"], cmds)
 
     def Activated(self):
         """Mismo proyecto que RedAire: plantas a la vista y lo de los otros bancos, solo para ver."""

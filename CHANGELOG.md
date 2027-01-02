@@ -1,5 +1,15 @@
 # Cambios de RedIFC (RedAire y RedAgua)
 
+## Sin publicar
+
+- **PCI con BIE en RedAgua, en pruebas** (Juancar: «Vamos con la primera»): coloca las BIE, traza la tubería y calcula.
+  - Saca el sector del plano, o se marcan sus esquinas; el técnico dice qué puertas son salida, y propone las BIE. Lo que
+    no se cubre sale en rojo, medido andando y sin atravesar paredes.
+  - Traza la tubería desde el cuarto de bombas por los puntos que se pidan, y avisa de los choques con los conductos.
+  - Calcula con EPANET 2.2 (incluido, sin instalar nada) todas las parejas de BIE y cada una sola, y elige la bomba más
+    pequeña que cumple entre las EBARA EVMS; se puede escribir la curva de otra. Comprueba depósito y aspiración.
+  - Falta: extintores, medición y BC3, planos, memoria e IFC. En FreeCAD para Windows está sin probar.
+
 ## 0.191.0 — 2027-01-02
 
 - **Los IFC de Revit, ArchiCAD y otros programas caen en su sitio** (Juancar: «había conflicto entre ArchiCAD, Revit y otros»).
