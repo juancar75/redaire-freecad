@@ -8,7 +8,18 @@
   - Traza la tubería desde el cuarto de bombas por los puntos que se pidan, y avisa de los choques con los conductos.
   - Calcula con EPANET 2.2 (incluido, sin instalar nada) todas las parejas de BIE y cada una sola, y elige la bomba más
     pequeña que cumple entre las EBARA EVMS; se puede escribir la curva de otra. Comprueba depósito y aspiración.
-  - Falta: extintores, medición y BC3, planos, memoria e IFC. En FreeCAD para Windows está sin probar.
+  - Falta: extintores, medición y BC3, láminas propias, memoria e IFC. En FreeCAD para Windows está sin probar.
+  - Las BIE, su tubería y el grupo salen también en el plano conjunto.
+
+## 0.192.0 — 2027-01-02
+
+- **Plano conjunto con la arquitectura en gris** (Juancar: «si los planos de arquitectura vienen con colores, ¿los puedo poner en
+  un color apagado para que las instalaciones se vean?»): botón nuevo en Documentos y en RedAgua.
+  - Por cada planta, un DXF y un PDF: el plano de arquitectura en gris, venga de DXF, DWG, PDF o IFC, y encima las instalaciones
+    de todos los bancos, cada sistema en su color y con leyenda.
+  - Se eligen plantas, sistemas, colores, tono de gris, papel y escala. Dos sistemas nunca salen con el mismo color de fábrica.
+  - El archivo del arquitecto no se modifica.
+  - De RedAgua salen por separado suelo radiante, colectores, mandos, red general, agua caliente y fría, fancoils, desagües y máquinas.
 
 ## 0.191.0 — 2027-01-02
 

@@ -91,6 +91,13 @@ jobs:
             cat ${p}_result.txt                # si no llegó a ejecutarse, este paso falla
             grep -q "RESULTADO: TODO OK" ${p}_result.txt
           done
+      - name: Plano conjunto, arquitectura en gris e instalaciones en color (interfaz real)
+        run: |
+          # después de RedAgua: aprovecha la casa que deja fancoil_real
+          LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 300 \
+            xvfb-run -a -s "-screen 0 1600x1000x24" freecad tests/freecad_real/conjunto_real.py || true
+          cat conjunto_real_result.txt
+          grep -q "RESULTADO: TODO OK" conjunto_real_result.txt
           rm -rf artefactos/suelo artefactos/suelo_auto artefactos/generador artefactos/fancoils   # solo la prueba; no se publican
       - name: RedAgua, PCI con BIE (interfaz real)
         run: |

@@ -196,6 +196,12 @@ def run():
     pump(500)
     k = pci.calcular(doc)
     check(k.r is not None and not doc.findObjects("Part::Feature", "RedAgua_PciMarcas"), "se guarda, se abre y calcula; sin dibujos provisionales")
+    # plano conjunto con la arquitectura en gris
+    from redaire.gui import conjunto
+    rec = conjunto.recoge(doc)
+    check(len(rec[0]) == 2 and not rec[1] and all({"RedAgua:pci_tubo", "RedAgua:pci_bie"} <= {x.clave for x in t} for t in rec[0].values())
+          and sum(x.clave == "RedAgua:pci_grupo" for t in rec[0].values() for x in t) == 1, f"plano conjunto: {[[x.clave for x in t] for t in rec[0].values()]} {rec[1]}")
+    check(len(conjunto.exporta(doc, OUT, recogido=rec)[0]) == 4, "DXF y PDF de las dos plantas")
 
 
 def main():

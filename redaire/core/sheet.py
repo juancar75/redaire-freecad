@@ -63,6 +63,7 @@ class Sheet:
     prims: List[Prim]
     info: Dict[str, str]
     notes: List[str] = field(default_factory=list)
+    estilos: Dict[str, tuple] = field(default_factory=dict)   # capa → (grueso, color, trazo) solo de esta lámina (PDF)
 
 
 def _cfg(cfg: Optional[dict]) -> dict:

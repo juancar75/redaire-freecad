@@ -366,7 +366,7 @@ def test_zonas_comunes_solo_ensena_lo_que_sigue_pasos():
     from redaire.core import guide
     from redaire.gui import toolbars
     bar = toolbars.toolbar_commands("aire", "zonas_comunes")
-    assert len(bar) <= 35
+    assert len(bar) <= 36                          # 0.192.0: + plano conjunto
     assert all(s.command in bar for s in guide.STEPS_ZONAS)
     menu = toolbars.visible_commands("aire", "zonas_comunes")
     assert {"RedAire_Riser", "RedAire_Balance", "RedAire_Workshop"} <= set(menu) - set(bar)
@@ -407,7 +407,7 @@ def test_climatizacion_y_ventilacion_solo_ensenan_lo_que_aplica():
     for amb in ("clima_oficinas", "clima_residencias", "clima_viviendas", "ventilacion_viviendas"):
         bar = toolbars.toolbar_commands("aire", amb)
         menu = toolbars.visible_commands("aire", amb)
-        assert len(bar) <= 38, (amb, len(bar))     # 0.180.0: + local climatizado, flexible y caudal por local
+        assert len(bar) <= 39, (amb, len(bar))     # 0.180.0: + local climatizado, flexible y caudal por local; 0.192.0: + plano conjunto
         assert all(s.command in bar for s in guide.steps_for(amb)), amb
         assert {"RedAire_Recovery", "RedAire_Source", "RedAire_Place"} <= set(bar)
         assert {"RedAire_Workshop", "RedAire_LockSize", "RedAire_Query"} <= set(menu) - set(bar)

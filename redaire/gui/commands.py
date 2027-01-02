@@ -388,6 +388,20 @@ class CmdSheet(_Cmd):
         _mark("laminas")
 
 
+class CmdJoint(_Cmd):
+    """Plano conjunto: arquitectura en gris y las instalaciones de todos los bancos en color (gui/conjunto.py)."""
+    ICON = "RedAire_Joint.svg"
+    MENU = "Plano conjunto (arquitectura en gris)"
+    TIP = ("Por cada planta, un DXF y un PDF con el plano de arquitectura en gris y encima las instalaciones de RedAire y "
+           "RedAgua, cada sistema en su color y con su leyenda. Eliges plantas, sistemas, colores, tono de gris y escala. "
+           "El archivo del arquitecto no se toca.")
+
+    def Activated(self):
+        from .conjunto import dialogo
+        if dialogo(App.ActiveDocument):
+            _mark("conjunto")
+
+
 class CmdText(_Cmd):
     """Texto libre en el plano (como «Insertar texto» de EasyDuct), guiado."""
     ICON = "RedAire_Text.svg"
@@ -3528,6 +3542,7 @@ COMMANDS = {
     "RedAire_Workshop": CmdWorkshop(),
     "RedAire_Labels": CmdLabels(),
     "RedAire_Sheet": CmdSheet(),
+    "RedAire_Joint": CmdJoint(),
     "RedAire_CopyArea": CmdCopyArea(),
     "RedAire_Text": CmdText(),
     "RedAire_Library": CmdLibrary(),

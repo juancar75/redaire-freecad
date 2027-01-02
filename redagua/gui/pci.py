@@ -487,6 +487,11 @@ def traza(red) -> tz.Trazado:
     return t
 
 
+def trazada(obj) -> bool:
+    """Si la tubería ya tiene su trazado."""
+    return bool(_json(obj.Trazado, None))
+
+
 def red_de(obj) -> R.Red:
     """La red guardada, lista para calcular."""
     d = _json(obj.Trazado, None)

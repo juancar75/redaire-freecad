@@ -59,7 +59,7 @@ def test_botones_de_los_bancos(monkeypatch):
     hechos = {}
     monkeypatch.setattr(Gui, "addCommand", hechos.__setitem__, raising=False)
     names = bancos.register(redagua)
-    assert names == ["RedAgua_Inicio", "RedAgua_Plantas", "RedAgua_Actualizar"] and list(hechos) == names
+    assert names == ["RedAgua_Inicio", "RedAgua_Plantas", "RedAgua_Conjunto", "RedAgua_Actualizar"] and list(hechos) == names
     for c in hechos.values():
         assert os.path.isfile(c.GetResources()["Pixmap"])
 
