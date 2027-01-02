@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .dxf import Drawing
+from .georef import Marco, marco_de
 
 Pt = Tuple[float, float]
 P3 = Tuple[float, float, float]
@@ -77,6 +78,7 @@ class IfcPlan:
     members: List[Member] = field(default_factory=list)
     spaces: List[Space] = field(default_factory=list)
     counts: Dict[str, int] = field(default_factory=dict)
+    marco: Optional[Marco] = None   # origen, norte y unidades del archivo (core/georef.py)
 
 
 # ---------------------------------------------------------------- geometría pura
@@ -292,6 +294,7 @@ def read(path: str, storey_guid: str = "", cut_h: float = CUT_H, storey_name: st
     except Exception:
         settings.set("use-world-coords", True)
     plan = IfcPlan(Drawing(units_src="IFC (mm)"), st.Name or st.LongName or st.GlobalId, elev)
+    plan.marco = marco_de(f)
     d = plan.drawing
     for el in f.by_type("IfcProduct"):
         cls = el.is_a()

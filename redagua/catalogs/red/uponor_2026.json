@@ -1,0 +1,23 @@
+{
+  "fabricante": "Uponor",
+  "fuente": "Uponor (Georg Fischer): tarifa España 07-2026, págs. 15 a 28, para las referencias; información técnica MLC UK 1142162, págs. 29 a 32, para la pérdida del tubo (a 10 °C, y su factor a 60 °C) y los coeficientes de los accesorios PPSU. Consultado el 2026-12-31. Los precios no están aquí.",
+  "tubos": {
+    "20": {"nombre": "Uni Pipe PLUS 20 x 2,25, barra de 5 m", "ref": "1059573", "pagina": 15, "d_ext": 20, "espesor": 2.25, "barra_m": 5},
+    "25": {"nombre": "Uni Pipe PLUS 25 x 2,5, barra de 5 m", "ref": "1059574", "pagina": 15, "d_ext": 25, "espesor": 2.5, "barra_m": 5,
+           "mbar_m": {"0.1": 0.95, "0.2": 3.15, "0.3": 6.38, "0.4": 10.55, "0.5": 15.62}, "zeta": {"derivacion": 7.4, "paso": 2.4, "codo": 4.1, "adaptador": 1.6}},
+    "32": {"nombre": "Uni Pipe PLUS 32 x 3,0, barra de 5 m", "ref": "1059575", "pagina": 15, "d_ext": 32, "espesor": 3.0, "barra_m": 5,
+           "mbar_m": {"0.1": 0.28, "0.2": 0.91, "0.3": 1.84, "0.4": 3.03, "0.5": 4.48}, "zeta": {"derivacion": 5.8, "paso": 1.2, "codo": 3.1, "adaptador": 0.8}},
+    "40": {"nombre": "Tubo MLC 40 x 4,0, barra de 5 m", "ref": "1013446", "pagina": 17, "d_ext": 40, "espesor": 4.0, "barra_m": 5,
+           "mbar_m": {"0.1": 0.10, "0.2": 0.34, "0.3": 0.69, "0.4": 1.13, "0.5": 1.67}, "zeta": {"derivacion": 5.8, "paso": 1.2, "codo": 3.1, "adaptador": 0.8},
+           "nota": "coeficientes de los accesorios, los de 32 mm: VERIFICAR"}},
+  "factor_60C": 0.861,
+  "codos": {"25": {"nombre": "Codo S-Press PLUS PPSU 25 a 90°", "ref": "1039931", "pagina": 18}, "32": {"nombre": "Codo S-Press PLUS PPSU 32 a 90°", "ref": "1039932", "pagina": 18},
+            "40": {"nombre": "Codo S-Press MLC 40 a 90°", "ref": "1046386", "pagina": 26}},
+  "tes": {"32-25-32": {"nombre": "Te reducida S-Press PLUS PPSU 32-25-32", "ref": "1039961", "pagina": 19}, "32-20-32": {"nombre": "Te reducida S-Press PLUS PPSU 32-20-32", "ref": "1039959", "pagina": 19},
+          "32-32-32": {"nombre": "Te S-Press PLUS PPSU 32", "ref": "1039947", "pagina": 19}, "25-25-25": {"nombre": "Te S-Press PLUS PPSU 25", "ref": "1039946", "pagina": 19}},
+  "adaptadores": {"32-R1 1/4 macho": {"nombre": "Adaptador S-Press PLUS 32 x R 1 1/4\" macho", "ref": "1070510", "pagina": 20},
+                  "25-R1 macho": {"nombre": "Adaptador S-Press PLUS 25 x R 1\" macho", "ref": "1070508", "pagina": 20},
+                  "40-R1 1/4 macho": {"nombre": "Adaptador S-Press MLC 40 x R 1 1/4\" macho", "ref": "1046901", "pagina": 28},
+                  "32-G1 tuerca": {"nombre": "Adaptador S-Press PLUS 32 con tuerca loca G 1\"", "ref": "1070609", "pagina": 23},
+                  "25-G1 tuerca": {"nombre": "Adaptador S-Press PLUS 25 con tuerca loca G 1\"", "ref": "1070607", "pagina": 23}}
+}

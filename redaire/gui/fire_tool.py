@@ -34,6 +34,7 @@ def _wt_message(parent, title, text, command="", warning=False):
 
 AUTO_PROP = "RedAireSectorizacion"
 NEAR_MM = 300.0
+SOLADO_MM = 150.0            # hasta dónde baja el solado bajo la cota de la planta (criterio RedAire, solo para ver los tubos del suelo)
 
 
 def _ducts(doc):
@@ -89,9 +90,14 @@ def find_walls(doc, notes=None):
 
 
 def _pipes(doc) -> list:
-    """Tuberías dibujadas en RedAgua: [(nombre, [puntos], Ø exterior mm)]. De momento, las del suelo radiante."""
+    """Tuberías dibujadas en RedAgua: [(nombre, [puntos], Ø exterior con su aislamiento, mm)]. Las del suelo radiante, la red general
+    de la bomba de calor y las de los fancoils, con sus desagües."""
     import json
     out = []
+    if any(objects.proxy_type(o) == "RedAgua_Generador" for o in doc.Objects):
+        from redagua.core import tuberias
+        from redagua.gui import suelo_piezas
+        out += tuberias.lineas(suelo_piezas.con_generador(doc, suelo_piezas.inventarios(doc)))
     for o in doc.Objects:
         if objects.proxy_type(o) != "RedAgua_SueloTubos":
             continue
@@ -106,10 +112,13 @@ def _pipes(doc) -> list:
 
 def pipe_notes(doc, walls, slabs) -> list:
     """Qué tuberías cruzan un sector y qué pide la norma en su paso (SI 1, 3.2): no llevan compuerta."""
+    if not walls and not slabs:
+        return []
+    bajo = [(n, pl, z0 - SOLADO_MM, z1, r) for n, pl, z0, z1, r in walls]       # los tubos del suelo van en el mortero, bajo la pared
     try:
-        cs = fire.pipe_crossings(_pipes(doc), walls, slabs)
-    except (ValueError, TypeError):
-        return ["No he podido leer las tuberías: compruébalas a mano"]
+        cs = fire.pipe_crossings(_pipes(doc), bajo, slabs)
+    except Exception as e:
+        return [f"No he podido leer las tuberías ({e}): compruébalas a mano"]
     if not cs:
         return []
     out = [f"Tubería {c.pipe} (Ø{c.diameter:.0f}) cruza {c.element}, {c.rating}: {fire.SELLADO}" for c in cs if not c.exenta]

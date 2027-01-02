@@ -1207,7 +1207,8 @@ def test_route_tool_guided_branch_and_steps_panel():
     assert guide_panel.state(doc)["equipos"] == 0
     panel = guide_panel.start()
     assert "Plantas" in panel.buttons[0].text() and "(si hay)" in panel.buttons[0].text()   # opcional, el 1.º
-    assert "➜" in panel.buttons[1].text() and "ventilador" in panel.help.text()
+    assert "Alinea las plantas" in panel.buttons[1].text()                     # opcional, con dos planos o más
+    assert "➜" in panel.buttons[2].text() and "ventilador" in panel.help.text()
     objects.make_source(Vector(0, 0, 2800), doc)
     tool = route_tool.start(doc, view)
     assert "ORIGEN" in tool.panel.step.text()
@@ -1227,7 +1228,7 @@ def test_route_tool_guided_branch_and_steps_panel():
     assert "TERMINAR" in tool.panel.step.text()
     tool.finish()
     panel.refresh(doc)
-    assert "✓" in panel.buttons[1].text() and "✓" in panel.buttons[3].text()
+    assert "✓" in panel.buttons[2].text() and "✓" in panel.buttons[4].text()
     assert "rejillas" in panel.help.text().lower()
 
     # ramal: un clic en vacío no pone punto; sobre el conducto, sí (te)
@@ -1323,7 +1324,7 @@ def test_garaje_extractor_impulsor_y_admision_natural(monkeypatch, tmp_path):
     assert st["equipos"] == 1 and st["admision"] == 1
     from redaire.gui import commands
     cmds = [x.command for x in guide.steps_for("garaje")]
-    assert cmds[:6] == ["RedAire_GarageSetup", "RedAire_ReadPlan", "RedAire_CountParking", "RedAire_GarageArea",
+    assert cmds[:7] == ["RedAire_GarageSetup", "RedAire_AlignFloors", "RedAire_ReadPlan", "RedAire_CountParking", "RedAire_GarageArea",
                         "RedAire_Structure", "RedAire_GarageExtractor"]
     for c in ("RedAire_GarageCO", "RedAire_FanPanel", "RedAire_FirePanel", "RedAire_Silencer",
               "RedAire_FanAccessories", "RedAire_GarageCheck", "RedAire_AllDocs", "RedAire_ExportBC3"):

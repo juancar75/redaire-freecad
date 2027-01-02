@@ -1380,6 +1380,28 @@ class CmdFloors(_Cmd):
             panel.wizard()
 
 
+class CmdAlignFloors(_Cmd):
+    """Alinear solas las plantas del edificio por sus pilares (gui/alinear_tool.py)."""
+    ICON = "RedAire_AlignFloors.svg"
+    MENU = "Alinear solas las plantas"
+    TIP = ("Cuadra entre sí los planos de las plantas: busca los pilares que se repiten y comprueba con ascensores, "
+           "escaleras y patinillos. Te enseña las plantas superpuestas y el error en milímetros, y solo mueve las que "
+           "confirmes. Si hay dudas, eliges entre las colocaciones posibles o marcas el mismo punto en los dos planos.")
+    UNDO = ""
+
+    def Activated(self):
+        from . import alinear_tool, floors
+        msg = alinear_tool.run(App.ActiveDocument)
+        if floors._DOCK is not None and floors._DOCK[1].doc is not None:
+            floors._DOCK[1].show_values()
+        if msg and getattr(App, "GuiUp", False):
+            import FreeCADGui as Gui
+            try:
+                Gui.getMainWindow().statusBar().showMessage(f"RedIFC: {msg}", 10000)
+            except Exception:
+                pass
+
+
 class CmdOrganizer(_Cmd):
     """Organizador del proyecto (como el Esquema de SketchUp), ordenado como el IFC."""
     ICON = "RedAire_Organizer.svg"
@@ -3345,7 +3367,8 @@ class CmdIFC(_Cmd):
     TIP = ("Cuadro guiado: enseña lo que va a salir (tramos, montantes, pantalones, bloqueos, piezas, terminales, "
            "ventiladores, silenciadores, detección CO/NO₂, cuadros, admisión natural, zonas de garaje como "
            "IfcSpace, vigas y pilares propios), calcula, genera el modelo BIM y exporta a IFC4 con un sistema por "
-           "circuito y los datos de cálculo en cada elemento (caudal, medida, clase de humos…).")
+           "circuito y los datos de cálculo en cada elemento (caudal, medida, clase de humos…). Si el plano es un IFC de "
+           "arquitectura, sale en sus mismas coordenadas.")
 
     def Activated(self):
         """Cuadro guiado, exporta y resume."""
@@ -3363,6 +3386,8 @@ class CmdIFC(_Cmd):
                + ", ".join(info["sistemas"]))
         if info.get("aviso"):
             msg += "\n\n" + info["aviso"]
+        if info.get("coordenadas"):
+            msg += "\n\n" + info["coordenadas"]
         av = (info.get("bim") or {}).get("avisos") or []
         if av:
             msg += "\n\nAvisos:\n" + "\n".join(av[:10])
@@ -3514,6 +3539,7 @@ COMMANDS = {
     "RedAire_Connect": CmdConnect(),
     "RedAire_Series": CmdSeries(),
     "RedAire_Floors": CmdFloors(),
+    "RedAire_AlignFloors": CmdAlignFloors(),
     "RedAire_Report": CmdReport(),
     "RedAire_Workshop": CmdWorkshop(),
     "RedAire_Labels": CmdLabels(),

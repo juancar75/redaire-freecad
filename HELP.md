@@ -9,7 +9,8 @@ Resumen de bolsillo: **Hoja de ayuda** (R, U, barra Inicio).
    cotas, y el DXF de cada una, que queda a la cota de su planta). También a mano: añade las plantas con su cota de suelo, la altura del
    eje de los conductos y la de la cara de los terminales; selecciona cada planta e *Importar
    DXF…* (el plano de arquitectura; *Capas…* para quitar mobiliario, textos de otras capas…).
-   Si las plantas no comparten coordenadas, pon en *Origen* el mismo punto de referencia del DXF
+   **Alinear solas las plantas…** cuadra los planos entre sí por sus pilares y te los enseña superpuestos para
+   que lo confirmes. A mano: si las plantas no comparten coordenadas, pon en *Origen* el mismo punto de referencia del DXF
    en todas. Para **colocar la plantilla** con el ratón (se engancha a sus esquinas):
    *Origen: 1 clic* (el mismo pilar en todas las plantas → todas cuadran en 0,0), *Escala: 2
    clics* (dos puntos de medida conocida y la medida real), *Alinear con X: 2 clics* (una línea
@@ -113,8 +114,9 @@ El equipo se coloca solo en el único extremo libre sin rejilla. Si hay varios e
 
 **RedIFC** es el nombre del conjunto. Son dos bancos en el desplegable de FreeCAD, y se instalan y actualizan juntos. **RedAire Conductos** es la red
 de aire, con sus usos y ambientes. **RedAgua** (tuberías de agua)
-está en preparación. Al entrar en RedAgua se elige el ambiente (**Clima**, **Fontanería** o **PCI**); se guarda en el
-proyecto y se cambia con el botón *Inicio*.
+tiene ya el ambiente **Suelo radiante**, con la bomba de calor y los fancoils para refrescar, **en pruebas**: solo se ha probado con viviendas
+inventadas, así que revisa el resultado antes de usarlo en una obra. **Clima**, **Fontanería** y **PCI** están en preparación. El ambiente se elige al
+entrar en RedAgua, se guarda en el proyecto y se cambia con el botón *Inicio*.
 
 Los dos trabajan sobre **el mismo proyecto**: las mismas plantas, planos de base, vigas y pilares. Lo dibujado en uno
 se ve en el otro, pero **solo se modifica desde el suyo**: si pinchas un conducto desde RedAgua, no se selecciona y la
@@ -507,6 +509,13 @@ Bonsai, usBIM.IDS o ifctester, y validar el fichero en https://validate.building
 Cada elemento lleva sus **puertos IFC** (IfcDistributionPort) en sus bocas, con el sentido del aire, y están **conectados** entre sí (IfcRelConnectsPorts): tramo → codo → reducción → tramo, tronco → te → ramales, tramo → rejilla, ventilador o recuperador → primer tramo. Así los programas BIM reconocen la red como un sistema continuo (recorrer, seleccionar el circuito, comprobar conexiones). Las derivaciones son ahora una pieza propia, la **te**, con la longitud de la UNE 100717 (Ø del ramal + 0,10 m).
 
 Ábrelo en un visor (BIMvision, Navisworks, Revit) para coordinar con arquitectura y estructura.
+
+### Coordenadas
+
+Si alguna planta tiene como plano un IFC de arquitectura, el IFC que sale lleva sus mismas coordenadas: colocación y nombre del
+emplazamiento (IfcSite), norte (TrueNorth) y georreferenciación (IfcMapConversion e IfcProjectedCRS) si la trae. En FreeCAD se
+trabaja junto al origen. Si una planta se ha movido respecto a las demás del mismo archivo, al exportar dice cuál y cuánto. Sin
+ningún plano IFC, el modelo sale con el origen del dibujo.
 
 ### Datos de cálculo en el IFC
 

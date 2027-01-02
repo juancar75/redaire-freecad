@@ -1,6 +1,6 @@
 # Cambios de RedIFC (RedAire y RedAgua)
 
-## Sin publicar
+## 0.193.0 — 2027-01-02
 
 - **Sectores de incendio posibles** (Juancar: «que me ubicara los sectores de incendio posibles»): botón nuevo «Sectores de
   incendio», con su paso en Pasos. Propone desde los recintos, puertas y plazas del plano los sectores, los locales de riesgo
@@ -10,8 +10,105 @@
     no se contesta queda en *Dudas*.
   - Las paredes con EI cuentan como muros de sector en «Sectorización: compuertas cortafuegos»; van al DXF (RA_SECTORES) y al IFC
     (IfcSpatialZone FIRESAFETY, juntas por sector en un IfcZone).
-- **Sectorización**: mira también las tuberías de RedAgua (sin compuerta; exentas hasta 50 cm²) y un conducto que cruza una pared
+- **Sectorización**: mira también las tuberías de RedAgua (suelo radiante, bomba de calor y fancoils; sin compuerta, exentas hasta 50 cm² con su aislamiento) y un conducto que cruza una pared
   dibujada con sus dos caras cuenta un solo paso.
+
+## 0.191.0 — 2027-01-02
+
+- **Los IFC de Revit, ArchiCAD y otros programas caen en su sitio** (Juancar: «había conflicto entre ArchiCAD, Revit y otros»).
+  Cada uno guarda el origen y el norte a su manera, y el mismo edificio podía llegar junto al origen en un archivo y a cientos
+  de kilómetros, y girado, en otro.
+  - Al cargar el primer IFC se pone junto al origen y sin girar; los siguientes, encima del que ya hay, por sus coordenadas
+    reales, por las del archivo o por el origen de proyecto. Dice por cuál ha sido.
+  - Avisa si dos archivos no cuadran: por posición, por cotas o porque los pilares no caen unos sobre otros.
+  - Al exportar, el IFC de RedIFC lleva las mismas coordenadas, norte y emplazamiento que el de arquitectura: se abren uno
+    sobre otro. Vale para los conductos de RedAire y para el agua de RedAgua. Si no puede ser, lo dice.
+- Corregido: las vigas, pilares y locales que salen del IFC no seguían a su plano si estaba desplazado o girado, o si se movía
+  después. Ahora van siempre con él.
+- Los planos IFC ya cargados en proyectos anteriores se quedan donde estaban.
+
+## 0.190.0 — 2027-01-02
+
+- **Alinear solas las plantas** (Juancar: «si yo te doy 3 DXF, uno de cada planta, ¿cómo sabes el origen?»): botón nuevo
+  en el panel Plantas, la barra Edificio y Pasos; vale igual desde RedAire y desde RedAgua.
+  - Busca los pilares que se repiten en los planos y dice cómo cuadrar cada planta con la de referencia, aunque un plano
+    venga desplazado, girado o en otras unidades. Comprueba con ascensores, escaleras y patinillos, que ahora reconoce.
+  - Enseña las plantas superpuestas, cuántos pilares coinciden y la separación en milímetros. Nada se mueve hasta que el
+    técnico acepta, y se deshace con un solo Ctrl+Z.
+  - Si hay dos colocaciones casi iguales, pocos pilares o los ascensores no dicen lo mismo que los pilares, lo avisa y
+    pregunta: se elige en la tabla o se marca el mismo punto en los dos planos.
+  - El asistente de plantas lo abre al terminar si los planos no cuadran entre sí.
+
+## 0.189.0 — 2027-01-02
+
+**RedAgua: suelo radiante, bomba de calor y fancoils para refrescar, los tres «en pruebas».** Solo se han probado con viviendas inventadas: revisa el
+resultado antes de usarlo en una obra. RedAire y los proyectos que ya tienes no cambian.
+
+
+- **Fancoils para refrescar** (Juancar: «Qué más cosas necesitas si quisieses poner un fancoil»). Botón nuevo, después de la bomba de calor: con la
+  carga de verano de cada sala elige los fancoils (Panasonic de pared), los cuelga en el tabique que tiene desagüe al otro lado, traza su agua fría con la misma
+  bomba de calor y una válvula que cambia de suelo a fancoils, los condensados y los mandos por cable. Calcula caudal, pérdida, máquina en frío y aislamiento (RITE y
+  condensación por la UNE-EN ISO 12241). Marca, tipo, modelo, tabique y salas se cambian en su cuadro. Dos láminas, DXF, tablas, capítulo en el BC3, memoria
+  (MC31 a MC37) e IFC, con los mismos códigos. Solo de pared por ahora. Prueba en FreeCAD real: `fancoil_real.py`.
+- **Clasificación GuBIMClass v1.2 en el IFC del agua**, con el mismo mecanismo que los conductos. Cada pieza dice si su entrada es exacta o, si la tabla no la tiene, el
+  criterio usado (`redagua/core/clasificacion.py`).
+- **Memoria de cálculo** (Juancar: «Todo tiene que estar documentado y todos los cálculos también»): PDF y CSV con cada cálculo del suelo radiante, la bomba de
+  calor y el agua caliente: norma y apartado, datos, supuestos, resultado, exigencia y si cumple, con los códigos del plano. El IFC lleva lo mismo en cada pieza
+  (grupos `RedAgua_MCnn`) y la memoria como documento del proyecto, y al exportar se relee y se coteja (`redagua/core/memoria.py`).
+- **Primer ambiente de RedAgua con herramientas: Suelo radiante** (Juancar: «poder dibujar las espirales en FreeCAD y los
+  colectores con todos los puertos»).
+  El cálculo está cotejado con la UNE-EN 1264, partes 2, 3 y 4 (2022).
+  - Colector con dos clics y todos sus puertos; muebles y duchas sin tubo; espiral pinchando dentro de la sala y en su puerta,
+    con la ida y el retorno hasta el colector sin cruces. Todo se rehace al cambiar el paso o mover un mueble.
+  - Impulsión, caudal, temperatura del suelo, pérdida de carga y equilibrado por circuito. La pérdida (tubo y curvas) la
+    calcula «fluids» 1.3.1 (MIT), incluida en `redagua/terceros`. Faltan las válvulas del colector.
+  - Mediciones: materiales con referencia de fabricante (Orkli 2022; Uponor, en parte), reparto de los circuitos en rollos
+    comerciales sin empalmes, CSV y BC3 sin precios.
+  - IFC4 con cada circuito como un solo tubo conectado al colector, y los datos del cálculo en `RedAgua_Calculo` y
+    `RedAgua_Circuito`.
+  - «Del plano y las cargas, todo» (Juancar: «si ves un plano de arquitectura y te doy las cargas te encargas de todo»): lee
+    salas, puertas, ventanas y muebles fijos, casa la lista de cargas (Excel o CSV) por nombre, propone colector, paso y
+    entradas, y pregunta solo lo que falta. Entrega la lámina en PDF y DXF, el DXF sobre el plano de arquitectura, la tabla
+    de circuitos, los materiales, el BC3 y el IFC en una carpeta.
+  - **Todo identificado** (Juancar: «que se identifiquen todos los circuitos», «todo tiene que tener un reflejo de IFC»): circuito,
+    zona, colector, termostato, cable, cabezal, válvula, puerto, panel, banda y mortero llevan código (C1.03, Z1.02, T1.02…), el
+    mismo en FreeCAD, planos, DXF, tablas, medición, BC3 e IFC. Todo sale de `redagua/core/suelo_inventario.py`.
+  - Varios colectores, todos con la misma impulsión (la del que más pide; sin mezcla por colector). Un termostato por sala, por cable o por radio, con su canal en la caja de conexiones del
+    colector y los metros de cable; se mueven con el botón «Mover un termostato».
+  - Puertos de colector, tubos y caja con código, sentido y a qué van unidos; los libres se avisan.
+  - DXF con bloques, atributos y una capa por colector y tipo; plano del panel aislante y esquema de conexiones por colector.
+  - IFC con salas, zonas, circuitos, control, puertos conectados y cantidades. Al exportar se relee y se coteja con la medición.
+  - Medición: cada material dice cómo se ha medido. La UNE-EN 1264 no fija un criterio, así que consta como criterio propio.
+  - **Accesorios, los que corresponden** (Juancar: «¿no se representan los codos, grapas, banda perimetral, etc.?»): banda perimetral a
+    la vista y sin los huecos con junta, armario con su marco, llaves de corte, curvas guía, racores, fundas y juntas de movimiento
+    (UNE-EN 1264-4; son una propuesta para quien proyecta el edificio). En FreeCAD, planos, DXF, medición, BC3 e IFC, con referencia
+    de Uponor. Plano de juntas y sección del suelo. En el BC3, lo pequeño va en el descompuesto de su partida, también la parte
+    proporcional de aditivo del mortero. Cada plano dice lo que no lleva y por qué. El pasillo por donde pasan los tubos cuenta en
+    panel, banda y mortero. Los tubos de conexión giran a su radio real (80 mm).
+  - **Panel: el más barato que cumpla** (Juancar: «El más barato»), contando el tubo que pide y con el
+    aislante mínimo de la UNE-EN 1264-4 según lo que haya debajo; con Uponor sale el Klett Autofijación. Se puede elegir otro (Nubos PLUS) y se avisa si no
+    llega. El colector más barato de la tarifa es el Vario M. El catálogo lleva el orden, no los precios.
+  - **Uponor (Georg Fischer)** (Juancar: «nosotros trabajamos con Uponor» y «todas las tablas de pérdida de carga […] las sacamos de
+    Uponor»): catálogo completo con tubo, colector Vario M con sus medidas, panel Nubos PLUS y sus pasos, Smatrix por cable,
+    zócalo y aditivo. La pérdida del tubo sale de su gráfica y la del colector, de sus kvs; `fluids` queda para las curvas y como
+    contraste. Orkli sigue como segunda opción.
+  - Probado en FreeCAD real con dos viviendas inventadas (`suelo_real.py` y `suelo_auto_real.py`).
+  - **Criterio de diseño del fabricante**: si el tubo de un circuito pierde más de lo que recomienda el fabricante (Uponor, 250 mbar),
+    la sala lleva un circuito más. Se avisa como criterio suyo, no como fallo de norma.
+  - **Bornes y módulo de la caja**: cada cabezal con su borne (01a, 01b, 02a…), sin partir un canal doble entre dos salas. Si no caben,
+    se añade el módulo que amplía la caja (Uponor, M-242) en el plano, el DXF, la medición, el BC3 y el IFC.
+  - **Bomba de calor, ACS y red general** (Juancar: «¿Y la bomba de calor?»; el ACS, con la misma máquina). Botón nuevo con dos clics: unidad
+    interior y exterior. Elige la potencia con el calor que lleva el agua del suelo, no con la suma de las salas, más el ACS del CTE DB-HE; traza
+    la ida y el retorno hasta cada colector y calcula diámetro, pérdida, aislamiento (RITE), agua, vaso (UNE 100155) y bomba. Panasonic T-CAP serie M
+    y tubo Uponor. Tres láminas (planta, detalle y esquema de principio), DXF, tablas, capítulo propio en el BC3 e IFC, con los mismos códigos. Lo
+    que el fabricante no publica sale PENDIENTE. Prueba en FreeCAD real: `generador_real.py`.
+  - **Depósito y tubo de ACS por norma** (Juancar subió las dos). UNE-EN 12831-3: el depósito se comprueba minuto a minuto, con el perfil L del Reglamento
+    (UE) 814/2013 y los litros del CTE, y de ahí salen las horas de máquina; la bomba de calor se elige sumando horas de suelo y de ACS. UNE 149201: caudal
+    de cálculo, velocidad y pérdida de cada tramo. Propiedades nuevas: temperatura del ACS, altura de la sonda y aparatos de cada local.
+  - **Vaso y seguridad de la calefacción por la UNE-EN 12828** (también de Juancar), junto a la UNE 100155 y al fabricante: manda la que pide más. Fuera la llave
+    de la vuelta a la unidad exterior: dejaba la resistencia de apoyo sin válvula de seguridad si se cerraba.
+  - **Retorno de ACS** (CTE DB-HS 4) cuando algún grifo queda a 15 m o más de tubo del depósito: ida por el pasillo con una te en cada baño y en la cocina,
+    retorno, bomba con su cable, retención y llaves; lo que pierde el anillo cuenta al elegir la máquina.
 
 ## 0.188.0 — 2026-12-31
 

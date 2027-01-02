@@ -86,7 +86,7 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     ``context`` (openBIM, opcional): {"doc": identificador del documento, "plantas": {nombre: {"cota": mm,
     "guid": GlobalId de la planta de arquitectura o None}}, "proyecto" / "emplazamiento" / "edificio":
     {"nombre", "guid"}}: GlobalId estables, plantas con su cota y los mismos nombres y GlobalId que el modelo
-    de arquitectura, para que se federen. "circuitos": totales de cálculo de cada red (ver _circuits)."""
+    de arquitectura, para que se federen. "coordenadas": dónde va el modelo (core/georef.escribe). "circuitos": totales de cálculo de cada red (ver _circuits)."""
     import ifcopenshell
     import ifcopenshell.guid
     context = context or {}
@@ -148,13 +148,18 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     n_cls = _classify(f, owner)
     _dbg("colores")
     painted = _colors(f)
+    if context.get("coordenadas"):
+        _dbg("coordenadas")
+        from .core import georef
+        georef.escribe(f, context["coordenadas"])
     _dbg("escribir")
     f.write(out_path or path)
     _dbg("fin")
     return {"sistemas": list(systems), "tipos": typed, "puertos": n_ports, "conexiones": n_links,
             "plantas": storeys, "estandar": std, "colores": painted,
             "aislamientos": n_cov, "materiales": n_mat, "clasificados": n_cls, "globalid_estables": n_guid,
-            "circuitos": n_circ, "sectores_incendio": n_sec}
+            "circuitos": n_circ, "sectores_incendio": n_sec,
+            "coordenadas": context.get("frase_coordenadas", "")}
 
 
 def _sectores(f, owner, context) -> int:
@@ -307,7 +312,6 @@ def _units(f) -> None:
 def _classify(f, owner) -> int:
     """Clasificación GuBIMClass v1.2 (core/gubimclass.py): IfcClassification + una IfcClassificationReference por
     código, asociada a sus elementos. Devuelve cuántos elementos quedan clasificados."""
-    import ifcopenshell.guid
     from .core import gubimclass as gbc
     items = []
     smoke = set()
@@ -322,6 +326,13 @@ def _classify(f, owner) -> int:
         c = gbc.code(prod.is_a(), getattr(prod, "PredefinedType", None), props, bool(circs & smoke))
         if c:
             groups.setdefault(c, []).append(prod)
+    return clasifica(f, owner, groups)
+
+
+def clasifica(f, owner, groups) -> int:
+    """Escribe la clasificación de ``groups`` (código → elementos); también la usa el IFC de RedAgua."""
+    import ifcopenshell.guid
+    from .core import gubimclass as gbc
     if not groups:
         return 0
     cls = f.createIfcClassification(gbc.SOURCE, gbc.EDITION, None, gbc.NAME,

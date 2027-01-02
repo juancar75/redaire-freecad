@@ -12,7 +12,7 @@ PROFILES = {
 }
 
 #: barras comunes a todos los perfiles (las de cada perfil van entre Edificio y Documentos)
-COMMON_TOP = [("RedAire · Inicio", ["RedAire_WhatsThis", "RedAire_Start", "RedAire_CheatSheet", "RedAire_Assistant"]), ("RedAire · Edificio", ["RedAire_Ambiente", "RedAire_Floors", "RedAire_Structure", "RedAire_Organizer", "RedAire_Components", "RedAire_Library"])]
+COMMON_TOP = [("RedAire · Inicio", ["RedAire_WhatsThis", "RedAire_Start", "RedAire_CheatSheet", "RedAire_Assistant"]), ("RedAire · Edificio", ["RedAire_Ambiente", "RedAire_Floors", "RedAire_AlignFloors", "RedAire_Structure", "RedAire_Organizer", "RedAire_Components", "RedAire_Library"])]
 COMMON_BOTTOM = [
     ("RedAire · Documentos", ["RedAire_AllDocs", "RedAire_Report", "RedAire_Labels", "RedAire_Text", "RedAire_Dimension", "RedAire_Sheet", "RedAire_CutLine", "RedAire_ExportView",
                               "RedAire_Workshop", "RedAire_ExportBC3"]),
@@ -53,7 +53,7 @@ BY_AMBIENTE = {
                       ("RedAire · Zonas comunes", ["RedAire_Room", "RedAire_RoomSetup", "RedAire_RoomVent",
                                                    "RedAire_RoomCheck"]),
                       ("RedAire · Calcular zonas comunes", ["RedAire_Calculate", "RedAire_Results",
-                                                           "RedAire_Warnings", "RedAire_FireSectors", "RedAire_FireDampers",
+                                                           "RedAire_Warnings", "RedAire_FireDampers",
                                                            "RedAire_FireDamper",
                                                            "RedAire_Silencer", "RedAire_Noise"]),
                       ("RedAire · Documentos zonas comunes", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet",
@@ -105,7 +105,7 @@ for _k in CLIMAS + ("ventilacion_viviendas", "asbuilt_garaje"):
 #: botones de las barras ocultas que siguen en el menú RedAire en ese ambiente (poco usados, pero aplican)
 MENU_IN_AMBIENTE = {
     "zonas_comunes": ["RedAire_Riser", "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_FanAccessories",
-                      "RedAire_FittingChoice", "RedAire_FanRoom", "RedAire_FireDuct", "RedAire_Network", "RedAire_Series",
+                      "RedAire_FittingChoice", "RedAire_FanRoom", "RedAire_FireDuct", "RedAire_FireSectors", "RedAire_Network", "RedAire_Series",
                       "RedAire_Connect",
                       "RedAire_ExtraLoss", "RedAire_CopyArea", "RedAire_LockSize", "RedAire_UpdateResults",
                       "RedAire_Resize", "RedAire_Query", "RedAire_Balance", "RedAire_Clash", "RedAire_Text",

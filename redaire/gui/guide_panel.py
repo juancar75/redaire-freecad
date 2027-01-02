@@ -55,6 +55,8 @@ def state(doc) -> dict:
         st["plantas"] = len(fls)
         if any(getattr(f, "CapasAsBuilt", "") not in ("", "{}") for f in fls):
             st["asbuilt_capas"] = True
+        if any(getattr(f, "Alineada", "") for f in fls):
+            st["plantas_alineadas"] = True
         if any(getattr(f, "CapasArq", "") for f in fls):
             st["plano_reconocido"] = True
         st["garaje_natural"] = bool(fls) and all(str(getattr(f, "Ventilacion", "")) == "natural" for f in fls)

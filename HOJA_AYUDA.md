@@ -35,6 +35,18 @@ Para Claude Code sale la línea `claude mcp add redaire -- …`. También aquí 
    conductos). Cada plano se carga a la cota de su planta y, si cambias la cota, el plano va con ella. El eje de los
    conductos se pone dentro de la altura libre de cada planta. *Añadir planta* y *Cargar plano* también preguntan
    dónde (sótano), la cota y la altura libre.
+
+   **Alinear solas las plantas** (panel Plantas, barra Edificio y paso de Pasos; vale igual desde RedAgua): con dos planos o
+   más, busca los **pilares** que se repiten y dice cómo cuadrar cada planta con la de referencia, aunque un plano venga
+   desplazado, girado o en otras unidades. Comprueba con ascensores, escaleras y patinillos. Ves las dos plantas superpuestas,
+   cuántos pilares coinciden y la separación en milímetros; solo se mueven las marcadas, con un solo Ctrl+Z.
+   - **Ya cuadra**: no hay nada que mover. **Clara**: viene marcada. **Dudosa**: hay pocos pilares, dos colocaciones casi
+     iguales o los ascensores no dicen lo mismo que los pilares; elige la colocación en la tabla.
+   - **Marcar el mismo punto en los dos planos**: dos clics, y RedIFC lo afina con los pilares de alrededor.
+   - Lo ya dibujado no se mueve con el plano: hazlo antes de dibujar. Si una planta ya tiene cosas, no viene marcada.
+   - Las vigas no se usan (cambian de una planta a otra). Un plano en espejo no se reconoce.
+   - El asistente de plantas lo abre solo si los planos no cuadran.
+
    Carga el plano de arquitectura y colócalo (*Origen*, *Escala*, *Alinear*, *Mover*). *Activar* o doble clic =
    planta de trabajo (marcada ▶). El panel queda fijo a la izquierda, como en EasyDuct.
 
@@ -58,6 +70,9 @@ Para Claude Code sale la línea `claude mcp add redaire -- …`. También aquí 
      crea además las **vigas y pilares** de RedAire (avisos de descuelgue al trazar) y un **local** por cada
      espacio (IfcSpace), con su nombre y contorno: luego les pones tipo y datos en *Datos de los locales*. Volver
      a cargar el IFC los pone al día (no los duplica). Hace falta ifcopenshell (viene con FreeCAD 1.0+).
+     **Origen y norte**: Revit, ArchiCAD y otros los guardan cada uno a su manera. El primer IFC se pone junto al origen y sin
+     girar; los siguientes, encima, y te dice por qué dato han casado (coordenadas reales, las del archivo u origen de
+     proyecto). Si la posición, las cotas o los pilares no cuadran, avisa: míralo con *Alinear solas las plantas…*.
 2. **Traza el conducto** (R, T): eliges circuito (impulsión, retorno, extracción, admisión, expulsión).
    Cada circuito va a su red y con su color. *Sección* y cotas con 🔒: ancho, alto o Ø fijados (sin candado los
    calcula RedAire); se cambian luego en la línea (*RedAire · medida*).
@@ -179,14 +194,15 @@ de otros oficios. Cubos rojos en los choques y lista de **pasos de muro** con el
 ## openBIM
 
 - Panel Plantas → *Plantas del IFC de arquitectura*: mismas plantas, cotas y GlobalId que el arquitecto.
+- Con un plano IFC de arquitectura cargado, el IFC que exportas sale en **sus mismas coordenadas**: se abren uno sobre otro.
 - El IFC conserva los **GlobalId** entre entregas; cada elemento lleva su rótulo en *Tag*.
 - Interferencias → *Exportar BCF*: incidencias para BIMcollab, Solibri, Navisworks, Bonsai…
 - Al exportar IFC se comprueba el IDS de RedAire (si está ifctester).
 
 ## Sectores de incendio
 
-**Sectores de incendio** (barras Cálculo y Calcular zonas comunes, con su paso opcional en Pasos; en climatización y viviendas, menú
-RedAire): propone sobre el plano de la planta los sectores, los locales de riesgo especial, las escaleras y los vestíbulos, con la EI de cada uno y por
+**Sectores de incendio** (barra Cálculo, también en garajes, con su paso opcional en Pasos; en zonas comunes, climatización y
+viviendas, menú RedAire): propone sobre el plano de la planta los sectores, los locales de riesgo especial, las escaleras y los vestíbulos, con la EI de cada uno y por
 qué (CTE DB-SI, SI 1, tablas 1.1, 1.2, 2.1 y 2.2). **Es una propuesta**: la sectorización es del proyecto y la valida el técnico.
 
 1. Ten cargado el plano de la planta y, mejor, pasado por «Reconocer plano»: uso las capas de superficies, muros y puertas. Si
@@ -215,8 +231,9 @@ de 12 m/s o si el Ø no es un DN del catálogo. Si usas otra compuerta, escribe 
 queda con **conducto EI** 60 o el del elemento si es mayor (CTE DB-SI SI 3-8 c y SI 1 3.2 b), foseado de placa rosa
 por defecto. Cámbialo con «Conducto EI (foseado)».
 
-Las tuberías de RedAgua que cruzan un sector también se miran: no llevan compuerta. Con 50 cm² de sección o menos, la norma no pide
-nada; con más, dispositivo intumescente o sellado ensayado, EI t (i↔o). De momento RedAgua solo dibuja las del suelo radiante.
+Las tuberías de RedAgua que cruzan un sector también se miran (suelo radiante, bomba de calor, fancoils y sus desagües): no llevan
+compuerta. Con 50 cm² de sección o menos, contando el aislamiento, la norma no pide nada; con más, dispositivo intumescente o
+sellado ensayado, EI t (i↔o).
 
 **Conducto EI (foseado)** (barras Trazado garaje y Editar red; paso opcional de Pasos): pincha el tramo (cada clic
 añade otro) y elige el motivo y dónde va. **Interior**: foseado de placa de yeso resistente al fuego («placa rosa»);
@@ -901,7 +918,30 @@ cada una es un IfcFan. El ventilador va inmerso F300 60 y la sala es E300 60, o 
 **Comprobar CTE del garaje**: informe por planta (HS 3 3.1.4.2 y SI 3-8: caudal, aberturas, separación < 10 m,
 2/3 cerca del techo, dos redes, F300 60, detección) con CUMPLE / NO CUMPLE / PENDIENTE y su fuente.
 
-**RedAgua**: las tuberías de agua son un banco aparte, en el desplegable de bancos de FreeCAD (en preparación). En RedAire, un garaje no enseña las barras de climatización.
+**RedAgua**: las tuberías de agua son un banco aparte, en el desplegable de bancos de FreeCAD. Tiene el ambiente Suelo radiante, con la bomba de calor y los fancoils, **en pruebas**: solo se ha probado con viviendas inventadas, así que revisa el resultado antes de usarlo en una obra. Los demás están en preparación. En RedAire, un garaje no enseña las barras de climatización.
+
+**Suelo radiante** (RedAgua): crea la planta y carga su plano en «Plantas y planos», y sigue uno de estos dos caminos.
+«Del plano y las cargas, todo»: elige la lista de cargas por sala (Excel o CSV) y la carpeta; lee salas, puertas y muebles, pregunta lo que falte y entrega
+planos, DXF, tablas, medición, BC3, memoria e IFC.
+A mano, con los botones en orden: «Colector» (dos clics), «Mueble o zona sin tubo», «Espiral de una sala» (dentro de la sala y en su puerta), «Mover un
+termostato», «Calcular circuitos», «Mediciones y materiales» y «Exportar IFC». Al cambiar el paso o mover un mueble se rehace todo.
+
+**Bomba de calor y red general** (RedAgua, suelo radiante): después de trazar los circuitos, pincha dentro de la casa la pared de fachada donde va la
+unidad interior, con su depósito de ACS, y luego fuera, detrás de esa pared, donde va la exterior. Sale la máquina que hace falta (el calor que lleva el
+agua del suelo a la temperatura exterior de proyecto más el ACS del CTE), la ida y el retorno hasta cada colector con su diámetro, pérdida y aislamiento,
+las llaves, el vaso y el llenado. Si algún baño o la cocina queda a 15 m o más de tubo del depósito, sale también el retorno de agua caliente con su bomba. La unidad interior tiene que mirar a los colectores. El depósito se comprueba con la
+UNE-EN 12831-3 y el tubo de agua caliente con la UNE 149201. En sus propiedades se cambian la máquina, los dormitorios, los aparatos con agua caliente de cada
+local, la altura de la sonda del depósito y las alturas del tubo. La situación y el recorrido son una propuesta: léete los avisos antes de darla por buena.
+
+**Fancoils para refrescar** (RedAgua, suelo radiante): después de colocar la bomba de calor, elige la lista de cargas de verano (una columna con la sala y otra con la
+refrigeración total; mejor también la sensible y una fila «Simultánea») o escríbelas a mano, y marca las salas. Sale en cada una el fancoil más pequeño que llega, en
+el tabique que tiene un baño o una cocina al otro lado, con su agua fría, su desagüe y su mando. Para cambiar marca, tipo, modelo, tabique o salas, pulsa otra vez el
+botón. Por ahora son de pared, y el tabique tiene que arrancar del pasillo donde está la unidad interior. En verano la válvula VF1 manda el agua a los fancoils y no al suelo.
+
+**Memoria de cálculo** (RedAgua, suelo radiante): al entregar sale también `memoria_de_calculo.pdf` (y su tabla en CSV). Cada cálculo, de MC01 en adelante, dice
+su norma y apartado, cómo se hace, lo que supone y, pieza a pieza, sus datos, su resultado, lo que se le exige y si cumple. Empieza por lo que hay que mirar.
+Los códigos son los del plano, y en el IFC cada pieza lleva lo mismo en su grupo `RedAgua_MC01`, `RedAgua_MC02`… REVISAR no es incumplir una norma: es no llegar
+a una recomendación o a un criterio propio.
 
 ## Numeración
 
