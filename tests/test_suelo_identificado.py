@@ -299,3 +299,26 @@ def test_comprobar_ve_lo_que_falta_y_lo_que_no_cuadra(vs, tmp_path):
     f.write(ruta)
     fallos = comprobar(ruta, vs)
     assert any(x.startswith("C1.01: el IFC dice") for x in fallos) and any("Falta en el IFC T1.01" in x for x in fallos)
+
+
+def test_ifc_del_agua_en_las_coordenadas_de_la_arquitectura(vs, tmp_path):
+    """Con un IFC de arquitectura como plano, cada pieza cae donde le toca en ese archivo y todo lo demás sigue cuadrando."""
+    ifcopenshell = pytest.importorskip("ifcopenshell")
+    import ifcopenshell.util.placement as up
+    from redagua.ifc_suelo import comprobar, escribir
+    from redaire.core import georef
+    m = georef.Marco(sitio=georef.Pose(26, 440000e3, 4474000e3, 650e3), norte=[0.6, 0.8],
+                     emplazamiento={"nombre": "Parcela", "guid": "1rawmEvm1ETBQKfhcctk4s"})
+    antes, despues = str(tmp_path / "a.ifc"), str(tmp_path / "b.ifc")
+    escribir(antes, vs, CTX)
+    n = escribir(despues, vs, {**CTX, "coordenadas": {"pose": vars(m.sitio), "marco": m.a_dict()}, "frase_coordenadas": "Coordenadas: x"})
+    assert n["coordenadas"] == "Coordenadas: x" and not comprobar(despues, vs)
+    a, b = ifcopenshell.open(antes), ifcopenshell.open(despues)
+    sitio, = b.by_type("IfcSite")
+    assert sitio.GlobalId == "1rawmEvm1ETBQKfhcctk4s" and georef.marco_de(b).norte == [0.6, 0.8]
+    mover = up.get_local_placement(sitio.ObjectPlacement)
+    piezas = [p for p in a.by_type("IfcProduct") if p.ObjectPlacement and not p.is_a("IfcSite")]
+    assert len(piezas) > 50
+    for p in piezas:
+        q = b.by_guid(p.GlobalId).ObjectPlacement
+        assert up.get_local_placement(q) == pytest.approx(mover @ up.get_local_placement(p.ObjectPlacement), abs=1e-4), p

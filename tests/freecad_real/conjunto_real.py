@@ -28,7 +28,9 @@ def planos(tmp):
     g = {"FAIL": FAIL}
     exec(compile(arbol, ruta, "exec"), g)
     dxf, _, pdf, ifc = g["make_inputs"](tmp)
-    return {"DXF": dxf, "PDF": pdf, "IFC": ifc}
+    import ifc_sinteticos
+    real = ifc_sinteticos.variante(os.path.join(tmp, "real.ifc"), (26, *ifc_sinteticos.UTM), None, (0.6, 0.8))
+    return {"DXF": dxf, "PDF": pdf, "IFC": ifc, "IFC_girado": real}
 
 
 def run():
@@ -64,17 +66,28 @@ def run():
     bancos.marcar(tubo, "RedAgua")
     check("RedAire_Joint" in Gui.listCommands(), "botón «Plano conjunto»")
     for kind, ruta in planos(tempfile.mkdtemp()).items():
-        floors.import_plan(f, ruta)
+        if kind == "IFC_girado":                                # coordenadas reales y norte girado: la planta ya no va en la identidad
+            f = floors.make_floor(doc, "Planta 1", 3000.0)
+            floors.load_plan(f, ruta, opts={"planta": "Planta baja", "vigas": False})
+            a = floors.placement_args(f)
+            check(abs(a["angle_deg"]) > 1 or max(map(abs, a["offset"] + a["origin"])) > 1e6, f"{kind}: planta girada o desplazada {a}")
+            tubo2 = doc.addObject("Part::Feature", "Tubo")
+            tubo2.Shape = Part.makeCylinder(25, 6000, App.Vector(0, 1500, 3300), App.Vector(1, 0, 0))
+            bancos.marcar(tubo2, "RedAgua")
+        else:
+            floors.import_plan(f, ruta)
         doc.recompute()
         doc.Label = "conjunto_" + kind
         antes = open(ruta, "rb").read()
         Gui.runCommand("RedAire_Joint")
-        sale = [os.path.join(OUT, f"{doc.Label}_conjunto_Planta_baja.{e}") for e in ("dxf", "pdf")]
+        sale = [os.path.join(OUT, f"{doc.Label}_conjunto_{f.Label.replace(' ', '_')}.{e}") for e in ("dxf", "pdf")]
         check(all(os.path.exists(r) for r in sale), f"{kind}: salen el DXF y el PDF")
         d = lector.read(sale[0])
         arq = [n for n in d.layers if n.startswith("ARQ_")]
-        check(bool(arq) and "RA_IMPULSION" in d.layers and "REDAGUA" in d.layers, f"{kind}: arquitectura {arq}, aire y agua")
-        a, b = lector.Drawing({n: d.layers[n] for n in arq}).bbox(), floors.template_of(f).Shape.BoundBox
+        check(bool(arq) and ("RA_IMPULSION" in d.layers or kind == "IFC_girado") and "REDAGUA" in d.layers, f"{kind}: arquitectura {arq}, aire y agua")
+        kw = floors.placement_args(f)                           # el DXF va en las coordenadas del arquitecto
+        puesto = {n: [[lector.place_point(p, **kw) for p in pl] for pl in d.layers[n]] for n in arq}
+        a, b = lector.Drawing(puesto).bbox(), floors.template_of(f).Shape.BoundBox
         check(max(abs(x - y) for x, y in zip(a, (b.XMin, b.YMin, b.XMax, b.YMax))) < 1.0, f"{kind}: la arquitectura, en su sitio")
         check(open(ruta, "rb").read() == antes, f"{kind}: el archivo de arquitectura no cambia")
     t = conjunto.recoge(doc)[0]["Planta baja"]

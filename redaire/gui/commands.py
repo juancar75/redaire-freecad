@@ -3365,7 +3365,8 @@ class CmdIFC(_Cmd):
     TIP = ("Cuadro guiado: enseña lo que va a salir (tramos, montantes, pantalones, bloqueos, piezas, terminales, "
            "ventiladores, silenciadores, detección CO/NO₂, cuadros, admisión natural, zonas de garaje como "
            "IfcSpace, vigas y pilares propios), calcula, genera el modelo BIM y exporta a IFC4 con un sistema por "
-           "circuito y los datos de cálculo en cada elemento (caudal, medida, clase de humos…).")
+           "circuito y los datos de cálculo en cada elemento (caudal, medida, clase de humos…). Si el plano es un IFC de "
+           "arquitectura, sale en sus mismas coordenadas.")
 
     def Activated(self):
         """Cuadro guiado, exporta y resume."""
@@ -3383,6 +3384,8 @@ class CmdIFC(_Cmd):
                + ", ".join(info["sistemas"]))
         if info.get("aviso"):
             msg += "\n\n" + info["aviso"]
+        if info.get("coordenadas"):
+            msg += "\n\n" + info["coordenadas"]
         av = (info.get("bim") or {}).get("avisos") or []
         if av:
             msg += "\n\nAvisos:\n" + "\n".join(av[:10])

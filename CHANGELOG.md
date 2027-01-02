@@ -10,6 +10,20 @@
   - El archivo del arquitecto no se modifica.
   - De RedAgua salen por separado suelo radiante, colectores, mandos, red general, agua caliente y fría, fancoils, desagües y máquinas.
 
+## 0.191.0 — 2027-01-02
+
+- **Los IFC de Revit, ArchiCAD y otros programas caen en su sitio** (Juancar: «había conflicto entre ArchiCAD, Revit y otros»).
+  Cada uno guarda el origen y el norte a su manera, y el mismo edificio podía llegar junto al origen en un archivo y a cientos
+  de kilómetros, y girado, en otro.
+  - Al cargar el primer IFC se pone junto al origen y sin girar; los siguientes, encima del que ya hay, por sus coordenadas
+    reales, por las del archivo o por el origen de proyecto. Dice por cuál ha sido.
+  - Avisa si dos archivos no cuadran: por posición, por cotas o porque los pilares no caen unos sobre otros.
+  - Al exportar, el IFC de RedIFC lleva las mismas coordenadas, norte y emplazamiento que el de arquitectura: se abren uno
+    sobre otro. Vale para los conductos de RedAire y para el agua de RedAgua. Si no puede ser, lo dice.
+- Corregido: las vigas, pilares y locales que salen del IFC no seguían a su plano si estaba desplazado o girado, o si se movía
+  después. Ahora van siempre con él.
+- Los planos IFC ya cargados en proyectos anteriores se quedan donde estaban.
+
 ## 0.190.0 — 2027-01-02
 
 - **Alinear solas las plantas** (Juancar: «si yo te doy 3 DXF, uno de cada planta, ¿cómo sabes el origen?»): botón nuevo

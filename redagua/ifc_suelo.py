@@ -21,6 +21,7 @@ from __future__ import annotations
 from typing import Dict, List, Sequence
 
 from redaire import __version__
+from redaire.core import georef
 from redaire.core import gubimclass as gbc
 from redaire.core.ifcguid import stable
 from redaire.ifc_post import clasifica
@@ -267,8 +268,10 @@ def escribir(ruta: str, vs: Sequence[iv.Inventario], contexto: dict, gs: Sequenc
             ifc_fancoil.escribe(a, g, _pieza, _red)
     _memoria(a, mem.calculos(vs, gs))
     clasifica(a.f, None, a.clases)
+    if contexto.get("coordenadas"):                      # el plano es un IFC de arquitectura: en su mismo sitio
+        georef.escribe(a.f, contexto["coordenadas"])
     a.f.write(ruta)
-    return {"colectores": len(vs), "circuitos": sum(len(v.de(iv.TUBO)) for v in vs), "piezas": sum(len(v.piezas) for v in [*vs, *gs])}
+    return {"coordenadas": contexto.get("frase_coordenadas", ""), "colectores": len(vs), "circuitos": sum(len(v.de(iv.TUBO)) for v in vs), "piezas": sum(len(v.piezas) for v in [*vs, *gs])}
 
 
 def _colector(a: _Archivo, v: iv.Inventario) -> None:

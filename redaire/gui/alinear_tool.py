@@ -64,7 +64,8 @@ def dibujado_en(floor) -> int:
     planos = {t.Name for t in (fl.template_of(f) for f in fl.floors(doc)) if t is not None}
     n = 0
     for o in doc.Objects:
-        if o.Name in planos or fl.is_floor(o) or getattr(o, "RedAireMarca", False):
+        if o.Name in planos or fl.is_floor(o) or getattr(o, "RedAireMarca", False) \
+                or getattr(o, "OrigenIFC", ""):           # lo del IFC sí va con su plano
             continue
         try:
             sh = getattr(o, "Shape", None)

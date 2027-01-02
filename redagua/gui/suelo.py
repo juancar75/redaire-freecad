@@ -574,7 +574,8 @@ def guardar_ifc():
     try:
         n = exportar_ifc(doc, ruta)
         txt = (f"{n['piezas']} piezas de {n['colectores']} colector(es), cada una con su código, su sala, sus puertos y su medición.\n\n"
-               + ("Comprobado: el IFC y la medición dicen lo mismo." if not n["fallos"] else "NO CUADRA:\n" + "\n".join(n["fallos"][:20])))
+               + ("Comprobado: el IFC y la medición dicen lo mismo." if not n["fallos"] else "NO CUADRA:\n" + "\n".join(n["fallos"][:20]))
+               + (f"\n\n{n['coordenadas']}" if n.get("coordenadas") else ""))
     except (ValueError, ImportError) as e:
         txt = str(e)
     QtWidgets.QMessageBox.information(Gui.getMainWindow(), "RedAgua", txt)
