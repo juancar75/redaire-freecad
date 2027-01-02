@@ -98,7 +98,7 @@ def run():
         pulsar[:] = ["RedAgua_fontaneria" if n == "RedAgua" else "RedGas_combustible"]
         Gui.activateWorkbench(wb)
         pump(1200)
-        banco, nombres, elegido = ((redagua, ["Suelo radiante (en pruebas)", "Clima", "Fontanería", "PCI"], "Fontanería") if n == "RedAgua" else
+        banco, nombres, elegido = ((redagua, ["Suelo radiante (en pruebas)", "Clima", "Fontanería", "PCI (en pruebas)"], "Fontanería") if n == "RedAgua" else
                                    (redgas, ["Refrigeración", "Combustible"], "Combustible"))
         check([v[1][:-1] for v in vistos if v[0] == f"RedIFC · {n}"] == [nombres], f"{n} pregunta el ambiente: {nombres}")
         a = bancos.ambiente(banco, doc)
