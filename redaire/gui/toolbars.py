@@ -32,7 +32,7 @@ BY_PROFILE = {
         ("RedAire · Climatización", ["RedAire_Diffuser", "RedAire_Flex", "RedAire_Fancoil", "RedAire_Recovery",
                                      "RedAire_Simulate", "RedAire_Thermal"]),
         ("RedAire · Cálculo", ["RedAire_Calculate", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Results",
-                               "RedAire_Query", "RedAire_Warnings", "RedAire_Balance", "RedAire_Clash", "RedAire_FireDampers", "RedAire_FireDamper",
+                               "RedAire_Query", "RedAire_Warnings", "RedAire_Balance", "RedAire_Clash", "RedAire_FireSectors", "RedAire_FireDampers", "RedAire_FireDamper",
                                "RedAire_Noise"]),
     ],
 }
@@ -105,7 +105,7 @@ for _k in CLIMAS + ("ventilacion_viviendas", "asbuilt_garaje"):
 #: botones de las barras ocultas que siguen en el menú RedAire en ese ambiente (poco usados, pero aplican)
 MENU_IN_AMBIENTE = {
     "zonas_comunes": ["RedAire_Riser", "RedAire_Terminal", "RedAire_GarageNatural", "RedAire_FanAccessories",
-                      "RedAire_FittingChoice", "RedAire_FanRoom", "RedAire_FireDuct", "RedAire_Network", "RedAire_Series",
+                      "RedAire_FittingChoice", "RedAire_FanRoom", "RedAire_FireDuct", "RedAire_FireSectors", "RedAire_Network", "RedAire_Series",
                       "RedAire_Connect",
                       "RedAire_ExtraLoss", "RedAire_CopyArea", "RedAire_LockSize", "RedAire_UpdateResults",
                       "RedAire_Resize", "RedAire_Query", "RedAire_Balance", "RedAire_Clash", "RedAire_Text",
@@ -114,7 +114,7 @@ MENU_IN_AMBIENTE = {
 
 _MENU_RED = ["RedAire_Terminal", "RedAire_Network", "RedAire_Series", "RedAire_Connect", "RedAire_ExtraLoss",
              "RedAire_Silencer", "RedAire_FanAccessories", "RedAire_FittingChoice", "RedAire_FanRoom",
-             "RedAire_FireDuct", "RedAire_CopyArea",
+             "RedAire_FireDuct", "RedAire_FireSectors", "RedAire_CopyArea",
              "RedAire_LockSize", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Query", "RedAire_Text",
              "RedAire_Dimension", "RedAire_CutLine", "RedAire_ExportView", "RedAire_Workshop"]
 for _k in CLIMAS:

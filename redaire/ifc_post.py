@@ -136,6 +136,8 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     _drop_aux(f)
     _dbg("plantas")
     storeys = _storeys(f, owner, context)
+    _dbg("sectores")
+    n_sec = _sectores(f, owner, context)
     _dbg("estandar")
     std = _standard(f, owner)
     _dbg("materiales")
@@ -156,7 +158,67 @@ def postprocess(path: str, out_path: str = None, context: dict = None) -> dict:
     return {"sistemas": list(systems), "tipos": typed, "puertos": n_ports, "conexiones": n_links,
             "plantas": storeys, "estandar": std, "colores": painted,
             "aislamientos": n_cov, "materiales": n_mat, "clasificados": n_cls, "globalid_estables": n_guid,
-            "circuitos": n_circ, "coordenadas": context.get("frase_coordenadas", "")}
+            "circuitos": n_circ, "sectores_incendio": n_sec,
+            "coordenadas": context.get("frase_coordenadas", "")}
+
+
+def _sectores(f, owner, context) -> int:
+    """Zonas de incendio (IfcSpatialZone FIRESAFETY): cada una referida a su planta, translúcida para que no tape la red, y las
+    de un mismo sector, juntas en un IfcZone (un garaje de varias plantas es uno solo)."""
+    import ifcopenshell.api
+    import ifcopenshell.guid
+    zonas = [(z, _pset(z)) for z in f.by_type("IfcSpatialZone")]
+    zonas = [(z, p) for z, p in zonas if p.get("ClaseIncendio")]
+    if not zonas:
+        return 0
+    ids = {z.id() for z, _p in zonas}
+    for rel in list(f.by_type("IfcRelContainedInSpatialStructure")):       # no es un elemento contenido: se refiere
+        resto = [e for e in rel.RelatedElements if e.id() not in ids]
+        if not resto:
+            f.remove(rel)
+        elif len(resto) != len(rel.RelatedElements):
+            rel.RelatedElements = resto
+    plantas = {s.Name: s for s in f.by_type("IfcBuildingStorey")}
+    sectores: "OrderedDict[str, list]" = OrderedDict()
+    estilos: Dict[str, object] = {}
+    for z, p in zonas:
+        z.LongName = str(p.get("Uso", "")) or None
+        z.ObjectType = str(p["ClaseIncendio"])
+        if p.get("SectorIncendio"):
+            sectores.setdefault(str(p["SectorIncendio"]), []).append((z, p))
+        clase = str(p["ClaseIncendio"])
+        if clase not in estilos:
+            r, g, b = ZONA_RGB.get(clase, ZONA_RGB["duda"])
+            st = ifcopenshell.api.run("style.add_style", f, name=f"RedAire · zona de incendio, {clase}")
+            ifcopenshell.api.run("style.add_surface_style", f, style=st, ifc_class="IfcSurfaceStyleShading", attributes={
+                "SurfaceColour": {"Name": None, "Red": r, "Green": g, "Blue": b}, "Transparency": 0.8})
+            estilos[clase] = st
+        for rep in (z.Representation.Representations if z.Representation is not None else ()):
+            for item in _items(rep):
+                for si in list(getattr(item, "StyledByItem", []) or []):
+                    f.remove(si)
+            ifcopenshell.api.run("style.assign_representation_styles", f, shape_representation=rep, styles=[estilos[clase]])
+    for nombre in OrderedDict.fromkeys(str(p.get("Planta", "")) for _z, p in zonas):
+        if nombre in plantas:
+            f.createIfcRelReferencedInSpatialStructure(ifcopenshell.guid.new(), owner, None, None,
+                                                       [z for z, p in zonas if str(p.get("Planta", "")) == nombre], plantas[nombre])
+    for nombre, zs in sectores.items():
+        g = f.createIfcZone(_sguid(context, "sector", nombre), owner, f"Sector {nombre}", "Propuesto con RedAire", "Sector de incendio",
+                            nombre)
+        f.createIfcRelAssignsToGroup(ifcopenshell.guid.new(), owner, None, None, [z for z, _p in zs], None, g)
+        eis = {str(p.get("FireRating", "")) for _z, p in zs}
+        _add_pset(f, owner, [g], "RedAire_Sector", [
+            f.createIfcPropertySingleValue(n, None, _value(f, n, t, v), None) for n, t, v in (
+                ("FireRating", "IfcLabel", eis.pop() if len(eis) == 1 else None),
+                ("AreaConstruida_m2", "IfcReal", sum(float(p.get("AreaConstruida_m2", 0.0)) for _z, p in zs)),
+                ("Plantas", "IfcLabel", ", ".join(OrderedDict.fromkeys(str(p.get("Planta", "")) for _z, p in zs))))])
+    return len(zonas)
+
+
+#: color de las zonas de incendio, como en la vista de FreeCAD
+ZONA_RGB = {"sector": (0.95, 0.55, 0.35), "riesgo": (0.85, 0.15, 0.15), "aparte": (0.75, 0.25, 0.55),
+            "escalera": (0.20, 0.65, 0.35), "vestibulo": (0.25, 0.50, 0.90), "hueco": (0.55, 0.55, 0.60),
+            "nada": (0.80, 0.80, 0.80), "duda": (1.00, 0.85, 0.20)}
 
 
 def _add_pset(f, owner, objs, name, properties):
@@ -302,7 +364,7 @@ def _globalids(f) -> int:
     trazabilidad) y su rótulo en Tag. Si dos coinciden (no debería), el segundo se queda con el que traía."""
     used = {p.GlobalId for p in f.by_type("IfcRoot")}
     n = 0
-    for prod in f.by_type("IfcElement"):
+    for prod in f.by_type("IfcElement") + f.by_type("IfcSpatialZone"):
         props = _pset(prod)
         g = str(props.get("GuidRedAire", "") or "")
         if g and g != prod.GlobalId and g not in used:
@@ -405,7 +467,7 @@ def _storeys(f, owner, context=None) -> list:
     bld = buildings[0]
     existing = {s.Name: s for s in f.by_type("IfcBuildingStorey")}
     by_floor: "OrderedDict[str, list]" = OrderedDict()
-    for prod in f.by_type("IfcElement"):
+    for prod in f.by_type("IfcElement") + f.by_type("IfcSpatialZone"):
         floor = str(_pset(prod).get("Planta", "")).strip()
         if floor and floor != "-":
             by_floor.setdefault(floor, []).append(prod)

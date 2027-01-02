@@ -47,6 +47,9 @@ def collect(doc, layers=None, scale: float = 1.0):
         if e.layer in want:
             out.append(e)
 
+    from .sectores_tool import extras
+    for e in extras(doc):
+        add(e)
     for o in doc.Objects:
         t = objects.proxy_type(o)
         name = o.Name

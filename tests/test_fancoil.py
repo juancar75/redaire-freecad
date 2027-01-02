@@ -223,3 +223,22 @@ def test_ifc(casa, tmp_path):
     assert por["VF1"].PredefinedType == "DIVERTING" and ue.get_psets(por["DF1"])["RedAgua_MC36"]["Veredicto"] == "DATO"
     largo = sum(p.medicion for p in x.de("tuberia"))
     assert math.isclose(ue.get_psets(s["CF1 · Circuito de fancoils"])["RedAgua_Circuito"]["Longitud_total_m"], largo, abs_tol=0.01)
+
+
+def test_tuberias_en_las_paredes_de_sector(casa):
+    """Las de la bomba de calor y los fancoils salen con su Ø y su aislamiento, y se cruzan con una pared EI."""
+    from redagua.core import tuberias
+    from redaire.core import fire
+    _arq, _vs, gen, x = casa
+    ls = tuberias.lineas([gen, x])
+    assert len(ls) == sum(p.tipo.split("|")[0] in ("tuberia", "desague") for v in (gen, x) for p in v.piezas) > 20
+    assert all(len(p) > 1 and d > 0 for _n, p, d in ls)
+    t = next(p for p in x.piezas if p.tipo.startswith("tuberia|"))
+    a = next(p for p in x.piezas if p.tipo.startswith("aislante|") and p.datos["Tramo"] == t.codigo)
+    d = next(d for n, _p, d in ls if n.startswith(t.codigo + " "))
+    assert d == pytest.approx(float(t.datos["Seccion"][1:].split(" ")[0].replace(",", ".")) + 2 * a.datos["Grueso_mm"])
+    (x0, y0, z), (x1, y1, _) = max(zip(t.geo["eje"], t.geo["eje"][1:]), key=lambda s: abs(s[0][0] - s[1][0]) + abs(s[0][1] - s[1][1]))[:2]
+    mx, my, nx, ny = (x0 + x1) / 2, (y0 + y1) / 2, y0 - y1, x1 - x0
+    pared = [("pared", [(mx - nx, my - ny), (mx + nx, my + ny)], z - 1000, z + 1000, "EI 120")]
+    c = next(c for c in fire.pipe_crossings(ls, pared, []) if c.pipe.startswith(t.codigo + " "))
+    assert c.rating == "EI 120" and c.exenta == (c.area_cm2 <= 50)

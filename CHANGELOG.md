@@ -10,6 +10,20 @@
     pequeña que cumple entre las EBARA EVMS; se puede escribir la curva de otra. Comprueba depósito y aspiración.
   - Falta: extintores, medición y BC3, láminas propias, memoria e IFC. En FreeCAD para Windows está sin probar.
   - Las BIE, su tubería y el grupo salen también en el plano conjunto.
+  - Lee los sectores de «Sectores de incendio» si están hechos, y «Compuertas cortafuegos» avisa de dónde cruza un sector la tubería de las BIE.
+
+## 0.193.0 — 2027-01-02
+
+- **Sectores de incendio posibles** (Juancar: «que me ubicara los sectores de incendio posibles»): botón nuevo «Sectores de
+  incendio», con su paso en Pasos. Propone desde los recintos, puertas y plazas del plano los sectores, los locales de riesgo
+  especial, las escaleras y los vestíbulos, con su EI (CTE DB-SI, SI 1 y SI 3). Es una propuesta que valida el técnico.
+  - Pregunta lo que el plano no dice: datos del edificio, cuartos sin rótulo, si un cuarto que el DB-SI no clasifica (bombas,
+    telecomunicaciones, extractores) va dentro del sector o aparte y con qué EI, y qué hay tras las puertas que no reconoce. Lo que
+    no se contesta queda en *Dudas*.
+  - Las paredes con EI cuentan como muros de sector en «Sectorización: compuertas cortafuegos»; van al DXF (RA_SECTORES) y al IFC
+    (IfcSpatialZone FIRESAFETY, juntas por sector en un IfcZone).
+- **Sectorización**: mira también las tuberías de RedAgua (suelo radiante, bomba de calor y fancoils; sin compuerta, exentas hasta 50 cm² con su aislamiento) y un conducto que cruza una pared
+  dibujada con sus dos caras cuenta un solo paso.
 
 ## 0.192.0 — 2027-01-02
 

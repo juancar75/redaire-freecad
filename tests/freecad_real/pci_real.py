@@ -196,6 +196,21 @@ def run():
     pump(500)
     k = pci.calcular(doc)
     check(k.r is not None and not doc.findObjects("Part::Feature", "RedAgua_PciMarcas"), "se guarda, se abre y calcula; sin dibujos provisionales")
+    # sectores de incendio ya hechos: se ofrecen en vez de pinchar; y el paso de la tubería por una pared de sector
+    from redaire.gui import fire_tool, sectores_tool
+    planta = next(f for f in floors.floors(doc) if f.Label == "Sótano 1")
+    z = doc.addObject("Part::FeaturePython", "RedAire_FireZone")
+    sectores_tool.FireZone(z)
+    z.Label, z.Planta, z.Clase, z.Uso, z.Confirmado = "S-1 Aparcamiento", planta.Label, "sector", "Aparcamiento", True
+    z.Recintos = json.dumps([{"contorno": [[0, 0], [60000, 0], [60000, 40000], [0, 40000]], "huecos": [], "z": -3200, "nombre": "Garaje"}])
+    h = pci_tools.SectorTool(doc, planta)
+    check(h.cual.count() == 1 and "sin confirmar" not in h.cual.itemText(0), "ofrece el sector de incendio hecho")
+    h.usar_zona()
+    check(len(h.recintos) == 1 and len(h.dudosas) == 2 and h.zona.startswith("S-1") and "OJO" not in h.paso.text(), "y usa su contorno, con sus puertas")
+    h.cerrar()
+    doc.removeObject(z.Name)
+    notas = fire_tool.pipe_notes(doc, [("pared", [(20000.0, 0.0), (20000.0, 40000.0)], -3200.0, -300.0, "EI 120")], [])
+    check(any("BIE T" in x or "50 cm²" in x for x in notas), f"el paso de la tubería por un sector sale en los avisos: {notas}")
     # plano conjunto con la arquitectura en gris
     from redaire.gui import conjunto
     rec = conjunto.recoge(doc)

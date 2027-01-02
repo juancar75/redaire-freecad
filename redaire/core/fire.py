@@ -97,6 +97,54 @@ def crossings(ducts: List[tuple], walls: List[tuple], slabs: List[tuple]) -> Lis
     return out
 
 
+def sin_repetir(cs: List[Crossing], cerca: float = 300.0) -> List[Crossing]:
+    """Un solo cruce por conducto y pared, aunque el muro venga dibujado con sus dos caras o de dos sitios (capa del plano,
+    local de riesgo especial, sectores propuestos): a menos de ``cerca`` mm se queda el de mayor EI."""
+    def ei(c):
+        m = RATING_RX.search(c.rating)
+        return int(m.group(1)) if m else 0
+    out: List[Crossing] = []
+    for c in cs:
+        i = next((i for i, o in enumerate(out) if o.ref == c.ref and o.kind == c.kind and math.dist(o.point, c.point) <= cerca), None)
+        if i is None:
+            out.append(c)
+        elif ei(c) > ei(out[i]):
+            out[i] = c
+    return out
+
+
+# ---------------------------------------------------------------------- tuberías
+SELLADO = ("dispositivo intumescente de obturación EI t (i↔o) o sellado ensayado para ese tubo, con t la del elemento atravesado "
+           "(SI 1, 3.2 a), o elemento pasante de esa resistencia (b)")
+
+
+@dataclass
+class PipeCrossing:
+    """Paso de una tubería por un elemento de sector. ``exenta``: sección de paso ≤ 50 cm², que la norma excluye."""
+    pipe: str
+    diameter: float
+    area_cm2: float
+    element: str
+    kind: str
+    point: Tuple[float, float, float]
+    rating: str
+    exenta: bool
+
+
+def pipe_crossings(pipes: List[tuple], walls: List[tuple], slabs: List[tuple]) -> List[PipeCrossing]:
+    """Como :func:`crossings`, para tuberías: ``pipes`` = [(nombre, [puntos], Ø exterior con su aislamiento, mm)]. Salen
+    también las exentas, marcadas: así se ve que se han mirado. Las tuberías no llevan compuerta."""
+    out: List[PipeCrossing] = []
+    for name, pts, dia in pipes:
+        area = math.pi * (dia / 20.0) ** 2
+        vistos: List[Crossing] = []
+        for p, q in zip(pts, pts[1:]):                     # un conducto enorme: que crossings no descarte nada por sección
+            vistos += crossings([(name, (name,), p, q, "circular", 1000.0, 1000.0, "")], walls, slabs)
+        out += [PipeCrossing(name, dia, area, c.element, c.kind, c.point, c.rating, area <= MIN_AREA_CM2)
+                for c in sin_repetir(vistos)]
+    return out
+
+
 def summary(cs: List[Crossing]) -> Dict[str, int]:
     out: Dict[str, int] = {}
     for c in cs:

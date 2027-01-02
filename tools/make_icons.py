@@ -222,6 +222,13 @@ ICONS["RedAire_FireDampers"] = svg(
     + f'<rect x="27" y="4" width="10" height="56" rx="1" fill="#e9c46a" stroke="{INK}" stroke-width="2"/>'
     + '<path d="M32 30c-5 6-1 11 0 13 1-2 5-7 0-13zM32 36c-2 3 0 5 0 6 1-1 2-3 0-6z" fill="#d62828"/>')
 
+ICONS["RedAire_FireSectors"] = svg(
+    f'<path d="M6 8h28v22H6z" fill="#f4a98a" stroke="{INK}" stroke-width="2"/>'
+    + f'<path d="M34 8h24v48H34z" fill="#b9dcc2" stroke="{INK}" stroke-width="2"/>'
+    + f'<path d="M6 30h28v26H6z" fill="#dfe8f0" stroke="{INK}" stroke-width="2"/>'
+    + '<path d="M34 8v22H6" fill="none" stroke="#d62828" stroke-width="4.4"/>'
+    + '<path d="M20 34c-8 9-3 18 0 20 3-2 8-11 0-20zM20 43c-3 4-1 8 0 9 1-1 3-5 0-9z" fill="#d62828"/>')
+
 ICONS["RedAire_Ambiente"] = svg(
     f'<rect x="6" y="20" width="52" height="34" rx="3" fill="#dfe8f0" stroke="{INK}" stroke-width="2"/>'
     + f'<path d="M4 22L32 6l28 16" fill="none" stroke="{INK}" stroke-width="2.6" stroke-linejoin="round"/>'
@@ -449,7 +456,7 @@ GROUPS = [
     ("Editar red", ["RedAire_Network", "RedAire_Series", "RedAire_Connect", "RedAire_ExtraLoss", "RedAire_CopyArea"]),
     ("Climatización", ["RedAire_Diffuser", "RedAire_Flex", "RedAire_Fancoil", "RedAire_Recovery"]),
     ("Cálculo", ["RedAire_Calculate", "RedAire_UpdateResults", "RedAire_Resize", "RedAire_Results",
-                 "RedAire_Query", "RedAire_Warnings", "RedAire_Balance", "RedAire_Clash", "RedAire_FireDampers"]),
+                 "RedAire_Query", "RedAire_Warnings", "RedAire_Balance", "RedAire_Clash", "RedAire_FireSectors", "RedAire_FireDampers"]),
     ("Documentos", ["RedAire_Report", "RedAire_Labels", "RedAire_Sheet", "RedAire_Joint", "RedAire_CutLine", "RedAire_ExportView", "RedAire_Workshop",
                     "RedAire_ExportBC3"]),
     ("BIM", ["RedAire_BIM", "RedAire_IFC"]),

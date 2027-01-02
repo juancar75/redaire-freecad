@@ -58,6 +58,10 @@ def norms(command: str) -> Tuple[List[str], List[str]]:
                              "PctSala), solo aviso. "
                              "v en la sala = Q / sección libre mínima entre el hueco y la boca. Ningún documento "
                              "fija los m³ de la sala."]),
+        "RedAire_FireSectors": (_src("sectores", "SRC_T11", "SRC_T12", "SRC_T21", "SRC_ASC", "SRC_T51", "SRC_VEST"),
+                                ["Propuesta: la sectorización la fija el proyecto y la valida el técnico.",
+                                 "Reconocer trasteros, vestíbulos y puertas por su tamaño y su sitio es criterio RedAire: sale como "
+                                 "duda hasta que lo confirmas."]),
         "RedAire_FireDuct": (_src("fire_duct", "SRC_HUMOS", "SRC_PASO", "SRC_FACHADA"),
                              ["Foseado de placa rosa: capas y clasificación del sistema del fabricante (PENDIENTE "
                               "en RedAire). Jeremias SV-FT: datos de su ficha y su memoria técnica. Sentido i→o "

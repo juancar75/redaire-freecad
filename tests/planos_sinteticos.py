@@ -96,6 +96,35 @@ def garaje_con_sala() -> str:
     return head + "2\nENTITIES\n" + e + body
 
 
+def sotano_sectores(copia: bool = False) -> str:
+    """Sótano inventado para los sectores de incendio: garaje de 40 × 20 m con 10 plazas, cinco trasteros a un pasillo, escalera,
+    sala de bombas, sala de extractores y un cuarto sin rótulo. Los recintos van en SUPUTIL menos el vestíbulo de la escalera,
+    que solo está en MUROS. ``copia``: la planta otra vez, 100 m a la derecha, como en los planos con una copia de instalación."""
+    import math
+    salas = [(0, 0, 40000, 20000), (42400, 0, 46400, 5000), (0, 20200, 20000, 21400)]
+    salas += [(i * 4000, 21600, i * 4000 + 3800, 24600) for i in range(5)]
+    salas += [(40200, 6000, 44200, 10000), (40200, 10200, 44200, 14200), (40200, 14400, 44200, 18400)]
+    vestibulo = (40200, 0, 42200, 3000)
+    puertas = [(40100, 1000), (42300, 1000), (40100, 7000), (40100, 11000), (40100, 15000)]      # paredes verticales
+    abajo = [(10000, 20100)] + [(i * 4000 + 1000, 21500) for i in range(5)]                       # paredes horizontales
+    e = ""
+    for dx in (0, 100000) if copia else (0,):
+        def r(c):
+            return [(c[0] + dx, c[1]), (c[2] + dx, c[1]), (c[2] + dx, c[3]), (c[0] + dx, c[3])]
+        for c in salas:
+            e += poly("MUROS", r(c)) + poly("SUPUTIL", r(c))
+        e += poly("MUROS", r(vestibulo)) + poly("MUROS", r((-300, -300, 46700, 24900)))
+        for x, y in puertas + abajo:
+            pts = [(x + dx + 900 * math.cos(math.radians(9 * i)), y + 900 * math.sin(math.radians(9 * i))) for i in range(11)]
+            e += poly("PUERTAS", pts, False)
+        for k in range(10):
+            x = 1000 + 2600 * k + dx
+            e += poly("PLAZAS", [(x, 1000), (x + 2400, 1000), (x + 2400, 5800), (x, 5800)])
+        for p, t in (((41000, 8000), "CUARTO PCI"), ((41000, 12000), "SALA DE EXTRACTORES")):
+            e += text("ROTULOS", (p[0] + dx, p[1]), t, 250)
+    return make(e)
+
+
 # pilares de un edificio de 40 × 20 m, a distancias desiguales (mm)
 PILARES = [(x, y) for x in (0, 5200, 11000, 15800, 22400, 27000, 34100, 40000) for y in (0, 6100, 13300, 20000)]
 

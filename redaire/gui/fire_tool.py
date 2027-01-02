@@ -34,6 +34,7 @@ def _wt_message(parent, title, text, command="", warning=False):
 
 AUTO_PROP = "RedAireSectorizacion"
 NEAR_MM = 300.0
+SOLADO_MM = 150.0            # hasta dónde baja el solado bajo la cota de la planta (criterio RedAire, solo para ver los tubos del suelo)
 
 
 def _ducts(doc):
@@ -78,9 +79,63 @@ def find_walls(doc, notes=None):
         walls += fan_room_walls(doc)
     except Exception:
         pass
+    try:                                           # sectores confirmados con «Sectores de incendio»
+        from .sectores_tool import sector_walls as zone_walls
+        walls += zone_walls(doc, notes)
+    except Exception as e:
+        notes.append(f"No he podido usar los sectores de «Sectores de incendio» ({e}): revísalos a mano")
     slabs = [(f.Label, float(f.Cota), getattr(f, "ResistenciaSector", "") or "")
              for f in fl.floors(doc) if getattr(f, "ForjadoSectoriza", False)]
     return walls, slabs
+
+
+def _pipes(doc) -> list:
+    """Tuberías dibujadas en RedAgua: [(nombre, [puntos], Ø exterior con su aislamiento, mm)]. Las del suelo radiante, la red general
+    de la bomba de calor, las de los fancoils, con sus desagües, y las de las BIE."""
+    import json
+    out = []
+    if any(objects.proxy_type(o) == "RedAgua_Generador" for o in doc.Objects):
+        from redagua.core import tuberias
+        from redagua.gui import suelo_piezas
+        out += tuberias.lineas(suelo_piezas.con_generador(doc, suelo_piezas.inventarios(doc)))
+    for o in doc.Objects:
+        if objects.proxy_type(o) != "RedAgua_PciRed":
+            continue
+        from redagua.core import pci_normas
+        from redagua.gui import pci
+        if pci.trazada(o):
+            out += [(f"BIE T{k:02d}", [tuple(p) for p in t.pts], pci_normas.EN10255_M[t.dn][0]) for k, t in enumerate(pci.red_de(o).tramos, 1)]
+    for o in doc.Objects:
+        if objects.proxy_type(o) != "RedAgua_SueloTubos":
+            continue
+        for c in json.loads(getattr(o, "Circuitos", "") or "[]"):
+            sala = doc.getObject(c.get("sala", ""))
+            d = float(getattr(sala, "Diametro", 0.0) or 0.0)
+            for lado in ("ida", "retorno"):
+                if c.get(lado):
+                    out.append((f"{o.Label}, salida {c.get('salida', '?')}, {lado}", [tuple(p) for p in c[lado]], d))
+    return out
+
+
+def pipe_notes(doc, walls, slabs) -> list:
+    """Qué tuberías cruzan un sector y qué pide la norma en su paso (SI 1, 3.2): no llevan compuerta."""
+    if not walls and not slabs:
+        return []
+    bajo = [(n, pl, z0 - SOLADO_MM, z1, r) for n, pl, z0, z1, r in walls]       # los tubos del suelo van en el mortero, bajo la pared
+    try:
+        cs = fire.pipe_crossings(_pipes(doc), bajo, slabs)
+    except Exception as e:
+        return [f"No he podido leer las tuberías ({e}): compruébalas a mano"]
+    if not cs:
+        return []
+    out = [f"Tubería {c.pipe} (Ø{c.diameter:.0f}) cruza {c.element}, {c.rating}: {fire.SELLADO}" for c in cs if not c.exenta]
+    sin = [c for c in cs if c.exenta and c.diameter <= 0]
+    n = sum(1 for c in cs if c.exenta) - len(sin)
+    if n:
+        out.append(f"{n} pasos de tubería por sectores con 50 cm² de sección o menos: la norma no les pide obturación (SI 1, 3.2)")
+    if sin:
+        out.append(f"{len(sin)} pasos de tubería por sectores sin diámetro: PENDIENTE")
+    return out
 
 
 def find(doc):
@@ -89,8 +144,9 @@ def find(doc):
     walls, slabs = find_walls(doc, notes)
     if not walls and not slabs:
         notes.append("No hay muros de sector (capas SECTOR, EI 90… o CapasSectores) ni forjados sectorizadores "
-                     "(ForjadoSectoriza en la planta)")
-    cs = fire.crossings(_ducts(doc), walls, slabs)
+                     "(ForjadoSectoriza en la planta). «Sectores de incendio» los propone desde el plano")
+    cs = fire.sin_repetir(fire.crossings(_ducts(doc), walls, slabs))
+    notes += pipe_notes(doc, walls, slabs)
     if any(c.rating == "PENDIENTE" for c in cs):
         notes.append("Resistencia PENDIENTE en algún cruce: ponla en el nombre de la capa (EI 90) o en la planta "
                      "(ResistenciaSector)")
