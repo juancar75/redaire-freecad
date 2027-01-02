@@ -53,7 +53,7 @@ def decir_ambiente(banco) -> None:
     a = ambiente(banco)
     if a is not None:
         Gui.getMainWindow().statusBar().showMessage(
-            f"{banco.NOMBRE} · ambiente «{a.nombre}»" + ("" if a.listo else " (en preparación)"), 6000)
+            f"{banco.NOMBRE} · ambiente «{a.nombre}»" + (" (en pruebas)" if a.en_pruebas else "" if a.listo else " (en preparación)"), 6000)
 
 
 class InicioDialog(QtWidgets.QDialog):
@@ -70,7 +70,7 @@ class InicioDialog(QtWidgets.QDialog):
         lay.addWidget(txt)
         actual = ambiente(banco)
         for a in banco.AMBIENTES:
-            b = QtWidgets.QPushButton(a.nombre + (" (elegido)" if a is actual else ""))
+            b = QtWidgets.QPushButton(a.rotulo + (" (elegido)" if a is actual else ""))
             b.setObjectName(f"{banco.NOMBRE}_{a.clave}")
             b.setToolTip(f"{a.descripcion}. Normas: {a.normas}")
             b.clicked.connect(lambda _=False, k=a.clave: self._elegir(k))

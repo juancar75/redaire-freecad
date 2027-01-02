@@ -153,13 +153,16 @@ def _contorno(a, b, ancho):
 
 # ------------------------------------------------------------------ los demás bancos
 def _de_otro(doc, banco: str, paquete: str, planta_de, avisos) -> dict:
-    """Lo de otro banco, con su propio módulo si lo tiene."""
+    """Lo de otro banco, con su propio módulo si lo tiene. Lo que ese módulo no conoce sale en un solo color: nada se calla."""
     from .bancos import PROP
     suyos = [o for o in doc.Objects if getattr(o, PROP, "") == banco]
     if not suyos:
         return {}
+    propio: dict = {}
     try:
-        return importlib.import_module(f"{paquete}.gui.conjunto").sistemas(doc, planta_de)
+        propio = importlib.import_module(f"{paquete}.gui.conjunto").sistemas(doc, planta_de)
+        if any(not s.vacio for ss in propio.values() for s in ss):
+            suyos = [o for o in suyos if not type(getattr(o, "Proxy", None)).__module__.startswith(paquete + ".")]
     except ModuleNotFoundError as e:
         if e.name != f"{paquete}.gui.conjunto":
             avisos.append(f"Lo de {banco} sale en un solo color: {e}")
@@ -171,7 +174,7 @@ def _de_otro(doc, banco: str, paquete: str, planta_de, avisos) -> dict:
         vo = getattr(o, "ViewObject", None)
         if sh is None or sh.isNull() or not getattr(vo, "Visibility", True):
             continue
-        s = m.de(planta_de(sh.BoundBox.Center.z), "todo", banco, (0.80, 0.12, 0.10), f"{banco.upper()}")
+        s = m.de(planta_de(sh.BoundBox.Center.z), "todo", f"{banco}, lo demás" if propio else banco, (0.80, 0.12, 0.10), f"{banco.upper()}")
         for e in sh.Edges:
             try:
                 q = [(p.x, p.y) for p in (e.discretize(Deflection=1.0) if e.Curve.TypeId != "Part::GeomLine" else [v.Point for v in e.Vertexes])]
@@ -179,7 +182,9 @@ def _de_otro(doc, banco: str, paquete: str, planta_de, avisos) -> dict:
                 continue
             if len(q) >= 2 and max(abs(x - q[0][0]) + abs(y - q[0][1]) for x, y in q) > 0.5:
                 s.lineas.append(q)
-    return m.salida()
+    for planta, ss in m.salida().items():
+        propio.setdefault(planta, []).extend(ss)
+    return propio
 
 
 def recoge(doc):

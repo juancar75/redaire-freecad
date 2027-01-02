@@ -54,7 +54,8 @@ def run():
     exec(open(os.path.join(ROOT, "InitGui.py"), encoding="utf-8").read(), {"__name__": "InitGui"})
     Gui.activateWorkbench("RedAireWorkbench")
     from redaire.core import dxf as lector
-    from redaire.gui import bancos, conjunto, floors
+    from redagua.gui.conjunto import SISTEMAS
+    from redaire.gui import bancos, conjunto, floors, objects
     from redaire.gui.demo import build_demo
     doc = build_demo()
     f = floors.make_floor(doc, "Planta baja")
@@ -80,6 +81,31 @@ def run():
     check(len({s.color for s in t}) == len(t), "un color para cada sistema: " + ", ".join(s.nombre for s in t))
     Gui.activateWorkbench("RedAguaWorkbench")
     check("RedAgua_Conjunto" in Gui.listCommands(), "y el botón en RedAgua")
+    casa = os.path.join(ROOT, "artefactos", "fancoils", "casa_fancoils.FCStd")      # la hace fancoil_real.py
+    if not os.path.exists(casa):
+        LOG.append("SIN PROBAR: la casa con suelo radiante, bomba de calor y fancoils (ejecuta antes fancoil_real.py)")
+        return
+    agua = App.openDocument(casa)
+    suelto = agua.addObject("Part::Feature", "Tubo")              # lo que RedAgua no conoce tampoco se pierde
+    suelto.Shape = Part.makeCylinder(25, 3000, App.Vector(3000, 3000, 300), App.Vector(1, 0, 0))
+    bancos.marcar(suelto, "RedAgua")
+    lineas = [agua.addObject("Part::Feature", "Eje")]
+    lineas[0].Shape = Part.makeLine(App.Vector(2000, 6000, 2700), App.Vector(12000, 6000, 2700))
+    objects.make_source(App.Vector(2000, 6000, 2700), agua)
+    objects.make_terminal(App.Vector(12000, 6000, 2700), 300, agua)
+    objects.make_network(lineas, agua)
+    agua.recompute()
+    recogido, avisos = conjunto.recoge(agua)[:2]
+    check(len(recogido) == 1 and not avisos, f"casa con aire y agua: {list(recogido)} {avisos}")
+    t = next(iter(recogido.values()))
+    claves = {s.clave for s in t}
+    faltan = ({"RedAire:impulsion"} | {"RedAgua:" + k for k in SISTEMAS} | {"RedAgua:todo"}) - claves
+    check(not faltan, f"salen el aire y los {len(SISTEMAS)} sistemas de agua, más un tubo suelto; faltan {sorted(faltan)}")
+    check(sum(len(s.lineas) for s in t if s.clave == "RedAgua:todo") < 10, "casa: lo de RedAgua no sale dos veces")
+    check(len({s.color for s in t}) == len(t), "casa: un color para cada sistema")
+    rutas, _ = conjunto.exporta(agua, OUT, recogido=(recogido, avisos))
+    d = lector.read(next(r for r in rutas if r.endswith(".dxf")))
+    check(all(s.capa in d.layers for s in t if s.lineas), "casa: cada sistema, en su capa del DXF")
 
 
 os.makedirs(OUT, exist_ok=True)
