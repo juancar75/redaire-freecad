@@ -97,12 +97,13 @@ def patch_dialogs(tmp):
     QtGui.QDesktopServices.openUrl = staticmethod(lambda *a, **k: True)
 
 
+ENCUADRE = []            # último encuadre pedido (x0, y0, x1, y1)
+
+
 class Mouse:
     """Clics de verdad en la vista 3D: coordenadas del modelo (mm) → píxel → QTest."""
 
-    def __init__(self, mm_px=None):
-        """``mm_px``: escala fija de la vista. El imán coge a 12 px: con la planta lejos (150 mm/px) son 1,8 m, y un clic se
-        engancha a la red de al lado según lo que midan ese día la ventana y sus paneles."""
+    def __init__(self):
         import FreeCADGui as Gui
         from PySide6 import QtOpenGLWidgets
         self.view = Gui.ActiveDocument.ActiveView
@@ -118,12 +119,9 @@ class Mouse:
             if docks:
                 mw.resizeDocks(docks, [320] * len(docks), QtCore.Qt.Horizontal)
                 pump(200)
+        if ENCUADRE:
+            acerca(self.view, self.gl)
         a, b = self.view.getPoint(0, 0), self.view.getPoint(100, 0)
-        if mm_px:
-            alto = self.view.getCameraNode().height
-            alto.setValue(alto.getValue() * mm_px * 100 / (b - a).Length)
-            pump(200)
-            a, b = self.view.getPoint(0, 0), self.view.getPoint(100, 0)
         LOG.append(f"  vista 3D: {self.gl.width()}×{self.gl.height()} px, {(b - a).Length / 100:.0f} mm/px")
 
     def px(self, x, y, z=0.0):
@@ -166,11 +164,24 @@ class Mouse:
         return q
 
 
+def acerca(view, gl):
+    """Llena la vista con lo encuadrado. «Ajustar» deja mucho margen en una vista estrecha (15-20 cm por píxel), y el enganche
+    de 12 píxeles llegaba entonces de un conducto a otro que está a 2 m: según el ancho de los paneles, la prueba fallaba."""
+    x0, y0, x1, y1 = ENCUADRE
+    cam = view.getCameraNode()
+    if not hasattr(cam, "height"):                 # en perspectiva no se toca
+        return
+    cam.height.setValue(1.05 * max(y1 - y0, (x1 - x0) * gl.height() / max(gl.width(), 1)))
+    cam.position.setValue((x0 + x1) / 2.0, (y0 + y1) / 2.0, cam.position.getValue()[2])
+    pump(200)
+
+
 def frame(doc, x0, y0, x1, y1, z=0.0):
     """Encuadra la planta: caja provisional, vista superior, ajustar y borrarla."""
     import FreeCAD as App
     import FreeCADGui as Gui
     import Part
+    ENCUADRE[:] = [x0, y0, x1, y1]
     b = doc.addObject("Part::Feature", "Encuadre")
     b.Shape = Part.makeBox(x1 - x0, y1 - y0, 10, App.Vector(x0, y0, z))
     doc.recompute()
@@ -877,7 +888,7 @@ def garaje_menu():
     floors.activate(f)
     z = float(f.Cota)
     frame(doc, -1000, -1000, 41000, 21000, z)
-    m = Mouse(mm_px=75)
+    m = Mouse()
     press("RedAire_ReadPlan")
     LOG.append(f"    capas: {arq_tool.saved_roles(f)}")
     arq_tool.LAST.clear()

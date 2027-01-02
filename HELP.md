@@ -9,7 +9,8 @@ Resumen de bolsillo: **Hoja de ayuda** (R, U, barra Inicio).
    cotas, y el DXF de cada una, que queda a la cota de su planta). También a mano: añade las plantas con su cota de suelo, la altura del
    eje de los conductos y la de la cara de los terminales; selecciona cada planta e *Importar
    DXF…* (el plano de arquitectura; *Capas…* para quitar mobiliario, textos de otras capas…).
-   Si las plantas no comparten coordenadas, pon en *Origen* el mismo punto de referencia del DXF
+   **Alinear solas las plantas…** cuadra los planos entre sí por sus pilares y te los enseña superpuestos para
+   que lo confirmes. A mano: si las plantas no comparten coordenadas, pon en *Origen* el mismo punto de referencia del DXF
    en todas. Para **colocar la plantilla** con el ratón (se engancha a sus esquinas):
    *Origen: 1 clic* (el mismo pilar en todas las plantas → todas cuadran en 0,0), *Escala: 2
    clics* (dos puntos de medida conocida y la medida real), *Alinear con X: 2 clics* (una línea

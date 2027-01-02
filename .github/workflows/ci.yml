@@ -76,6 +76,12 @@ jobs:
             xvfb-run -a -s "-screen 0 1600x1000x24" freecad tests/freecad_real/bancos_real.py || true
           cat bancos_real_result.txt
           grep -q "RESULTADO: TODO OK" bancos_real_result.txt
+      - name: Alinear solas las plantas (interfaz real)
+        run: |
+          LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 300 \
+            xvfb-run -a -s "-screen 0 1600x1000x24" freecad tests/freecad_real/alinear_real.py || true
+          cat alinear_real_result.txt
+          grep -q "RESULTADO: TODO OK" alinear_real_result.txt
       - name: RedAgua, suelo radiante, bomba de calor y fancoils (interfaz real)
         run: |
           # en este orden: fancoil_real reaprovecha la casa que hace generador_real

@@ -96,6 +96,23 @@ def garaje_con_sala() -> str:
     return head + "2\nENTITIES\n" + e + body
 
 
+# pilares de un edificio de 40 × 20 m, a distancias desiguales (mm)
+PILARES = [(x, y) for x in (0, 5200, 11000, 15800, 22400, 27000, 34100, 40000) for y in (0, 6100, 13300, 20000)]
+
+
+def planta_dxf(dx=0.0, dy=0.0, pilares=PILARES, asc=(0.0, 0.0), coords=lambda x, y: (x, y)):
+    """Planta de ese edificio para alinear: pilares, un ascensor con su aspa y su rótulo, y la fachada, desplazada
+    (``dx``, ``dy``); ``asc`` mueve solo el ascensor."""
+    def caja(x, y, a, b):
+        return [coords(px + dx, py + dy) for px, py in ((x, y), (x + a, y), (x + a, y + b), (x, y + b))]
+    e = "".join(poly("PILARES", caja(x - 200, y - 200, 400, 400)) for x, y in pilares)
+    x, y = 18000 + asc[0], 8000 + asc[1]
+    a, b, c, d = caja(x, y, 1600, 1800)
+    e += poly("NUCLEO", [a, b, c, d]) + line("NUCLEO", a, c) + line("NUCLEO", b, d)
+    e += text("ROTULOS", coords(x + 800 + dx, y + 900 + dy), "ASCENSOR")
+    return make(e + poly("MUROS", caja(-300, -300, 40600, 20600)))
+
+
 #: vivienda_suelo: (nombre, contorno interior x0 y0 x1 y1, puerta x0 x1, muebles x0 y0 x1 y1)
 SUELO = (("SALÓN", (0, 0, 7000, 4300), (2700, 4300), ()),
          ("COCINA", (7100, 0, 11700, 4300), (7300, 8100),

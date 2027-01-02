@@ -281,6 +281,19 @@ class FloorWizard:
         return d.exec() if hasattr(d, "exec") else d.exec_()
 
 
+def _align(doc, parent=None) -> list:
+    """Con dos planos o más: si no cuadran entre sí, propone alinearlos (el técnico lo ve y lo confirma)."""
+    from . import alinear_tool
+    try:
+        no_cuadran = alinear_tool.hace_falta(doc)
+    except (OSError, ValueError) as e:
+        return [f"No he podido comparar los planos entre sí ({e})."]
+    if not no_cuadran:
+        return []
+    msg = alinear_tool.run(doc, parent)
+    return [msg or no_cuadran + " Cuando quieras: «Alinear solas las plantas…»."]
+
+
 def run(doc, parent=None):
     """Abre el asistente y, al terminar, crea las plantas. Devuelve los avisos (None si se cancela)."""
     w = FloorWizard(doc, parent)
@@ -289,6 +302,7 @@ def run(doc, parent=None):
     if w.page < 2:                            # (Terminar solo está en el paso 3)
         return None
     msgs = apply_plan(doc, w.rows, w.units.currentText())
+    msgs += _align(doc, parent)
     try:
         from . import guide_panel
         guide_panel.refresh()

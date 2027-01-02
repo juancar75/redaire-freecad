@@ -491,6 +491,14 @@ STEPS_ASBUILT: List[Step] = [
 ]
 
 
+#: con dos plantas o más: cuadrar sus planos antes de dibujar nada encima (en todos los ambientes)
+ALINEAR = Step(
+    "alinear", "Alinea las plantas entre sí",
+    "Con dos planos o más: busco los pilares que se repiten, compruebo con ascensores y escaleras, y te enseño las "
+    "plantas superpuestas con el error en milímetros para que lo confirmes. Hazlo antes de dibujar: lo dibujado no se "
+    "mueve con el plano.", "RedAire_AlignFloors", optional=True)
+for _s in (STEPS, STEPS_GARAJE, STEPS_ZONAS, STEPS_CLIMA, STEPS_VENT, STEPS_GIMNASIO, STEPS_ASBUILT):
+    _insert_after(_s, "plantas" if any(x.key == "plantas" for x in _s) else "datos", ALINEAR)
 for _s in (STEPS, STEPS_GARAJE, STEPS_ZONAS, STEPS_CLIMA, STEPS_GIMNASIO, STEPS_VENT):
     _insert_after(_s, "laminas", CONJUNTO)
 _insert_after(STEPS_ASBUILT, "bc3", CONJUNTO)
@@ -553,6 +561,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "termico": bool(state.get("termico")), "locales": n("locales"),
             "viviendas": n("locales_vivienda"), "viviendas_datos": bool(state.get("viviendas_datos")),
             "locales_datos": bool(state.get("locales_datos")),
+            "alinear": bool(state.get("plantas_alineadas")),
             "reconocer": bool(state.get("plano_reconocido")), "plazas": bool(state.get("plazas_contadas")),
             "locales_plano": n("locales_vivienda") or n("locales_del_plano"), "trazar_local": n("trazados"),
             "impulsor": n("impulsores"), "fancoil": n("fancoils"),
