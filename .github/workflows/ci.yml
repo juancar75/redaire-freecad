@@ -27,7 +27,8 @@ jobs:
       - name: Dependencias
         run: pip install pytest pyflakes PySide6 ifcopenshell ifctester
       - name: Errores de código
-        run: python -m pyflakes redaire redagua redgas installer
+        shell: bash            # en Windows, PowerShell no desarrolla el asterisco
+        run: python -m pyflakes redaire redagua/*.py redagua/core redagua/gui redgas installer
       - name: Pruebas
         env:
           QT_QPA_PLATFORM: offscreen
@@ -81,6 +82,16 @@ jobs:
             xvfb-run -a -s "-screen 0 1600x1000x24" freecad tests/freecad_real/alinear_real.py || true
           cat alinear_real_result.txt
           grep -q "RESULTADO: TODO OK" alinear_real_result.txt
+      - name: RedAgua, suelo radiante, bomba de calor y fancoils (interfaz real)
+        run: |
+          # en este orden: fancoil_real reaprovecha la casa que hace generador_real
+          for p in suelo_real suelo_auto_real generador_real fancoil_real; do
+            LANG=C.UTF-8 LC_ALL=C.UTF-8 timeout 900 \
+              xvfb-run -a -s "-screen 0 2200x1400x24" freecad tests/freecad_real/$p.py || true
+            cat ${p}_result.txt                # si no llegó a ejecutarse, este paso falla
+            grep -q "RESULTADO: TODO OK" ${p}_result.txt
+          done
+          rm -rf artefactos/suelo artefactos/suelo_auto artefactos/generador artefactos/fancoils   # solo la prueba; no se publican
       - name: Garaje completo con clics de verdad (interfaz real) y tiempos por paso
         run: |
           sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0

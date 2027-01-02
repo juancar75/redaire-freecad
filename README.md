@@ -6,7 +6,7 @@ tiene sus ambientes, con sus normas y sus herramientas:
 | Banco | Para qué | Ambientes | Estado |
 |---|---|---|---|
 | **RedAire** | Conductos de aire | Garajes (nuevo y as-built), oficinas, gimnasios, colegios, residencias, viviendas y zonas comunes | En uso |
-| **RedAgua** | Tuberías de agua | Suelo radiante, calefacción, climatización, fontanería y PCI | En preparación |
+| **RedAgua** | Tuberías de agua | Suelo radiante, con bomba de calor y fancoils; clima, fontanería y PCI | Suelo radiante, en pruebas; el resto, en preparación |
 
 Los dos se instalan y se actualizan juntos. Lo dibujado en un banco se ve en el otro, pero solo se modifica desde el suyo.
 

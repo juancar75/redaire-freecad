@@ -114,8 +114,9 @@ El equipo se coloca solo en el único extremo libre sin rejilla. Si hay varios e
 
 **RedIFC** es el nombre del conjunto. Son dos bancos en el desplegable de FreeCAD, y se instalan y actualizan juntos. **RedAire Conductos** es la red
 de aire, con sus usos y ambientes. **RedAgua** (tuberías de agua)
-está en preparación. Al entrar en RedAgua se elige el ambiente (**Clima**, **Fontanería** o **PCI**); se guarda en el
-proyecto y se cambia con el botón *Inicio*.
+tiene ya el ambiente **Suelo radiante**, con la bomba de calor y los fancoils para refrescar, **en pruebas**: solo se ha probado con viviendas
+inventadas, así que revisa el resultado antes de usarlo en una obra. **Clima**, **Fontanería** y **PCI** están en preparación. El ambiente se elige al
+entrar en RedAgua, se guarda en el proyecto y se cambia con el botón *Inicio*.
 
 Los dos trabajan sobre **el mismo proyecto**: las mismas plantas, planos de base, vigas y pilares. Lo dibujado en uno
 se ve en el otro, pero **solo se modifica desde el suyo**: si pinchas un conducto desde RedAgua, no se selecciona y la
