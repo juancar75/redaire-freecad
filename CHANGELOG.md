@@ -13,6 +13,16 @@
 - **Sectorización**: mira también las tuberías de RedAgua (suelo radiante, bomba de calor y fancoils; sin compuerta, exentas hasta 50 cm² con su aislamiento) y un conducto que cruza una pared
   dibujada con sus dos caras cuenta un solo paso.
 
+## 0.192.0 — 2027-01-02
+
+- **Plano conjunto con la arquitectura en gris** (Juancar: «si los planos de arquitectura vienen con colores, ¿los puedo poner en
+  un color apagado para que las instalaciones se vean?»): botón nuevo en Documentos y en RedAgua.
+  - Por cada planta, un DXF y un PDF: el plano de arquitectura en gris, venga de DXF, DWG, PDF o IFC, y encima las instalaciones
+    de todos los bancos, cada sistema en su color y con leyenda.
+  - Se eligen plantas, sistemas, colores, tono de gris, papel y escala. Dos sistemas nunca salen con el mismo color de fábrica.
+  - El archivo del arquitecto no se modifica.
+  - De RedAgua salen por separado suelo radiante, colectores, mandos, red general, agua caliente y fría, fancoils, desagües y máquinas.
+
 ## 0.191.0 — 2027-01-02
 
 - **Los IFC de Revit, ArchiCAD y otros programas caen en su sitio** (Juancar: «había conflicto entre ArchiCAD, Revit y otros»).

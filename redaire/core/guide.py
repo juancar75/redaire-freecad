@@ -362,6 +362,9 @@ _BY_KEY = {s.key: s for s in STEPS}
 LAMINAS = Step("laminas", "Láminas con cajetín (PDF, opcional)",
                "Una lámina por planta (o por escena guardada): te pregunta cuáles, elige el formato y la escala y "
                "saca PDF y DXF con cajetín, leyenda y flechas del aire.", "RedAire_Sheet", optional=True)
+CONJUNTO = Step("conjunto", "Plano conjunto, con la arquitectura en gris (opcional)",
+                "Un DXF y un PDF por planta: el plano de arquitectura en gris y encima lo de RedAire y RedAgua, cada sistema en su "
+                "color y con leyenda. Te pregunta plantas, sistemas, colores, gris y escala.", "RedAire_Joint", optional=True)
 RECUPERADOR = Step("recuperador_equipo", "Recuperador de calor (si lo hay)",
                    "Clic donde va: te pregunta el fabricante y la serie y hacia dónde miran sus bocas; quedan sus "
                    "cuatro bocas (impulsión, retorno, aire exterior y expulsión) para dibujar desde ellas.",
@@ -504,6 +507,9 @@ ALINEAR = Step(
     "mueve con el plano.", "RedAire_AlignFloors", optional=True)
 for _s in (STEPS, STEPS_GARAJE, STEPS_ZONAS, STEPS_CLIMA, STEPS_VENT, STEPS_GIMNASIO, STEPS_ASBUILT):
     _insert_after(_s, "plantas" if any(x.key == "plantas" for x in _s) else "datos", ALINEAR)
+for _s in (STEPS, STEPS_GARAJE, STEPS_ZONAS, STEPS_CLIMA, STEPS_GIMNASIO, STEPS_VENT):
+    _insert_after(_s, "laminas", CONJUNTO)
+_insert_after(STEPS_ASBUILT, "bc3", CONJUNTO)
 
 
 def steps_for(ambiente: str = "") -> List[Step]:
@@ -568,7 +574,7 @@ def done_steps(state: Dict) -> Dict[str, bool]:
             "reconocer": bool(state.get("plano_reconocido")), "plazas": bool(state.get("plazas_contadas")),
             "locales_plano": n("locales_vivienda") or n("locales_del_plano"), "trazar_local": n("trazados"),
             "impulsor": n("impulsores"), "fancoil": n("fancoils"),
-            "recuperador_equipo": n("recuperadores"), "laminas": bool(state.get("laminas")),
+            "recuperador_equipo": n("recuperadores"), "laminas": bool(state.get("laminas")), "conjunto": bool(state.get("conjunto")),
             "salida": state.get("salidas", 0) >= state.get("extractores", 0),
             "asbuilt_capas": bool(state.get("asbuilt_capas")), "asbuilt_red": n("asbuilt_lineas"),
             "asbuilt_medicion": bool(state.get("asbuilt_medicion")),
